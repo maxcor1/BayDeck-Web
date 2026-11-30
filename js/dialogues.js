@@ -54,6 +54,9 @@ export function demanderNom({ titre, etiquette, valeur = '', bouton: texteBouton
     const ok = bouton(texteBouton, 'principal', 'submit');
     const { dialogue, form } = creer(titre, [label, champ, erreur], [annuler, ok]);
     let resultat = null;
+    let fini_ = false;
+    // L'événement « close » peut tarder (ou manquer) quand le dialogue est ouvert depuis le clavier : on termine aussi directement.
+    const terminer = () => { if (fini_) return; fini_ = true; dialogue.remove(); fini(resultat); };
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const message = valider ? valider(champ.value) : null;
@@ -65,10 +68,11 @@ export function demanderNom({ titre, etiquette, valeur = '', bouton: texteBouton
       }
       resultat = champ.value;
       dialogue.close();
+      terminer();
     });
     champ.addEventListener('input', () => { erreur.textContent = ''; champ.removeAttribute('aria-invalid'); });
-    annuler.addEventListener('click', () => dialogue.close());
-    dialogue.addEventListener('close', () => { dialogue.remove(); fini(resultat); });
+    annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
+    dialogue.addEventListener('close', terminer);
     dialogue.showModal();
     champ.focus();
     // Sélectionne le nom sans l'extension, comme un gestionnaire de fichiers.

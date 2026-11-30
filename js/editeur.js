@@ -8,7 +8,8 @@
 // restent quand on passe par l'accueil.
 
 import { ICONES } from './icones.js';
-import { choisir } from './dialogues.js';
+import { choisir, demanderNom } from './dialogues.js';
+import { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, effacementPaire, positionDeLigne } from './edition.js';
 import { texteErreur, T } from './textes.js';
 import { nomDe } from './disque.js';
 import { detecterLangue, colorer, LIMITE_COLORATION } from './coloration.js';
@@ -506,10 +507,53 @@ export function creerEditeur(racine, disque, options = {}) {
       return;
     }
     tabLibre = false;
+    if (editionLignes(e, o)) return;
     if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       remplacer(ta, entree(ta.value, ta.selectionStart, ta.selectionEnd, o.indent));
     }
+  }
+
+  /** Fonctions d'édition courantes. Retourne true si la touche a été prise en charge. */
+  function editionLignes(e, o) {
+    const ta = o.textarea;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const d = ta.selectionStart; const f = ta.selectionEnd;
+    let r = null;
+    let pris = false;
+    if (mod && !e.altKey && !e.shiftKey && k === '/') { pris = true; r = basculerCommentaire(ta.value, d, f, o.langue); }
+    else if (mod && !e.altKey && e.shiftKey && k === 'k') { pris = true; r = supprimerLignes(ta.value, d, f); }
+    else if (!mod && e.altKey && e.shiftKey && k === 'ArrowDown') { pris = true; r = dupliquerLignes(ta.value, d, f); }
+    else if (!mod && e.altKey && !e.shiftKey && (k === 'ArrowUp' || k === 'ArrowDown')) { pris = true; r = deplacerLignes(ta.value, d, f, k === 'ArrowUp' ? -1 : 1); }
+    else if (mod && !e.altKey && !e.shiftKey && k === 'g') { e.preventDefault(); allerALaLigne(o); return true; }
+    else if (!mod && !e.altKey && k === 'Backspace') { r = effacementPaire(ta.value, d, f); pris = r !== null; }
+    else if (!mod && !e.altKey && e.key.length === 1 && '([{)]}"\'`'.includes(e.key)) { r = fermetureAuto(ta.value, d, f, e.key, o.langue); pris = r !== null; }
+    if (!pris) return false;
+    e.preventDefault();
+    if (r) remplacer(ta, r);
+    return true;
+  }
+
+  /** Ctrl + G : demande un numéro de ligne et y place le curseur. */
+  async function allerALaLigne(o) {
+    const ta = o.textarea;
+    const total = nombreDeLignes(ta.value);
+    const reponse = await demanderNom({
+      titre: E.allerLigne.titre, etiquette: E.allerLigne.etiquette(total), bouton: E.allerLigne.bouton,
+      valider: (v) => (/^\s*\d+\s*$/.test(v) && Number(v) >= 1 ? null : E.allerLigne.invalide),
+    });
+    if (reponse === null) { ta.focus(); return; }
+    const pos = positionDeLigne(ta.value, Math.min(Number(reponse), total));
+    if (pos === null) { ta.focus(); return; }
+    // Le navigateur rend le focus au champ juste après la fermeture du dialogue (et rétablit l'ancienne sélection) : on place le curseur après.
+    setTimeout(() => {
+      ta.focus();
+      ta.setSelectionRange(pos, pos);
+      const hauteur = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+      ta.scrollTop = Math.max(0, (positionCurseur(ta.value, pos).ligne - 1) * hauteur - ta.clientHeight / 2);
+      majLigneCourante(); if (o === actif) majStatut();
+    }, 0);
   }
 
   /** Deux fichiers côte à côte : le deuxième volet montre un autre onglet, ou attend qu'on lui en donne un. */

@@ -31,6 +31,7 @@ const url = process.env.PAGE === 'construite'
 const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-test-'));
 const chrome = spawn(process.env.CHROMIUM ?? 'chromium', [
   '--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
   `--user-data-dir=${profil}`, 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
 const port = await new Promise((ok, ko) => {
@@ -110,7 +111,7 @@ async function cliquer(selecteur) {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y });
   await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: c.x, y: c.y, button: 'left', clickCount: 1 });
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: c.x, y: c.y, button: 'left', clickCount: 1 });
-  await pause(60);
+  await pause(150); // la page a plus à faire qu'avant (aperçu, terminal) : on lui laisse le temps de réagir
 }
 const reglages = () => evaluer('JSON.parse(localStorage.getItem("devstation-web:reglages:v1") ?? "null")');
 
@@ -125,11 +126,11 @@ async function capture(nom) {
 const touche = async (key, code, vk, modifiers = 0, text, commands) => {
   await cdp('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, ...(text ? { text } : {}), ...(commands ? { commands } : {}) });
   await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers });
-  await pause(80);
+  await pause(200);
 };
 const entree = () => touche('Enter', 'Enter', 13, 0, '\r');
 const echap = () => touche('Escape', 'Escape', 27);
-const taper = async (texte) => { await cdp('Input.insertText', { text: texte }); await pause(40); };
+const taper = async (texte) => { await cdp('Input.insertText', { text: texte }); await pause(120); };
 const noeuds = () => evaluer('[...document.querySelectorAll(".explorateur-arbre .noeud")].map((n) => n.dataset.chemin)');
 const texteDe = (sel) => evaluer(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
 const dossierTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-fichiers-'));
@@ -139,7 +140,7 @@ const FILTRE = process.env.ESSAIS ? new RegExp(process.env.ESSAIS) : null; // ES
 async function essai(nom, f) {
   if (FILTRE && !FILTRE.test(nom)) return;
   try { await f(); reussis++; console.log(`  ok   ${nom}`); }
-  catch (e) { console.log(`  ÉCHEC ${nom}\n        ${e.message}`); process.exitCode = 1; }
+  catch (e) { console.log(`  ÉCHEC ${nom}\n        ${e.message}`); process.exitCode = 1; if (process.env.ARRET) throw e; } // ARRET=1 : on s'arrête à la première erreur (mise au point)
 }
 
 try {
@@ -156,10 +157,24 @@ try {
     assert.equal(await texteDe('#titre-accueil sup'), 'IDE');
     assert.equal(await evaluer('document.documentElement.lang'), 'fr');
     assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'cloner', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
-    assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), true);
+    assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), false, 'le bouton Cloner est actif');
     assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0);
     assert.equal(await evaluer('!!document.querySelector(".exemple[data-exemple=site]")'), true);
     await capture('accueil-vide');
+  });
+
+  await essai('accueil : « Cloner » demande une adresse (vide refusée) ; sans relais, message clair et aucun projet créé', async () => {
+    await cliquer('[data-action=cloner]');
+    await pause(300);
+    assert.equal(await evaluer('document.querySelector("dialog.petite")?.open'), true);
+    await entree();
+    assert.ok((await texteDe('#petite-erreur')).length > 0, 'adresse vide refusée');
+    await taper('https://exemple.test/equipe/mon-depot.git');
+    await entree();
+    await pause(500);
+    assert.equal(await evaluer('document.querySelector("dialog.petite")'), null, 'le dialogue est fermé');
+    assert.match(await evaluer('[...document.querySelectorAll(".accueil-message")].map((x) => x.textContent).join(" / ")'), /relais|relay/i);
+    assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0, 'aucun projet créé');
   });
 
   await essai('l’exemple crée un projet et l’ouvre dans l’espace de travail (titre : DevStation + badge IDE)', async () => {
@@ -270,7 +285,9 @@ try {
     await cliquer('.reglages-onglet[data-section="themes"]');
     await capture('themes-menthe');
     await cliquer('.carte[data-theme="minuit"]');
-    assert.equal(await evaluer('document.documentElement.dataset.theme'), 'minuit');
+    await pause(300);
+    const dessus = await evaluer(`(() => { const r = document.querySelector('.carte[data-theme="minuit"]').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e ? e.tagName + '.' + e.className + ' | ' + (e.closest('dialog') ? 'dans dialog' : 'HORS dialog') + ' | ' + JSON.stringify([r.left, r.top, r.width, r.height]) : 'rien'; })()`);
+    assert.equal(await evaluer('document.documentElement.dataset.theme'), 'minuit', `au centre de la carte : ${dessus}`);
     assert.equal(await evaluer('getComputedStyle(document.body).backgroundColor'), 'rgb(11, 16, 32)');
     await capture('themes-minuit');
     await pause(300);
@@ -576,6 +593,42 @@ try {
     assert.equal(await champ('t.value'), js0, 'et son propre historique');
     await touche('y', 'KeyY', 89, 2, undefined, ['redo']);
     assert.equal(await champ('t.value'), `// js ${js0}`, 'rétablir');
+  });
+
+  await essai('éditeur : commenter, dupliquer, déplacer, supprimer une ligne, fermeture automatique, aller à la ligne', async () => {
+    const t0 = await champ('t.value');
+    const lignes0 = t0.split('\n');
+    const annuler = () => champ('(document.execCommand("undo"), 0)');
+    await placer(0);
+    await touche('/', 'Slash', 191, 2);
+    assert.match(await champ('t.value.split("\\n")[0]'), /^\/\* .* \*\/$/, 'Ctrl + / commente la ligne (bloc CSS)');
+    await touche('/', 'Slash', 191, 2);
+    assert.equal(await champ('t.value'), t0, 'Ctrl + / une seconde fois décommente');
+    await touche('ArrowDown', 'ArrowDown', 40, 1 | 8);
+    assert.equal(await champ('t.value.split("\\n").slice(0, 2).join("|")'), `${lignes0[0]}|${lignes0[0]}`, 'Maj + Alt + Bas duplique la ligne');
+    await annuler();
+    await placer(0);
+    await touche('ArrowDown', 'ArrowDown', 40, 1);
+    assert.equal(await champ('t.value.split("\\n")[1]'), lignes0[0], 'Alt + Bas descend la ligne');
+    await annuler();
+    await placer(0);
+    await touche('k', 'KeyK', 75, 2 | 8);
+    assert.equal(await champ('t.value.split("\\n")[0]'), lignes0[1], 'Ctrl + Maj + K supprime la ligne');
+    await annuler();
+    const fin0 = lignes0[0].length;
+    await placer(fin0);
+    await touche('(', 'Digit9', 57, 0, '(');
+    assert.equal(await champ(`t.value.slice(${fin0}, ${fin0 + 2})`), '()', 'taper « ( » ajoute « ) »');
+    await touche('Backspace', 'Backspace', 8);
+    assert.equal(await champ('t.value'), t0, 'Retour arrière entre « ( » et « ) » efface les deux');
+    await touche('g', 'KeyG', 71, 2);
+    await pause(300);
+    assert.equal(await evaluer("!!document.querySelector('dialog.petite[open]')"), true, 'Ctrl + G ouvre la demande de ligne');
+    await taper('2');
+    assert.equal(await evaluer("document.querySelector('dialog.petite input').value"), '2', 'le numéro est saisi');
+    await entree();
+    await pause(300);
+    assert.equal(await champ('t.selectionStart + ":" + (t.value.indexOf("\\n") + 1) + ":" + document.querySelectorAll("dialog[open]").length'), `${lignes0[0].length + 1}:${lignes0[0].length + 1}:0`, 'le curseur est au début de la ligne 2');
   });
 
   await essai('éditeur : les onglets se parcourent aux flèches ; Échap puis Tab laisse sortir l’éditeur', async () => {

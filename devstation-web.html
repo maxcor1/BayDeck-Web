@@ -3819,7 +3819,12 @@ const fr = {
     sousTitreVide: 'Crée ton premier projet, importe un dossier ou un .zip.',
     nouveauProjet: 'Nouveau projet',
     cloner: 'Cloner un dépôt Git',
-    clonerBientot: 'Bientôt : le clonage arrive avec Git (étape 7).',
+    clonerAide: 'Copie un dépôt Git distant dans un nouveau projet (nécessite le relais : commande git config --global devstation.relay dans le terminal).',
+    clonerTitre: 'Cloner un dépôt Git',
+    clonerEtiquette: 'Adresse du dépôt Git',
+    clonerVide: 'Entre l’adresse d’un dépôt.',
+    clonerBouton: 'Cloner',
+    clonageEnCours: (n) => `Clonage de ${n}…`,
     ouvrirDossier: 'Ouvrir un dossier',
     ouvrirDossierAide: 'Copie un dossier de ton ordinateur dans un nouveau projet (les dossiers .git et node_modules sont ignorés).',
     ouvrirFichier: 'Ouvrir un fichier',
@@ -3918,6 +3923,7 @@ const fr = {
     bandeauSupprime: 'Ce fichier a été supprimé du disque. Enregistrer le recréera.',
     bandeauMixte: 'Ce fichier mélangeait deux types de fins de ligne : elles seront uniformisées à l’enregistrement.',
     tabulationLibre: 'La touche Tab déplace maintenant le focus (Échap a désactivé l’indentation).',
+    allerLigne: { titre: 'Aller à la ligne', etiquette: (n) => `Numéro de ligne (1 à ${n})`, bouton: 'Aller', invalide: 'Entre un numéro de ligne (nombre entier, 1 ou plus).' },
     illisible: (m) => `Lecture impossible : ${m}`,
     nonTexte: {
       titre: 'Ce fichier ne peut pas être modifié ici',
@@ -4630,7 +4636,12 @@ const en = {
     sousTitreVide: 'Create your first project, or import a folder or a .zip.',
     nouveauProjet: 'New project',
     cloner: 'Clone a Git repository',
-    clonerBientot: 'Coming soon: cloning arrives with Git (step 7).',
+    clonerAide: 'Copies a remote Git repository into a new project (needs the relay: run git config --global devstation.relay in the terminal).',
+    clonerTitre: 'Clone a Git repository',
+    clonerEtiquette: 'Repository address',
+    clonerVide: 'Enter a repository address.',
+    clonerBouton: 'Clone',
+    clonageEnCours: (n) => `Cloning ${n}…`,
     ouvrirDossier: 'Open a folder',
     ouvrirDossierAide: 'Copies a folder from your computer into a new project (.git and node_modules folders are skipped).',
     ouvrirFichier: 'Open a file',
@@ -4729,6 +4740,7 @@ const en = {
     bandeauSupprime: 'This file was deleted from the disk. Saving will recreate it.',
     bandeauMixte: 'This file mixed two kinds of line endings: they will be made uniform when saved.',
     tabulationLibre: 'The Tab key now moves the focus (Escape turned indentation off).',
+    allerLigne: { titre: 'Go to line', etiquette: (n) => `Line number (1 to ${n})`, bouton: 'Go', invalide: 'Enter a line number (a whole number, 1 or more).' },
     illisible: (m) => `Could not read: ${m}`,
     nonTexte: {
       titre: 'This file cannot be edited here',
@@ -6249,6 +6261,9 @@ function demanderNom({ titre, etiquette, valeur = '', bouton: texteBouton = T.di
     const ok = bouton(texteBouton, 'principal', 'submit');
     const { dialogue, form } = creer(titre, [label, champ, erreur], [annuler, ok]);
     let resultat = null;
+    let fini_ = false;
+    // L'événement « close » peut tarder (ou manquer) quand le dialogue est ouvert depuis le clavier : on termine aussi directement.
+    const terminer = () => { if (fini_) return; fini_ = true; dialogue.remove(); fini(resultat); };
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const message = valider ? valider(champ.value) : null;
@@ -6260,10 +6275,11 @@ function demanderNom({ titre, etiquette, valeur = '', bouton: texteBouton = T.di
       }
       resultat = champ.value;
       dialogue.close();
+      terminer();
     });
     champ.addEventListener('input', () => { erreur.textContent = ''; champ.removeAttribute('aria-invalid'); });
-    annuler.addEventListener('click', () => dialogue.close());
-    dialogue.addEventListener('close', () => { dialogue.remove(); fini(resultat); });
+    annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
+    dialogue.addEventListener('close', terminer);
     dialogue.showModal();
     champ.focus();
     // Sélectionne le nom sans l'extension, comme un gestionnaire de fichiers.
@@ -6987,8 +7003,8 @@ function creerAccueil(racine, api) {
   nouveau.addEventListener('click', () => nouveauProjet());
   const cloner = bouton('secondaire', A.cloner);
   cloner.dataset.action = 'cloner';
-  cloner.disabled = true;
-  cloner.title = A.clonerBientot;
+  cloner.title = A.clonerAide;
+  cloner.addEventListener('click', () => clonerDepot());
   const ouvrirDossier = bouton('secondaire', A.ouvrirDossier);
   ouvrirDossier.dataset.action = 'ouvrir-dossier';
   ouvrirDossier.title = A.ouvrirDossierAide;
@@ -7026,6 +7042,25 @@ function creerAccueil(racine, api) {
     if (nom === null) return;
     try { await disque.creerDossier(joindre('/', nom)); } catch (e) { direErreur(e); return; }
     api.ouvrirProjet(nom);
+  }
+
+  /** Clone un dépôt Git dans un nouveau projet (passe par le relais réglé dans le terminal : `git config --global devstation.relay`). */
+  async function clonerDepot() {
+    let nomProjet = '';
+    const url = await demanderNom({
+      titre: A.clonerTitre, etiquette: A.clonerEtiquette, bouton: A.clonerBouton,
+      valider: (v) => {
+        const u = v.trim();
+        if (u === '') return A.clonerVide;
+        nomProjet = (u.replace(/[/\\]+$/, '').split(/[/\\:]/).at(-1) ?? '').replace(/\.git$/, '') || 'depot';
+        return validerNomProjet()(nomProjet);
+      },
+    });
+    if (url === null) return;
+    const chemin = joindre('/', nomProjet);
+    dire(A.clonageEnCours(nomProjet));
+    try { await api.cloner(url.trim(), chemin); } catch (e) { dire(api.messageGit(e), true); return; }
+    api.ouvrirProjet(nomProjet);
   }
 
   async function renommer(projet) {
@@ -7172,6 +7207,132 @@ function creerAccueil(racine, api) {
   return { dessiner, detruire: () => { arreter(); clearTimeout(minuterie); } };
 }
 return { creerAccueil };
+};
+__defs['js/edition.js'] = () => {
+// Fonctions pures d'édition (comme dans les éditeurs de code) : commenter une ligne, dupliquer, déplacer, supprimer une ligne,
+// fermeture automatique des paires, aller à une ligne. Chaque fonction reçoit le texte et la sélection et retourne
+// { de, a, par, debut, fin } (remplacer texte[de, a) par `par`, puis sélectionner [debut, fin)), ou null si rien à faire.
+// Testées avec `node --test`.
+
+const COMMENTAIRES = {
+  js: '//', ts: '//', jsx: '//', tsx: '//', rs: '//', go: '//', c: '//', cpp: '//', cs: '//', java: '//', kt: '//', swift: '//', dart: '//', php: '//', scss: '//', less: '//',
+  py: '#', rb: '#', sh: '#', yaml: '#', toml: '#', ini: '#', dockerfile: '#', make: '#', sql: '--', lua: '--',
+};
+const BLOC = { css: ['/*', '*/'], html: ['<\!--', '-->'], xml: ['<\!--', '-->'], md: ['<\!--', '-->'], json: null };
+
+/** Le début et la fin des lignes touchées par la sélection [d, f]. */
+function lignesTouchees(t, d, f) {
+  const debut = t.lastIndexOf('\n', d - 1) + 1;
+  const apres = f > d && t[f - 1] === '\n' ? f - 1 : f; // une sélection qui finit juste après un « \n » ne touche pas la ligne suivante
+  let fin = t.indexOf('\n', apres);
+  if (fin < 0) fin = t.length;
+  return { debut, fin };
+}
+
+/** Commente ou décommente les lignes sélectionnées (Ctrl + /). Langage sans commentaire de ligne (CSS, HTML) : commentaire de bloc. */
+function basculerCommentaire(t, d, f, langue) {
+  const { debut, fin } = lignesTouchees(t, d, f);
+  const lignes = t.slice(debut, fin).split('\n');
+  const marque = COMMENTAIRES[langue];
+  let nouvelles;
+  if (marque) {
+    const utiles = lignes.filter((l) => l.trim() !== '');
+    if (utiles.length === 0) return null;
+    const tousCommentes = utiles.every((l) => l.trimStart().startsWith(marque));
+    if (tousCommentes) {
+      nouvelles = lignes.map((l) => { const i = l.indexOf(marque); return i < 0 || l.slice(0, i).trim() !== '' ? l : l.slice(0, i) + l.slice(i + marque.length).replace(/^ /, ''); });
+    } else {
+      const indent = Math.min(...utiles.map((l) => l.length - l.trimStart().length));
+      nouvelles = lignes.map((l) => (l.trim() === '' ? l : `${l.slice(0, indent)}${marque} ${l.slice(indent)}`));
+    }
+  } else if (BLOC[langue]) {
+    const [o, c] = BLOC[langue];
+    const texte = lignes.join('\n');
+    const m = texte.trim();
+    nouvelles = (m.startsWith(o) && m.endsWith(c))
+      ? [texte.replace(o, '').replace(new RegExp(`${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\s\\S]*${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`), '').replace(/^ /, '').replace(/ $/, '')]
+      : [`${o} ${texte} ${c}`];
+    nouvelles = nouvelles[0].split('\n');
+  } else return null;
+  const par = nouvelles.join('\n');
+  const delta = par.length - (fin - debut);
+  return { de: debut, a: fin, par, debut: d === f ? Math.max(debut, d + (nouvelles[0].length - lignes[0].length)) : debut, fin: d === f ? Math.max(debut, d + (nouvelles[0].length - lignes[0].length)) : fin + delta };
+}
+
+/** Duplique les lignes sélectionnées au-dessous (Maj + Alt + Bas). */
+function dupliquerLignes(t, d, f) {
+  const { debut, fin } = lignesTouchees(t, d, f);
+  const bloc = t.slice(debut, fin);
+  return { de: fin, a: fin, par: `\n${bloc}`, debut: d + bloc.length + 1, fin: f + bloc.length + 1 };
+}
+
+/** Déplace les lignes sélectionnées vers le haut (sens = -1) ou le bas (sens = 1) (Alt + flèches). */
+function deplacerLignes(t, d, f, sens) {
+  const { debut, fin } = lignesTouchees(t, d, f);
+  if (sens < 0) {
+    if (debut === 0) return null;
+    const debutPrec = t.lastIndexOf('\n', debut - 2) + 1;
+    const prec = t.slice(debutPrec, debut - 1);
+    const bloc = t.slice(debut, fin);
+    return { de: debutPrec, a: fin, par: `${bloc}\n${prec}`, debut: d - (prec.length + 1), fin: f - (prec.length + 1) };
+  }
+  if (fin >= t.length) return null;
+  let finSuiv = t.indexOf('\n', fin + 1);
+  if (finSuiv < 0) finSuiv = t.length;
+  const suiv = t.slice(fin + 1, finSuiv);
+  const bloc = t.slice(debut, fin);
+  return { de: debut, a: finSuiv, par: `${suiv}\n${bloc}`, debut: d + suiv.length + 1, fin: f + suiv.length + 1 };
+}
+
+/** Supprime les lignes sélectionnées (Ctrl + Maj + K). */
+function supprimerLignes(t, d, f) {
+  const { debut, fin } = lignesTouchees(t, d, f);
+  const de = fin < t.length ? debut : Math.max(0, debut - 1);
+  const a = fin < t.length ? fin + 1 : fin;
+  return { de, a, par: '', debut: de, fin: de };
+}
+
+const PAIRES = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
+
+/**
+ * Frappe d'un signe : ouvrant → ajoute le fermant (ou entoure la sélection) ; fermant déjà présent juste après → on passe dessus.
+ * Pour les guillemets, rien dans un mot (« l'» de « l'arbre »). Retourne null si la frappe doit rester normale.
+ */
+function fermetureAuto(t, d, f, signe, langue) {
+  const apres = t[f] ?? '';
+  const avant = d > 0 ? t[d - 1] : '';
+  if (d === f && apres === signe && Object.values(PAIRES).includes(signe) && (signe in PAIRES ? true : true)) {
+    // on tape un fermant qui est déjà là : on le saute
+    if (!(signe in PAIRES) || signe === '"' || signe === "'" || signe === '`') return { de: d, a: d, par: '', debut: d + 1, fin: d + 1 };
+    return null;
+  }
+  if (!(signe in PAIRES)) return d === f && apres === signe ? { de: d, a: d, par: '', debut: d + 1, fin: d + 1 } : null;
+  const ferme = PAIRES[signe];
+  if (d !== f) { const sel = t.slice(d, f); return { de: d, a: f, par: `${signe}${sel}${ferme}`, debut: d + 1, fin: f + 1 }; } // entoure la sélection
+  const guillemet = signe === '"' || signe === "'" || signe === '`';
+  if (guillemet) {
+    if (/\w/.test(avant) || (apres !== '' && /\w/.test(apres))) return null; // « l'arbre », « don't »
+    if (signe === "'" && ['md', 'brut', undefined, null, 'txt'].includes(langue)) return null; // apostrophes du texte courant
+    if (signe === '`' && !['js', 'ts', 'jsx', 'tsx', 'md', 'sh', 'sql', 'kt', 'go'].includes(langue)) return null;
+  } else if (apres !== '' && /\w/.test(apres)) return null; // devant un mot : pas de fermant automatique
+  return { de: d, a: f, par: `${signe}${ferme}`, debut: d + 1, fin: d + 1 };
+}
+
+/** Efface un ouvrant juste suivi de son fermant d'un seul coup (Retour arrière entre « ( » et « ) »). */
+function effacementPaire(t, d, f) {
+  if (d !== f || d === 0) return null;
+  const o = t[d - 1];
+  return o in PAIRES && t[d] === PAIRES[o] ? { de: d - 1, a: d + 1, par: '', debut: d - 1, fin: d - 1 } : null;
+}
+
+/** Aller à la ligne `n` (à partir de 1), colonne 1 : retourne la position, ou null si le numéro est invalide. */
+function positionDeLigne(t, n) {
+  if (!Number.isInteger(n) || n < 1) return null;
+  let pos = 0;
+  for (let i = 1; i < n; i++) { const k = t.indexOf('\n', pos); if (k < 0) return t.length; pos = k + 1; }
+  return pos;
+}
+return { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, effacementPaire, positionDeLigne };
 };
 __defs['js/lexiques.js'] = () => {
 // Les « lexiques » des langages pris en charge par le découpeur générique (coloration) : commentaires,
@@ -11201,7 +11362,8 @@ __defs['js/editeur.js'] = () => {
 // restent quand on passe par l'accueil.
 
 const { ICONES } = __m('js/icones.js');
-const { choisir } = __m('js/dialogues.js');
+const { choisir, demanderNom } = __m('js/dialogues.js');
+const { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, effacementPaire, positionDeLigne } = __m('js/edition.js');
 const { texteErreur, T } = __m('js/textes.js');
 const { nomDe } = __m('js/disque.js');
 const { detecterLangue, colorer, LIMITE_COLORATION } = __m('js/coloration.js');
@@ -11697,10 +11859,53 @@ function creerEditeur(racine, disque, options = {}) {
       return;
     }
     tabLibre = false;
+    if (editionLignes(e, o)) return;
     if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       remplacer(ta, entree(ta.value, ta.selectionStart, ta.selectionEnd, o.indent));
     }
+  }
+
+  /** Fonctions d'édition courantes. Retourne true si la touche a été prise en charge. */
+  function editionLignes(e, o) {
+    const ta = o.textarea;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const d = ta.selectionStart; const f = ta.selectionEnd;
+    let r = null;
+    let pris = false;
+    if (mod && !e.altKey && !e.shiftKey && k === '/') { pris = true; r = basculerCommentaire(ta.value, d, f, o.langue); }
+    else if (mod && !e.altKey && e.shiftKey && k === 'k') { pris = true; r = supprimerLignes(ta.value, d, f); }
+    else if (!mod && e.altKey && e.shiftKey && k === 'ArrowDown') { pris = true; r = dupliquerLignes(ta.value, d, f); }
+    else if (!mod && e.altKey && !e.shiftKey && (k === 'ArrowUp' || k === 'ArrowDown')) { pris = true; r = deplacerLignes(ta.value, d, f, k === 'ArrowUp' ? -1 : 1); }
+    else if (mod && !e.altKey && !e.shiftKey && k === 'g') { e.preventDefault(); allerALaLigne(o); return true; }
+    else if (!mod && !e.altKey && k === 'Backspace') { r = effacementPaire(ta.value, d, f); pris = r !== null; }
+    else if (!mod && !e.altKey && e.key.length === 1 && '([{)]}"\'`'.includes(e.key)) { r = fermetureAuto(ta.value, d, f, e.key, o.langue); pris = r !== null; }
+    if (!pris) return false;
+    e.preventDefault();
+    if (r) remplacer(ta, r);
+    return true;
+  }
+
+  /** Ctrl + G : demande un numéro de ligne et y place le curseur. */
+  async function allerALaLigne(o) {
+    const ta = o.textarea;
+    const total = nombreDeLignes(ta.value);
+    const reponse = await demanderNom({
+      titre: E.allerLigne.titre, etiquette: E.allerLigne.etiquette(total), bouton: E.allerLigne.bouton,
+      valider: (v) => (/^\s*\d+\s*$/.test(v) && Number(v) >= 1 ? null : E.allerLigne.invalide),
+    });
+    if (reponse === null) { ta.focus(); return; }
+    const pos = positionDeLigne(ta.value, Math.min(Number(reponse), total));
+    if (pos === null) { ta.focus(); return; }
+    // Le navigateur rend le focus au champ juste après la fermeture du dialogue (et rétablit l'ancienne sélection) : on place le curseur après.
+    setTimeout(() => {
+      ta.focus();
+      ta.setSelectionRange(pos, pos);
+      const hauteur = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+      ta.scrollTop = Math.max(0, (positionCurseur(ta.value, pos).ligne - 1) * hauteur - ta.clientHeight / 2);
+      majLigneCourante(); if (o === actif) majStatut();
+    }, 0);
   }
 
   /** Deux fichiers côte à côte : le deuxième volet montre un autre onglet, ou attend qu'on lui en donne un. */
@@ -14583,7 +14788,7 @@ function creerCommandeGit({ git, textes }) {
     }
   }
 
-  return async function executer(args, ctx) {
+  async function executer(args, ctx) {
     const [sous, ...reste] = args;
     const { out, err } = ctx;
     if (sous === undefined || sous === 'help' || sous === '--help') { out(`${G.usage}\n`); return 0; }
@@ -14750,7 +14955,9 @@ function creerCommandeGit({ git, textes }) {
         default: err(`${G.sousInconnue(sous)}\n`); return 1;
       }
     } catch (e) { err(`${messageErreur(e)}\n`); return e instanceof ErreurGit ? 1 : 128; }
-  };
+  }
+  executer.messageErreur = messageErreur; // pour l'accueil (bouton « Cloner »)
+  return executer;
 }
 return { creerCommandeGit };
 };
@@ -15199,13 +15406,16 @@ async function demarrerDisque() {
       valider: (v) => (v.trim() === '' ? T.terminal.jeton.vide : null),
     }),
   });
+  const commandeGit = creerCommandeGit({ git: gitOps, textes: T.terminal });
   terminal = creerTerminal(fenetres.contenu('terminal'), {
-    disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: creerCommandeGit({ git: gitOps, textes: T.terminal }),
+    disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: commandeGit,
   });
   // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient.
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
   accueil = creerAccueil(accueilEl, {
     disque,
+    cloner: (url, chemin) => gitOps.cloner(url, chemin),
+    messageGit: (e) => commandeGit.messageErreur(e),
     meta: () => reglages.projets,
     maintenant: () => Date.now(),
     ouvrirProjet(nom) { location.hash = adresseProjet(nom); },

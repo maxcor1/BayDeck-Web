@@ -391,13 +391,16 @@ async function demarrerDisque() {
       valider: (v) => (v.trim() === '' ? T.terminal.jeton.vide : null),
     }),
   });
+  const commandeGit = creerCommandeGit({ git: gitOps, textes: T.terminal });
   terminal = creerTerminal(fenetres.contenu('terminal'), {
-    disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: creerCommandeGit({ git: gitOps, textes: T.terminal }),
+    disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: commandeGit,
   });
   // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient.
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
   accueil = creerAccueil(accueilEl, {
     disque,
+    cloner: (url, chemin) => gitOps.cloner(url, chemin),
+    messageGit: (e) => commandeGit.messageErreur(e),
     meta: () => reglages.projets,
     maintenant: () => Date.now(),
     ouvrirProjet(nom) { location.hash = adresseProjet(nom); },

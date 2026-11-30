@@ -32,7 +32,7 @@ export function creerCommandeGit({ git, textes }) {
     }
   }
 
-  return async function executer(args, ctx) {
+  async function executer(args, ctx) {
     const [sous, ...reste] = args;
     const { out, err } = ctx;
     if (sous === undefined || sous === 'help' || sous === '--help') { out(`${G.usage}\n`); return 0; }
@@ -199,5 +199,7 @@ export function creerCommandeGit({ git, textes }) {
         default: err(`${G.sousInconnue(sous)}\n`); return 1;
       }
     } catch (e) { err(`${messageErreur(e)}\n`); return e instanceof ErreurGit ? 1 : 128; }
-  };
+  }
+  executer.messageErreur = messageErreur; // pour l'accueil (bouton « Cloner »)
+  return executer;
 }
