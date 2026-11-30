@@ -36,7 +36,7 @@ test('même type pour chaque clé (texte ou fonction), même nombre de paramètr
 test('aucun texte vide ; l’anglais n’est pas une copie du français (sauf noms propres et techniques)', () => {
   const identiquesAutorises = new Set([
     'app.nom', 'app.badge', 'fenetres.terminal', 'fenetres.diagnostics', 'disposition.liste.web.nom',
-    'langue.code', 'dialogues.valider', 'editeur.encodage', 'editeur.ligneColonne', 'diagnostics.titre', 'editeur.langues.html', 'editeur.langues.css', 'editeur.langues.json', 'editeur.langues.md', 'editeur.langues.js', // termes techniques ou identiques
+    'langue.code', 'dialogues.valider', 'editeur.encodage', 'editeur.ligneColonne', 'diagnostics.titre', 'editeur.langues.html', 'editeur.langues.css', 'editeur.langues.json', 'editeur.langues.md', 'editeur.langues.js', 'recherche.casseCourt', // termes techniques ou identiques
   ]);
   for (const c of cles(fr)) {
     const a = lire(fr, c);
@@ -53,8 +53,8 @@ test('les fonctions de texte produisent un texte non vide et mentionnent leurs p
     for (const c of cles(langue)) {
       const f = lire(langue, c);
       if (typeof f !== 'function' || c.startsWith('erreurs.') || c.startsWith('diagnostics.messages.') || c.startsWith('diagnostics.conseils.')) continue;
-      const numerique = /compte|elements|jours|resume|position|aller|tropDeProblemes|problemes|ligneColonne|selection|lignes|indentationEspaces/.test(c);
-      const args = ['alpha', 'beta', 'gamma'].slice(0, f.length).map((v, i) => (numerique || (c.endsWith('supprimerDossier') && i === 1) ? i + 2 : v));
+      const numerique = /compte|elements|jours|resume|position|aller|tropDeProblemes|problemes|ligneColonne|selection|lignes|indentationEspaces|remplacerSelection|remplacees|cocher|affichage|confirmation/.test(c);
+      const args = ['alpha', 'beta', 'gamma', 'delta'].slice(0, f.length).map((v, i) => (numerique || (c.endsWith('supprimerDossier') && i === 1) ? i + 2 : v));
       const texte = f(...args);
       assert.equal(typeof texte, 'string', `${c}`);
       assert.ok(texte.length > 2, `${c} : trop court`);

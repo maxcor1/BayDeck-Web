@@ -18,8 +18,9 @@ function premierApres(jetons, position) {
  * @param jetons    [{ d, f, t }] triés
  * @param de, a     la portion à rendre : texte[de, a)
  * @param soulignes [{ d, f, severite }] : les problèmes à souligner (triés par début)
+ * @param marques   [{ d, f, courante }] : les résultats de la recherche (triés, sans chevauchement)
  */
-export function htmlDeCoupe(texte, jetons, de, a, soulignes = []) {
+export function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) {
   if (a <= de) return '';
   const points = new Set([de, a]);
   const dansCoupe = [];
@@ -35,6 +36,13 @@ export function htmlDeCoupe(texte, jetons, de, a, soulignes = []) {
     points.add(Math.max(s.d, de));
     points.add(Math.min(s.f, a));
   }
+  const trouvees = [];
+  for (const m of marques) {
+    if (m.f <= de || m.d >= a) continue;
+    trouvees.push(m);
+    points.add(Math.max(m.d, de));
+    points.add(Math.min(m.f, a));
+  }
   const bornes = [...points].sort((x, y) => x - y);
   let sortie = '';
   let tk = 0;
@@ -45,8 +53,9 @@ export function htmlDeCoupe(texte, jetons, de, a, soulignes = []) {
     let gravite = null;
     for (const p of problemes) if (p.d <= x && p.f >= y && p.f > p.d) { if (gravite !== 'erreur') gravite = p.severite; }
     const texteSegment = echapper(texte.slice(x, y));
-    if (!jeton && !gravite) { sortie += texteSegment; continue; }
-    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : ''].filter(Boolean).join(' ');
+    const marque = trouvees.find((m) => m.d <= x && m.f >= y);
+    if (!jeton && !gravite && !marque) { sortie += texteSegment; continue; }
+    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : '', marque ? (marque.courante ? 'rech rech-courante' : 'rech') : ''].filter(Boolean).join(' ');
     sortie += `<span class="${classes}">${texteSegment}</span>`;
   }
   return sortie;

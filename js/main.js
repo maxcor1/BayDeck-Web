@@ -240,6 +240,7 @@ function editeurDe(nom) {
       soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
       enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
+      racine: () => `/${nomProjet()}`,
     });
     e.afficher(false);
     editeurs.set(nom, e);

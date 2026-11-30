@@ -188,6 +188,17 @@ export class Disque {
     return sortie.sort((a, b) => (a.chemin < b.chemin ? -1 : 1));
   }
 
+  /** Les fichiers (pas les dossiers) sous un dossier, sans copier leur contenu : [{ chemin, taille }]. */
+  fichiers(depuis = '/') {
+    const racine = normaliser(depuis);
+    const prefixe = racine === '/' ? '/' : `${racine}/`;
+    const sortie = [];
+    for (const [chemin, n] of this.noeuds) {
+      if (n.type === 'fichier' && chemin.startsWith(prefixe)) sortie.push({ chemin, taille: n.contenu.length });
+    }
+    return sortie;
+  }
+
   nombre() {
     return this.noeuds.size;
   }

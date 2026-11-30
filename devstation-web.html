@@ -208,8 +208,36 @@ div.diagnostic:hover { background: transparent; }
 .sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .editeur { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .editeur[hidden] { display: none; }
-.editeur-onglets { display: flex; flex: none; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--bordure); background: var(--fond); }
-.editeur-onglets:empty { display: none; }
+.editeur-entete { display: flex; flex: none; align-items: center; border-bottom: 1px solid var(--bordure); background: var(--fond); }
+.editeur-onglets { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.editeur-recherche { flex: none; width: 30px; height: 30px; margin: 0 2px; }
+.recherche { flex: none; display: grid; gap: 6px; padding: 8px 10px; background: var(--panneau); border-bottom: 1px solid var(--bordure); }
+.recherche[hidden] { display: none; }
+.recherche-ligne { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.recherche-champ { flex: 1; min-width: 8ch; padding: 4px 8px; font: 13px var(--mono); color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+.recherche-champ:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.recherche-bascule { padding: 3px 8px; font: 12px var(--mono); color: var(--discret); background: transparent; border: 1px solid var(--bordure); cursor: pointer; }
+.recherche-bascule[aria-pressed="true"] { color: var(--texte); background: var(--surface); border-color: var(--accent); }
+.recherche-portee { padding: 4px 6px; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); font: inherit; font-size: 12.5px; }
+.recherche .bouton-icone { width: 28px; height: 28px; }
+.recherche .bouton-icone:disabled { opacity: .4; pointer-events: none; }
+.recherche .bouton { padding: 4px 10px; font-size: 12.5px; }
+.recherche .bouton:disabled { opacity: .45; cursor: default; }
+.recherche-options { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--discret); }
+.recherche-option { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.recherche-resume { margin: 0; font-size: 12.5px; color: var(--discret); }
+.recherche-resume:empty { display: none; }
+.recherche-resultats { max-height: 26vh; overflow: auto; font: 12.5px var(--mono); }
+.recherche-resultats:empty { display: none; }
+.recherche-fichier-nom { display: block; width: 100%; padding: 3px 4px; text-align: left; font: inherit; font-size: 12.5px; color: var(--texte); background: transparent; border: 0; cursor: pointer; }
+.recherche-fichier-nom:hover, .recherche-lien:hover { background: var(--survol); }
+.recherche-resultat { display: flex; align-items: center; gap: 6px; padding-left: 10px; }
+.recherche-lien { flex: 1; min-width: 0; display: flex; gap: 10px; padding: 2px 4px; text-align: left; font: inherit; color: var(--texte); background: transparent; border: 0; cursor: pointer; }
+.recherche-num { flex: none; min-width: 5ch; color: var(--discret); }
+.recherche-extrait { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.recherche-extrait mark, .rech { background: color-mix(in srgb, var(--jaune) 38%, transparent); color: inherit; }
+.rech-courante { background: color-mix(in srgb, var(--accent) 55%, transparent); outline: 1px solid var(--accent); }
+.recherche-note { margin: 4px 6px; color: var(--discret); }
 .onglet { display: flex; align-items: center; flex: none; height: 32px; padding-left: 8px; border-right: 1px solid var(--bordure); color: var(--discret); cursor: pointer; }
 .onglet:hover { background: var(--survol); color: var(--texte); }
 .onglet[aria-selected="true"] { background: var(--panneau); color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
@@ -723,6 +751,9 @@ const ICONES = {
   supprimer: svg('<path d="M2.5 4.25h11M6.25 4.25V2.5h3.5v1.75M4 4.25l.6 9h6.8l.6-9M6.5 7v4M9.5 7v4"/>'),
   importer: svg('<path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 10v3.25h11V10"/>'),
   exporter: svg('<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10v3.25h11V10"/>'),
+  chercher: svg('<circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 4 4"/>'),
+  haut: svg('<path d="m4 10 4-4 4 4"/>', 14),
+  bas: svg('<path d="m4 6 4 4 4-4"/>', 14),
   point: svg('<circle cx="8" cy="8" r="3.2" fill="currentColor" stroke="none"/>', 12),
   coche: svg('<path d="m3.5 8.5 3 3 6-7"/>', 14),
   plus: svg('<path d="M8 3v10M3 8h10"/>', 14),
@@ -844,6 +875,7 @@ const fr = {
     langues: { brut: 'Texte brut', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
     langueAuto: (nom) => `${nom} (auto)`,
     changerLangue: 'Changer le langage du fichier',
+    rechercher: 'Rechercher et remplacer (Ctrl + F)',
     erreurEnregistrement: (m) => `Enregistrement impossible : ${m}`,
     pasModifie: 'Aucune modification à enregistrer.',
     bandeauSupprime: 'Ce fichier a été supprimé du disque. Enregistrer le recréera.',
@@ -872,6 +904,37 @@ const fr = {
     },
     quitter: 'Des fichiers ont des modifications non enregistrées.',
     taille: { octets: (n) => `${n} o`, ko: (n) => `${n} Ko`, mo: (n) => `${n} Mo` },
+  },
+  recherche: {
+    titre: 'Recherche',
+    champ: 'Rechercher',
+    remplacerPar: 'Remplacer par',
+    casse: 'Respecter les majuscules et minuscules',
+    casseCourt: 'Aa',
+    portee: 'Où chercher',
+    porteeFichier: 'Ce fichier',
+    porteeProjet: 'Tout le projet',
+    precedent: 'Résultat précédent',
+    suivant: 'Résultat suivant',
+    fermer: 'Fermer la recherche',
+    cache: 'Inclure les fichiers cachés',
+    ignores: 'Inclure les fichiers ignorés par .gitignore',
+    remplacerSelection: (n) => `Remplacer la sélection (${n})`,
+    remplacerTout: 'Tout remplacer',
+    aucunFichier: 'Ouvre un fichier pour y chercher, ou cherche dans tout le projet.',
+    aucunResultat: 'Aucun résultat.',
+    resume: (n, f) => `${n === 1 ? '1 résultat' : `${n} résultats`} dans ${f === 1 ? '1 fichier' : `${f} fichiers`}.`,
+    tronque: (n) => `La recherche s’arrête à ${n} résultats.`,
+    affichage: (n) => `Seuls les ${n} premiers résultats sont affichés.`,
+    cocher: (l, c) => `Remplacer le résultat de la ligne ${l}, colonne ${c}`,
+    aller: (l, c) => `Aller à la ligne ${l}, colonne ${c}`,
+    autreFichier: 'Les remplacements ne se font que dans le fichier affiché dans l’éditeur : ouvre-le d’abord.',
+    remplacees: (n) => `${n === 1 ? '1 occurrence remplacée' : `${n} occurrences remplacées`} (Ctrl + Z les annule ; rien n’est enregistré sur le disque avant l’enregistrement).`,
+    confirmation: {
+      titre: 'Tout remplacer',
+      message: (n, q, r, nom) => `Remplacer ${n === 1 ? 'l’unique occurrence' : `les ${n} occurrences`} de « ${q} » ${r === '' ? 'par rien (elles seront supprimées)' : `par « ${r} »`} dans « ${nom} » ?`,
+      bouton: 'Tout remplacer',
+    },
   },
   diagnostics: {
     titre: 'Diagnostics',
@@ -1194,6 +1257,7 @@ const en = {
     langues: { brut: 'Plain text', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
     langueAuto: (nom) => `${nom} (auto)`,
     changerLangue: 'Change the file’s language',
+    rechercher: 'Find and replace (Ctrl + F)',
     erreurEnregistrement: (m) => `Could not save: ${m}`,
     pasModifie: 'No changes to save.',
     bandeauSupprime: 'This file was deleted from the disk. Saving will recreate it.',
@@ -1222,6 +1286,37 @@ const en = {
     },
     quitter: 'Some files have unsaved changes.',
     taille: { octets: (n) => `${n} B`, ko: (n) => `${n} KB`, mo: (n) => `${n} MB` },
+  },
+  recherche: {
+    titre: 'Search',
+    champ: 'Find',
+    remplacerPar: 'Replace with',
+    casse: 'Match upper and lower case',
+    casseCourt: 'Aa',
+    portee: 'Where to search',
+    porteeFichier: 'This file',
+    porteeProjet: 'Whole project',
+    precedent: 'Previous result',
+    suivant: 'Next result',
+    fermer: 'Close search',
+    cache: 'Include hidden files',
+    ignores: 'Include files ignored by .gitignore',
+    remplacerSelection: (n) => `Replace selected (${n})`,
+    remplacerTout: 'Replace all',
+    aucunFichier: 'Open a file to search in it, or search the whole project.',
+    aucunResultat: 'No results.',
+    resume: (n, f) => `${n === 1 ? '1 result' : `${n} results`} in ${f === 1 ? '1 file' : `${f} files`}.`,
+    tronque: (n) => `The search stops at ${n} results.`,
+    affichage: (n) => `Only the first ${n} results are shown.`,
+    cocher: (l, c) => `Replace the result at line ${l}, column ${c}`,
+    aller: (l, c) => `Go to line ${l}, column ${c}`,
+    autreFichier: 'Replacements only apply to the file shown in the editor: open it first.',
+    remplacees: (n) => `${n === 1 ? '1 occurrence replaced' : `${n} occurrences replaced`} (Ctrl + Z undoes them; nothing is written to the disk until you save).`,
+    confirmation: {
+      titre: 'Replace all',
+      message: (n, q, r, nom) => `Replace ${n === 1 ? 'the only occurrence' : `all ${n} occurrences`} of “${q}” ${r === '' ? 'with nothing (they will be deleted)' : `with “${r}”`} in “${nom}”?`,
+      bouton: 'Replace all',
+    },
   },
   diagnostics: {
     titre: 'Diagnostics',
@@ -2159,6 +2254,17 @@ class Disque {
       }
     }
     return sortie.sort((a, b) => (a.chemin < b.chemin ? -1 : 1));
+  }
+
+  /** Les fichiers (pas les dossiers) sous un dossier, sans copier leur contenu : [{ chemin, taille }]. */
+  fichiers(depuis = '/') {
+    const racine = normaliser(depuis);
+    const prefixe = racine === '/' ? '/' : `${racine}/`;
+    const sortie = [];
+    for (const [chemin, n] of this.noeuds) {
+      if (n.type === 'fichier' && chemin.startsWith(prefixe)) sortie.push({ chemin, taille: n.contenu.length });
+    }
+    return sortie;
   }
 
   nombre() {
@@ -4513,8 +4619,9 @@ function premierApres(jetons, position) {
  * @param jetons    [{ d, f, t }] triés
  * @param de, a     la portion à rendre : texte[de, a)
  * @param soulignes [{ d, f, severite }] : les problèmes à souligner (triés par début)
+ * @param marques   [{ d, f, courante }] : les résultats de la recherche (triés, sans chevauchement)
  */
-function htmlDeCoupe(texte, jetons, de, a, soulignes = []) {
+function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) {
   if (a <= de) return '';
   const points = new Set([de, a]);
   const dansCoupe = [];
@@ -4530,6 +4637,13 @@ function htmlDeCoupe(texte, jetons, de, a, soulignes = []) {
     points.add(Math.max(s.d, de));
     points.add(Math.min(s.f, a));
   }
+  const trouvees = [];
+  for (const m of marques) {
+    if (m.f <= de || m.d >= a) continue;
+    trouvees.push(m);
+    points.add(Math.max(m.d, de));
+    points.add(Math.min(m.f, a));
+  }
   const bornes = [...points].sort((x, y) => x - y);
   let sortie = '';
   let tk = 0;
@@ -4540,8 +4654,9 @@ function htmlDeCoupe(texte, jetons, de, a, soulignes = []) {
     let gravite = null;
     for (const p of problemes) if (p.d <= x && p.f >= y && p.f > p.d) { if (gravite !== 'erreur') gravite = p.severite; }
     const texteSegment = echapper(texte.slice(x, y));
-    if (!jeton && !gravite) { sortie += texteSegment; continue; }
-    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : ''].filter(Boolean).join(' ');
+    const marque = trouvees.find((m) => m.d <= x && m.f >= y);
+    if (!jeton && !gravite && !marque) { sortie += texteSegment; continue; }
+    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : '', marque ? (marque.courante ? 'rech rech-courante' : 'rech') : ''].filter(Boolean).join(' ');
     sortie += `<span class="${classes}">${texteSegment}</span>`;
   }
   return sortie;
@@ -4721,6 +4836,504 @@ function appliquer(texte, r) {
 }
 return { LIMITE_EDITION, decoder, encoder, positionCurseur, nombreDeLignes, debutDeLigne, finDeLigneDe, detecterIndentation, indentationDeLigne, indenter, desindenter, entree, appliquer };
 };
+__defs['js/gitignore.js'] = () => {
+// Les règles d'un fichier .gitignore : quels fichiers et dossiers un projet Git laisse de côté. Sert à la
+// recherche dans le projet (qui ignore par défaut ce que Git ignore). Fonctions pures, testées.
+//
+// Prises en charge : lignes vides et commentaires (#), négation (!), « / » final (dossiers seulement),
+// « / » au début ou au milieu (motif relatif au dossier du .gitignore), *, ?, [abc], [!abc], ** , \ (échappement).
+// Comme Git : si un dossier est ignoré, rien de ce qu'il contient ne peut être « réinclus ».
+
+const SPECIAUX = /[\\^$.|+(){}]/;
+
+/** Transforme un motif de .gitignore (sans « ! » ni « / » final) en expression régulière. */
+function motifVersRegex(motif, ancre) {
+  let r = '';
+  let i = 0;
+  const n = motif.length;
+  while (i < n) {
+    const c = motif[i];
+    if (c === '\\' && i + 1 < n) { r += motif[i + 1].replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'); i += 2; continue; }
+    if (c === '*') {
+      if (motif[i + 1] === '*') {
+        const avant = i === 0 || motif[i - 1] === '/';
+        const apres = i + 2 >= n || motif[i + 2] === '/';
+        if (avant && apres) {
+          if (i + 2 >= n) { r += '.*'; i += 2; continue; } // « a/** » : tout ce qui est dans a
+          r += '(?:.*/)?'; i += 3; continue; // « **/ » : zéro ou plusieurs dossiers
+        }
+      }
+      r += '[^/]*'; i++; continue;
+    }
+    if (c === '?') { r += '[^/]'; i++; continue; }
+    if (c === '[') {
+      const fin = motif.indexOf(']', i + 2);
+      if (fin > 0) {
+        let classe = motif.slice(i + 1, fin);
+        if (classe[0] === '!') classe = `^${classe.slice(1)}`;
+        r += `[${classe.replace(/\\/g, '\\\\')}]`;
+        i = fin + 1; continue;
+      }
+    }
+    r += SPECIAUX.test(c) ? `\\${c}` : c;
+    i++;
+  }
+  try { return new RegExp(ancre ? `^${r}$` : `(?:^|/)${r}$`); } catch { return null; }
+}
+
+/** Lit le texte d'un .gitignore : une liste de règles { regex, nie, dossier }. */
+function lireRegles(texte) {
+  const regles = [];
+  for (let ligne of texte.split(/\r?\n/)) {
+    ligne = ligne.replace(/(?<!\\)\s+$/, ''); // espaces de fin non protégés
+    if (ligne === '' || ligne[0] === '#') continue;
+    let nie = false;
+    if (ligne[0] === '!') { nie = true; ligne = ligne.slice(1); } else if (ligne.startsWith('\\!') || ligne.startsWith('\\#')) ligne = ligne.slice(1);
+    let dossier = false;
+    if (ligne.endsWith('/')) { dossier = true; ligne = ligne.replace(/\/+$/, ''); }
+    if (ligne === '') continue;
+    const ancre = ligne.includes('/');
+    if (ligne[0] === '/') ligne = ligne.slice(1);
+    const regex = motifVersRegex(ligne, ancre);
+    if (regex) regles.push({ regex, nie, dossier });
+  }
+  return regles;
+}
+
+/**
+ * @param fichiers [{ dossier, texte }] : chaque .gitignore, `dossier` étant son dossier relatif à la racine du projet
+ *        ('' pour la racine, 'src' pour src/.gitignore)
+ * @returns (chemin relatif, estDossier) => bool
+ */
+function creerIgnoreur(fichiers) {
+  const jeux = fichiers
+    .map((f) => ({ dossier: f.dossier.replace(/^\/+|\/+$/g, ''), regles: lireRegles(f.texte) }))
+    .filter((j) => j.regles.length > 0)
+    .sort((a, b) => a.dossier.split('/').length - b.dossier.split('/').length);
+
+  function ignoreSeul(chemin, estDossier) {
+    let ignore = false;
+    for (const j of jeux) {
+      let relatif;
+      if (j.dossier === '') relatif = chemin;
+      else if (chemin.startsWith(`${j.dossier}/`)) relatif = chemin.slice(j.dossier.length + 1);
+      else continue;
+      for (const r of j.regles) {
+        if (r.dossier && !estDossier) continue;
+        if (r.regex.test(relatif)) ignore = !r.nie;
+      }
+    }
+    return ignore;
+  }
+
+  return (chemin, estDossier = false) => {
+    const morceaux = chemin.split('/').filter(Boolean);
+    let courant = '';
+    for (let i = 0; i < morceaux.length; i++) {
+      courant = courant ? `${courant}/${morceaux[i]}` : morceaux[i];
+      const dernier = i === morceaux.length - 1;
+      if (ignoreSeul(courant, dernier ? estDossier : true)) return true;
+    }
+    return false;
+  };
+}
+return { lireRegles, creerIgnoreur };
+};
+__defs['js/recherche.js'] = () => {
+// La recherche dans le texte : trouver, remplacer, parcourir un projet. Fonctions pures (sans page),
+// testées avec `node --test`. Pas d'expressions régulières ni de « mots entiers » dans cette version
+// (décision du cahier des charges) : on cherche le texte tel quel, avec ou sans distinction de la casse.
+
+const { decoder } = __m('js/texte.js');
+const { creerIgnoreur } = __m('js/gitignore.js');
+
+const MAX_OCCURRENCES = 3000;
+
+/** Le texte en minuscules, avec la correspondance des positions si la longueur change (ex. « İ »). */
+function minuscules(texte) {
+  const bas = texte.toLowerCase();
+  if (bas.length === texte.length) return { bas, carte: null };
+  let s = '';
+  const carte = [];
+  let idx = 0;
+  for (const c of texte) {
+    const l = c.toLowerCase();
+    for (let k = 0; k < l.length; k++) carte.push(idx);
+    s += l;
+    idx += c.length;
+  }
+  carte.push(texte.length);
+  return { bas: s, carte };
+}
+
+/**
+ * Les occurrences de `requete` dans `texte` : [{ d, f }], de gauche à droite, sans chevauchement.
+ * Une requête vide ne trouve rien.
+ */
+function trouver(texte, requete, { casse = false, max = MAX_OCCURRENCES } = {}) {
+  if (requete === '' || texte === '') return [];
+  const sortie = [];
+  if (casse) {
+    for (let i = texte.indexOf(requete); i !== -1 && sortie.length < max; i = texte.indexOf(requete, i + requete.length)) {
+      sortie.push({ d: i, f: i + requete.length });
+    }
+    return sortie;
+  }
+  const { bas, carte } = minuscules(texte);
+  const q = requete.toLowerCase();
+  if (q === '') return [];
+  for (let i = bas.indexOf(q); i !== -1 && sortie.length < max; i = bas.indexOf(q, i + q.length)) {
+    if (carte === null) { sortie.push({ d: i, f: i + q.length }); continue; }
+    if (i > 0 && carte[i] === carte[i - 1]) continue; // au milieu d'une lettre dont la minuscule est plus longue
+    let j = i + q.length;
+    while (j < carte.length - 1 && carte[j] === carte[j - 1]) j++;
+    sortie.push({ d: carte[i], f: carte[j] });
+  }
+  return sortie;
+}
+
+/**
+ * Remplace les occurrences données (triées, sans chevauchement) : retourne la plus petite zone à remplacer
+ * ({ de, a, par }) pour que l'éditeur n'ait qu'UN changement (donc une seule étape d'annulation), et le texte obtenu.
+ */
+function appliquer(texte, occurrences, remplacement) {
+  if (occurrences.length === 0) return { de: 0, a: 0, par: '', texte, n: 0 };
+  const de = occurrences[0].d;
+  const a = occurrences.at(-1).f;
+  let par = '';
+  let pos = de;
+  for (const o of occurrences) { par += texte.slice(pos, o.d) + remplacement; pos = o.f; }
+  return { de, a, par, texte: texte.slice(0, de) + par + texte.slice(a), n: occurrences.length };
+}
+
+/** Enrichit des occurrences avec leur ligne, leur colonne et un aperçu de la ligne autour. */
+function decrire(texte, occurrences, largeur = 80) {
+  let ligne = 1;
+  let debutLigne = 0;
+  let curseur = 0;
+  return occurrences.map((o) => {
+    for (let i = texte.indexOf('\n', curseur); i !== -1 && i < o.d; i = texte.indexOf('\n', i + 1)) { ligne++; debutLigne = i + 1; }
+    curseur = o.d;
+    let finLigne = texte.indexOf('\n', o.d);
+    if (finLigne === -1) finLigne = texte.length;
+    const de = Math.max(debutLigne, o.d - largeur);
+    const a = Math.min(finLigne, Math.max(o.f, o.d) + largeur);
+    return {
+      ...o, ligne, colonne: o.d - debutLigne + 1,
+      avant: (de > debutLigne ? '…' : '') + texte.slice(de, o.d).replace(/^\s+/, ''),
+      trouve: texte.slice(o.d, Math.min(o.f, a)),
+      apres: texte.slice(Math.min(o.f, a), a) + (a < finLigne ? '…' : ''),
+    };
+  });
+}
+
+/** Un chemin est « caché » si l'un de ses éléments commence par un point (relatif à la racine du projet). */
+const estCache = (relatif) => relatif.split('/').some((m) => m.startsWith('.'));
+
+/**
+ * Cherche dans tous les fichiers texte d'un projet.
+ * @param disque   le disque virtuel (`fichiers(racine)`, `lire`, `lireTexte`)
+ * @param racine   le dossier du projet (« /mon-site »)
+ * @param ouverts  Map chemin → texte actuel des fichiers ouverts dans l'éditeur (modifications non enregistrées comprises)
+ * @returns { fichiers: [{ chemin, relatif, occurrences }], total, tronque, ignores }
+ */
+function rechercherProjet({ disque, racine, requete, casse = false, cache = false, ignorer = true, ouverts = new Map() }) {
+  const sortie = { fichiers: [], total: 0, tronque: false };
+  if (requete === '') return sortie;
+  const prefixe = `${racine}/`;
+  const tous = disque.fichiers(racine).sort((a, b) => (a.chemin < b.chemin ? -1 : 1));
+  const ignoreur = ignorer
+    ? creerIgnoreur(tous.filter((f) => f.chemin.endsWith('/.gitignore')).map((f) => ({
+      dossier: f.chemin.slice(prefixe.length, -'.gitignore'.length).replace(/\/$/, ''),
+      texte: ouverts.get(f.chemin) ?? disque.lireTexte(f.chemin),
+    })))
+    : () => false;
+  for (const f of tous) {
+    const relatif = f.chemin.slice(prefixe.length);
+    if (!cache && estCache(relatif)) continue;
+    if (ignorer && ignoreur(relatif, false)) continue;
+    let texte = ouverts.get(f.chemin);
+    if (texte === undefined) {
+      const lu = decoder(disque.lire(f.chemin));
+      if (lu.binaire) continue;
+      texte = lu.texte;
+    }
+    const restant = MAX_OCCURRENCES - sortie.total;
+    const trouvees = trouver(texte, requete, { casse, max: restant });
+    if (trouvees.length === 0) continue;
+    sortie.fichiers.push({ chemin: f.chemin, relatif, occurrences: decrire(texte, trouvees) });
+    sortie.total += trouvees.length;
+    if (sortie.total >= MAX_OCCURRENCES) { sortie.tronque = true; break; }
+  }
+  return sortie;
+}
+return { MAX_OCCURRENCES, trouver, appliquer, decrire, estCache, rechercherProjet };
+};
+__defs['js/panneau-recherche.js'] = () => {
+// Le panneau de recherche et de remplacement de l'éditeur. Cherche dans le fichier affiché (par défaut)
+// ou dans tout le projet, avec ou sans distinction de la casse ; les résultats se parcourent et se cochent.
+// Les remplacements ne concernent qu'UN fichier à la fois : celui qui est affiché dans l'éditeur (ils passent
+// par l'éditeur : on peut les annuler avec Ctrl + Z, et rien n'est écrit sur le disque avant l'enregistrement).
+
+const { ICONES } = __m('js/icones.js');
+const { T } = __m('js/textes.js');
+const { confirmer } = __m('js/dialogues.js');
+const { trouver, decrire, appliquer, rechercherProjet, MAX_OCCURRENCES } = __m('js/recherche.js');
+
+const R = T.recherche;
+const AFFICHAGE_MAX = 400;
+
+function el(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+/**
+ * @param api {
+ *   disque, racine() : dossier du projet, fichiers() : Map chemin → texte actuel des onglets ouverts,
+ *   actif() : chemin du fichier affiché ou null, selection() : { d, f } du fichier affiché,
+ *   marquer(chemin, marques|null), aller(chemin, d, f, { focus }), remplacer(chemin, de, a, par), nomDe(chemin) }
+ */
+function creerRecherche(api) {
+  const racine = el('div', 'recherche');
+  racine.setAttribute('role', 'search');
+  racine.setAttribute('aria-label', R.titre);
+  racine.hidden = true;
+
+  const iconeBouton = (classe, icone, nom) => {
+    const b = el('button', `bouton-icone ${classe}`);
+    b.type = 'button'; b.innerHTML = icone; b.title = nom; b.setAttribute('aria-label', nom);
+    return b;
+  };
+  const champRequete = el('input', 'recherche-champ');
+  champRequete.type = 'text'; champRequete.dataset.champ = 'requete';
+  champRequete.setAttribute('aria-label', R.champ); champRequete.placeholder = R.champ;
+  champRequete.spellcheck = false; champRequete.autocomplete = 'off';
+  const bCasse = el('button', 'recherche-bascule', R.casseCourt);
+  bCasse.type = 'button'; bCasse.dataset.bascule = 'casse'; bCasse.title = R.casse;
+  bCasse.setAttribute('aria-label', R.casse); bCasse.setAttribute('aria-pressed', 'false');
+  const portee = el('select', 'recherche-portee');
+  portee.dataset.champ = 'portee'; portee.setAttribute('aria-label', R.portee);
+  for (const [v, t] of [['fichier', R.porteeFichier], ['projet', R.porteeProjet]]) { const o = el('option', '', t); o.value = v; portee.append(o); }
+  const bPrecedent = iconeBouton('recherche-precedent', ICONES.haut, R.precedent);
+  const bSuivant = iconeBouton('recherche-suivant', ICONES.bas, R.suivant);
+  const bFermer = iconeBouton('recherche-fermer', ICONES.fermer, R.fermer);
+  const ligne1 = el('div', 'recherche-ligne');
+  ligne1.append(champRequete, bCasse, portee, bPrecedent, bSuivant, bFermer);
+
+  const champRemplacement = el('input', 'recherche-champ');
+  champRemplacement.type = 'text'; champRemplacement.dataset.champ = 'remplacement';
+  champRemplacement.setAttribute('aria-label', R.remplacerPar); champRemplacement.placeholder = R.remplacerPar;
+  champRemplacement.spellcheck = false; champRemplacement.autocomplete = 'off';
+  const bSelection = el('button', 'bouton secondaire'); bSelection.type = 'button'; bSelection.dataset.action = 'remplacer-selection';
+  const bTout = el('button', 'bouton secondaire', R.remplacerTout); bTout.type = 'button'; bTout.dataset.action = 'remplacer-tout';
+  const ligne2 = el('div', 'recherche-ligne');
+  ligne2.append(champRemplacement, bSelection, bTout);
+
+  const options = el('div', 'recherche-options');
+  const case1 = el('label', 'recherche-option'); const cCache = el('input'); cCache.type = 'checkbox'; cCache.dataset.option = 'cache';
+  case1.append(cCache, el('span', '', R.cache));
+  const case2 = el('label', 'recherche-option'); const cIgnores = el('input'); cIgnores.type = 'checkbox'; cIgnores.dataset.option = 'ignores';
+  case2.append(cIgnores, el('span', '', R.ignores));
+  options.append(case1, case2);
+  options.hidden = true;
+
+  const resume = el('p', 'recherche-resume'); resume.setAttribute('role', 'status');
+  const liste = el('div', 'recherche-resultats');
+  racine.append(ligne1, ligne2, options, resume, liste);
+
+  let casse = false;
+  let resultats = { fichiers: [], total: 0, tronque: false };
+  let decoches = new Set(); // occurrences du fichier affiché que l'utilisateur a décochées (clé = début)
+  let minuterie = null;
+  let message = '';
+
+  const cle = (o) => o.d;
+  const fichierActif = () => api.actif();
+  const groupeActif = () => resultats.fichiers.find((f) => f.chemin === fichierActif()) ?? null;
+  const cochees = () => (groupeActif()?.occurrences ?? []).filter((o) => !decoches.has(cle(o)));
+
+  let enAttente = false;
+  function chercher() {
+    enAttente = false;
+    clearTimeout(minuterie);
+    const requete = champRequete.value;
+    const ouverts = api.fichiers();
+    const actif = fichierActif();
+    if (portee.value === 'fichier') {
+      const texte = actif ? ouverts.get(actif) : undefined;
+      const occ = texte === undefined ? [] : trouver(texte, requete, { casse });
+      resultats = {
+        fichiers: occ.length > 0 ? [{ chemin: actif, relatif: api.nomDe(actif), occurrences: decrire(texte, occ) }] : [],
+        total: occ.length, tronque: occ.length >= MAX_OCCURRENCES,
+      };
+    } else {
+      resultats = rechercherProjet({
+        disque: api.disque, racine: api.racine(), requete, casse, cache: cCache.checked, ignorer: !cIgnores.checked, ouverts,
+      });
+    }
+    decoches = new Set();
+    afficher();
+  }
+
+  function marquer() {
+    const g = groupeActif();
+    const sel = api.selection();
+    const marques = g ? g.occurrences.map((o) => ({ d: o.d, f: o.f, courante: sel !== null && sel.d === o.d && sel.f === o.f })) : [];
+    for (const chemin of api.fichiers().keys()) api.marquer(chemin, chemin === fichierActif() ? marques : null);
+  }
+
+  function afficher() {
+    const actif = fichierActif();
+    const g = groupeActif();
+    options.hidden = portee.value !== 'projet';
+    let t;
+    if (champRequete.value === '') t = '';
+    else if (portee.value === 'fichier' && !actif) t = R.aucunFichier;
+    else if (resultats.total === 0) t = R.aucunResultat;
+    else t = R.resume(resultats.total, resultats.fichiers.length) + (resultats.tronque ? ` ${R.tronque(MAX_OCCURRENCES)}` : '');
+    resume.textContent = message ? `${message}${t ? ` ${t}` : ''}` : t;
+    // Résultats
+    liste.replaceChildren();
+    let affiches = 0;
+    for (const f of resultats.fichiers) {
+      if (affiches >= AFFICHAGE_MAX) break;
+      const groupe = el('div', 'recherche-fichier');
+      groupe.dataset.chemin = f.chemin;
+      const entete = el('button', 'recherche-fichier-nom');
+      entete.type = 'button';
+      entete.append(el('strong', '', f.relatif), el('span', '', ` (${f.occurrences.length})`));
+      entete.title = f.chemin;
+      entete.addEventListener('click', () => api.aller(f.chemin, f.occurrences[0].d, f.occurrences[0].f, { focus: true }));
+      groupe.append(entete);
+      const estActif = f === g;
+      for (const o of f.occurrences) {
+        if (affiches >= AFFICHAGE_MAX) break;
+        affiches++;
+        const rang = el('div', 'recherche-resultat');
+        if (estActif) {
+          const c = el('input'); c.type = 'checkbox'; c.checked = !decoches.has(cle(o));
+          c.setAttribute('aria-label', R.cocher(o.ligne, o.colonne));
+          c.addEventListener('change', () => { if (c.checked) decoches.delete(cle(o)); else decoches.add(cle(o)); majBoutons(); });
+          rang.append(c);
+        }
+        const b = el('button', 'recherche-lien');
+        b.type = 'button';
+        b.title = R.aller(o.ligne, o.colonne);
+        const num = el('span', 'recherche-num', `${o.ligne}:${o.colonne}`);
+        const extrait = el('span', 'recherche-extrait');
+        extrait.append(document.createTextNode(o.avant), el('mark', '', o.trouve), document.createTextNode(o.apres));
+        b.append(num, extrait);
+        b.addEventListener('click', () => { api.aller(f.chemin, o.d, o.f, { focus: true }); setTimeout(() => { marquer(); majBoutons(); }, 0); });
+        rang.append(b);
+        groupe.append(rang);
+      }
+      liste.append(groupe);
+    }
+    if (resultats.total > affiches) liste.append(el('p', 'recherche-note', R.affichage(affiches)));
+    majBoutons();
+    marquer();
+  }
+
+  function majBoutons() {
+    const g = groupeActif();
+    const n = cochees().length;
+    bSelection.textContent = R.remplacerSelection(n);
+    bSelection.disabled = !g || n === 0;
+    bTout.disabled = !g;
+    bTout.title = g ? '' : (resultats.total > 0 ? R.autreFichier : '');
+    bSelection.title = bTout.title;
+    bPrecedent.disabled = bSuivant.disabled = !g;
+  }
+
+  /** Va à l'occurrence suivante (sens = 1) ou précédente (sens = -1) du fichier affiché, avec retour au début. */
+  function naviguer(sens) {
+    const g = groupeActif();
+    if (!g) return;
+    const sel = api.selection() ?? { d: 0, f: 0 };
+    const occ = g.occurrences;
+    let cible;
+    if (sens > 0) cible = occ.find((o) => o.d >= sel.f && !(o.d === sel.d && o.f === sel.f)) ?? occ[0];
+    else cible = [...occ].reverse().find((o) => o.f <= sel.d && o.d < sel.d) ?? occ.at(-1);
+    api.aller(fichierActif(), cible.d, cible.f, { focus: false });
+    marquer();
+  }
+
+  async function remplacerOccurrences(occurrences) {
+    const chemin = fichierActif();
+    const texte = api.fichiers().get(chemin);
+    if (chemin === null || texte === undefined || occurrences.length === 0) return;
+    const r = appliquer(texte, occurrences.map((o) => ({ d: o.d, f: o.f })), champRemplacement.value);
+    api.remplacer(chemin, r.de, r.a, r.par);
+    message = R.remplacees(r.n);
+    chercher();
+    message = '';
+  }
+
+  async function toutRemplacer() {
+    const g = groupeActif();
+    if (!g) return;
+    const ok = await confirmer({
+      titre: R.confirmation.titre,
+      message: R.confirmation.message(g.occurrences.length, champRequete.value, champRemplacement.value, g.relatif),
+      bouton: R.confirmation.bouton,
+    });
+    if (ok) await remplacerOccurrences(g.occurrences);
+  }
+
+  function planifier(delai = 150) { clearTimeout(minuterie); enAttente = true; minuterie = setTimeout(chercher, delai); }
+
+  champRequete.addEventListener('input', () => { message = ''; planifier(); });
+  champRemplacement.addEventListener('input', () => {});
+  bCasse.addEventListener('click', () => { casse = !casse; bCasse.setAttribute('aria-pressed', String(casse)); chercher(); });
+  portee.addEventListener('change', chercher);
+  cCache.addEventListener('change', chercher);
+  cIgnores.addEventListener('change', chercher);
+  bSuivant.addEventListener('click', () => naviguer(1));
+  bPrecedent.addEventListener('click', () => naviguer(-1));
+  bSelection.addEventListener('click', () => remplacerOccurrences(cochees()));
+  bTout.addEventListener('click', toutRemplacer);
+  bFermer.addEventListener('click', () => fermer(true));
+  champRequete.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (enAttente) chercher(); naviguer(e.shiftKey ? -1 : 1); }
+  });
+  champRemplacement.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); remplacerOccurrences(cochees()); }
+  });
+  racine.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopPropagation(); fermer(true); }
+    else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); champRequete.select(); }
+  });
+
+  function ouvrir(texteInitial = '') {
+    racine.hidden = false;
+    if (texteInitial !== '') champRequete.value = texteInitial;
+    champRequete.focus();
+    champRequete.select();
+    chercher();
+  }
+  function fermer(rendreLeFocus = false) {
+    if (racine.hidden) return;
+    racine.hidden = true;
+    clearTimeout(minuterie);
+    for (const chemin of api.fichiers().keys()) api.marquer(chemin, null);
+    if (rendreLeFocus) api.focus();
+  }
+
+  return {
+    element: racine,
+    ouvrir,
+    fermer,
+    estOuvert: () => !racine.hidden,
+    /** Le texte ou l'onglet actif a changé : on refait la recherche sous peu. */
+    actualiser() { if (!racine.hidden) planifier(300); },
+    detruire() { clearTimeout(minuterie); },
+  };
+}
+return { creerRecherche };
+};
 __defs['js/editeur.js'] = () => {
 // L'éditeur de texte : des onglets, un champ de saisie par fichier, des numéros de ligne, la ligne
 // courante, l'indentation, les fins de ligne, l'enregistrement.
@@ -4739,6 +5352,7 @@ const { detecterLangue, colorer, LIMITE_COLORATION } = __m('js/coloration.js');
 const { ouvrirMenu } = __m('js/menu.js');
 const { analyser, debutsDeLignes, LANGUES_ANALYSEES } = __m('js/diagnostics.js');
 const { htmlDeCoupe } = __m('js/rendu.js');
+const { creerRecherche } = __m('js/panneau-recherche.js');
 const { decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree } = __m('js/texte.js');
 
 const E = T.editeur;
@@ -4793,6 +5407,13 @@ function creerEditeur(racine, disque, options = {}) {
   const barre = el('div', 'editeur-onglets');
   barre.setAttribute('role', 'tablist');
   barre.setAttribute('aria-label', E.onglets);
+  const entete = el('div', 'editeur-entete');
+  const boutonRecherche = el('button', 'bouton-icone editeur-recherche');
+  boutonRecherche.type = 'button';
+  boutonRecherche.innerHTML = ICONES.chercher;
+  boutonRecherche.title = E.rechercher;
+  boutonRecherche.setAttribute('aria-label', E.rechercher);
+  entete.append(barre, boutonRecherche);
   const bandeau = el('p', 'editeur-bandeau');
   bandeau.hidden = true;
   const corps = el('div', 'editeur-corps');
@@ -4811,7 +5432,20 @@ function creerEditeur(racine, disque, options = {}) {
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
   corps.append(vide);
-  conteneur.append(barre, bandeau, corps, statut);
+  const recherche = creerRecherche({
+    disque,
+    racine: () => options.racine?.() ?? '/',
+    fichiers: () => new Map(onglets.filter((o) => o.textarea).map((o) => [o.chemin, o.textarea.value])),
+    actif: () => (actif?.textarea ? actif.chemin : null),
+    selection: () => (actif?.textarea ? { d: actif.textarea.selectionStart, f: actif.textarea.selectionEnd } : null),
+    marquer: (chemin, marques) => marquerOnglet(chemin, marques),
+    aller: (chemin, d, f, { focus = true } = {}) => { if (!onglets.some((o) => o.chemin === chemin)) ouvrir(chemin); aller(chemin, d, f, { focus }); },
+    remplacer: (chemin, de, a, par) => remplacerDans(chemin, de, a, par),
+    focus: () => actif?.textarea?.focus(),
+    nomDe,
+  });
+  boutonRecherche.addEventListener('click', () => (recherche.estOuvert() ? recherche.fermer(true) : recherche.ouvrir(selectionUneLigne())));
+  conteneur.append(entete, recherche.element, bandeau, corps, statut);
   racine.append(conteneur);
 
   // --- Aides ----------------------------------------------------------------------------------
@@ -4887,7 +5521,7 @@ function creerEditeur(racine, disque, options = {}) {
   /** Découpe le texte (jetons + balises) ; sans coloration pour un texte brut ou un fichier trop gros. */
   function retokeniser(o) {
     const texte = o.textarea.value;
-    o.coloree = o.langue !== null && texte.length <= LIMITE_COLORATION;
+    o.coloree = texte.length <= LIMITE_COLORATION; // le texte brut passe aussi par la couche (pour marquer les résultats de recherche)
     o.zone.classList.toggle('colore', o.coloree);
     if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; o.pre.textContent = ''; o.rendue = null; return; }
     const r = colorer(texte, o.langue);
@@ -4911,7 +5545,7 @@ function creerEditeur(racine, disque, options = {}) {
     if (force || !couvre) {
       const de = o.debuts[premiere] ?? ta.value.length;
       const a = derniere >= o.debuts.length ? ta.value.length : o.debuts[derniere] - 1;
-      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes);
+      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes, o.marques);
       o.rendue = { premiere, derniere };
     }
     // Même décalage que le champ : son remplissage (8 px, 12 px) moins son défilement.
@@ -4982,7 +5616,7 @@ function creerEditeur(racine, disque, options = {}) {
     zone.append(gouttiere, saisie);
     Object.assign(o, {
       zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, textarea: ta, lignes: 0,
-      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], coloree: false, rendue: null,
+      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], marques: [], coloree: false, rendue: null,
     });
 
     const majGouttiere = () => {
@@ -5016,7 +5650,7 @@ function creerEditeur(racine, disque, options = {}) {
     };
     /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
     o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
-    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); prevenir(); });
+    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); recherche.actualiser(); prevenir(); });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
     o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
@@ -5050,6 +5684,7 @@ function creerEditeur(racine, disque, options = {}) {
     if (e.isComposing) return; // saisie par méthode de saisie en cours : on n'y touche pas
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(o); return; }
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); recherche.ouvrir(selectionUneLigne()); return; }
     if (e.key === 'Escape') {
       // Piège du clavier : Échap rend sa liberté à la touche Tab (norme d'accessibilité des éditeurs).
       tabLibre = true;
@@ -5069,6 +5704,34 @@ function creerEditeur(racine, disque, options = {}) {
       e.preventDefault();
       remplacer(ta, entree(ta.value, ta.selectionStart, ta.selectionEnd, o.indent));
     }
+  }
+
+  /** Le texte sélectionné dans l'éditeur s'il tient sur une ligne (il devient le texte recherché). */
+  function selectionUneLigne() {
+    const ta = actif?.textarea;
+    if (!ta || ta.selectionStart === ta.selectionEnd) return '';
+    const t = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    return t.includes('\n') || t.length > 200 ? '' : t;
+  }
+
+  /** Marque les résultats d'une recherche dans un onglet (null : efface). */
+  function marquerOnglet(chemin, marques) {
+    const o = onglets.find((x) => x.chemin === chemin);
+    if (!o?.textarea) return;
+    const nouvelles = marques ?? [];
+    if (nouvelles.length === 0 && o.marques.length === 0) return;
+    o.marques = nouvelles;
+    if (o.coloree) rendre(o, { force: true });
+  }
+
+  /** Remplace une zone d'un fichier (ouvert si besoin) par l'éditeur : une seule étape d'annulation, jamais écrit sans enregistrement. */
+  function remplacerDans(chemin, de, a, par) {
+    let o = onglets.find((x) => x.chemin === chemin);
+    if (!o) { ouvrir(chemin); o = onglets.find((x) => x.chemin === chemin); }
+    if (!o?.textarea) return;
+    const avant = document.activeElement;
+    remplacer(o.textarea, { de, a, par, debut: de, fin: de + par.length });
+    if (avant && avant !== o.textarea && avant.isConnected) avant.focus();
   }
 
   // --- Barre d'état ---------------------------------------------------------------------------
@@ -5130,6 +5793,7 @@ function creerEditeur(racine, disque, options = {}) {
     }
     vide.hidden = onglets.length > 0;
     o?.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    recherche.actualiser();
     if (o?.textarea) { o.afficher(); if (focus) o.textarea.focus(); }
     majStatut();
     majBandeau();
@@ -5264,6 +5928,7 @@ function creerEditeur(racine, disque, options = {}) {
     detruire: () => {
       clearTimeout(minuterie);
       for (const o of onglets) { clearTimeout(o.minuterieAnalyse); clearTimeout(o.minuterieAuto); o.observateur?.disconnect(); }
+      recherche.detruire();
       document.removeEventListener('selectionchange', surSelection);
       conteneur.remove();
     },
@@ -5283,26 +5948,31 @@ function creerEditeur(racine, disque, options = {}) {
     /** La langue d'un onglet (pour les tests et l'état). */
     langue: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? { id: o.langue, manuelle: o.langueManuelle !== undefined } : null; },
     /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
-    aller(chemin, d, f) {
-      const o = onglets.find((x) => x.chemin === chemin);
-      if (!o?.textarea) return;
-      activer(o);
-      const ta = o.textarea;
-      ta.focus();
-      ta.setSelectionRange(d, Math.max(d, f));
-      const { ligne, colonne } = positionCurseur(ta.value, d);
-      ta.scrollTop = Math.max(0, (ligne - 1) * HAUTEUR_LIGNE - ta.clientHeight / 2);
-      const mesure = document.createElement('span');
-      mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
-      mesure.textContent = 'M'.repeat(50);
-      ta.parentElement.append(mesure);
-      const largeur = mesure.getBoundingClientRect().width / 50;
-      mesure.remove();
-      const x = (colonne - 1) * largeur;
-      ta.scrollLeft = x < ta.clientWidth - 80 ? 0 : Math.max(0, x - ta.clientWidth / 2);
-      o.afficher();
-    },
+    aller: (chemin, d, f, opt) => aller(chemin, d, f, opt),
+    /** Ouvre le panneau de recherche (avec un texte à chercher si on en donne un). */
+    rechercher: (texte = '') => recherche.ouvrir(texte),
+    rechercheOuverte: () => recherche.estOuvert(),
   };
+
+  function aller(chemin, d, f, { focus = true } = {}) {
+    const o = onglets.find((x) => x.chemin === chemin);
+    if (!o?.textarea) return;
+    activer(o);
+    const ta = o.textarea;
+    if (focus) ta.focus();
+    ta.setSelectionRange(d, Math.max(d, f));
+    const { ligne, colonne } = positionCurseur(ta.value, d);
+    ta.scrollTop = Math.max(0, (ligne - 1) * HAUTEUR_LIGNE - ta.clientHeight / 2);
+    const mesure = document.createElement('span');
+    mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
+    mesure.textContent = 'M'.repeat(50);
+    ta.parentElement.append(mesure);
+    const largeur = mesure.getBoundingClientRect().width / 50;
+    mesure.remove();
+    const x = (colonne - 1) * largeur;
+    ta.scrollLeft = x < ta.clientWidth - 80 ? 0 : Math.max(0, x - ta.clientWidth / 2);
+    o.afficher();
+  }
 }
 return { creerEditeur };
 };
@@ -5714,6 +6384,7 @@ function editeurDe(nom) {
       soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
       enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
+      racine: () => `/${nomProjet()}`,
     });
     e.afficher(false);
     editeurs.set(nom, e);

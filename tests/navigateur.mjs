@@ -883,11 +883,12 @@ try {
     assert.equal(await evaluer(`getComputedStyle(document.querySelector('${COUCHE}').parentElement).visibility`), 'visible');
   });
 
-  await essai('coloration : un fichier texte brut n’a pas de couche (texte du champ visible) ; un très gros fichier non plus', async () => {
+  await essai('coloration : un texte brut passe par la couche sans couleur (pour marquer les recherches) ; un très gros fichier n’en a pas', async () => {
     await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.txt")');
     await pause(100);
-    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration").hidden'), true);
-    assert.notEqual(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)');
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration").hidden'), false);
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} [class^="t-"]')`), false, 'aucune couleur');
+    assert.match(await texteDe(COUCHE), /^ligne 1\nligne 2/, 'le texte affiché est celui du fichier');
     await ecrire('enorme.js', 'a = 1;\n'.repeat(60000));
     await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/enorme.js")');
     await pause(250);
@@ -1187,6 +1188,173 @@ try {
     assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .diag-erreur').length`), 0, 'retour aux réglages de l’application');
     await echap();
     await evaluer(`${editeurMs}.fermer("/mon-site/e.css")`);
+    await pause(100);
+  });
+
+  // ------------------------------------------------------------------------------- éditeur : recherche et remplacement
+  await essai('recherche : Ctrl+F ouvre le panneau, trouve (sans casse), marque les résultats, Entrée va au suivant', async () => {
+    await evaluer(`(async () => {
+      const d = window.devstationWeb.disque;
+      await d.ecrire('/rech-test/a.txt', 'Chat chat CHAT\\nle chien\\nchat');
+      await d.ecrire('/rech-test/src/b.js', 'const chat = 1;\\n');
+      await d.ecrire('/rech-test/.cache/c.txt', 'chat caché');
+      await d.ecrire('/rech-test/build/d.txt', 'chat ignoré');
+      await d.ecrire('/rech-test/.gitignore', 'build/\\n');
+    })()`);
+    await evaluer('location.hash = "#projet/rech-test"');
+    await pause(300);
+    await evaluer('window.devstationWeb.editeurs.get("rech-test").ouvrir("/rech-test/a.txt")');
+    await pause(200);
+    await touche('f', 'KeyF', 70, 2);
+    await pause(100);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .recherche").hidden'), false);
+    assert.equal(await evaluer('document.activeElement.dataset.champ'), 'requete', 'le focus est sur le champ de recherche');
+    await taper('chat');
+    await pause(400);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /4 résultats dans 1 fichier/);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .rech').length`), 4, 'les 4 résultats sont marqués dans le texte');
+    await capture('recherche');
+    await touche('Enter', 'Enter', 13, 0, '\r');
+    assert.equal(await champ('[t.selectionStart, t.selectionEnd].join()'), '0,4', 'premier résultat à partir du curseur');
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .rech-courante').length`), 1);
+    assert.equal(await evaluer('document.activeElement.dataset.champ'), 'requete', 'le focus reste dans la recherche');
+    await touche('Enter', 'Enter', 13, 0, '\r');
+    assert.equal(await champ('t.selectionStart'), 5, 'suivant');
+    await touche('Enter', 'Enter', 13, 8, '\r'); // Maj+Entrée
+    assert.equal(await champ('t.selectionStart'), 0, 'précédent');
+    // La casse
+    await cliquer('.editeur:not([hidden]) [data-bascule=casse]');
+    await pause(300);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /2 résultats dans 1 fichier/);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .rech').length`), 2);
+    await cliquer('.editeur:not([hidden]) [data-bascule=casse]');
+    await pause(300);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /4 résultats/);
+  });
+
+  await essai('recherche dans le projet : fichiers cachés et .gitignore exclus par défaut, avec une option pour les inclure', async () => {
+    const dans = (sel) => `.editeur:not([hidden]) ${sel}`;
+    await evaluer(`(() => { const s = document.querySelector('${dans('.recherche-portee')}'); s.value = 'projet'; s.dispatchEvent(new Event('change')); })()`);
+    await pause(300);
+    const fichiers = () => evaluer(`[...document.querySelectorAll('${dans('.recherche-fichier')}')].map((g) => g.dataset.chemin)`);
+    assert.deepEqual(await fichiers(), ['/rech-test/a.txt', '/rech-test/src/b.js']);
+    assert.match(await texteDe(dans('.recherche-resume')), /5 résultats dans 2 fichiers/);
+    await cliquer(dans('[data-option=cache]'));
+    await pause(300);
+    assert.deepEqual(await fichiers(), ['/rech-test/.cache/c.txt', '/rech-test/a.txt', '/rech-test/src/b.js']);
+    await cliquer(dans('[data-option=ignores]'));
+    await pause(300);
+    assert.deepEqual(await fichiers(), ['/rech-test/.cache/c.txt', '/rech-test/a.txt', '/rech-test/build/d.txt', '/rech-test/src/b.js']);
+    await cliquer(dans('[data-option=cache]')); await cliquer(dans('[data-option=ignores]'));
+    await pause(300);
+    assert.deepEqual(await fichiers(), ['/rech-test/a.txt', '/rech-test/src/b.js']);
+    await capture('recherche-projet');
+  });
+
+  await essai('recherche : les modifications non enregistrées sont cherchées ; le disque ne change pas', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("rech-test").ouvrir("/rech-test/a.txt")');
+    await placer(0);
+    await taper('chat neuf ');
+    await pause(600);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /6 résultats dans 2 fichiers/);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/rech-test/a.txt")'), 'Chat chat CHAT\nle chien\nchat');
+    await champ('(document.execCommand("undo"), 0)');
+    await pause(600);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /5 résultats/);
+  });
+
+  await essai('remplacement : seulement les résultats cochés, d’un seul fichier, en une étape d’annulation, sans écrire sur le disque', async () => {
+    const dans = (sel) => `.editeur:not([hidden]) ${sel}`;
+    // Dans le fichier affiché (a.txt), on décoche le premier résultat ; les cases n'existent que pour ce fichier.
+    assert.equal(await evaluer(`document.querySelectorAll('${dans('.recherche-fichier[data-chemin="/rech-test/a.txt"] input[type=checkbox]')}').length`), 4);
+    assert.equal(await evaluer(`document.querySelectorAll('${dans('.recherche-fichier[data-chemin="/rech-test/src/b.js"] input[type=checkbox]')}').length`), 0, 'pas de case pour les autres fichiers');
+    assert.equal(await evaluer(`document.querySelector('${dans('[data-action=remplacer-selection]')}').textContent`), 'Remplacer la sélection (4)');
+    await cliquer(dans('.recherche-fichier[data-chemin="/rech-test/a.txt"] input[type=checkbox]'));
+    assert.equal(await evaluer(`document.querySelector('${dans('[data-action=remplacer-selection]')}').textContent`), 'Remplacer la sélection (3)');
+    await cliquer(dans('[data-champ=remplacement]'));
+    await taper('souris');
+    await cliquer(dans('[data-action=remplacer-selection]'));
+    await pause(400);
+    assert.equal(await champ('t.value'), 'Chat souris souris\nle chien\nsouris');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/rech-test/a.txt")'), 'Chat chat CHAT\nle chien\nchat', 'rien n’est écrit sur le disque');
+    assert.equal(await evaluer('window.devstationWeb.editeurs.get("rech-test").modifies().length'), 1);
+    assert.match(await texteDe(dans('.recherche-resume')), /3 occurrences remplacées/);
+    // b.js n'a pas bougé
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/rech-test/src/b.js")'), 'const chat = 1;\n');
+    // Une seule étape d'annulation pour les trois remplacements.
+    await placer(0);
+    await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
+    await pause(300);
+    assert.equal(await champ('t.value'), 'Chat chat CHAT\nle chien\nchat');
+    assert.equal(await evaluer('window.devstationWeb.editeurs.get("rech-test").modifies().length'), 0);
+  });
+
+  await essai('« Tout remplacer » : affiche le nombre, demande confirmation (Annuler ne change rien)', async () => {
+    const dans = (sel) => `.editeur:not([hidden]) ${sel}`;
+    await cliquer(dans('[data-action=remplacer-tout]'));
+    await pause(200);
+    assert.match(await texteDe('dialog.petite p'), /Remplacer les 4 occurrences de « chat » par « souris » dans « a\.txt » \?/);
+    await capture('remplacer-tout');
+    await cliquer('dialog.petite .bouton:nth-child(1)'); // Annuler
+    await pause(200);
+    assert.equal(await champ('t.value'), 'Chat chat CHAT\nle chien\nchat');
+    await cliquer(dans('[data-action=remplacer-tout]'));
+    await pause(200);
+    await cliquer('dialog.petite .bouton:nth-child(2)'); // Tout remplacer
+    await pause(400);
+    assert.equal(await champ('t.value'), 'souris souris souris\nle chien\nsouris');
+    assert.match(await texteDe(dans('.recherche-resume')), /4 occurrences remplacées/);
+    await champ('(document.execCommand("undo"), 0)');
+    await pause(300);
+    assert.equal(await champ('t.value'), 'Chat chat CHAT\nle chien\nchat');
+  });
+
+  await essai('un résultat d’un autre fichier l’ouvre ; le remplacement vise alors CE fichier (un seul à la fois)', async () => {
+    const dans = (sel) => `.editeur:not([hidden]) ${sel}`;
+    assert.equal(await evaluer(`document.querySelector('${dans('[data-action=remplacer-tout]')}').disabled`), false);
+    await cliquer(dans('.recherche-fichier[data-chemin="/rech-test/src/b.js"] .recherche-lien'));
+    await pause(300);
+    assert.equal(await evaluer('window.devstationWeb.editeurs.get("rech-test").actif()'), '/rech-test/src/b.js');
+    assert.equal(await evaluer(`document.querySelectorAll('${dans('.recherche-fichier[data-chemin="/rech-test/src/b.js"] input[type=checkbox]')}').length`), 1);
+    assert.equal(await evaluer(`document.querySelectorAll('${dans('.recherche-fichier[data-chemin="/rech-test/a.txt"] input[type=checkbox]')}').length`), 0);
+    assert.equal(await champ('t.value.slice(t.selectionStart, t.selectionEnd)'), 'chat');
+    await cliquer(dans('[data-champ=remplacement]'));
+    await champ('(document.activeElement.select(), 0)');
+    await taper('chien');
+    await cliquer(dans('[data-action=remplacer-selection]'));
+    await pause(300);
+    assert.equal(await champ('t.value'), 'const chien = 1;\n');
+    assert.equal(await evaluer(`window.devstationWeb.editeurs.get("rech-test").modifies().join()`), '/rech-test/src/b.js');
+    // Un remplacement vide supprime.
+    await champ('(document.execCommand("undo"), 0)');
+  });
+
+  await essai('recherche : Échap ferme le panneau et efface les marques ; recherche vide ; fermée, elle ne coûte rien', async () => {
+    const dans = (sel) => `.editeur:not([hidden]) ${sel}`;
+    await cliquer(dans('[data-champ=requete]'));
+    await echap();
+    assert.equal(await evaluer(`document.querySelector('${dans('.recherche')}').hidden`), true);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .rech').length`), 0);
+    assert.equal(await evaluer('document.activeElement.classList.contains("editeur-champ")'), true, 'le focus revient dans l’éditeur');
+    // Le bouton de la barre d'onglets ouvre aussi le panneau.
+    await cliquer(dans('.editeur-recherche'));
+    assert.equal(await evaluer(`document.querySelector('${dans('.recherche')}').hidden`), false);
+    await champ('(0)');
+    await cliquer(dans('[data-champ=requete]'));
+    await champ('(document.activeElement.select(), 0)');
+    await touche('Backspace', 'Backspace', 8);
+    await pause(400);
+    assert.equal(await texteDe(dans('.recherche-resume')), '');
+    assert.equal(await evaluer(`document.querySelectorAll('${dans('.recherche-resultat')}').length`), 0);
+    await echap();
+  });
+
+  await essai('recherche : nettoyage (enregistre, revient au projet d’exemple, supprime le projet de test)', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("rech-test").enregistrerTout()');
+    await evaluer('location.hash = "#projet/mon-site"');
+    await pause(300);
+    assert.equal(await evaluer('location.hash'), '#projet/mon-site');
+    await evaluer('window.devstationWeb.disque.supprimer("/rech-test")');
     await pause(100);
   });
 

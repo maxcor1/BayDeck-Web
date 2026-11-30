@@ -15,6 +15,7 @@ import { detecterLangue, colorer, LIMITE_COLORATION } from './coloration.js';
 import { ouvrirMenu } from './menu.js';
 import { analyser, debutsDeLignes, LANGUES_ANALYSEES } from './diagnostics.js';
 import { htmlDeCoupe } from './rendu.js';
+import { creerRecherche } from './panneau-recherche.js';
 import {
   decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree,
 } from './texte.js';
@@ -71,6 +72,13 @@ export function creerEditeur(racine, disque, options = {}) {
   const barre = el('div', 'editeur-onglets');
   barre.setAttribute('role', 'tablist');
   barre.setAttribute('aria-label', E.onglets);
+  const entete = el('div', 'editeur-entete');
+  const boutonRecherche = el('button', 'bouton-icone editeur-recherche');
+  boutonRecherche.type = 'button';
+  boutonRecherche.innerHTML = ICONES.chercher;
+  boutonRecherche.title = E.rechercher;
+  boutonRecherche.setAttribute('aria-label', E.rechercher);
+  entete.append(barre, boutonRecherche);
   const bandeau = el('p', 'editeur-bandeau');
   bandeau.hidden = true;
   const corps = el('div', 'editeur-corps');
@@ -89,7 +97,20 @@ export function creerEditeur(racine, disque, options = {}) {
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
   corps.append(vide);
-  conteneur.append(barre, bandeau, corps, statut);
+  const recherche = creerRecherche({
+    disque,
+    racine: () => options.racine?.() ?? '/',
+    fichiers: () => new Map(onglets.filter((o) => o.textarea).map((o) => [o.chemin, o.textarea.value])),
+    actif: () => (actif?.textarea ? actif.chemin : null),
+    selection: () => (actif?.textarea ? { d: actif.textarea.selectionStart, f: actif.textarea.selectionEnd } : null),
+    marquer: (chemin, marques) => marquerOnglet(chemin, marques),
+    aller: (chemin, d, f, { focus = true } = {}) => { if (!onglets.some((o) => o.chemin === chemin)) ouvrir(chemin); aller(chemin, d, f, { focus }); },
+    remplacer: (chemin, de, a, par) => remplacerDans(chemin, de, a, par),
+    focus: () => actif?.textarea?.focus(),
+    nomDe,
+  });
+  boutonRecherche.addEventListener('click', () => (recherche.estOuvert() ? recherche.fermer(true) : recherche.ouvrir(selectionUneLigne())));
+  conteneur.append(entete, recherche.element, bandeau, corps, statut);
   racine.append(conteneur);
 
   // --- Aides ----------------------------------------------------------------------------------
@@ -165,7 +186,7 @@ export function creerEditeur(racine, disque, options = {}) {
   /** Découpe le texte (jetons + balises) ; sans coloration pour un texte brut ou un fichier trop gros. */
   function retokeniser(o) {
     const texte = o.textarea.value;
-    o.coloree = o.langue !== null && texte.length <= LIMITE_COLORATION;
+    o.coloree = texte.length <= LIMITE_COLORATION; // le texte brut passe aussi par la couche (pour marquer les résultats de recherche)
     o.zone.classList.toggle('colore', o.coloree);
     if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; o.pre.textContent = ''; o.rendue = null; return; }
     const r = colorer(texte, o.langue);
@@ -189,7 +210,7 @@ export function creerEditeur(racine, disque, options = {}) {
     if (force || !couvre) {
       const de = o.debuts[premiere] ?? ta.value.length;
       const a = derniere >= o.debuts.length ? ta.value.length : o.debuts[derniere] - 1;
-      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes);
+      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes, o.marques);
       o.rendue = { premiere, derniere };
     }
     // Même décalage que le champ : son remplissage (8 px, 12 px) moins son défilement.
@@ -260,7 +281,7 @@ export function creerEditeur(racine, disque, options = {}) {
     zone.append(gouttiere, saisie);
     Object.assign(o, {
       zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, textarea: ta, lignes: 0,
-      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], coloree: false, rendue: null,
+      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], marques: [], coloree: false, rendue: null,
     });
 
     const majGouttiere = () => {
@@ -294,7 +315,7 @@ export function creerEditeur(racine, disque, options = {}) {
     };
     /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
     o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
-    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); prevenir(); });
+    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); recherche.actualiser(); prevenir(); });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
     o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
@@ -328,6 +349,7 @@ export function creerEditeur(racine, disque, options = {}) {
     if (e.isComposing) return; // saisie par méthode de saisie en cours : on n'y touche pas
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(o); return; }
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); recherche.ouvrir(selectionUneLigne()); return; }
     if (e.key === 'Escape') {
       // Piège du clavier : Échap rend sa liberté à la touche Tab (norme d'accessibilité des éditeurs).
       tabLibre = true;
@@ -347,6 +369,34 @@ export function creerEditeur(racine, disque, options = {}) {
       e.preventDefault();
       remplacer(ta, entree(ta.value, ta.selectionStart, ta.selectionEnd, o.indent));
     }
+  }
+
+  /** Le texte sélectionné dans l'éditeur s'il tient sur une ligne (il devient le texte recherché). */
+  function selectionUneLigne() {
+    const ta = actif?.textarea;
+    if (!ta || ta.selectionStart === ta.selectionEnd) return '';
+    const t = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    return t.includes('\n') || t.length > 200 ? '' : t;
+  }
+
+  /** Marque les résultats d'une recherche dans un onglet (null : efface). */
+  function marquerOnglet(chemin, marques) {
+    const o = onglets.find((x) => x.chemin === chemin);
+    if (!o?.textarea) return;
+    const nouvelles = marques ?? [];
+    if (nouvelles.length === 0 && o.marques.length === 0) return;
+    o.marques = nouvelles;
+    if (o.coloree) rendre(o, { force: true });
+  }
+
+  /** Remplace une zone d'un fichier (ouvert si besoin) par l'éditeur : une seule étape d'annulation, jamais écrit sans enregistrement. */
+  function remplacerDans(chemin, de, a, par) {
+    let o = onglets.find((x) => x.chemin === chemin);
+    if (!o) { ouvrir(chemin); o = onglets.find((x) => x.chemin === chemin); }
+    if (!o?.textarea) return;
+    const avant = document.activeElement;
+    remplacer(o.textarea, { de, a, par, debut: de, fin: de + par.length });
+    if (avant && avant !== o.textarea && avant.isConnected) avant.focus();
   }
 
   // --- Barre d'état ---------------------------------------------------------------------------
@@ -408,6 +458,7 @@ export function creerEditeur(racine, disque, options = {}) {
     }
     vide.hidden = onglets.length > 0;
     o?.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    recherche.actualiser();
     if (o?.textarea) { o.afficher(); if (focus) o.textarea.focus(); }
     majStatut();
     majBandeau();
@@ -542,6 +593,7 @@ export function creerEditeur(racine, disque, options = {}) {
     detruire: () => {
       clearTimeout(minuterie);
       for (const o of onglets) { clearTimeout(o.minuterieAnalyse); clearTimeout(o.minuterieAuto); o.observateur?.disconnect(); }
+      recherche.detruire();
       document.removeEventListener('selectionchange', surSelection);
       conteneur.remove();
     },
@@ -561,24 +613,29 @@ export function creerEditeur(racine, disque, options = {}) {
     /** La langue d'un onglet (pour les tests et l'état). */
     langue: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? { id: o.langue, manuelle: o.langueManuelle !== undefined } : null; },
     /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
-    aller(chemin, d, f) {
-      const o = onglets.find((x) => x.chemin === chemin);
-      if (!o?.textarea) return;
-      activer(o);
-      const ta = o.textarea;
-      ta.focus();
-      ta.setSelectionRange(d, Math.max(d, f));
-      const { ligne, colonne } = positionCurseur(ta.value, d);
-      ta.scrollTop = Math.max(0, (ligne - 1) * HAUTEUR_LIGNE - ta.clientHeight / 2);
-      const mesure = document.createElement('span');
-      mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
-      mesure.textContent = 'M'.repeat(50);
-      ta.parentElement.append(mesure);
-      const largeur = mesure.getBoundingClientRect().width / 50;
-      mesure.remove();
-      const x = (colonne - 1) * largeur;
-      ta.scrollLeft = x < ta.clientWidth - 80 ? 0 : Math.max(0, x - ta.clientWidth / 2);
-      o.afficher();
-    },
+    aller: (chemin, d, f, opt) => aller(chemin, d, f, opt),
+    /** Ouvre le panneau de recherche (avec un texte à chercher si on en donne un). */
+    rechercher: (texte = '') => recherche.ouvrir(texte),
+    rechercheOuverte: () => recherche.estOuvert(),
   };
+
+  function aller(chemin, d, f, { focus = true } = {}) {
+    const o = onglets.find((x) => x.chemin === chemin);
+    if (!o?.textarea) return;
+    activer(o);
+    const ta = o.textarea;
+    if (focus) ta.focus();
+    ta.setSelectionRange(d, Math.max(d, f));
+    const { ligne, colonne } = positionCurseur(ta.value, d);
+    ta.scrollTop = Math.max(0, (ligne - 1) * HAUTEUR_LIGNE - ta.clientHeight / 2);
+    const mesure = document.createElement('span');
+    mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
+    mesure.textContent = 'M'.repeat(50);
+    ta.parentElement.append(mesure);
+    const largeur = mesure.getBoundingClientRect().width / 50;
+    mesure.remove();
+    const x = (colonne - 1) * largeur;
+    ta.scrollLeft = x < ta.clientWidth - 80 ? 0 : Math.max(0, x - ta.clientWidth / 2);
+    o.afficher();
+  }
 }
