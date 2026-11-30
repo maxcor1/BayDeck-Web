@@ -157,7 +157,7 @@ export function jokerVersRegex(motif) {
  * @param options   { racine : dossier de départ, texteErreurDisque(e), maintenant(), ouvrir(chemin) : ouvre un fichier dans l'éditeur,
  *                    utilisateur, machine }
  */
-export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation' }) {
+export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null }) {
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
   let cwd = racine;
@@ -627,6 +627,11 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
       for (const a of ctx.args) { if (Object.hasOwn(commandes, a)) ctx.out(`${a}: ${T.type}\n`); else { ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; } }
     },
     exit(ctx) { ctx.quitter = true; },
+    /** `git` : voir git-commande.js (la commande est fournie par l'interface, car elle charge la bibliothèque à la demande). */
+    async git(ctx) {
+      if (!git) { ctx.err(T.erreurs.inconnue('git')); ctx.code = 127; return; }
+      ctx.code = await git(ctx.args, { cwd, out: (s) => ctx.out(s), err: (s) => { ctx.flux.erreur += s; } });
+    },
     open(ctx) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('open', 'fichier')); ctx.code = 1; return; }
       const c = chemin(ctx.args[0]);

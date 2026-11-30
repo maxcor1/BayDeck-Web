@@ -114,7 +114,7 @@ export function creerExplorateur(racine, disque, options = {}) {
   // --- Affichage ------------------------------------------------------------------------------
   /** Les éléments visibles, dans l'ordre d'affichage (pour la navigation au clavier). */
   function visibles(dossier = base, niveau = 1, sortie = []) {
-    for (const n of disque.lister(dossier)) {
+    for (const n of disque.lister(dossier).filter((x) => x.nom !== '.git')) { // le dossier de Git est caché (des milliers de petits fichiers)
       sortie.push({ ...n, niveau });
       if (n.type === 'dossier' && ouverts.has(n.chemin)) visibles(n.chemin, niveau + 1, sortie);
     }

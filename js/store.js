@@ -50,6 +50,8 @@ export function reglagesParDefaut() {
     projets: {},
     /** Signalement des problèmes (décisions du cahier des charges) : soulignement dans le code désactivé par défaut ; catégorie des avertissements affichée par défaut. */
     diagnostics: diagnosticsParDefaut(),
+    /** Git : identité par défaut des commits et adresse du serveur relais pour le réseau (vide : aucun réseau). */
+    git: { auteur: { name: '', email: '' }, relais: '' },
     /** Enregistrement : « manuel » (par défaut) ou « auto » (une seconde après la dernière frappe). Global, sans variante par projet. */
     editeur: { enregistrement: 'manuel', suggestions: true },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
@@ -98,6 +100,11 @@ export function assainir(brut) {
   if (typeof brut.aimantation === 'boolean') base.aimantation = brut.aimantation;
   if (typeof brut.bordures === 'boolean') base.bordures = brut.bordures;
   base.diagnostics = diagnosticsAssainis(brut.diagnostics, base.diagnostics);
+  if (typeof brut.git === 'object' && brut.git !== null) {
+    const texte = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    if (typeof brut.git.auteur === 'object' && brut.git.auteur !== null) base.git.auteur = { name: texte(brut.git.auteur.name, 200), email: texte(brut.git.auteur.email, 200) };
+    if (/^https?:\/\/[^\s]{1,500}$/.test(brut.git.relais ?? '')) base.git.relais = brut.git.relais;
+  }
   if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto'].includes(brut.editeur.enregistrement)) {
     base.editeur.enregistrement = brut.editeur.enregistrement;
   }

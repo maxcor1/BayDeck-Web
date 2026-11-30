@@ -16,12 +16,14 @@ import { creerPanneauDiagnostics } from './panneau-diagnostics.js';
 import { creerApercu } from './apercu-ui.js';
 import { creerTerminal } from './terminal-ui.js';
 import { chargerGit } from './git-lib.js';
+import { creerGit } from './git.js';
+import { creerCommandeGit } from './git-commande.js';
 import { creerSystemeDeFichiers } from './git-fs.js';
 import { ouvrirMenu } from './menu.js';
 import { ICONES } from './icones.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
 import { Disque } from './disque.js';
-import { choisir } from './dialogues.js';
+import { choisir, demanderNom } from './dialogues.js';
 import { ouvrirBase } from './persistance.js';
 
 const reglages = charger();
@@ -376,7 +378,22 @@ async function demarrerDisque() {
   disque = new Disque(adaptateur);
   await disque.charger();
   apercu = creerApercu(fenetres.contenu('apercu'), { disque });
-  terminal = creerTerminal(fenetres.contenu('terminal'), { disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin) });
+  // Git : la bibliothèque se charge à la première commande. Le réseau passe seulement par le relais que l'utilisateur a défini ;
+  // le jeton d'accès est demandé à ce moment-là et gardé en mémoire (jamais enregistré).
+  const gitOps = creerGit({
+    disque, charger: chargerGit,
+    auteur: () => reglages.git.auteur,
+    definirAuteur: (a) => { reglages.git.auteur = { name: a.name, email: a.email }; sauver(); },
+    relais: () => reglages.git.relais,
+    definirRelais: (r) => { reglages.git.relais = r; sauver(); },
+    demanderJeton: (url) => demanderNom({
+      titre: T.terminal.jeton.titre, etiquette: T.terminal.jeton.etiquette(url), bouton: T.dialogues.valider,
+      valider: (v) => (v.trim() === '' ? T.terminal.jeton.vide : null),
+    }),
+  });
+  terminal = creerTerminal(fenetres.contenu('terminal'), {
+    disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: creerCommandeGit({ git: gitOps, textes: T.terminal }),
+  });
   // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient.
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
   accueil = creerAccueil(accueilEl, {

@@ -3267,6 +3267,8 @@ function reglagesParDefaut() {
     projets: {},
     /** Signalement des problèmes (décisions du cahier des charges) : soulignement dans le code désactivé par défaut ; catégorie des avertissements affichée par défaut. */
     diagnostics: diagnosticsParDefaut(),
+    /** Git : identité par défaut des commits et adresse du serveur relais pour le réseau (vide : aucun réseau). */
+    git: { auteur: { name: '', email: '' }, relais: '' },
     /** Enregistrement : « manuel » (par défaut) ou « auto » (une seconde après la dernière frappe). Global, sans variante par projet. */
     editeur: { enregistrement: 'manuel', suggestions: true },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
@@ -3315,6 +3317,11 @@ function assainir(brut) {
   if (typeof brut.aimantation === 'boolean') base.aimantation = brut.aimantation;
   if (typeof brut.bordures === 'boolean') base.bordures = brut.bordures;
   base.diagnostics = diagnosticsAssainis(brut.diagnostics, base.diagnostics);
+  if (typeof brut.git === 'object' && brut.git !== null) {
+    const texte = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    if (typeof brut.git.auteur === 'object' && brut.git.auteur !== null) base.git.auteur = { name: texte(brut.git.auteur.name, 200), email: texte(brut.git.auteur.email, 200) };
+    if (/^https?:\/\/[^\s]{1,500}$/.test(brut.git.relais ?? '')) base.git.relais = brut.git.relais;
+  }
   if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto'].includes(brut.editeur.enregistrement)) {
     base.editeur.enregistrement = brut.editeur.enregistrement;
   }
@@ -3640,6 +3647,7 @@ const terminalFr = {
   bienvenue: 'Terminal simulé : les commandes agissent sur les fichiers de ton projet (dans le navigateur). Tape « help » pour la liste.',
   interrompu: '^C',
   type: 'commande',
+  jeton: { titre: 'Jeton d’accès', etiquette: (u) => `Jeton d’accès pour ${u} (gardé en mémoire pour cette session seulement, jamais enregistré)`, vide: 'Le jeton ne peut pas être vide.' },
   historiqueVide: 'L’historique est vide.',
   erreurs: {
     inconnue: (c) => `${c} : commande introuvable (tape « help »)`,
@@ -3704,6 +3712,77 @@ const terminalFr = {
       type: 'type commande : dit si c’est une commande connue',
       exit: 'ferme ce terminal',
       open: 'open fichier : ouvre un fichier dans l’éditeur',
+      git: 'git sous-commande… : Git sur le projet (git pour la liste)',
+    },
+  },
+  git: {
+    usage: 'git : sous-commandes : init, status, add, commit, log, diff, branch, checkout, switch, restore, reset, rm, merge, tag, config, remote, clone, fetch, pull, push. Exemple : git commit -m "message"',
+    sousInconnue: (c) => `git : « ${c} » n’est pas une commande git prise en charge (tape « git » pour la liste)`,
+    pasDepot: 'git : ce dossier n’est pas un dépôt Git (lance « git init »)',
+    initialise: (d) => `Dépôt Git initialisé dans ${d}/.git`,
+    surBranche: (b) => `Sur la branche ${b}`,
+    detache: 'HEAD détachée',
+    aucunCommit: 'Aucun commit pour l’instant',
+    propre: 'Rien à valider, arbre de travail propre',
+    sectionIndex: 'Modifications qui seront validées :',
+    sectionArbre: 'Modifications non indexées :',
+    sectionNonSuivis: 'Fichiers non suivis :',
+    etats: { modifie: 'modifié', nouveau: 'nouveau fichier', supprime: 'supprimé' },
+    ajoute: (n) => (n === 1 ? '1 fichier ajouté' : `${n} fichiers ajoutés`),
+    rienAAjouter: 'Rien à ajouter',
+    commite: (b, c, m) => `[${b} ${c}] ${m}`,
+    desindexe: (n) => (n === 1 ? '1 fichier retiré de l’index' : `${n} fichiers retirés de l’index`),
+    restaure: (n) => (n === 1 ? '1 fichier restauré' : `${n} fichiers restaurés`),
+    rienARestaurer: 'Rien à restaurer (aucune modification non indexée)',
+    reinitialise: 'HEAD remise comme au dernier commit ; fichiers non suivis conservés',
+    retire: (c) => `rm « ${c} »`,
+    brancheCree: (b) => `Branche « ${b} » créée`,
+    brancheSupprimee: (b) => `Branche « ${b} » supprimée`,
+    basculeSur: (b) => `Basculé sur la branche « ${b} »`,
+    fusionAvance: 'Avance rapide : la branche est à jour',
+    fusionFaite: 'Fusion effectuée',
+    dejaAJour: 'Déjà à jour',
+    etiquetteCreee: (n) => `Étiquette « ${n} » créée`,
+    etiquetteSupprimee: (n) => `Étiquette « ${n} » supprimée`,
+    configEcrite: (k, v) => `${k} = ${v}`,
+    configAbsente: (k) => `git : ${k} n’est pas défini`,
+    distantAjoute: (n) => `Dépôt distant « ${n} » ajouté`,
+    distantSupprime: (n) => `Dépôt distant « ${n} » supprimé`,
+    clone: (u, d) => `Clonage de ${u} dans ${d}…`,
+    clonageFini: (d) => `Dépôt cloné dans ${d}`,
+    operationFinie: (o) => `${o} terminé`,
+    binaire: (c) => `Fichiers binaires ${c} différents`,
+    erreursGit: {
+      auteur: 'git : qui es-tu ? lance : git config --global user.name "Ton Nom" puis git config --global user.email "toi@exemple.org"',
+      rienACommiter: (n) => (n > 0 ? 'git : rien n’est indexé : utilise « git add » (ou « git commit -a »)' : 'git : rien à valider, arbre de travail propre'),
+      messageVide: 'git : message de commit manquant (git commit -m "message")',
+      dejaDepot: 'git : ce dossier est déjà un dépôt Git',
+      introuvable: (c) => `git : ${c} : aucun fichier ou dossier correspondant`,
+      ignore: (c) => `git : ${c} est ignoré par .gitignore`,
+      brancheExiste: (n) => `git : la branche « ${n} » existe déjà`,
+      brancheInconnue: (n) => `git : la branche « ${n} » n’existe pas`,
+      nomInvalide: (n) => `git : « ${n} » n’est pas un nom de branche valable`,
+      conflitBascule: (f) => `git : tes modifications seraient écrasées par ce changement de branche (${[].concat(f).join(", ")}) : valide-les ou restaure-les d’abord`,
+      conflitFusion: (f) => `git : fusion impossible, conflit dans : ${[].concat(f).join(", ")}. Rien n’a été modifié`,
+      modificationsEnCours: 'git : valide ou restaure d’abord tes modifications en cours',
+      relais: 'git : le réseau demande un serveur relais (les navigateurs ne peuvent pas parler directement aux serveurs Git). Définis-le : git config --global devstation.relay <adresse-du-relais>. Les données de cette opération y passeront.',
+      reseau: (u) => `git : impossible de joindre ${u} (réseau ou relais)`,
+      http: (s) => `git : le serveur a refusé la demande (code ${s ?? '?'}) : jeton d’accès invalide ou dépôt privé`,
+      annule: 'git : opération annulée',
+      dossierNonVide: (d) => `git : ${d} existe déjà et n’est pas vide`,
+      distantExiste: (n) => `git : le dépôt distant « ${n} » existe déjà`,
+      distantInconnu: (n) => `git : le dépôt distant « ${n} » n’existe pas`,
+      etiquetteExiste: (n) => `git : l’étiquette « ${n} » existe déjà`,
+      etiquetteInconnue: (n) => `git : l’étiquette « ${n} » n’existe pas`,
+      nonSuivi: (c) => `git : ${c} n’est pas suivi par Git`,
+      tetePerdue: 'git : HEAD détachée : choisis d’abord une branche',
+      fusionSoi: 'git : on ne fusionne pas une branche avec elle-même',
+      brancheCourante: (n) => `git : impossible de supprimer la branche courante « ${n} »`,
+      aucunCommit: 'git : aucun commit pour l’instant',
+      cheminsManquants: 'git : indique les fichiers à restaurer',
+      configGlobale: (k) => `git : en global, seuls user.name, user.email et devstation.relay sont gérés (pas ${k})`,
+      depotIntrouvable: (u) => `git : dépôt introuvable : ${u}`,
+      pushRefuse: (r) => `git : envoi refusé${r ? ` (${r})` : ''} : récupère d’abord les changements distants (git pull)`,
     },
   },
   ls: {
@@ -4380,6 +4459,7 @@ const terminalEn = {
   bienvenue: 'Simulated terminal: commands act on your project’s files (in the browser). Type “help” for the list.',
   interrompu: '^C',
   type: 'command',
+  jeton: { titre: 'Access token', etiquette: (u) => `Access token for ${u} (kept in memory for this session only, never saved)`, vide: 'The token cannot be empty.' },
   historiqueVide: 'The history is empty.',
   erreurs: {
     inconnue: (c) => `${c}: command not found (type “help”)`,
@@ -4444,6 +4524,77 @@ const terminalEn = {
       type: 'type command: tells whether it is a known command',
       exit: 'closes this terminal',
       open: 'open file: opens a file in the editor',
+      git: 'git subcommand…: Git on the project (git for the list)',
+    },
+  },
+  git: {
+    usage: 'git: subcommands: init, status, add, commit, log, diff, branch, checkout, switch, restore, reset, rm, merge, tag, config, remote, clone, fetch, pull, push. Example: git commit -m "message"',
+    sousInconnue: (c) => `git: “${c}” is not a supported git command (type “git” for the list)`,
+    pasDepot: 'git: this folder is not a Git repository (run “git init”)',
+    initialise: (d) => `Initialized Git repository in ${d}/.git`,
+    surBranche: (b) => `On branch ${b}`,
+    detache: 'HEAD detached',
+    aucunCommit: 'No commits yet',
+    propre: 'Nothing to commit, working tree clean',
+    sectionIndex: 'Changes to be committed:',
+    sectionArbre: 'Changes not staged for commit:',
+    sectionNonSuivis: 'Untracked files:',
+    etats: { modifie: 'modified', nouveau: 'new file', supprime: 'deleted' },
+    ajoute: (n) => (n === 1 ? '1 file added' : `${n} files added`),
+    rienAAjouter: 'Nothing to add',
+    commite: (b, c, m) => `[${b} ${c}] ${m}`,
+    desindexe: (n) => (n === 1 ? '1 file removed from the index' : `${n} files removed from the index`),
+    restaure: (n) => (n === 1 ? '1 file restored' : `${n} files restored`),
+    rienARestaurer: 'Nothing to restore (no unstaged changes)',
+    reinitialise: 'HEAD reset to the last commit; untracked files kept',
+    retire: (c) => `rm “${c}”`,
+    brancheCree: (b) => `Branch “${b}” created`,
+    brancheSupprimee: (b) => `Branch “${b}” deleted`,
+    basculeSur: (b) => `Switched to branch “${b}”`,
+    fusionAvance: 'Fast-forward: the branch is up to date',
+    fusionFaite: 'Merge done',
+    dejaAJour: 'Already up to date',
+    etiquetteCreee: (n) => `Tag “${n}” created`,
+    etiquetteSupprimee: (n) => `Tag “${n}” deleted`,
+    configEcrite: (k, v) => `${k} = ${v}`,
+    configAbsente: (k) => `git: ${k} is not set`,
+    distantAjoute: (n) => `Remote “${n}” added`,
+    distantSupprime: (n) => `Remote “${n}” removed`,
+    clone: (u, d) => `Cloning ${u} into ${d}…`,
+    clonageFini: (d) => `Repository cloned into ${d}`,
+    operationFinie: (o) => `${o} finished`,
+    binaire: (c) => `Binary files ${c} differ`,
+    erreursGit: {
+      auteur: 'git: who are you? run: git config --global user.name "Your Name" then git config --global user.email "you@example.org"',
+      rienACommiter: (n) => (n > 0 ? 'git: nothing staged: use “git add” (or “git commit -a”)' : 'git: nothing to commit, working tree clean'),
+      messageVide: 'git: missing commit message (git commit -m "message")',
+      dejaDepot: 'git: this folder is already a Git repository',
+      introuvable: (c) => `git: ${c}: no matching file or folder`,
+      ignore: (c) => `git: ${c} is ignored by .gitignore`,
+      brancheExiste: (n) => `git: branch “${n}” already exists`,
+      brancheInconnue: (n) => `git: branch “${n}” does not exist`,
+      nomInvalide: (n) => `git: “${n}” is not a valid branch name`,
+      conflitBascule: (f) => `git: your changes would be overwritten by this branch switch (${[].concat(f).join(", ")}): commit or restore them first`,
+      conflitFusion: (f) => `git: cannot merge, conflict in: ${[].concat(f).join(", ")}. Nothing was changed`,
+      modificationsEnCours: 'git: commit or restore your current changes first',
+      relais: 'git: the network needs a relay server (browsers cannot talk to Git servers directly). Set it: git config --global devstation.relay <relay-address>. The data of this operation will go through it.',
+      reseau: (u) => `git: cannot reach ${u} (network or relay)`,
+      http: (s) => `git: the server refused the request (code ${s ?? '?'}): invalid access token or private repository`,
+      annule: 'git: operation cancelled',
+      dossierNonVide: (d) => `git: ${d} already exists and is not empty`,
+      distantExiste: (n) => `git: remote “${n}” already exists`,
+      distantInconnu: (n) => `git: remote “${n}” does not exist`,
+      etiquetteExiste: (n) => `git: tag “${n}” already exists`,
+      etiquetteInconnue: (n) => `git: tag “${n}” does not exist`,
+      nonSuivi: (c) => `git: ${c} is not tracked by Git`,
+      tetePerdue: 'git: HEAD is detached: pick a branch first',
+      fusionSoi: 'git: cannot merge a branch with itself',
+      brancheCourante: (n) => `git: cannot delete the current branch “${n}”`,
+      aucunCommit: 'git: no commits yet',
+      cheminsManquants: 'git: say which files to restore',
+      configGlobale: (k) => `git: globally, only user.name, user.email and devstation.relay are handled (not ${k})`,
+      depotIntrouvable: (u) => `git: repository not found: ${u}`,
+      pushRefuse: (r) => `git: push rejected${r ? ` (${r})` : ''}: fetch the remote changes first (git pull)`,
     },
   },
   ls: {
@@ -6356,7 +6507,7 @@ function creerExplorateur(racine, disque, options = {}) {
   // --- Affichage ------------------------------------------------------------------------------
   /** Les éléments visibles, dans l'ordre d'affichage (pour la navigation au clavier). */
   function visibles(dossier = base, niveau = 1, sortie = []) {
-    for (const n of disque.lister(dossier)) {
+    for (const n of disque.lister(dossier).filter((x) => x.nom !== '.git')) { // le dossier de Git est caché (des milliers de petits fichiers)
       sortie.push({ ...n, niveau });
       if (n.type === 'dossier' && ouverts.has(n.chemin)) visibles(n.chemin, niveau + 1, sortie);
     }
@@ -12681,7 +12832,7 @@ function jokerVersRegex(motif) {
  * @param options   { racine : dossier de départ, texteErreurDisque(e), maintenant(), ouvrir(chemin) : ouvre un fichier dans l'éditeur,
  *                    utilisateur, machine }
  */
-function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation' }) {
+function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null }) {
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
   let cwd = racine;
@@ -13151,6 +13302,11 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
       for (const a of ctx.args) { if (Object.hasOwn(commandes, a)) ctx.out(`${a}: ${T.type}\n`); else { ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; } }
     },
     exit(ctx) { ctx.quitter = true; },
+    /** `git` : voir git-commande.js (la commande est fournie par l'interface, car elle charge la bibliothèque à la demande). */
+    async git(ctx) {
+      if (!git) { ctx.err(T.erreurs.inconnue('git')); ctx.code = 127; return; }
+      ctx.code = await git(ctx.args, { cwd, out: (s) => ctx.out(s), err: (s) => { ctx.flux.erreur += s; } });
+    },
     open(ctx) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('open', 'fichier')); ctx.code = 1; return; }
       const c = chemin(ctx.args[0]);
@@ -13380,7 +13536,7 @@ function prefixeCommun(liste) {
  * @param {HTMLElement} racineEl  la zone de contenu de la fenêtre
  * @param {object} api { disque, ouvrir(chemin) : ouvre un fichier dans l'éditeur du projet courant }
  */
-function creerTerminal(racineEl, { disque, ouvrir }) {
+function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   racineEl.replaceChildren();
   racineEl.classList.add('sans-marge');
   const conteneur = el('div', 'terminal');
@@ -13447,7 +13603,7 @@ function creerTerminal(racineEl, { disque, ouvrir }) {
     saisie.append(invite, champ);
     element.append(sortie, saisie);
     const shell = creerShell({
-      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation',
+      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git,
     });
     const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, bouton: null, dossier };
     element.hidden = true;
@@ -13789,6 +13945,812 @@ function creerSystemeDeFichiers(disque) {
 }
 return { creerSystemeDeFichiers };
 };
+__defs['js/diff.js'] = () => {
+// Différences entre deux textes, ligne par ligne, au format « unifié » de `git diff`. Algorithme de Myers (celui de Git),
+// avec retrait préalable du début et de la fin communs. Fonctions pures, testées avec `node --test`.
+
+const LIMITE_LIGNES = 40000;
+const LIMITE_DISTANCE = 3000; // au-delà : les textes sont trop différents, on les montre comme un remplacement complet
+
+/** Découpe en lignes (sans les fins de ligne) ; retourne aussi si le texte se termine par une fin de ligne. */
+function lignesDe(texte) {
+  if (texte === '') return { lignes: [], finDeLigne: true };
+  const brut = texte.split('\n');
+  const fin = brut.at(-1) === '';
+  if (fin) brut.pop();
+  return { lignes: brut.map((l) => (l.endsWith('\r') ? l.slice(0, -1) : l)), finDeLigne: fin };
+}
+
+/**
+ * Les opérations qui transforment `a` en `b` : [{ t: '=' | '-' | '+', i, j }] (i : indice dans a, j : indice dans b).
+ * Retourne null si les textes sont trop gros ou trop différents (l'appelant montre alors un remplacement complet).
+ */
+function operations(a, b) {
+  let debut = 0;
+  while (debut < a.length && debut < b.length && a[debut] === b[debut]) debut++;
+  let finA = a.length; let finB = b.length;
+  while (finA > debut && finB > debut && a[finA - 1] === b[finB - 1]) { finA--; finB--; }
+  const ops = [];
+  for (let k = 0; k < debut; k++) ops.push({ t: '=', i: k, j: k });
+  const n = finA - debut; const m = finB - debut;
+  if (n + m > LIMITE_LIGNES) return null;
+  if (n === 0 || m === 0) {
+    for (let k = 0; k < n; k++) ops.push({ t: '-', i: debut + k, j: debut });
+    for (let k = 0; k < m; k++) ops.push({ t: '+', i: debut + n, j: debut + k });
+  } else {
+    // Myers : trace[d] = copie de V après l'étape d
+    const max = Math.min(n + m, LIMITE_DISTANCE);
+    const decalage = max + 1;
+    let v = new Int32Array(2 * max + 3);
+    const trace = [];
+    let trouve = -1;
+    for (let d = 0; d <= max && trouve < 0; d++) {
+      trace.push(v.slice());
+      for (let k = -d; k <= d; k += 2) {
+        let x;
+        if (k === -d || (k !== d && v[decalage + k - 1] < v[decalage + k + 1])) x = v[decalage + k + 1];
+        else x = v[decalage + k - 1] + 1;
+        let y = x - k;
+        while (x < n && y < m && a[debut + x] === b[debut + y]) { x++; y++; }
+        v[decalage + k] = x;
+        if (x >= n && y >= m) { trouve = d; break; }
+      }
+    }
+    if (trouve < 0) return null;
+    // Retour en arrière
+    const inverses = [];
+    let x = n; let y = m;
+    for (let d = trouve; d > 0; d--) {
+      const vd = trace[d];
+      const k = x - y;
+      const precedent = (k === -d || (k !== d && vd[decalage + k - 1] < vd[decalage + k + 1])) ? k + 1 : k - 1;
+      const xPrec = vd[decalage + precedent];
+      const yPrec = xPrec - precedent;
+      while (x > xPrec && y > yPrec) { x--; y--; inverses.push({ t: '=', i: debut + x, j: debut + y }); }
+      if (x === xPrec) { y--; inverses.push({ t: '+', i: debut + x, j: debut + y }); } else { x--; inverses.push({ t: '-', i: debut + x, j: debut + y }); }
+    }
+    while (x > 0 && y > 0) { x--; y--; inverses.push({ t: '=', i: debut + x, j: debut + y }); }
+    ops.push(...inverses.reverse());
+  }
+  for (let k = 0; k < a.length - finA; k++) ops.push({ t: '=', i: finA + k, j: finB + k });
+  return ops;
+}
+
+/**
+ * Le « diff unifié » entre deux textes.
+ * @param opts { nomA, nomB, contexte, existeA, existeB } : « existeA: false » : fichier créé (--- /dev/null)
+ * @returns { texte, ajouts, suppressions } ; texte === '' si les deux textes sont identiques
+ */
+function diffUnifie(ancien, nouveau, { nomA = 'a', nomB = 'b', contexte = 3, existeA = true, existeB = true } = {}) {
+  if (ancien === nouveau && existeA === existeB) return { texte: '', ajouts: 0, suppressions: 0 };
+  const A = lignesDe(ancien); const B = lignesDe(nouveau);
+  let ops = operations(A.lignes, B.lignes);
+  if (ops === null) {
+    ops = [...A.lignes.map((_, i) => ({ t: '-', i, j: 0 })), ...B.lignes.map((_, j) => ({ t: '+', i: A.lignes.length, j }))];
+  }
+  const sortie = [`--- ${existeA ? `a/${nomA}` : '/dev/null'}`, `+++ ${existeB ? `b/${nomB}` : '/dev/null'}`];
+  let ajouts = 0; let suppressions = 0;
+  // Regroupe les opérations en blocs (hunks) avec `contexte` lignes autour des changements
+  let indicesChanges = ops.map((o, k) => (o.t === '=' ? -1 : k)).filter((k) => k >= 0);
+  if (indicesChanges.length === 0) {
+    if (ops.length === 0) return { texte: `${sortie.join('\n')}\n`, ajouts: 0, suppressions: 0 };
+    // Mêmes lignes, mais la dernière a (ou n'a plus) sa fin de ligne : comme Git, on montre la dernière ligne retirée puis ajoutée.
+    const dernier = ops.pop();
+    ops.push({ t: '-', i: dernier.i, j: dernier.j }, { t: '+', i: dernier.i + 1, j: dernier.j });
+    indicesChanges = [ops.length - 2, ops.length - 1];
+  }
+  const blocs = [];
+  let courant = null;
+  for (const k of indicesChanges) {
+    const d = Math.max(0, k - contexte); const f = Math.min(ops.length, k + contexte + 1);
+    if (courant && d <= courant.f) courant.f = f; else { courant = { d, f }; blocs.push(courant); }
+  }
+  for (const b of blocs) {
+    const lignes = ops.slice(b.d, b.f);
+    const debutA = lignes.find((o) => o.t !== '+')?.i ?? (ops[b.d]?.i ?? 0);
+    const debutB = lignes.find((o) => o.t !== '-')?.j ?? (ops[b.d]?.j ?? 0);
+    const nA = lignes.filter((o) => o.t !== '+').length;
+    const nB = lignes.filter((o) => o.t !== '-').length;
+    sortie.push(`@@ -${nA === 0 ? debutA : debutA + 1},${nA} +${nB === 0 ? debutB : debutB + 1},${nB} @@`);
+    for (const o of lignes) {
+      if (o.t === '=') sortie.push(` ${A.lignes[o.i]}`);
+      else if (o.t === '-') { sortie.push(`-${A.lignes[o.i]}`); suppressions++; if (o.i === A.lignes.length - 1 && !A.finDeLigne) sortie.push('\\ No newline at end of file'); }
+      else { sortie.push(`+${B.lignes[o.j]}`); ajouts++; if (o.j === B.lignes.length - 1 && !B.finDeLigne) sortie.push('\\ No newline at end of file'); }
+    }
+  }
+  return { texte: `${sortie.join('\n')}\n`, ajouts, suppressions };
+}
+return { lignesDe, operations, diffUnifie };
+};
+__defs['js/git.js'] = () => {
+// Git dans le navigateur : les opérations (init, statut, ajout, commit, journal, différences, branches, fusion, étiquettes,
+// configuration, dépôts distants) au-dessus de la bibliothèque isomorphic-git et du disque virtuel. Les dépôts sont de VRAIS
+// dépôts (dossier .git du projet). Aucune dépendance à la page : `charger()` fournit la bibliothèque (voir git-lib.js).
+//
+// Réseau : clone, fetch, pull et push ne marchent QUE via un serveur relais (« proxy CORS ») que l'utilisateur configure
+// lui-même : les serveurs Git n'acceptent pas les requêtes d'une page web sans lui. Aucun relais n'est défini par défaut
+// et aucune donnée ne part tant que l'utilisateur n'en choisit pas un. Les jetons d'accès restent en mémoire, jamais enregistrés.
+
+const { creerSystemeDeFichiers } = __m('js/git-fs.js');
+const { diffUnifie } = __m('js/diff.js');
+const { decoder } = __m('js/texte.js');
+
+/** Erreur de Git : `code` identifie le cas ; la couche de commandes écrit le message dans la langue choisie. */
+class ErreurGit extends Error {
+  constructor(code, details = {}, message = code) {
+    super(message);
+    this.name = 'ErreurGit';
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/** Les deux colonnes d'état « index / arbre de travail » d'une ligne de `statusMatrix` ([HEAD, workdir, stage]). */
+function classer(h, w, s) {
+  if (h === 0 && w === 2 && s === 0) return { index: ' ', arbre: '?', genre: 'nonSuivi' };
+  if (h === 0 && w === 2 && s === 2) return { index: 'A', arbre: ' ', genre: 'ajoute' };
+  if (h === 0 && w === 2 && s === 3) return { index: 'A', arbre: 'M', genre: 'ajoute' };
+  if (h === 0 && w === 0 && s === 3) return { index: 'A', arbre: 'D', genre: 'ajoute' };
+  if (h === 1 && w === 2 && s === 1) return { index: ' ', arbre: 'M', genre: 'modifie' };
+  if (h === 1 && w === 2 && s === 2) return { index: 'M', arbre: ' ', genre: 'modifie' };
+  if (h === 1 && w === 2 && s === 3) return { index: 'M', arbre: 'M', genre: 'modifie' };
+  if (h === 1 && w === 0 && s === 1) return { index: ' ', arbre: 'D', genre: 'supprime' };
+  if (h === 1 && w === 0 && s === 0) return { index: 'D', arbre: ' ', genre: 'supprime' };
+  if (h === 1 && w === 1 && s === 0) return { index: 'D', arbre: '?', genre: 'supprime' };
+  if (h === 1 && w === 1 && s === 3) return { index: 'M', arbre: ' ', genre: 'modifie' };
+  if (h === 1 && w === 0 && s === 3) return { index: 'M', arbre: 'D', genre: 'modifie' };
+  return null;
+}
+
+/**
+ * @param opts {
+ *   disque, charger() : Promise<{ git, http }>,
+ *   auteur() : { name, email } | null          (réglage global de l'utilisateur),
+ *   definirAuteur?({ name, email }),
+ *   relais() : adresse du serveur relais ('' si aucun),
+ *   demanderJeton?(url) : Promise<string | null>   (la page pose la question ; le jeton n'est jamais enregistré)
+ * }
+ */
+function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null }) {
+  const fs = creerSystemeDeFichiers(disque);
+  const jetons = new Map(); // hôte → jeton, pour la session seulement
+
+  const existe = (c) => c === '/' || disque.existe(c);
+
+  /** Regroupe les écritures du disque (une seule notification, un seul enregistrement) pendant `f`. */
+  const groupe = (f) => disque.groupe(f);
+
+  /** Le dossier du dépôt qui contient `cwd` (on remonte jusqu'à trouver « .git »), ou null. */
+  function racine(cwd) {
+    let c = cwd;
+    for (;;) {
+      if (disque.type(`${c === '/' ? '' : c}/.git`) === 'dossier') return c;
+      if (c === '/') return null;
+      c = c.slice(0, c.lastIndexOf('/')) || '/';
+    }
+  }
+
+  async function outils() {
+    const { git, http } = await charger();
+    return { git, http };
+  }
+
+  async function brancheCourante(git, dir) {
+    try { return (await git.currentBranch({ fs, dir, fullname: false })) ?? null; } catch { return null; }
+  }
+
+  async function aUnCommit(git, dir) {
+    try { await git.resolveRef({ fs, dir, ref: 'HEAD' }); return true; } catch { return false; }
+  }
+
+  /** L'identité de l'auteur : celle du dépôt (git config), sinon celle des réglages de l'utilisateur. */
+  async function identite(git, dir) {
+    const nom = await git.getConfig({ fs, dir, path: 'user.name' });
+    const email = await git.getConfig({ fs, dir, path: 'user.email' });
+    if (nom && email) return { name: nom, email };
+    const g = auteur();
+    if (g?.name && g?.email) return { name: nom || g.name, email: email || g.email };
+    throw new ErreurGit('auteur');
+  }
+
+  // ---------------------------------------------------------------------------------------------- dépôt
+  async function init(dir) {
+    const { git } = await outils();
+    if (disque.type(`${dir}/.git`) === 'dossier') throw new ErreurGit('dejaDepot', { dir });
+    await groupe(() => git.init({ fs, dir, defaultBranch: 'main' }));
+  }
+
+  async function statut(dir) {
+    const { git } = await outils();
+    const branche = await brancheCourante(git, dir);
+    const matrice = await git.statusMatrix({ fs, dir });
+    const fichiers = [];
+    for (const [chemin, h, w, s] of matrice) {
+      const c = classer(h, w, s);
+      if (c) fichiers.push({ chemin, ...c });
+    }
+    fichiers.sort((a, b) => (a.chemin < b.chemin ? -1 : 1));
+    return { branche, premierCommit: !(await aUnCommit(git, dir)), fichiers, propre: fichiers.length === 0 };
+  }
+
+  /** Ajoute à l'index. `chemins` : chemins relatifs à la racine du dépôt ; « . » = tout. Retourne les chemins ajoutés ou retirés. */
+  async function ajouter(dir, chemins) {
+    const { git } = await outils();
+    const matrice = await git.statusMatrix({ fs, dir });
+    const cibles = new Map();
+    for (const brut of chemins) {
+      const chemin = brut.replace(/^\.\//, '').replace(/\/+$/, '');
+      const tout = chemin === '' || chemin === '.';
+      const exact = matrice.filter(([f]) => tout || f === chemin || f.startsWith(`${chemin}/`));
+      const present = exact.length > 0 || disque.existe(`${dir}/${chemin}`);
+      if (!present) throw new ErreurGit('introuvable', { chemin: brut });
+      // Un fichier explicitement nommé mais ignoré : Git refuse (comme le vrai)
+      if (!tout && disque.type(`${dir}/${chemin}`) === 'fichier' && await git.isIgnored({ fs, dir, filepath: chemin })) throw new ErreurGit('ignore', { chemin: brut });
+      for (const [f, h, w, s] of exact) { if (!(h === 1 && w === 1 && s === 1)) cibles.set(f, w); }
+    }
+    const faits = [];
+    await groupe(async () => {
+      for (const [f, w] of cibles) {
+        if (w === 0) await git.remove({ fs, dir, filepath: f }); else await git.add({ fs, dir, filepath: f });
+        faits.push(f);
+      }
+    });
+    return faits;
+  }
+
+  /** Retire de l'index (« git restore --staged » / « git reset ») les chemins donnés (ou tout). */
+  async function desindexer(dir, chemins) {
+    const { git } = await outils();
+    const etat = await statut(dir);
+    const cibles = etat.fichiers.filter((f) => f.index !== ' ' && f.index !== '?' && (chemins.length === 0 || chemins.some((c) => c === '.' || f.chemin === c || f.chemin.startsWith(`${c.replace(/\/+$/, '')}/`))));
+    if (chemins.length > 0 && !chemins.includes('.') && cibles.length === 0 && !etat.fichiers.some((f) => chemins.some((c) => f.chemin === c || f.chemin.startsWith(`${c}/`)))) throw new ErreurGit('introuvable', { chemin: chemins[0] });
+    await groupe(async () => {
+      for (const f of cibles) {
+        if (etat.premierCommit || f.genre === 'ajoute') await git.remove({ fs, dir, filepath: f.chemin });
+        else await git.resetIndex({ fs, dir, filepath: f.chemin });
+      }
+    });
+    return cibles.map((f) => f.chemin);
+  }
+
+  async function commit(dir, message, { tout = false } = {}) {
+    const { git } = await outils();
+    if (!message || message.trim() === '') throw new ErreurGit('messageVide');
+    if (tout) {
+      const etat = await statut(dir);
+      const suivis = etat.fichiers.filter((f) => f.genre !== 'nonSuivi' && f.arbre !== ' ' && f.arbre !== '?').map((f) => f.chemin);
+      if (suivis.length > 0) await ajouter(dir, suivis);
+    }
+    const etat = await statut(dir);
+    if (!etat.fichiers.some((f) => f.index !== ' ' && f.index !== '?')) throw new ErreurGit('rienACommiter', { nonIndexes: etat.fichiers.length });
+    const a = await identite(git, dir);
+    let oid;
+    await groupe(async () => { oid = await git.commit({ fs, dir, message: message.trim(), author: a }); });
+    return { oid, branche: await brancheCourante(git, dir), message: message.trim() };
+  }
+
+  async function journal(dir, { n = 20, ref = 'HEAD' } = {}) {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    const liste = await git.log({ fs, dir, ref, depth: n });
+    return liste.map((c) => ({
+      oid: c.oid, court: c.oid.slice(0, 7), message: c.commit.message.replace(/\n+$/, ''), titre: c.commit.message.split('\n')[0],
+      auteur: c.commit.author.name, email: c.commit.author.email, date: new Date(c.commit.author.timestamp * 1000),
+    }));
+  }
+
+  // ---------------------------------------------------------------------------------------------- différences
+  /** Les blobs d'un arbre sous forme de Map chemin → oid, pour HEAD ou pour l'index. */
+  async function oidsDe(git, dir, quoi) {
+    const arbre = quoi === 'index' ? git.STAGE() : git.TREE({ ref: 'HEAD' });
+    const carte = new Map();
+    if (quoi === 'head' && !(await aUnCommit(git, dir))) return carte;
+    await git.walk({
+      fs, dir, trees: [arbre],
+      map: async (chemin, [e]) => {
+        if (chemin === '.' || !e) return undefined;
+        if ((await e.type()) === 'blob') carte.set(chemin, await e.oid());
+        return undefined;
+      },
+    });
+    return carte;
+  }
+
+  async function texteDe(git, dir, oid) {
+    const { blob } = await git.readBlob({ fs, dir, oid });
+    const lu = decoder(blob, 20 * 1024 * 1024);
+    return lu.binaire ? null : lu.texte;
+  }
+
+  /** Les différences : arbre de travail contre l'index (défaut), ou index contre HEAD (`indexe`). */
+  async function diff(dir, { indexe = false, chemins = [] } = {}) {
+    const { git } = await outils();
+    const [tete, index] = [await oidsDe(git, dir, 'head'), await oidsDe(git, dir, 'index')];
+    const correspond = (f) => chemins.length === 0 || chemins.some((c) => c === '.' || c === '' || f === c || f.startsWith(`${c.replace(/\/+$/, '')}/`));
+    const sortie = [];
+    let total = { ajouts: 0, suppressions: 0 };
+    const gauche = indexe ? tete : index;
+    const noms = new Set();
+    if (indexe) { // index contre HEAD : les fichiers dont l'empreinte diffère
+      for (const f of new Set([...tete.keys(), ...index.keys()])) if (tete.get(f) !== index.get(f)) noms.add(f);
+    } else { // arbre de travail contre index : les fichiers modifiés ou supprimés (jamais les non suivis)
+      const etat = await statut(dir);
+      for (const f of etat.fichiers) if (f.arbre === 'M' || f.arbre === 'D') noms.add(f.chemin);
+    }
+    for (const f of [...noms].sort()) {
+      if (!correspond(f)) continue;
+      let ancien = null; let nouveau = null;
+      if (gauche.has(f)) { ancien = await texteDe(git, dir, gauche.get(f)); if (ancien === null) { sortie.push({ chemin: f, binaire: true }); continue; } }
+      if (indexe) {
+        if (index.has(f)) { nouveau = await texteDe(git, dir, index.get(f)); if (nouveau === null) { sortie.push({ chemin: f, binaire: true }); continue; } }
+      } else if (disque.type(`${dir}/${f}`) === 'fichier') {
+        const lu = decoder(disque.lire(`${dir}/${f}`), 20 * 1024 * 1024);
+        if (lu.binaire) { sortie.push({ chemin: f, binaire: true }); continue; }
+        nouveau = lu.texte;
+      }
+      if (ancien === null && nouveau === null) continue;
+      if (!indexe && ancien === null) continue; // fichier non suivi : « git diff » ne le montre pas
+      const d = diffUnifie(ancien ?? '', nouveau ?? '', { nomA: f, nomB: f, existeA: ancien !== null, existeB: nouveau !== null });
+      if (d.texte === '') continue;
+      sortie.push({ chemin: f, nouveau: ancien === null, supprime: nouveau === null, texte: d.texte, ajouts: d.ajouts, suppressions: d.suppressions });
+      total = { ajouts: total.ajouts + d.ajouts, suppressions: total.suppressions + d.suppressions };
+    }
+    return { fichiers: sortie, ...total };
+  }
+
+  // ---------------------------------------------------------------------------------------------- branches
+  async function branches(dir) {
+    const { git } = await outils();
+    return { courante: await brancheCourante(git, dir), liste: (await git.listBranches({ fs, dir })).sort() };
+  }
+
+  async function creerBranche(dir, nom, { basculer = false } = {}) {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    if ((await git.listBranches({ fs, dir })).includes(nom)) throw new ErreurGit('brancheExiste', { nom });
+    try { await groupe(() => git.branch({ fs, dir, ref: nom, checkout: basculer })); } catch (e) { if (e?.code === 'InvalidRefNameError') throw new ErreurGit('nomInvalide', { nom }); throw e; }
+  }
+
+  async function basculer(dir, nom) {
+    const { git } = await outils();
+    if (!(await git.listBranches({ fs, dir })).includes(nom)) throw new ErreurGit('brancheInconnue', { nom });
+    try { await groupe(() => git.checkout({ fs, dir, ref: nom })); } catch (e) {
+      if (e?.code === 'CheckoutConflictError') throw new ErreurGit('conflitBascule', { fichiers: e.data?.filepaths ?? [] });
+      throw e;
+    }
+  }
+
+  async function supprimerBranche(dir, nom) {
+    const { git } = await outils();
+    if (nom === await brancheCourante(git, dir)) throw new ErreurGit('brancheCourante', { nom });
+    if (!(await git.listBranches({ fs, dir })).includes(nom)) throw new ErreurGit('brancheInconnue', { nom });
+    await groupe(() => git.deleteBranch({ fs, dir, ref: nom }));
+  }
+
+  /** Restaure des fichiers à leur état du dernier commit (efface les modifications non indexées). */
+  async function restaurer(dir, chemins) {
+    const { git } = await outils();
+    if (chemins.length === 0) throw new ErreurGit('cheminsManquants');
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    const etat = await statut(dir);
+    const suivis = new Set((await git.listFiles({ fs, dir, ref: 'HEAD' })));
+    const cibles = [];
+    for (const c of chemins) {
+      const base = c.replace(/^\.\//, '').replace(/\/+$/, '');
+      const trouves = base === '' || base === '.' ? [...suivis] : [...suivis].filter((f) => f === base || f.startsWith(`${base}/`));
+      if (trouves.length === 0) throw new ErreurGit('introuvable', { chemin: c });
+      cibles.push(...trouves);
+    }
+    const modifies = new Set(etat.fichiers.filter((f) => f.arbre === 'M' || f.arbre === 'D').map((f) => f.chemin));
+    const aRestaurer = [...new Set(cibles)].filter((f) => modifies.has(f));
+    if (aRestaurer.length > 0) await groupe(() => git.checkout({ fs, dir, ref: 'HEAD', filepaths: aRestaurer, force: true, noUpdateHead: true }));
+    return aRestaurer;
+  }
+
+  /** `reset --hard` : tout remettre comme au dernier commit (les fichiers non suivis restent). */
+  async function reinitialiserTout(dir) {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    const etat = await statut(dir);
+    await groupe(async () => {
+      for (const f of etat.fichiers) {
+        if (f.genre === 'ajoute') { await git.remove({ fs, dir, filepath: f.chemin }); if (disque.existe(`${dir}/${f.chemin}`)) await disque.supprimer(`${dir}/${f.chemin}`); }
+      }
+      const branche = await brancheCourante(git, dir);
+      await git.checkout({ fs, dir, ref: branche ?? 'HEAD', force: true });
+    });
+    return etat.fichiers.filter((f) => f.genre !== 'nonSuivi').map((f) => f.chemin);
+  }
+
+  async function supprimerFichier(dir, chemin, { gardeLeFichier = false } = {}) {
+    const { git } = await outils();
+    const c = chemin.replace(/^\.\//, '');
+    const suivis = new Set(await git.listFiles({ fs, dir }));
+    if (!suivis.has(c)) throw new ErreurGit('nonSuivi', { chemin });
+    await groupe(async () => {
+      await git.remove({ fs, dir, filepath: c });
+      if (!gardeLeFichier && disque.type(`${dir}/${c}`) === 'fichier') await disque.supprimer(`${dir}/${c}`);
+    });
+  }
+
+  async function fusionner(dir, theirs) {
+    const { git } = await outils();
+    const nous = await brancheCourante(git, dir);
+    if (!nous) throw new ErreurGit('tetePerdue');
+    if (!(await git.listBranches({ fs, dir })).includes(theirs)) throw new ErreurGit('brancheInconnue', { nom: theirs });
+    if (nous === theirs) throw new ErreurGit('fusionSoi', { nom: theirs });
+    const etat = await statut(dir);
+    if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
+    const a = await identite(git, dir);
+    let resultat;
+    try {
+      await groupe(async () => {
+        resultat = await git.merge({ fs, dir, ours: nous, theirs, author: a, message: `Merge branch '${theirs}' into ${nous}` });
+        await git.checkout({ fs, dir, ref: nous, force: true });
+      });
+    } catch (e) {
+      if (e?.code === 'MergeConflictError') throw new ErreurGit('conflitFusion', { fichiers: e.data?.filepaths ?? [] });
+      throw e;
+    }
+    return { dejaFusionnee: Boolean(resultat?.alreadyMerged), avanceRapide: Boolean(resultat?.fastForward), oid: resultat?.oid };
+  }
+
+  // ---------------------------------------------------------------------------------------------- étiquettes, config, distants
+  async function etiquettes(dir) { const { git } = await outils(); return (await git.listTags({ fs, dir })).sort(); }
+  async function creerEtiquette(dir, nom) {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    if ((await git.listTags({ fs, dir })).includes(nom)) throw new ErreurGit('etiquetteExiste', { nom });
+    await groupe(() => git.tag({ fs, dir, ref: nom }));
+  }
+  async function supprimerEtiquette(dir, nom) {
+    const { git } = await outils();
+    if (!(await git.listTags({ fs, dir })).includes(nom)) throw new ErreurGit('etiquetteInconnue', { nom });
+    await groupe(() => git.deleteTag({ fs, dir, ref: nom }));
+  }
+
+  async function lireConfig(dir, cle, { global = false } = {}) {
+    if (global) { const a = auteur() ?? {}; return cle === 'user.name' ? a.name : cle === 'user.email' ? a.email : cle === 'devstation.relay' ? relais() : undefined; }
+    const { git } = await outils();
+    return git.getConfig({ fs, dir, path: cle });
+  }
+  async function ecrireConfig(dir, cle, valeur, { global = false } = {}) {
+    if (global) {
+      if (cle === 'devstation.relay') {
+        if (valeur !== '' && !/^https?:\/\/[^\s]{1,500}$/.test(valeur)) throw new ErreurGit('configGlobale', { cle: `${cle} (adresse web du relais)` });
+        definirRelais(valeur);
+        return;
+      }
+      if (cle !== 'user.name' && cle !== 'user.email') throw new ErreurGit('configGlobale', { cle });
+      const a = auteur() ?? {};
+      definirAuteur({ name: cle === 'user.name' ? valeur : a.name ?? '', email: cle === 'user.email' ? valeur : a.email ?? '' });
+      return;
+    }
+    const { git } = await outils();
+    await groupe(() => git.setConfig({ fs, dir, path: cle, value: valeur }));
+  }
+  async function toutesLesConfig(dir) {
+    const { git } = await outils();
+    const sortie = [];
+    for (const cle of ['user.name', 'user.email']) { const v = await git.getConfig({ fs, dir, path: cle }); if (v) sortie.push([cle, v]); }
+    for (const r of await git.listRemotes({ fs, dir })) sortie.push([`remote.${r.remote}.url`, r.url]);
+    return sortie;
+  }
+
+  async function distants(dir) { const { git } = await outils(); return git.listRemotes({ fs, dir }); }
+  async function ajouterDistant(dir, nom, url) {
+    const { git } = await outils();
+    if ((await git.listRemotes({ fs, dir })).some((r) => r.remote === nom)) throw new ErreurGit('distantExiste', { nom });
+    await groupe(() => git.addRemote({ fs, dir, remote: nom, url }));
+  }
+  async function supprimerDistant(dir, nom) {
+    const { git } = await outils();
+    if (!(await git.listRemotes({ fs, dir })).some((r) => r.remote === nom)) throw new ErreurGit('distantInconnu', { nom });
+    await groupe(() => git.deleteRemote({ fs, dir, remote: nom }));
+  }
+
+  // ---------------------------------------------------------------------------------------------- réseau (via le relais)
+  function verifierRelais(url) {
+    const r = relais();
+    if (/^file:|^\//.test(url)) return '';
+    if (!r) throw new ErreurGit('relais');
+    return r;
+  }
+
+  /** Les identifiants pour un serveur : le jeton est demandé à l'utilisateur la première fois, gardé en mémoire seulement. */
+  function authentification(url, progres) {
+    const hote = (() => { try { return new URL(url).host; } catch { return url; } })();
+    return {
+      onAuth: async () => {
+        let jeton = jetons.get(hote);
+        if (jeton === undefined) {
+          jeton = demanderJeton ? await demanderJeton(url) : null;
+          if (!jeton) return { cancel: true };
+          jetons.set(hote, jeton);
+        }
+        if (/gitlab/i.test(hote)) return { username: 'oauth2', password: jeton };
+        if (/bitbucket/i.test(hote)) return { username: 'x-token-auth', password: jeton };
+        return { username: jeton, password: 'x-oauth-basic' };
+      },
+      onAuthFailure: () => { jetons.delete(hote); return { cancel: true }; },
+      onProgress: progres ? (e) => progres(e) : undefined,
+    };
+  }
+
+  /** Les erreurs réseau de la bibliothèque, ramenées à quelques cas que l'on sait expliquer. */
+  function traduireReseau(e, url) {
+    const code = e?.code;
+    if (e instanceof ErreurGit) return e;
+    if (code === 'HttpError') return new ErreurGit('http', { statut: e.data?.statusCode, url });
+    if (code === 'UserCanceledError') return new ErreurGit('annule');
+    if (code === 'NotFoundError') return new ErreurGit('depotIntrouvable', { url });
+    if (code === 'MergeNotSupportedError' || code === 'MergeConflictError') return new ErreurGit('conflitFusion', { fichiers: e.data?.filepaths ?? [] });
+    if (code === 'PushRejectedError') return new ErreurGit('pushRefuse', { raison: e.data?.reason });
+    if (e instanceof TypeError || /fetch|network/i.test(String(e?.message))) return new ErreurGit('reseau', { url });
+    return e;
+  }
+
+  async function cloner(url, dir, { profondeur = 0, progres = null } = {}) {
+    const { git, http } = await outils();
+    const corsProxy = verifierRelais(url);
+    if (existe(dir) && disque.type(dir) === 'dossier' && disque.lister(dir).length > 0) throw new ErreurGit('dossierNonVide', { dir });
+    try {
+      await groupe(() => git.clone({
+        fs, http, dir, url, corsProxy: corsProxy || undefined, singleBranch: true, depth: profondeur > 0 ? profondeur : undefined, ...authentification(url, progres),
+      }));
+    } catch (e) {
+      if (existe(dir)) await disque.supprimer(dir).catch(() => {}); // pas de dépôt à moitié cloné
+      throw traduireReseau(e, url);
+    }
+  }
+
+  async function urlDistant(git, dir, nom) {
+    const r = (await git.listRemotes({ fs, dir })).find((x) => x.remote === nom);
+    if (!r) throw new ErreurGit('distantInconnu', { nom });
+    return r.url;
+  }
+
+  async function recuperer(dir, { remote = 'origin', progres = null } = {}) {
+    const { git, http } = await outils();
+    const url = await urlDistant(git, dir, remote);
+    const corsProxy = verifierRelais(url);
+    try { await groupe(() => git.fetch({ fs, http, dir, remote, corsProxy: corsProxy || undefined, ...authentification(url, progres) })); } catch (e) { throw traduireReseau(e, url); }
+  }
+
+  async function tirer(dir, { remote = 'origin', progres = null } = {}) {
+    const { git, http } = await outils();
+    const url = await urlDistant(git, dir, remote);
+    const corsProxy = verifierRelais(url);
+    const a = await identite(git, dir);
+    const etat = await statut(dir);
+    if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
+    try { await groupe(() => git.pull({ fs, http, dir, remote, corsProxy: corsProxy || undefined, singleBranch: true, author: a, ...authentification(url, progres) })); } catch (e) { throw traduireReseau(e, url); }
+  }
+
+  async function pousser(dir, { remote = 'origin', progres = null } = {}) {
+    const { git, http } = await outils();
+    const url = await urlDistant(git, dir, remote);
+    const corsProxy = verifierRelais(url);
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    try { return await git.push({ fs, http, dir, remote, corsProxy: corsProxy || undefined, ...authentification(url, progres) }); } catch (e) { throw traduireReseau(e, url); }
+  }
+
+  return {
+    racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
+    reinitialiserTout, supprimerFichier, fusionner, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
+    distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser,
+    /** Oublie les jetons gardés en mémoire. */
+    oublierJetons: () => jetons.clear(),
+  };
+}
+return { ErreurGit, creerGit };
+};
+__defs['js/git-commande.js'] = () => {
+// La commande « git » du terminal simulé : lit les arguments, appelle les opérations de git.js et écrit les résultats
+// (messages dans la langue choisie, voir textes-terminal-*.js, clé « git »). Fonctions sans page web, testées avec `node --test`.
+
+const { ErreurGit } = __m('js/git.js');
+const { resoudreChemin } = __m('js/shell.js');
+
+/**
+ * @param git     le résultat de creerGit()
+ * @param textes  les textes du terminal (textes.git)
+ * @returns async (args, { cwd, out(texte), err(texte), progres? }) => code de sortie
+ */
+function creerCommandeGit({ git, textes }) {
+  const G = textes.git;
+
+  function messageErreur(e) {
+    if (!(e instanceof ErreurGit)) return `git : ${String(e?.message ?? e)}`;
+    const f = G.erreursGit[e.code];
+    const d = e.details ?? {};
+    if (typeof f === 'string') return f;
+    if (typeof f !== 'function') return `git : ${e.code}`;
+    switch (e.code) {
+      case 'rienACommiter': return f(d.nonIndexes ?? 0);
+      case 'introuvable': case 'ignore': case 'nonSuivi': return f(d.chemin);
+      case 'conflitBascule': case 'conflitFusion': return f(d.fichiers ?? []);
+      case 'brancheExiste': case 'brancheInconnue': case 'nomInvalide': case 'distantExiste': case 'distantInconnu': case 'etiquetteExiste': case 'etiquetteInconnue': case 'brancheCourante': return f(d.nom);
+      case 'dossierNonVide': return f(d.dir);
+      case 'reseau': case 'depotIntrouvable': return f(d.url);
+      case 'http': return f(d.statut);
+      case 'pushRefuse': return f(d.raison);
+      case 'configGlobale': return f(d.cle);
+      default: return f();
+    }
+  }
+
+  return async function executer(args, ctx) {
+    const [sous, ...reste] = args;
+    const { out, err } = ctx;
+    if (sous === undefined || sous === 'help' || sous === '--help') { out(`${G.usage}\n`); return 0; }
+    // Dossier du dépôt et chemins relatifs à celui-ci
+    const dir = git.racine(ctx.cwd);
+    const rel = (arg) => {
+      const abs = resoudreChemin(ctx.cwd, arg);
+      if (abs === dir) return '.';
+      if (!abs.startsWith(`${dir}/`)) throw new ErreurGit('introuvable', { chemin: arg });
+      return abs.slice(dir.length + 1);
+    };
+    const options = (liste, avecValeur = []) => {
+      const o = new Set(); const v = {}; const pos = [];
+      for (let i = 0; i < liste.length; i++) {
+        const a = liste[i];
+        if (a === '--') { pos.push(...liste.slice(i + 1)); break; }
+        if (a.startsWith('--')) { if (avecValeur.includes(a)) v[a] = liste[++i]; else o.add(a); } else if (/^-\d+$/.test(a)) v['-n'] = a.slice(1);
+        else if (a.length > 1 && a[0] === '-' && a !== '-') { for (let k = 1; k < a.length; k++) { if (avecValeur.includes(`-${a[k]}`)) { v[`-${a[k]}`] = a.slice(k + 1) || liste[++i]; break; } o.add(`-${a[k]}`); } } else pos.push(a);
+      }
+      return { o, v, pos };
+    };
+    try {
+      if (sous === 'init') { await git.init(resoudreChemin(ctx.cwd, '.')); out(`${G.initialise(resoudreChemin(ctx.cwd, '.').replace(/\/$/, ''))}\n`); return 0; }
+      if (sous === 'clone') {
+        const { v, pos } = options(reste, ['--depth']);
+        if (pos.length === 0) { err(`${G.erreursGit.cheminsManquants}\n`); return 129; }
+        const url = pos[0];
+        const nom = (pos[1] ?? url.replace(/\/+$/, '').split('/').at(-1).replace(/\.git$/, '')) || 'depot';
+        const cible = resoudreChemin(ctx.cwd, nom);
+        out(`${G.clone(url, nom)}\n`);
+        await git.cloner(url, cible, { profondeur: Number(v['--depth']) || 0 });
+        out(`${G.clonageFini(nom)}\n`);
+        return 0;
+      }
+      if (sous === 'config' && (reste.includes('--global') || dir === null)) {
+        const { o, pos } = options(reste);
+        const cle = pos[0];
+        if (o.has('--list') || cle === undefined) { for (const k of ['user.name', 'user.email', 'devstation.relay']) { const x = await git.lireConfig(dir ?? '/', k, { global: true }); if (x) out(`${k}=${x}\n`); } return 0; }
+        if (pos.length >= 2) { await git.ecrireConfig(dir ?? '/', cle, pos.slice(1).join(' '), { global: true }); out(`${G.configEcrite(cle, pos.slice(1).join(' '))}\n`); return 0; }
+        const x = await git.lireConfig(dir ?? '/', cle, { global: true });
+        if (x === undefined || x === '') { err(`${G.configAbsente(cle)}\n`); return 1; }
+        out(`${x}\n`); return 0;
+      }
+      if (dir === null) { err(`${G.pasDepot}\n`); return 128; }
+      switch (sous) {
+        case 'status': {
+          const { o } = options(reste);
+          const s = await git.statut(dir);
+          if (o.has('-s') || o.has('--short')) { for (const f of s.fichiers) out(`${f.index === ' ' && f.arbre === '?' ? '??' : `${f.index}${f.arbre}`} ${f.chemin}\n`); return 0; }
+          out(`${s.branche ? G.surBranche(s.branche) : G.detache}\n`);
+          if (s.premierCommit) out(`${G.aucunCommit}\n`);
+          const nom = (f, indexe) => G.etats[f.genre === 'ajoute' && indexe ? 'nouveau' : (indexe ? f.index : f.arbre) === 'D' ? 'supprime' : f.genre === 'ajoute' ? 'nouveau' : 'modifie'];
+          const indexes = s.fichiers.filter((f) => f.index !== ' ' && f.index !== '?');
+          const arbre = s.fichiers.filter((f) => f.arbre === 'M' || f.arbre === 'D');
+          const nonSuivis = s.fichiers.filter((f) => f.arbre === '?' && f.index === ' ');
+          if (indexes.length) { out(`\n${G.sectionIndex}\n`); for (const f of indexes) out(`  ${f.index === 'A' ? G.etats.nouveau : f.index === 'D' ? G.etats.supprime : G.etats.modifie} : ${f.chemin}\n`); }
+          if (arbre.length) { out(`\n${G.sectionArbre}\n`); for (const f of arbre) out(`  ${nom(f, false)} : ${f.chemin}\n`); }
+          if (nonSuivis.length) { out(`\n${G.sectionNonSuivis}\n`); for (const f of nonSuivis) out(`  ${f.chemin}\n`); }
+          if (s.propre) out(`${G.propre}\n`);
+          return 0;
+        }
+        case 'add': {
+          const { o, pos } = options(reste);
+          const cibles = o.has('-A') || o.has('--all') ? ['.'] : pos.map(rel);
+          if (cibles.length === 0) { err(`${G.erreursGit.cheminsManquants}\n`); return 1; }
+          const faits = await git.ajouter(dir, cibles);
+          out(`${faits.length === 0 ? G.rienAAjouter : G.ajoute(faits.length)}\n`);
+          return 0;
+        }
+        case 'commit': {
+          const { o, v, pos } = options(reste, ['-m', '--message']);
+          const message = v['-m'] ?? v['--message'] ?? (pos.length > 0 && o.has('-a') ? undefined : undefined);
+          const r = await git.commit(dir, message ?? '', { tout: o.has('-a') });
+          out(`${G.commite(r.branche ?? 'HEAD', r.oid.slice(0, 7), r.message.split('\n')[0])}\n`);
+          return 0;
+        }
+        case 'log': {
+          const { o, v } = options(reste, ['-n']);
+          const n = Number(v['-n']) || 20;
+          const liste = await git.journal(dir, { n });
+          for (const c of liste) {
+            if (o.has('--oneline')) out(`${c.court} ${c.titre}\n`);
+            else out(`commit ${c.oid}\nAuthor: ${c.auteur} <${c.email}>\nDate:   ${c.date.toISOString().slice(0, 19).replace('T', ' ')}\n\n    ${c.message.split('\n').join('\n    ')}\n\n`);
+          }
+          return 0;
+        }
+        case 'diff': {
+          const { o, pos } = options(reste);
+          const r = await git.diff(dir, { indexe: o.has('--staged') || o.has('--cached'), chemins: pos.map(rel) });
+          for (const f of r.fichiers) out(f.binaire ? `${G.binaire(f.chemin)}\n` : `diff --git a/${f.chemin} b/${f.chemin}\n${f.texte}`);
+          return 0;
+        }
+        case 'branch': {
+          const { o, pos } = options(reste);
+          if (o.has('-d') || o.has('-D')) { for (const n of pos) { await git.supprimerBranche(dir, n); out(`${G.brancheSupprimee(n)}\n`); } return 0; }
+          if (pos.length > 0) { await git.creerBranche(dir, pos[0]); out(`${G.brancheCree(pos[0])}\n`); return 0; }
+          const b = await git.branches(dir);
+          for (const n of b.liste) out(`${n === b.courante ? '* ' : '  '}${n}\n`);
+          return 0;
+        }
+        case 'checkout': case 'switch': {
+          const { o, v, pos } = options(reste);
+          void v;
+          if (reste.includes('--')) { const i = reste.indexOf('--'); const faits = await git.restaurer(dir, reste.slice(i + 1).map(rel)); out(`${faits.length ? G.restaure(faits.length) : G.rienARestaurer}\n`); return 0; }
+          if (pos.length === 0) { err(`${G.erreursGit.brancheInconnue('')}\n`); return 1; }
+          if (o.has('-b') || o.has('-c')) { await git.creerBranche(dir, pos[0], { basculer: true }); out(`${G.brancheCree(pos[0])}\n${G.basculeSur(pos[0])}\n`); return 0; }
+          await git.basculer(dir, pos[0]); out(`${G.basculeSur(pos[0])}\n`); return 0;
+        }
+        case 'restore': {
+          const { o, pos } = options(reste);
+          if (o.has('--staged') || o.has('-S')) { const faits = await git.desindexer(dir, pos.map(rel)); out(`${G.desindexe(faits.length)}\n`); return 0; }
+          const faits = await git.restaurer(dir, pos.map(rel));
+          out(`${faits.length ? G.restaure(faits.length) : G.rienARestaurer}\n`);
+          return 0;
+        }
+        case 'reset': {
+          const { o, pos } = options(reste);
+          if (o.has('--hard')) { await git.reinitialiserTout(dir); out(`${G.reinitialise}\n`); return 0; }
+          const faits = await git.desindexer(dir, pos.map(rel));
+          out(`${G.desindexe(faits.length)}\n`);
+          return 0;
+        }
+        case 'rm': {
+          const { o, pos } = options(reste);
+          if (pos.length === 0) { err(`${G.erreursGit.cheminsManquants}\n`); return 1; }
+          for (const p of pos) { await git.supprimerFichier(dir, rel(p), { gardeLeFichier: o.has('--cached') }); out(`${G.retire(p)}\n`); }
+          return 0;
+        }
+        case 'merge': {
+          if (reste.length === 0) { err(`${G.erreursGit.brancheInconnue('')}\n`); return 1; }
+          const r = await git.fusionner(dir, reste[0]);
+          out(`${r.dejaFusionnee ? G.dejaAJour : r.avanceRapide ? G.fusionAvance : G.fusionFaite}\n`);
+          return 0;
+        }
+        case 'tag': {
+          const { o, pos } = options(reste);
+          if (o.has('-d')) { for (const n of pos) { await git.supprimerEtiquette(dir, n); out(`${G.etiquetteSupprimee(n)}\n`); } return 0; }
+          if (pos.length > 0) { await git.creerEtiquette(dir, pos[0]); out(`${G.etiquetteCreee(pos[0])}\n`); return 0; }
+          for (const n of await git.etiquettes(dir)) out(`${n}\n`);
+          return 0;
+        }
+        case 'config': {
+          const { o, pos } = options(reste);
+          if (o.has('--list') || pos.length === 0) { for (const [k, x] of await git.toutesLesConfig(dir)) out(`${k}=${x}\n`); return 0; }
+          if (pos.length >= 2) { await git.ecrireConfig(dir, pos[0], pos.slice(1).join(' ')); out(`${G.configEcrite(pos[0], pos.slice(1).join(' '))}\n`); return 0; }
+          const x = await git.lireConfig(dir, pos[0]);
+          if (x === undefined || x === '') { err(`${G.configAbsente(pos[0])}\n`); return 1; }
+          out(`${x}\n`); return 0;
+        }
+        case 'remote': {
+          const { o, pos } = options(reste);
+          if (pos[0] === 'add') { await git.ajouterDistant(dir, pos[1], pos[2]); out(`${G.distantAjoute(pos[1])}\n`); return 0; }
+          if (pos[0] === 'remove' || pos[0] === 'rm') { await git.supprimerDistant(dir, pos[1]); out(`${G.distantSupprime(pos[1])}\n`); return 0; }
+          for (const r of await git.distants(dir)) out(o.has('-v') ? `${r.remote}\t${r.url}\n` : `${r.remote}\n`);
+          return 0;
+        }
+        case 'fetch': case 'pull': case 'push': {
+          const { pos } = options(reste);
+          const opts = { remote: pos[0] ?? 'origin' };
+          if (sous === 'fetch') await git.recuperer(dir, opts); else if (sous === 'pull') await git.tirer(dir, opts); else await git.pousser(dir, opts);
+          out(`${G.operationFinie(sous)}\n`);
+          return 0;
+        }
+        default: err(`${G.sousInconnue(sous)}\n`); return 1;
+      }
+    } catch (e) { err(`${messageErreur(e)}\n`); return e instanceof ErreurGit ? 1 : 128; }
+  };
+}
+return { creerCommandeGit };
+};
 __defs['js/persistance.js'] = () => {
 // Enregistrement du disque virtuel dans IndexedDB (la base du navigateur). Un seul « magasin » :
 // un enregistrement par fichier ou dossier, rangé par chemin. Si IndexedDB n'existe pas ou refuse
@@ -13859,12 +14821,14 @@ const { creerPanneauDiagnostics } = __m('js/panneau-diagnostics.js');
 const { creerApercu } = __m('js/apercu-ui.js');
 const { creerTerminal } = __m('js/terminal-ui.js');
 const { chargerGit } = __m('js/git-lib.js');
+const { creerGit } = __m('js/git.js');
+const { creerCommandeGit } = __m('js/git-commande.js');
 const { creerSystemeDeFichiers } = __m('js/git-fs.js');
 const { ouvrirMenu } = __m('js/menu.js');
 const { ICONES } = __m('js/icones.js');
 const { T, LANGUES, langue, memoriserLangue } = __m('js/textes.js');
 const { Disque } = __m('js/disque.js');
-const { choisir } = __m('js/dialogues.js');
+const { choisir, demanderNom } = __m('js/dialogues.js');
 const { ouvrirBase } = __m('js/persistance.js');
 
 const reglages = charger();
@@ -14219,7 +15183,22 @@ async function demarrerDisque() {
   disque = new Disque(adaptateur);
   await disque.charger();
   apercu = creerApercu(fenetres.contenu('apercu'), { disque });
-  terminal = creerTerminal(fenetres.contenu('terminal'), { disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin) });
+  // Git : la bibliothèque se charge à la première commande. Le réseau passe seulement par le relais que l'utilisateur a défini ;
+  // le jeton d'accès est demandé à ce moment-là et gardé en mémoire (jamais enregistré).
+  const gitOps = creerGit({
+    disque, charger: chargerGit,
+    auteur: () => reglages.git.auteur,
+    definirAuteur: (a) => { reglages.git.auteur = { name: a.name, email: a.email }; sauver(); },
+    relais: () => reglages.git.relais,
+    definirRelais: (r) => { reglages.git.relais = r; sauver(); },
+    demanderJeton: (url) => demanderNom({
+      titre: T.terminal.jeton.titre, etiquette: T.terminal.jeton.etiquette(url), bouton: T.dialogues.valider,
+      valider: (v) => (v.trim() === '' ? T.terminal.jeton.vide : null),
+    }),
+  });
+  terminal = creerTerminal(fenetres.contenu('terminal'), {
+    disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: creerCommandeGit({ git: gitOps, textes: T.terminal }),
+  });
   // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient.
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
   accueil = creerAccueil(accueilEl, {

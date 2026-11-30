@@ -27,7 +27,7 @@ function prefixeCommun(liste) {
  * @param {HTMLElement} racineEl  la zone de contenu de la fenêtre
  * @param {object} api { disque, ouvrir(chemin) : ouvre un fichier dans l'éditeur du projet courant }
  */
-export function creerTerminal(racineEl, { disque, ouvrir }) {
+export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   racineEl.replaceChildren();
   racineEl.classList.add('sans-marge');
   const conteneur = el('div', 'terminal');
@@ -94,7 +94,7 @@ export function creerTerminal(racineEl, { disque, ouvrir }) {
     saisie.append(invite, champ);
     element.append(sortie, saisie);
     const shell = creerShell({
-      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation',
+      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git,
     });
     const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, bouton: null, dossier };
     element.hidden = true;

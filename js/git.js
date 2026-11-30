@@ -46,7 +46,7 @@ function classer(h, w, s) {
  *   demanderJeton?(url) : Promise<string | null>   (la page pose la question ; le jeton n'est jamais enregistré)
  * }
  */
-export function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', demanderJeton = null }) {
+export function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null }) {
   const fs = creerSystemeDeFichiers(disque);
   const jetons = new Map(); // hôte → jeton, pour la session seulement
 
@@ -345,12 +345,17 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
   }
 
   async function lireConfig(dir, cle, { global = false } = {}) {
-    if (global) { const a = auteur() ?? {}; return cle === 'user.name' ? a.name : cle === 'user.email' ? a.email : undefined; }
+    if (global) { const a = auteur() ?? {}; return cle === 'user.name' ? a.name : cle === 'user.email' ? a.email : cle === 'devstation.relay' ? relais() : undefined; }
     const { git } = await outils();
     return git.getConfig({ fs, dir, path: cle });
   }
   async function ecrireConfig(dir, cle, valeur, { global = false } = {}) {
     if (global) {
+      if (cle === 'devstation.relay') {
+        if (valeur !== '' && !/^https?:\/\/[^\s]{1,500}$/.test(valeur)) throw new ErreurGit('configGlobale', { cle: `${cle} (adresse web du relais)` });
+        definirRelais(valeur);
+        return;
+      }
       if (cle !== 'user.name' && cle !== 'user.email') throw new ErreurGit('configGlobale', { cle });
       const a = auteur() ?? {};
       definirAuteur({ name: cle === 'user.name' ? valeur : a.name ?? '', email: cle === 'user.email' ? valeur : a.email ?? '' });
