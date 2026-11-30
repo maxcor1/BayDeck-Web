@@ -23,7 +23,10 @@ const serveur = http.createServer((req, res) => {
   fs.createReadStream(chemin).pipe(res);
 });
 await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
-const url = `http://127.0.0.1:${serveur.address().port}/`;
+// PAGE=construite : teste le fichier unique `devstation-web.html` ouvert comme par un double-clic (file://).
+const url = process.env.PAGE === 'construite'
+  ? `file://${path.join(racine, 'devstation-web.html')}`
+  : `http://127.0.0.1:${serveur.address().port}/`;
 
 const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-test-'));
 const chrome = spawn(process.env.CHROMIUM ?? 'chromium', [

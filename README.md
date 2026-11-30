@@ -9,20 +9,29 @@ navigateur.
 > import et export en `.zip`) fonctionnent ; l'éditeur, les diagnostics, l'aperçu, le terminal simulé et Git
 > arrivent aux étapes suivantes.
 
-## Essayer
+## Ouvrir
 
-Les modules JavaScript ne se chargent pas depuis `file://` : servir le dossier, par exemple
+**Double-clique sur `devstation-web.html`** : un seul fichier, il contient tout (page, style et code) et ne
+demande ni serveur ni connexion. Ou en ligne de commande : `./ouvrir.sh`. Tes fichiers et réglages sont
+gardés dans ton navigateur.
+
+Pour travailler sur le code, `index.html` charge les modules séparés ; les navigateurs bloquent cela depuis un
+fichier ouvert directement, il faut donc le servir :
 
 ```sh
 ./servir.sh                      # sert le dossier et ouvre le navigateur
 # ou : python3 -m http.server 8000   puis http://localhost:8000
 ```
 
+Après chaque modification du code : `node construire.mjs` régénère `devstation-web.html` (un test vérifie
+qu'il n'est jamais en retard sur les sources).
+
 ## Tests
 
 ```sh
 node --test tests/              # logique pure : thèmes, dispositions, aimantation, réglages
 node tests/navigateur.mjs       # comportement dans un vrai Chromium (sans interface)
+PAGE=construite node tests/navigateur.mjs   # idem sur le fichier unique, ouvert comme un double-clic
 ```
 
 ## Licence
