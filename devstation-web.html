@@ -249,6 +249,34 @@ div.diagnostic:hover { background: transparent; }
 .suggestion { display: flex; justify-content: space-between; gap: 18px; padding: 1px 8px; cursor: pointer; }
 .suggestion[aria-selected="true"] { background: var(--survol); box-shadow: inset 2px 0 0 var(--accent); }
 .suggestion-genre { color: var(--discret); font-size: 11px; }
+.apercu { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.apercu-barre { display: flex; flex: none; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panneau); border-bottom: 1px solid var(--bordure); }
+.apercu-page { flex: 1; min-width: 0; padding: 3px 6px; font: inherit; font-size: 12.5px; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+.apercu-recharger { flex: none; width: 28px; height: 28px; }
+.apercu-recharger:disabled { opacity: .4; pointer-events: none; }
+.apercu-bascule-console { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px 8px; font: inherit; font-size: 12.5px; color: var(--discret); background: transparent; border: 1px solid var(--bordure); cursor: pointer; }
+.apercu-bascule-console[aria-expanded="true"] { color: var(--texte); background: var(--surface); }
+.apercu-console-icone { display: inline-flex; }
+.apercu-compteur { min-width: 18px; padding: 0 5px; text-align: center; font-size: 11px; color: var(--fond); background: var(--discret); border-radius: 9px; }
+.apercu-compteur:empty { display: none; }
+.apercu-compteur.erreur { background: var(--danger); }
+.apercu-corps { position: relative; display: flex; flex: 1; min-height: 0; background: #fff; }
+.apercu-cadre { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+.apercu-cadre[hidden] { display: none; }
+.apercu-vide { flex: 1; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--discret); background: var(--fond); }
+.apercu-vide[hidden] { display: none; }
+.apercu-console { flex: none; display: flex; flex-direction: column; max-height: 38%; min-height: 70px; border-top: 1px solid var(--bordure); background: var(--panneau); }
+.apercu-console[hidden] { display: none; }
+.apercu-console-entete { flex: none; display: flex; justify-content: flex-end; padding: 3px 8px; border-bottom: 1px solid var(--bordure); }
+.apercu-console-entete .bouton { padding: 2px 10px; font-size: 12px; }
+.apercu-aucun { margin: 0; padding: 8px 12px; font-size: 12.5px; color: var(--discret); }
+.apercu-aucun[hidden] { display: none; }
+.apercu-messages { margin: 0; padding: 0; overflow: auto; list-style: none; font: 12px/1.5 var(--mono); }
+.apercu-message { display: flex; gap: 8px; padding: 1px 10px; border-bottom: 1px solid color-mix(in srgb, var(--bordure) 50%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.apercu-niveau { flex: none; width: 4px; align-self: stretch; background: var(--discret); }
+.niveau-error .apercu-niveau { background: var(--danger); } .niveau-error { color: var(--danger); }
+.niveau-warn .apercu-niveau { background: var(--jaune); } .niveau-warn { color: var(--jaune); }
+.niveau-info .apercu-niveau { background: var(--bleu); }
 .recherche-note { margin: 4px 6px; color: var(--discret); }
 .onglet { display: flex; align-items: center; flex: none; height: 32px; padding-left: 8px; border-right: 1px solid var(--bordure); color: var(--discret); cursor: pointer; }
 .onglet:hover { background: var(--survol); color: var(--texte); }
@@ -765,6 +793,7 @@ const ICONES = {
   importer: svg('<path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 10v3.25h11V10"/>'),
   exporter: svg('<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10v3.25h11V10"/>'),
   cote: svg('<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1"/><path d="M8 2.75v10.5"/>'),
+  recharger: svg('<path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71"/><path d="M13.25 2.75v3h-3"/>'),
   chercher: svg('<circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 4 4"/>'),
   haut: svg('<path d="m4 10 4-4 4 4"/>', 14),
   bas: svg('<path d="m4 6 4 4 4-4"/>', 14),
@@ -1343,6 +1372,24 @@ const fr = {
   aimantOff: 'Aimantation des fenêtres : désactivée (cliquer pour l’activer)',
   reglages: 'Réglages',
   fermerReglages: 'Fermer les réglages',
+  apercu: {
+    page: 'Page affichée',
+    recharger: 'Recharger l’aperçu',
+    console: 'Console',
+    effacer: 'Effacer',
+    consoleVide: 'Rien à afficher : les messages de console.log et les erreurs de la page apparaissent ici.',
+    aucunProjet: 'Ouvre un projet pour voir son aperçu.',
+    aucunePage: 'Ce projet n’a pas de page HTML. Crée un fichier index.html pour la voir ici.',
+    cadre: (page) => `Aperçu de ${page}`,
+    manquant: (chemin, depuis) => `Fichier introuvable : ${chemin} (demandé par ${depuis}).`,
+    tropGros: 'Un fichier est trop gros pour être inséré dans l’aperçu (2 Mo au plus par fichier, 12 Mo en tout).',
+    erreurConstruction: (m) => `L’aperçu n’a pas pu être construit : ${m}`,
+    erreur: (m) => `Erreur : ${m}`, // pas de ligne : la page est assemblée, ses lignes ne sont plus celles des fichiers
+    erreurs: (n) => (n === 1 ? '1 erreur' : `${n} erreurs`),
+    lienIntrouvable: (c) => `Page introuvable dans le projet : ${c}`,
+    lienAutre: (c) => `Ce lien mène à un fichier qui n’est pas une page HTML : ${c}`,
+    niveaux: { log: 'Message', info: 'Information', warn: 'Avertissement', error: 'Erreur', debug: 'Débogage' },
+  },
   sections: { disposition: 'Disposition', themes: 'Thèmes', editeur: 'Éditeur', aide: 'Aide' },
   reglagesEditeur: {
     titre: 'Éditeur',
@@ -1973,6 +2020,24 @@ const en = {
   aimantOff: 'Window magnet: off (click to turn it on)',
   reglages: 'Settings',
   fermerReglages: 'Close the settings',
+  apercu: {
+    page: 'Page shown',
+    recharger: 'Reload the preview',
+    console: 'Console',
+    effacer: 'Clear',
+    consoleVide: 'Nothing to show: console.log messages and the page’s errors appear here.',
+    aucunProjet: 'Open a project to see its preview.',
+    aucunePage: 'This project has no HTML page. Create an index.html file to see it here.',
+    cadre: (page) => `Preview of ${page}`,
+    manquant: (chemin, depuis) => `File not found: ${chemin} (requested by ${depuis}).`,
+    tropGros: 'A file is too big to be inserted into the preview (2 MB at most per file, 12 MB in all).',
+    erreurConstruction: (m) => `The preview could not be built: ${m}`,
+    erreur: (m) => `Error: ${m}`, // no line: the page is assembled, its lines are no longer those of the files
+    erreurs: (n) => (n === 1 ? '1 error' : `${n} errors`),
+    lienIntrouvable: (c) => `Page not found in the project: ${c}`,
+    lienAutre: (c) => `This link leads to a file that is not an HTML page: ${c}`,
+    niveaux: { log: 'Message', info: 'Information', warn: 'Warning', error: 'Error', debug: 'Debug' },
+  },
   sections: { disposition: 'Layout', themes: 'Themes', editeur: 'Editor', aide: 'Help' },
   reglagesEditeur: {
     titre: 'Editor',
@@ -8964,6 +9029,510 @@ function creerPanneauDiagnostics(racine, api) {
 }
 return { creerPanneauDiagnostics };
 };
+__defs['js/apercu.js'] = () => {
+// L'aperçu : fabrique UNE page HTML autonome à partir d'une page du disque virtuel. Les feuilles de style, les
+// scripts et les images locaux sont insérés dans la page (le cadre d'aperçu n'a pas d'adresse où les aller chercher) ;
+// un petit script d'exécution relaie la console et les erreurs, intercepte les liens et simule `fetch` sur les fichiers
+// du projet. Fonctions pures (sans page web), testées avec `node --test`.
+
+const { colorer } = __m('js/coloration.js');
+
+const LIMITE_FICHIER = 2 * 1024 * 1024; // un fichier inséré dans la page
+const LIMITE_TOTAL = 12 * 1024 * 1024; // tout ce qui est inséré
+const LIMITE_FETCH_FICHIER = 300 * 1024;
+const LIMITE_FETCH_TOTAL = 1024 * 1024;
+
+const MIMES = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml',
+  ico: 'image/x-icon', bmp: 'image/bmp', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm',
+  json: 'application/json', txt: 'text/plain', csv: 'text/csv', xml: 'application/xml', html: 'text/html', htm: 'text/html',
+  css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', md: 'text/markdown', yaml: 'text/yaml', yml: 'text/yaml',
+};
+const EXTENSIONS_TEXTE = new Set(['json', 'txt', 'csv', 'xml', 'svg', 'html', 'htm', 'css', 'js', 'mjs', 'md', 'yaml', 'yml']);
+
+const mimeDe = (chemin) => MIMES[chemin.slice(chemin.lastIndexOf('.') + 1).toLowerCase()] ?? 'application/octet-stream';
+const estPageHtml = (chemin) => /\.html?$/i.test(chemin);
+
+/** Base 64 d'octets (par morceaux : `btoa` n'accepte pas de très longues chaînes d'un coup). */
+function versBase64(octets) {
+  let s = '';
+  for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/**
+ * Le chemin du disque désigné par `ref`, écrit dans le fichier `depuis` ; `null` s'il s'agit d'une adresse externe,
+ * d'une ancre, d'un `data:`, ou d'un chemin qui sortirait du projet.
+ */
+function resoudre(racine, depuis, ref) {
+  let r = (ref ?? '').trim();
+  if (r === '' || r[0] === '#' || /^[a-z][a-z0-9+.-]*:/i.test(r) || r.startsWith('//')) return null;
+  r = r.replace(/[?#].*$/, '');
+  try { r = decodeURIComponent(r); } catch { /* adresse mal codée : gardée telle quelle */ }
+  const base = r.startsWith('/') ? [] : depuis.slice(racine.length + 1).split('/').slice(0, -1);
+  for (const morceau of r.split('/')) {
+    if (morceau === '' || morceau === '.') continue;
+    if (morceau === '..') { if (base.length === 0) return null; base.pop(); } else base.push(morceau);
+  }
+  return base.length === 0 ? null : `${racine}/${base.join('/')}`;
+}
+
+const echapperScript = (code) => code.replace(/<\/(script)/gi, '<\\/$1').replace(/<\!--/g, '<\\!--');
+const echapperStyle = (css) => css.replace(/<\/(style)/gi, '<\\/$1');
+const echapperAttribut = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+/** Le script d'exécution inséré dans la page : console, erreurs, liens, formulaires, fetch. */
+function scriptDExecution(page, fichiers) {
+  const donnees = JSON.stringify({ page, fichiers })
+    .replace(/</g, '\\u003c')
+    .split(String.fromCharCode(0x2028)).join('\\u2028')
+    .split(String.fromCharCode(0x2029)).join('\\u2029');
+  return `<script>(function () {
+  var D = ${donnees};
+  function envoyer(type, d) { try { parent.postMessage(Object.assign({ devstation: 'apercu', type: type }, d), '*'); } catch (e) { /* pas de parent */ } }
+  function texte(v) {
+    if (typeof v === 'string') return v;
+    if (v instanceof Error) return v.stack || (v.name + ': ' + v.message);
+    try { var s = JSON.stringify(v); return s === undefined ? String(v) : s.length > 2000 ? s.slice(0, 2000) + '…' : s; } catch (e) { return String(v); }
+  }
+  ['log', 'info', 'warn', 'error', 'debug'].forEach(function (n) {
+    var o = console[n];
+    console[n] = function () { envoyer('console', { niveau: n, texte: Array.prototype.map.call(arguments, texte).join(' ') }); return o.apply(console, arguments); };
+  });
+  window.addEventListener('error', function (e) {
+    envoyer('erreur', { message: String(e.message), ligne: e.lineno || 0, colonne: e.colno || 0 });
+  });
+  window.addEventListener('unhandledrejection', function (e) { envoyer('erreur', { message: 'Promesse rejetée : ' + texte(e.reason), ligne: 0, colonne: 0 }); });
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var h = a.getAttribute('href');
+    if (!h || h.charAt(0) === '#') return;
+    e.preventDefault();
+    if (/^https?:|^mailto:|^tel:|^\\/\\//i.test(h)) { try { window.open(h, '_blank', 'noopener'); } catch (x) { /* fenêtres bloquées */ } return; }
+    envoyer('naviguer', { href: h });
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    envoyer('console', { niveau: 'info', texte: 'Formulaire non envoyé : l’aperçu ne contacte aucun serveur.' });
+  });
+  function cle(u) {
+    var s = String(u && u.url ? u.url : u);
+    if (/^[a-z][a-z0-9+.-]*:|^\\/\\//i.test(s)) return null;
+    s = s.replace(/[?#].*$/, '');
+    var base = s.charAt(0) === '/' ? [] : D.page.split('/').slice(0, -1);
+    s.split('/').forEach(function (m) { if (m === '' || m === '.') return; if (m === '..') base.pop(); else base.push(m); });
+    return base.join('/');
+  }
+  var f0 = window.fetch;
+  if (f0) {
+    window.fetch = function (u, o) {
+      var k = cle(u);
+      if (k === null) return f0.apply(this, arguments);
+      if (Object.prototype.hasOwnProperty.call(D.fichiers, k)) {
+        var f = D.fichiers[k];
+        return Promise.resolve(new Response(f.t, { status: 200, headers: { 'content-type': f.m } }));
+      }
+      return Promise.resolve(new Response('Fichier introuvable dans le projet : ' + k, { status: 404, statusText: 'Not Found' }));
+    };
+  }
+  window.addEventListener('load', function () { envoyer('charge', {}); });
+})();<\/script>`;
+}
+
+/** Remplace la valeur d'un attribut dans le texte d'une balise ouvrante (insensible à la casse). */
+function remplacerAttribut(balise, nom, fonction) {
+  const re = new RegExp(`(\\s${nom}\\s*=\\s*)("([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i');
+  return balise.replace(re, (tout, avant, valeurBrute, a, b, c) => {
+    const valeur = a ?? b ?? c ?? '';
+    const nouvelle = fonction(valeur);
+    return nouvelle === null || nouvelle === valeur ? tout : `${avant}"${echapperAttribut(nouvelle)}"`;
+  });
+}
+
+/**
+ * Construit la page d'aperçu.
+ * @param disque   le disque virtuel (`type`, `lire`, `lireTexte`, `fichiers`)
+ * @param racine   le dossier du projet (« /mon-site »)
+ * @param page     le chemin de la page HTML à montrer
+ * @returns { html, manquants: [{ chemin, depuis }], inseres, trop }
+ */
+function construirePage({ disque, racine, page }) {
+  const manquants = [];
+  const inseres = new Set();
+  let total = 0;
+  let trop = false;
+  const scriptsTexte = [];
+
+  const lire = (chemin) => { try { return disque.type(chemin) === 'fichier' ? disque.lire(chemin) : null; } catch { return null; } };
+
+  /** Une adresse locale devient une adresse `data:` (images, polices…) ; null si on ne peut pas. */
+  function enDonnees(ref, depuis) {
+    const chemin = resoudre(racine, depuis, ref);
+    if (chemin === null) return null;
+    const octets = lire(chemin);
+    if (octets === null) { manquants.push({ chemin, depuis }); return null; }
+    if (octets.length > LIMITE_FICHIER || total + octets.length > LIMITE_TOTAL) { trop = true; return null; }
+    total += octets.length;
+    inseres.add(chemin);
+    return `data:${mimeDe(chemin)};base64,${versBase64(octets)}`;
+  }
+
+  /** Le CSS d'une feuille : @import suivis, url(…) locales remplacées par des données. */
+  function traiterCss(css, depuis, profondeur = 0) {
+    let sortie = css.replace(/@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?\s*([^;]*);/gi, (tout, q, ref, medias) => {
+      const chemin = resoudre(racine, depuis, ref);
+      if (chemin === null || profondeur > 8) return tout;
+      const octets = lire(chemin);
+      if (octets === null) { manquants.push({ chemin, depuis }); return tout; }
+      if (octets.length > LIMITE_FICHIER || total + octets.length > LIMITE_TOTAL) { trop = true; return tout; }
+      total += octets.length;
+      inseres.add(chemin);
+      const contenu = traiterCss(new TextDecoder().decode(octets), chemin, profondeur + 1);
+      return medias.trim() ? `@media ${medias.trim()} {\n${contenu}\n}` : contenu;
+    });
+    sortie = sortie.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (tout, q, ref) => {
+      const donnees = enDonnees(ref, depuis);
+      return donnees === null ? tout : `url("${donnees}")`;
+    });
+    return sortie;
+  }
+
+  const source = new TextDecoder().decode(lire(page) ?? new Uint8Array());
+  const { balises } = colorer(source, 'html');
+  const edits = []; // { d, f, texte }
+
+  for (let k = 0; k < balises.length; k++) {
+    const b = balises[k];
+    if (b.type !== 'ouvre') continue;
+    const original = source.slice(b.d, b.f);
+    const attr = (nom) => b.attrs.find((a) => a.nom === nom);
+    const fermante = (nom) => balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === nom);
+
+    if (b.nom === 'link') {
+      const rel = (attr('rel')?.valeur ?? '').toLowerCase();
+      const href = attr('href')?.valeur;
+      if (rel.split(/\s+/).includes('stylesheet') && href) {
+        const chemin = resoudre(racine, page, href);
+        if (chemin !== null) {
+          const octets = lire(chemin);
+          if (octets === null) { manquants.push({ chemin, depuis: page }); continue; }
+          if (octets.length > LIMITE_FICHIER || total + octets.length > LIMITE_TOTAL) { trop = true; continue; }
+          total += octets.length;
+          inseres.add(chemin);
+          const medias = attr('media')?.valeur;
+          edits.push({ d: b.d, f: b.f, texte: `<style${medias ? ` media="${echapperAttribut(medias)}"` : ''}>\n${echapperStyle(traiterCss(new TextDecoder().decode(octets), chemin))}\n</style>` });
+        }
+        continue;
+      }
+      if (href && /icon/.test(rel)) {
+        const nouvelle = remplacerAttribut(original, 'href', (v) => enDonnees(v, page));
+        if (nouvelle !== original) edits.push({ d: b.d, f: b.f, texte: nouvelle });
+      }
+      continue;
+    }
+    if (b.nom === 'script') {
+      const src = attr('src')?.valeur;
+      const fin = fermante('script');
+      if (src && fin) {
+        const chemin = resoudre(racine, page, src);
+        if (chemin !== null) {
+          const octets = lire(chemin);
+          if (octets === null) { manquants.push({ chemin, depuis: page }); continue; }
+          if (octets.length > LIMITE_FICHIER || total + octets.length > LIMITE_TOTAL) { trop = true; continue; }
+          total += octets.length;
+          inseres.add(chemin);
+          const code = new TextDecoder().decode(octets);
+          scriptsTexte.push(code);
+          const ouvrante = original.replace(/\ssrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i, '');
+          edits.push({ d: b.d, f: fin.f, texte: `${ouvrante}\n${echapperScript(code)}\n<\/script>` });
+        }
+      } else if (fin) scriptsTexte.push(source.slice(b.f, fin.d));
+      continue;
+    }
+    if (b.nom === 'style') {
+      const fin = fermante('style');
+      if (fin) {
+        const css = source.slice(b.f, fin.d);
+        const nouveau = traiterCss(css, page);
+        if (nouveau !== css) edits.push({ d: b.f, f: fin.d, texte: echapperStyle(nouveau) });
+      }
+      continue;
+    }
+    // Images, sons, vidéos, polices d'une balise, attribut style
+    let nouvelle = original;
+    if (['img', 'source', 'video', 'audio', 'track', 'embed', 'input'].includes(b.nom)) nouvelle = remplacerAttribut(nouvelle, 'src', (v) => enDonnees(v, page));
+    if (b.nom === 'video') nouvelle = remplacerAttribut(nouvelle, 'poster', (v) => enDonnees(v, page));
+    if (['img', 'source'].includes(b.nom)) {
+      nouvelle = remplacerAttribut(nouvelle, 'srcset', (v) => v.split(',').map((x) => {
+        const [ref, ...reste] = x.trim().split(/\s+/);
+        const donnees = enDonnees(ref, page);
+        return `${donnees ?? ref}${reste.length ? ` ${reste.join(' ')}` : ''}`;
+      }).join(', '));
+    }
+    if (/\sstyle\s*=/i.test(nouvelle)) nouvelle = remplacerAttribut(nouvelle, 'style', (v) => traiterCss(v, page));
+    if (nouvelle !== original) edits.push({ d: b.d, f: b.f, texte: nouvelle });
+  }
+
+  // Les fichiers de texte que les scripts peuvent lire avec fetch
+  const fichiers = {};
+  if (scriptsTexte.some((c) => /\bfetch\b|XMLHttpRequest/.test(c))) {
+    let t = 0;
+    for (const f of disque.fichiers(racine).sort((x, y) => (x.chemin < y.chemin ? -1 : 1))) {
+      const ext = f.chemin.slice(f.chemin.lastIndexOf('.') + 1).toLowerCase();
+      if (!EXTENSIONS_TEXTE.has(ext) || f.taille > LIMITE_FETCH_FICHIER || t + f.taille > LIMITE_FETCH_TOTAL) continue;
+      const octets = lire(f.chemin);
+      if (octets === null) continue;
+      t += f.taille;
+      fichiers[f.chemin.slice(racine.length + 1)] = { t: new TextDecoder().decode(octets), m: mimeDe(f.chemin) };
+    }
+  }
+
+  // Application des remplacements, de la fin vers le début
+  let html = source;
+  for (const e of edits.sort((x, y) => y.d - x.d)) html = html.slice(0, e.d) + e.texte + html.slice(e.f);
+
+  // Insertion du script d'exécution : juste après <head>, ou <html>, ou le doctype (jamais avant : ce serait le mode « quirks »)
+  const runtime = scriptDExecution(page.slice(racine.length + 1), fichiers);
+  const head = balises.find((b) => b.type === 'ouvre' && b.nom === 'head') ?? balises.find((b) => b.type === 'ouvre' && b.nom === 'html');
+  let position = 0;
+  if (head) position = head.f;
+  else { const m = /^\s*(?:<\!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(source); if (m) position = m[0].length; }
+  // `position` est exprimé dans le texte d'origine : on le convertit en tenant compte des remplacements qui le précèdent
+  let decalage = 0;
+  for (const e of edits) if (e.f <= position) decalage += e.texte.length - (e.f - e.d);
+  html = html.slice(0, position + decalage) + runtime + html.slice(position + decalage);
+
+  return { html, manquants, inseres: [...inseres], trop };
+}
+
+/** Les pages HTML d'un projet (chemins relatifs à la racine) ; « index.html » en premier. */
+function pagesDuProjet(disque, racine) {
+  const prefixe = `${racine}/`;
+  return disque.fichiers(racine)
+    .map((f) => f.chemin)
+    .filter((c) => estPageHtml(c))
+    .sort((a, b) => {
+      const ia = a === `${prefixe}index.html` ? 0 : 1; const ib = b === `${prefixe}index.html` ? 0 : 1;
+      return ia - ib || (a < b ? -1 : 1);
+    });
+}
+return { LIMITE_FICHIER, LIMITE_TOTAL, mimeDe, estPageHtml, versBase64, resoudre, construirePage, pagesDuProjet };
+};
+__defs['js/apercu-ui.js'] = () => {
+// La fenêtre « Aperçu » : montre la page HTML d'un projet dans un cadre ISOLÉ (sandbox sans « allow-same-origin » : le code
+// du projet ne peut ni lire le disque de l'IDE ni ses réglages), la met à jour quand un fichier du projet est
+// enregistré, relaie sa console et ses erreurs, et suit ses liens vers d'autres pages du projet.
+
+const { ICONES } = __m('js/icones.js');
+const { T } = __m('js/textes.js');
+const { construirePage, pagesDuProjet, resoudre, estPageHtml } = __m('js/apercu.js');
+
+const A = T.apercu;
+const MAX_MESSAGES = 500;
+
+function el(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+/**
+ * @param {HTMLElement} racineEl  la zone de contenu de la fenêtre
+ * @param {object} api { disque }
+ */
+function creerApercu(racineEl, { disque }) {
+  racineEl.replaceChildren();
+  racineEl.classList.add('sans-marge');
+  const conteneur = el('div', 'apercu');
+  racineEl.append(conteneur);
+
+  // --- Barre d'outils -------------------------------------------------------------------------
+  const barre = el('div', 'apercu-barre');
+  const selecteur = el('select', 'apercu-page');
+  selecteur.setAttribute('aria-label', A.page);
+  const boutonRecharger = el('button', 'bouton-icone apercu-recharger');
+  boutonRecharger.type = 'button';
+  boutonRecharger.innerHTML = ICONES.recharger;
+  boutonRecharger.title = A.recharger;
+  boutonRecharger.setAttribute('aria-label', A.recharger);
+  const boutonConsole = el('button', 'apercu-bascule-console');
+  boutonConsole.type = 'button';
+  boutonConsole.setAttribute('aria-expanded', 'false');
+  const compteur = el('span', 'apercu-compteur');
+  boutonConsole.append(el('span', 'apercu-console-icone'), document.createTextNode(A.console), compteur);
+  boutonConsole.firstChild.innerHTML = ICONES.terminal;
+  barre.append(selecteur, boutonRecharger, boutonConsole);
+
+  // --- Cadre, message vide, console -------------------------------------------------------------
+  const corps = el('div', 'apercu-corps');
+  const cadre = el('iframe', 'apercu-cadre');
+  cadre.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+  cadre.setAttribute('referrerpolicy', 'no-referrer');
+  cadre.hidden = true;
+  const vide = el('p', 'apercu-vide');
+  corps.append(cadre, vide);
+  const console_ = el('div', 'apercu-console');
+  console_.hidden = true;
+  const enteteConsole = el('div', 'apercu-console-entete');
+  const boutonEffacer = el('button', 'bouton secondaire', A.effacer);
+  boutonEffacer.type = 'button';
+  enteteConsole.append(boutonEffacer);
+  const liste = el('ul', 'apercu-messages');
+  liste.setAttribute('aria-label', A.console);
+  liste.setAttribute('role', 'log');
+  const aucunMessage = el('p', 'apercu-aucun', A.consoleVide);
+  console_.append(enteteConsole, aucunMessage, liste);
+  conteneur.append(barre, corps, console_);
+
+  // --- État -------------------------------------------------------------------------------------
+  let racine = null;
+  const pageParProjet = new Map();
+  let sale = false;
+  let minuterie = null;
+  let erreurs = 0;
+
+  const relatif = (chemin) => (racine && chemin.startsWith(`${racine}/`) ? chemin.slice(racine.length + 1) : chemin);
+
+  function ajouterMessage(niveau, texte) {
+    const li = el('li', `apercu-message niveau-${niveau}`);
+    const marque = el('span', 'apercu-niveau');
+    marque.append(el('span', 'sr-seul', A.niveaux[niveau] ?? niveau));
+    li.append(marque, el('span', 'apercu-texte', texte));
+    liste.append(li);
+    while (liste.children.length > MAX_MESSAGES) liste.firstChild.remove();
+    if (niveau === 'error') erreurs++;
+    majCompteur();
+    console_.scrollTop = console_.scrollHeight;
+  }
+  function majCompteur() {
+    const n = liste.children.length;
+    compteur.textContent = n === 0 ? '' : String(n);
+    compteur.classList.toggle('erreur', erreurs > 0);
+    compteur.title = erreurs > 0 ? A.erreurs(erreurs) : '';
+    aucunMessage.hidden = n > 0;
+  }
+  function effacer() {
+    liste.replaceChildren();
+    erreurs = 0;
+    majCompteur();
+  }
+  function basculerConsole(montrer = console_.hidden) {
+    console_.hidden = !montrer;
+    boutonConsole.setAttribute('aria-expanded', String(montrer));
+  }
+  boutonConsole.addEventListener('click', () => basculerConsole());
+  boutonEffacer.addEventListener('click', effacer);
+  boutonRecharger.addEventListener('click', () => reconstruire());
+  selecteur.addEventListener('change', () => { if (racine) { pageParProjet.set(racine, selecteur.value); reconstruire(); } });
+
+  // --- Construction -----------------------------------------------------------------------------
+  const visible = () => racineEl.clientWidth > 0 && racineEl.clientHeight > 0;
+
+  function montrerVide(texte) {
+    cadre.hidden = true;
+    cadre.removeAttribute('srcdoc');
+    vide.textContent = texte;
+    vide.hidden = false;
+    selecteur.replaceChildren();
+    selecteur.disabled = true;
+    boutonRecharger.disabled = true;
+  }
+
+  function reconstruire() {
+    clearTimeout(minuterie);
+    sale = false;
+    if (racine === null || disque.type(racine) !== 'dossier') { montrerVide(A.aucunProjet); return; }
+    const pages = pagesDuProjet(disque, racine);
+    if (pages.length === 0) { montrerVide(A.aucunePage); return; }
+    let page = pageParProjet.get(racine);
+    if (!page || !pages.includes(page)) page = pages[0];
+    pageParProjet.set(racine, page);
+    selecteur.replaceChildren(...pages.map((p) => { const o = el('option', '', relatif(p)); o.value = p; return o; }));
+    selecteur.value = page;
+    selecteur.disabled = false;
+    boutonRecharger.disabled = false;
+    effacer();
+    try {
+      const r = construirePage({ disque, racine, page });
+      for (const m of r.manquants) ajouterMessage('warn', A.manquant(relatif(m.chemin), relatif(m.depuis)));
+      if (r.trop) ajouterMessage('warn', A.tropGros);
+      cadre.title = A.cadre(relatif(page));
+      cadre.srcdoc = r.html;
+      cadre.hidden = false;
+      vide.hidden = true;
+    } catch (e) {
+      montrerVide(A.erreurConstruction(String(e?.message ?? e)));
+    }
+  }
+
+  /** Un fichier du disque a changé : on reconstruit sous peu (si la fenêtre est visible ; sinon quand elle le sera). */
+  function planifier() {
+    if (racine === null) return;
+    sale = true;
+    clearTimeout(minuterie);
+    minuterie = setTimeout(() => { if (visible()) reconstruire(); }, 250);
+  }
+  const retirerEcoute = disque.surChangement(planifier);
+  const observateur = new ResizeObserver(() => { if (sale && visible()) reconstruire(); });
+  observateur.observe(racineEl);
+
+  // --- Messages du cadre ------------------------------------------------------------------------
+  function surMessage(e) {
+    if (e.source !== cadre.contentWindow || cadre.contentWindow === null) return; // seulement le cadre de cet aperçu
+    const m = e.data;
+    if (typeof m !== 'object' || m === null || m.devstation !== 'apercu' || typeof m.type !== 'string') return;
+    if (m.type === 'console' && typeof m.texte === 'string') {
+      ajouterMessage(['log', 'info', 'warn', 'error', 'debug'].includes(m.niveau) ? m.niveau : 'log', m.texte.slice(0, 4000));
+    } else if (m.type === 'erreur' && typeof m.message === 'string') {
+      ajouterMessage('error', A.erreur(m.message.slice(0, 1000)));
+      basculerConsole(true);
+    } else if (m.type === 'naviguer' && typeof m.href === 'string') {
+      const courante = pageParProjet.get(racine);
+      const chemin = courante ? resoudre(racine, courante, m.href) : null;
+      if (chemin === null || disque.type(chemin) !== 'fichier') ajouterMessage('warn', A.lienIntrouvable(m.href.slice(0, 200)));
+      else if (!estPageHtml(chemin)) ajouterMessage('info', A.lienAutre(relatif(chemin)));
+      else { pageParProjet.set(racine, chemin); reconstruire(); }
+    }
+  }
+  window.addEventListener('message', surMessage);
+
+  montrerVide(A.aucunProjet);
+  majCompteur();
+
+  return {
+    element: conteneur,
+    /** Le projet ouvert (ou null). */
+    definirRacine(nouvelle) {
+      racine = nouvelle;
+      if (visible() || nouvelle === null) reconstruire(); else sale = true;
+    },
+    /** Remplace le dossier racine quand le projet est renommé. */
+    renommer(ancien, nouveau) {
+      if (pageParProjet.has(ancien)) {
+        const page = pageParProjet.get(ancien);
+        pageParProjet.delete(ancien);
+        pageParProjet.set(nouveau, nouveau + page.slice(ancien.length));
+      }
+      if (racine === ancien) racine = nouveau;
+    },
+    reconstruire,
+    /** Pour les tests. */
+    etat: () => ({ racine, page: racine ? pageParProjet.get(racine) ?? null : null, messages: liste.querySelectorAll('.apercu-message').length, erreurs }),
+    detruire() {
+      clearTimeout(minuterie);
+      retirerEcoute();
+      observateur.disconnect();
+      window.removeEventListener('message', surMessage);
+      conteneur.remove();
+    },
+  };
+}
+return { creerApercu };
+};
 __defs['js/persistance.js'] = () => {
 // Enregistrement du disque virtuel dans IndexedDB (la base du navigateur). Un seul « magasin » :
 // un enregistrement par fichier ou dossier, rangé par chemin. Si IndexedDB n'existe pas ou refuse
@@ -9031,6 +9600,7 @@ const { creerAccueil } = __m('js/accueil.js');
 const { creerExplorateur } = __m('js/explorateur.js');
 const { creerEditeur } = __m('js/editeur.js');
 const { creerPanneauDiagnostics } = __m('js/panneau-diagnostics.js');
+const { creerApercu } = __m('js/apercu-ui.js');
 const { ouvrirMenu } = __m('js/menu.js');
 const { ICONES } = __m('js/icones.js');
 const { T, LANGUES, langue, memoriserLangue } = __m('js/textes.js');
@@ -9229,6 +9799,7 @@ document.addEventListener('keydown', (e) => {
 let disque = null;
 let accueil = null;
 let explorateur = null;
+let apercu = null;
 let projetCourant = null;
 
 const contenuEditeur = fenetres.contenu('editeur');
@@ -9297,6 +9868,7 @@ function afficher(page) {
 }
 
 function quitterProjet() {
+  apercu?.definirRacine(null);
   explorateur?.detruire();
   explorateur = null;
   if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
@@ -9317,6 +9889,7 @@ function ouvrirProjetPage(nom) {
       auSupprime: (chemin) => editeur.supprime(chemin),
     });
     majPanneau();
+    apercu?.definirRacine(`/${nom}`);
   }
   definirProjet(reglages, nom, Date.now());
   sauver();
@@ -9383,6 +9956,7 @@ async function demarrerDisque() {
   const adaptateur = await Promise.race([ouvrirBase(), new Promise((ok) => setTimeout(() => ok(null), 4000))]);
   disque = new Disque(adaptateur);
   await disque.charger();
+  apercu = creerApercu(fenetres.contenu('apercu'), { disque });
   accueil = creerAccueil(accueilEl, {
     disque,
     meta: () => reglages.projets,
@@ -9391,6 +9965,7 @@ async function demarrerDisque() {
     apresRenommage(ancien, nouveau) {
       const e = editeurs.get(ancien);
       if (e) { e.renommerRacine(`/${ancien}`, `/${nouveau}`); editeurs.delete(ancien); editeurs.set(nouveau, e); }
+      apercu?.renommer(`/${ancien}`, `/${nouveau}`);
       renommerProjetReglages(reglages, ancien, nouveau);
       sauver();
       accueil.dessiner();
@@ -9408,7 +9983,7 @@ async function demarrerDisque() {
 }
 
 // Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
-window.devstationWeb = { reglages, fenetres, disque: null, pret: null, editeurs };
+window.devstationWeb = { reglages, fenetres, disque: null, pret: null, editeurs, apercu: () => apercu };
 window.devstationWeb.pret = demarrerDisque().then((d) => { window.devstationWeb.disque = d; return true; });
 return {  };
 };

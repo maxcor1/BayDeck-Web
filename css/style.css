@@ -239,6 +239,34 @@ div.diagnostic:hover { background: transparent; }
 .suggestion { display: flex; justify-content: space-between; gap: 18px; padding: 1px 8px; cursor: pointer; }
 .suggestion[aria-selected="true"] { background: var(--survol); box-shadow: inset 2px 0 0 var(--accent); }
 .suggestion-genre { color: var(--discret); font-size: 11px; }
+.apercu { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.apercu-barre { display: flex; flex: none; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panneau); border-bottom: 1px solid var(--bordure); }
+.apercu-page { flex: 1; min-width: 0; padding: 3px 6px; font: inherit; font-size: 12.5px; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+.apercu-recharger { flex: none; width: 28px; height: 28px; }
+.apercu-recharger:disabled { opacity: .4; pointer-events: none; }
+.apercu-bascule-console { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px 8px; font: inherit; font-size: 12.5px; color: var(--discret); background: transparent; border: 1px solid var(--bordure); cursor: pointer; }
+.apercu-bascule-console[aria-expanded="true"] { color: var(--texte); background: var(--surface); }
+.apercu-console-icone { display: inline-flex; }
+.apercu-compteur { min-width: 18px; padding: 0 5px; text-align: center; font-size: 11px; color: var(--fond); background: var(--discret); border-radius: 9px; }
+.apercu-compteur:empty { display: none; }
+.apercu-compteur.erreur { background: var(--danger); }
+.apercu-corps { position: relative; display: flex; flex: 1; min-height: 0; background: #fff; }
+.apercu-cadre { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+.apercu-cadre[hidden] { display: none; }
+.apercu-vide { flex: 1; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--discret); background: var(--fond); }
+.apercu-vide[hidden] { display: none; }
+.apercu-console { flex: none; display: flex; flex-direction: column; max-height: 38%; min-height: 70px; border-top: 1px solid var(--bordure); background: var(--panneau); }
+.apercu-console[hidden] { display: none; }
+.apercu-console-entete { flex: none; display: flex; justify-content: flex-end; padding: 3px 8px; border-bottom: 1px solid var(--bordure); }
+.apercu-console-entete .bouton { padding: 2px 10px; font-size: 12px; }
+.apercu-aucun { margin: 0; padding: 8px 12px; font-size: 12.5px; color: var(--discret); }
+.apercu-aucun[hidden] { display: none; }
+.apercu-messages { margin: 0; padding: 0; overflow: auto; list-style: none; font: 12px/1.5 var(--mono); }
+.apercu-message { display: flex; gap: 8px; padding: 1px 10px; border-bottom: 1px solid color-mix(in srgb, var(--bordure) 50%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.apercu-niveau { flex: none; width: 4px; align-self: stretch; background: var(--discret); }
+.niveau-error .apercu-niveau { background: var(--danger); } .niveau-error { color: var(--danger); }
+.niveau-warn .apercu-niveau { background: var(--jaune); } .niveau-warn { color: var(--jaune); }
+.niveau-info .apercu-niveau { background: var(--bleu); }
 .recherche-note { margin: 4px 6px; color: var(--discret); }
 .onglet { display: flex; align-items: center; flex: none; height: 32px; padding-left: 8px; border-right: 1px solid var(--bordure); color: var(--discret); cursor: pointer; }
 .onglet:hover { background: var(--survol); color: var(--texte); }

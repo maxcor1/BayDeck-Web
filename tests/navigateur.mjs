@@ -1649,6 +1649,112 @@ try {
     await evaluer('window.devstationWeb.disque.supprimer("/mon-site/essai.py")');
   });
 
+  // ------------------------------------------------------------------------------- aperçu en direct
+  const messagesApercu = () => evaluer('[...document.querySelectorAll(".apercu-message .apercu-texte")].map((e) => e.textContent)');
+  const attendreMessage = async (regex, essais = 40) => {
+    for (let i = 0; i < essais; i++) {
+      if ((await messagesApercu()).some((m) => regex.test(m))) return true;
+      await pause(100);
+    }
+    throw new Error(`message ${regex} jamais reçu ; reçus : ${JSON.stringify(await messagesApercu())}`);
+  };
+  const apercuMs = 'window.devstationWeb.apercu()';
+
+  await essai('aperçu : la page du projet s’affiche dans un cadre isolé ; console, erreur et isolation', async () => {
+    await evaluer(`(async () => {
+      const d = window.devstationWeb.disque;
+      await d.ecrire('/apercu-test/index.html', '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>t</title><link rel="stylesheet" href="style.css"></head><body><h1 id="t">Bonjour</h1><a href="page2.html" id="l">p2</a><script src="app.js"></script></body></html>');
+      await d.ecrire('/apercu-test/style.css', 'h1 { color: rgb(1, 2, 3); }');
+      await d.ecrire('/apercu-test/app.js', 'console.log("version", 1 + 1); try { localStorage.getItem("x"); console.log("ls-possible"); } catch (e) { console.log("ls-" + e.name); } try { top.document.title; console.log("top-possible"); } catch (e) { console.log("top-isole"); } setTimeout(() => { throw new Error("boum"); }, 20);');
+    })()`);
+    await evaluer('location.hash = "#projet/apercu-test"');
+    await pause(500);
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre").hidden'), false, 'le cadre est visible');
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre").getAttribute("sandbox")'), 'allow-scripts allow-forms allow-modals allow-popups', 'jamais allow-same-origin');
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre").srcdoc.includes("rgb(1, 2, 3)")'), true, 'la feuille de style est insérée');
+    assert.equal(await attendreMessage(/^version 2$/), true, 'console.log de la page relayé');
+    assert.equal(await attendreMessage(/^ls-SecurityError$/), true, 'localStorage de l’IDE inaccessible');
+    assert.equal(await attendreMessage(/^top-isole$/), true, 'la fenêtre parente est inaccessible');
+    assert.equal(await attendreMessage(/Erreur : .*boum/), true, 'l’erreur de la page est signalée');
+    assert.equal(await evaluer('!document.querySelector(".apercu-console").hidden'), true, 'la console s’ouvre sur une erreur');
+    assert.equal(await evaluer('document.querySelector(".apercu-compteur").classList.contains("erreur")'), true);
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), '/apercu-test/index.html');
+    await capture('apercu');
+  });
+
+  await essai('aperçu : mis à jour à l’enregistrement seulement (mode manuel), pas avant', async () => {
+    const E = 'window.devstationWeb.editeurs.get("apercu-test")';
+    await evaluer(`${E}.ouvrir("/apercu-test/app.js")`);
+    await pause(200);
+    await champ('(t.setSelectionRange(0, t.value.length), 0)');
+    await taper('console.log("version", 2);');
+    await pause(700);
+    assert.equal(await attendreMessage(/^version 2$/, 3), true, 'rien n’a changé : le fichier n’est pas enregistré');
+    assert.equal(await evaluer(`${E}.modifies().length`), 1);
+    await touche('s', 'KeyS', 83, 2);
+    await pause(800);
+    const messages = await messagesApercu();
+    assert.deepEqual(messages, ['version 2'], 'la console est vidée puis reçoit le nouveau message');
+    assert.equal(await evaluer('document.querySelector(".apercu-compteur").textContent'), '1');
+    await taper(' console.log("suite");');
+    await touche('s', 'KeyS', 83, 2);
+    await pause(800);
+    assert.deepEqual(await messagesApercu(), ['version 2', 'suite']);
+  });
+
+  await essai('aperçu : un lien vers une autre page du projet la charge ; la liste des pages suit', async () => {
+    const d = 'window.devstationWeb.disque';
+    await evaluer(`(async () => {
+      await ${d}.ecrire('/apercu-test/page2.html', '<!doctype html><html lang="fr"><head><title>p2</title></head><body><p>Deuxième</p><script>console.log("page2 chargée");</script></body></html>');
+      await ${d}.ecrire('/apercu-test/app.js', 'setTimeout(() => document.getElementById("l").click(), 100);');
+    })()`);
+    await pause(900);
+    assert.equal(await attendreMessage(/^page2 chargée$/, 30), true, 'le clic sur le lien a chargé page2.html');
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), '/apercu-test/page2.html');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".apercu-page option")].map((o) => o.textContent)'), ['index.html', 'page2.html']);
+    await evaluer(`${d}.ecrire('/apercu-test/app.js', '// plus de clic automatique')`);
+    await pause(700);
+    await evaluer(`document.querySelector(".apercu-page").value = "/apercu-test/index.html"; document.querySelector(".apercu-page").dispatchEvent(new Event("change"))`);
+    await pause(500);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-test/index.html');
+  });
+
+  await essai('aperçu : fichier manquant signalé, lien introuvable signalé, formulaire jamais envoyé', async () => {
+    const d = 'window.devstationWeb.disque';
+    await evaluer(`${d}.ecrire('/apercu-test/index.html', '<!doctype html><html lang="fr"><head><title>t</title><script src="absent.js"></script></head><body><a href="nulle.html" id="l">x</a><form id="f"><button>ok</button></form><script>document.getElementById("l").click(); document.getElementById("f").requestSubmit(); fetch("data.json").then((r) => r.json()).then((j) => console.log("json", j.a)); fetch("nul.json").then((r) => console.log("statut", r.status));</script></body></html>')`);
+    await evaluer(`${d}.ecrire('/apercu-test/data.json', '{"a": 7}')`);
+    await pause(900);
+    assert.equal(await attendreMessage(/Fichier introuvable : absent\.js \(demandé par index\.html\)/, 20), true);
+    assert.equal(await attendreMessage(/Page introuvable dans le projet : nulle\.html/, 20), true);
+    assert.equal(await attendreMessage(/Formulaire non envoyé/, 20), true);
+    assert.equal(await attendreMessage(/^json 7$/, 20), true, 'fetch lit un fichier du projet');
+    assert.equal(await attendreMessage(/^statut 404$/, 20), true, 'fetch d’un fichier absent : 404');
+  });
+
+  await essai('aperçu : sans page HTML, un message l’explique ; sans projet aussi ; le bouton recharger', async () => {
+    await evaluer('window.devstationWeb.disque.supprimer("/apercu-test/index.html")');
+    await evaluer('window.devstationWeb.disque.supprimer("/apercu-test/page2.html")');
+    await pause(700);
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre").hidden'), true);
+    assert.match(await texteDe('.apercu-vide'), /n’a pas de page HTML/);
+    assert.equal(await evaluer('document.querySelector(".apercu-recharger").disabled'), true);
+    await evaluer('window.devstationWeb.disque.ecrire("/apercu-test/index.html", "<p>retour</p><script>console.log(\\"revenu\\")</script>")');
+    await pause(700);
+    assert.equal(await attendreMessage(/^revenu$/, 20), true, 'la page recréée revient dans l’aperçu');
+    await cliquer('.apercu-recharger');
+    await pause(500);
+    assert.equal(await attendreMessage(/^revenu$/, 20), true);
+    await evaluer('location.hash = ""');
+    await pause(300);
+    assert.match(await texteDe('.apercu-vide'), /Ouvre un projet/);
+  });
+
+  await essai('aperçu : nettoyage (supprime le projet de test)', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("apercu-test")?.enregistrerTout()');
+    await evaluer('window.devstationWeb.disque.supprimer("/apercu-test")');
+    await pause(100);
+  });
+
   // ------------------------------------------------------------------------------- retour à l'accueil
   await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');
