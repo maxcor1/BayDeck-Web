@@ -121,7 +121,9 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .interrupteur-texte { display: flex; flex-direction: column; }
 .interrupteur-texte small { color: var(--discret); }
 .interrupteur input { width: 18px; height: 18px; accent-color: var(--accent); }
-.sans-js { padding: 24px; }
+.sans-js { padding: 24px; max-width: 640px; }
+.sans-js h2 { margin: 0 0 12px; font-weight: 400; }
+.sans-js code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--bordure); }
 
 @media (max-width: 760px) {
   #barre { gap: 8px; }

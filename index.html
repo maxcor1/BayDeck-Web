@@ -19,6 +19,19 @@
   </header>
   <main id="espace" aria-label="Espace de travail"></main>
   <noscript><p class="sans-js">DevStation web a besoin de JavaScript.</p></noscript>
+  <script>
+    // Ouverte en double-cliquant sur le fichier (file://), la page ne peut pas charger ses modules :
+    // on explique quoi faire au lieu de laisser une page vide.
+    if (location.protocol === 'file:') {
+      document.addEventListener('DOMContentLoaded', function () {
+        var e = document.getElementById('espace');
+        e.innerHTML = '<div class="sans-js"><h2>Il faut servir la page</h2>' +
+          '<p>Les navigateurs refusent de charger les modules JavaScript d\u2019un fichier ouvert directement.</p>' +
+          '<p>Dans le dossier de DevStation web, lance : <code>./servir.sh</code> (ou <code>python3 -m http.server 8000</code>), ' +
+          'puis ouvre <code>http://localhost:8000</code>.</p></div>';
+      });
+    }
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -31,8 +31,10 @@ Interface : angles droits, « web » en exposant dans la couleur d'accent, bouto
 - `node tests/navigateur.mjs` : 17 vérifications réussies dans un vrai Chromium avec de vrais événements souris et clavier : déplacement au pixel près, jamais hors de l'espace, collage au bord voisin, redimensionnement (taille minimale), clavier, fermeture et réouverture, thème (couleur de fond calculée) et enregistrement, dispositions, bordures, Échap, Ctrl+virgule, rechargement, données abîmées, petit écran (390 px sans défilement horizontal), aucune erreur dans la console.
 - Captures (`CAPTURES=dossier node tests/navigateur.mjs`) relues : accueil, réglages, thèmes, petit écran.
 
+**Constaté par le propriétaire (30 novembre 2026)** : en double-cliquant sur `index.html` (`file://`), la page n'affichait qu'une barre « DevStation » : les modules JS ne se chargent pas depuis `file://`. **Corrigé** : la page affiche maintenant une explication dans ce cas, et `servir.sh` sert le dossier et ouvre le navigateur. Vérifié à l'écran par la capture d'une ouverture `file://`.
+
 **Non vérifié / limites** : Firefox et Safari (seul Chromium testé) ; écran tactile (les événements « pointer » le gèrent en principe, non essayé) ; lecteurs d'écran (rôles ARIA posés, non essayés) ; aucune traduction (français seulement, textes regroupés dans `textes.js`) ; sur petit écran les fenêtres restent des rectangles proportionnels (pas de mode mobile dédié) ; les fenêtres sont des cadres vides (étapes suivantes).
 
 ## Commandes
-- Servir : `python3 -m http.server 8000` puis `http://localhost:8000` (les modules JS ne se chargent pas depuis `file://`).
+- Servir : `./servir.sh` (ou `python3 -m http.server 8000`) puis `http://localhost:8000` (les modules JS ne se chargent pas depuis `file://`).
 - Tests : `node --test tests/` ; `node tests/navigateur.mjs` (variable `CHROMIUM` pour choisir le programme ; `CAPTURES=dossier` pour des captures).

@@ -13,7 +13,8 @@ navigateur.
 Les modules JavaScript ne se chargent pas depuis `file://` : servir le dossier, par exemple
 
 ```sh
-python3 -m http.server 8000     # puis ouvrir http://localhost:8000
+./servir.sh                      # sert le dossier et ouvre le navigateur
+# ou : python3 -m http.server 8000   puis http://localhost:8000
 ```
 
 ## Tests
