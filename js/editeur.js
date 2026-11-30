@@ -18,6 +18,7 @@ import { analyser, debutsDeLignes, LANGUES_ANALYSEES } from './diagnostics.js';
 import { htmlDeCoupe } from './rendu.js';
 import { creerRecherche } from './panneau-recherche.js';
 import { proposer } from './suggestions.js';
+import { appliquerExtrait } from './suggestions-langages.js';
 import {
   decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree,
 } from './texte.js';
@@ -428,7 +429,7 @@ export function creerEditeur(racine, disque, options = {}) {
       ligne.id = `${o.popup.id}-${i}`;
       ligne.setAttribute('role', 'option');
       ligne.setAttribute('aria-selected', String(i === s.index));
-      ligne.append(el('span', 'suggestion-texte', x.texte), el('span', 'suggestion-genre', T.suggestions.genres[x.genre] ?? ''));
+      ligne.append(el('span', 'suggestion-texte', x.affichage ?? x.texte), el('span', 'suggestion-genre', T.suggestions.genres[x.genre] ?? ''));
       ligne.addEventListener('click', () => { s.index = i; accepterSuggestion(o); });
       o.popup.append(ligne);
     });
@@ -453,11 +454,18 @@ export function creerEditeur(racine, disque, options = {}) {
     const ta = o.textarea;
     const choix = s.liste[s.index];
     let par = choix.texte;
-    // « </ » : on ferme aussi la balise avec « > »
-    if (choix.genre === 'balise' && ta.value[s.de - 1] === '/' && ta.value[s.de - 2] === '<' && ta.value[s.a] !== '>') par += '>';
+    let curseur = null;
+    if (choix.insertion) {
+      // Extrait ou balise complète : « $0 » marque la place du curseur ; les lignes suivantes gardent l'indentation de la ligne.
+      const debutLigne = ta.value.lastIndexOf('\n', s.de - 1) + 1;
+      const indentLigne = /^[ \t]*/.exec(ta.value.slice(debutLigne, s.de))[0];
+      const r = appliquerExtrait(choix.insertion, { indentLigne, unite: o.indent });
+      par = r.par; curseur = r.curseur;
+    } else if (choix.genre === 'balise' && ta.value[s.de - 1] === '/' && ta.value[s.de - 2] === '<' && ta.value[s.a] !== '>') par += '>'; // « </ » : on ferme aussi la balise avec « > »
     fermerSuggestions(o);
     o.sansSuggestion = true; // l'insertion déclenche un « input » : pas de nouvelle liste pour le mot qu'on vient de compléter
-    try { remplacer(ta, { de: s.de, a: s.a, par, debut: s.de + par.length, fin: s.de + par.length }); } finally { o.sansSuggestion = false; }
+    const place = s.de + (curseur ?? par.length);
+    try { remplacer(ta, { de: s.de, a: s.a, par, debut: place, fin: place }); } finally { o.sansSuggestion = false; }
   }
 
   /** Touches quand la liste est ouverte. Retourne true si la touche est prise en charge. */
@@ -470,6 +478,7 @@ export function creerEditeur(racine, disque, options = {}) {
       e.preventDefault();
       return true;
     }
+    if (e.key === 'Enter' && !e.shiftKey && s.liste[s.index].genre === 'extrait') { fermerSuggestions(o); return false; } // Entrée ne déclenche jamais un extrait par accident : seulement Tab ou un clic
     if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) { e.preventDefault(); accepterSuggestion(o); return true; }
     if (e.key === 'Escape') { e.preventDefault(); fermerSuggestions(o); return true; }
     return false;

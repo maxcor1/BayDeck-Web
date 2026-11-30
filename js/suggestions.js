@@ -4,6 +4,9 @@
 // `proposer(texte, position, langue, jetons)` retourne null (rien à proposer) ou
 //   { de, a, liste: [{ texte, genre }] } : `texte` remplace texte[de, a) (le début du mot déjà tapé).
 
+import { DEFINITIONS, MOTS_CLES_TS, TYPES_TS } from './lexiques.js';
+import { candidatsLangage, candidatsMembres, candidatsExtraits, EXTRAITS } from './suggestions-langages.js';
+
 export const MAX_SUGGESTIONS = 8;
 export const MIN_LETTRES = 2;
 
@@ -144,17 +147,19 @@ function filtrer(candidats, prefixe) {
   const bas = prefixe.toLowerCase();
   const exact = []; const approx = [];
   const vus = new Set();
-  for (const { texte, genre } of candidats) {
-    if (vus.has(texte) || texte === prefixe) continue;
-    if (texte.startsWith(prefixe)) { vus.add(texte); exact.push({ texte, genre }); }
-    else if (texte.toLowerCase().startsWith(bas)) { vus.add(texte); approx.push({ texte, genre }); }
+  for (const c of candidats) {
+    const { texte, genre } = c;
+    const cle = `${texte}|${genre}`;
+    if (vus.has(cle) || (texte === prefixe && genre !== 'extrait')) continue; // un extrait reste proposé même si on a tapé son nom en entier
+    if (texte.startsWith(prefixe)) { vus.add(cle); exact.push(c); }
+    else if (texte.toLowerCase().startsWith(bas)) { vus.add(cle); approx.push(c); }
   }
   return [...exact, ...approx];
 }
 const liste = (tableau, genre) => tableau.map((texte) => ({ texte, genre }));
 
 // ------------------------------------------------------------------------------------------ Contextes
-function propositionsJs(texte, de, a, jetons) {
+function propositionsJs(texte, de, a, jetons, langue = 'js') {
   const prefixe = texte.slice(de, a);
   const avant = de > 0 ? texte.charCodeAt(de - 1) : 0;
   let candidats;
@@ -168,7 +173,9 @@ function propositionsJs(texte, de, a, jetons) {
   } else {
     candidats = [
       ...liste(JS_MOTS_CLES, 'motcle'), ...liste(JS_GLOBAUX, 'global'),
+      ...(langue === 'ts' || langue === 'tsx' ? [...liste([...MOTS_CLES_TS], 'motcle'), ...liste([...TYPES_TS], 'type')] : []),
       ...[...motsDuTexte(texte, de, a, false)].map((t) => ({ texte: t, genre: 'mot' })),
+      ...candidatsExtraits(langue),
     ];
   }
   return filtrer(candidats, prefixe);
@@ -188,7 +195,7 @@ function contexteCss(texte, de) {
   return { dansBloc: false, dernier, valeurDe };
 }
 
-function propositionsCss(texte, de, a) {
+function propositionsCss(texte, de, a, langue = 'css') {
   const prefixe = texte.slice(de, a);
   const c = contexteCss(texte, de);
   const lesMots = [...motsDuTexte(texte, de, a, true)].map((t) => ({ texte: t, genre: 'mot' }));
@@ -205,8 +212,16 @@ function propositionsCss(texte, de, a) {
     const propres = Object.hasOwn(CSS_VALEURS, propriete) ? CSS_VALEURS[propriete] : CSS_VALEURS_COMMUNES;
     candidats = [...liste(propres, 'valeur'), ...liste(CSS_GLOBAUX, 'valeur'), ...lesMots.filter((m) => m.texte.startsWith('--'))];
   } else {
-    candidats = [...liste(CSS_PROPRIETES, 'propriete'), ...lesMots.filter((m) => m.texte.startsWith('--'))];
+    // « propriété » : on écrit aussi « : ; » sauf si les deux-points suivent déjà
+    const suite = texte.slice(a, texte.indexOf('\n', a) < 0 ? texte.length : texte.indexOf('\n', a));
+    const avecDeuxPoints = !/^\s*:/.test(suite);
+    candidats = [
+      ...CSS_PROPRIETES.map((p) => (avecDeuxPoints ? { texte: p, genre: 'propriete', insertion: `${p}: $0;` } : { texte: p, genre: 'propriete' })),
+      ...lesMots.filter((m) => m.texte.startsWith('--')),
+      ...candidatsExtraits(langue).filter((e) => ['flex', 'grid'].includes(e.texte)),
+    ];
   }
+  if (!c.dansBloc && avant !== '@' && avant !== ':') candidats = [...candidats, ...candidatsExtraits(langue).filter((e) => ['media', 'keyframes'].includes(e.texte))];
   return filtrer(candidats, prefixe);
 }
 
@@ -248,50 +263,138 @@ function zoneHtml(texte, position) {
   return 'html';
 }
 
+const BALISES_VIDES = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const INSERTION_VIDE = { img: 'img src="$0" alt="">', input: 'input type="$0">', link: 'link rel="stylesheet" href="$0">', meta: 'meta name="$0" content="">', a: 'a href="$0"></a>' };
+
 function propositionsHtml(texte, de, a) {
   const prefixe = texte.slice(de, a);
   const avant = de > 0 ? texte[de - 1] : '';
-  if (avant === '<') return filtrer(liste(HTML_BALISES, 'balise'), prefixe);
+  if (avant === '<') {
+    // On écrit aussi la balise fermante, sauf si on modifie une balise déjà complète.
+    const suite = texte[a];
+    const auto = suite === undefined || /\s/.test(suite);
+    return filtrer(HTML_BALISES.map((nom) => {
+      if (!auto) return { texte: nom, genre: 'balise' };
+      if (INSERTION_VIDE[nom]) return { texte: nom, genre: 'balise', insertion: INSERTION_VIDE[nom] };
+      if (BALISES_VIDES.has(nom)) return { texte: nom, genre: 'balise', insertion: `${nom}>` };
+      return { texte: nom, genre: 'balise', insertion: `${nom}>$0</${nom}>` };
+    }), prefixe);
+  }
   if (avant === '/' && texte[de - 2] === '<') {
     const nom = balisePasFermee(texte, de - 2);
     return nom ? filtrer([{ texte: nom, genre: 'balise' }], prefixe) : [];
   }
   const dedans = dansBalise(texte, de);
-  if (dedans) return filtrer(liste(HTML_ATTRIBUTS, 'attribut'), prefixe);
+  if (dedans) {
+    const suite = texte[a];
+    const auto = suite === undefined || /\s|>|\//.test(suite);
+    return filtrer(HTML_ATTRIBUTS.map((nom) => (auto && !/^(?:disabled|checked|hidden|required|readonly|selected|multiple|autofocus|async|defer|controls|open)$/.test(nom)
+      ? { texte: nom, genre: 'attribut', insertion: `${nom}="$0"` } : { texte: nom, genre: 'attribut' })), prefixe);
+  }
+  // Dans le texte de la page : des extraits (page complète, formulaire…), à partir de deux lettres
+  if (prefixe.length >= MIN_LETTRES) return filtrer(candidatsExtraits('html'), prefixe);
   return [];
+}
+
+const JS_COMME = new Set(['js', 'ts', 'jsx', 'tsx']);
+const CSS_COMME = new Set(['css', 'scss', 'less']);
+
+/** XML : les noms d'éléments et d'attributs déjà utilisés dans le fichier, et la balise à fermer après « </ ». */
+function propositionsXml(texte, de, a) {
+  const prefixe = texte.slice(de, a);
+  const avant = de > 0 ? texte[de - 1] : '';
+  if (avant === '/' && texte[de - 2] === '<') {
+    const re = /<(\/?)([A-Za-z_][\w:.-]*)[^<>]*?(\/?)>/g;
+    const pile = [];
+    const morceau = texte.slice(Math.max(0, de - 100000), de - 2);
+    for (let m = re.exec(morceau); m !== null; m = re.exec(morceau)) {
+      if (m[1] === '/') { const k = pile.lastIndexOf(m[2]); if (k >= 0) pile.length = k; } else if (m[3] !== '/') pile.push(m[2]);
+    }
+    return pile.length > 0 ? filtrer([{ texte: pile.at(-1), genre: 'balise' }], prefixe) : [];
+  }
+  if (avant === '<') {
+    const noms = new Set(); const re = /<([A-Za-z_][\w:.-]*)/g;
+    for (let m = re.exec(texte); m !== null && noms.size < 500; m = re.exec(texte)) if (m.index + 1 !== de) noms.add(m[1]);
+    return filtrer([...noms].map((nom) => ({ texte: nom, genre: 'balise' })), prefixe);
+  }
+  if (dansBalise(texte, de)) {
+    const noms = new Set(); const re = /\s([A-Za-z_][\w:.-]*)\s*=/g;
+    for (let m = re.exec(texte); m !== null && noms.size < 500; m = re.exec(texte)) noms.add(m[1]);
+    return filtrer([...noms].map((nom) => ({ texte: nom, genre: 'attribut', insertion: `${nom}="$0"` })), prefixe);
+  }
+  return [];
+}
+
+/** Langages du découpeur générique : mots-clés, types, noms courants, membres après un point, mots du fichier, extraits. */
+function propositionsGenerique(texte, de, a, langue) {
+  const prefixe = texte.slice(de, a);
+  const deux = texte.slice(Math.max(0, de - 2), de);
+  let objet = null;
+  if (texte[de - 1] === '.' && texte[de - 2] !== '.') objet = 'point';
+  else if (deux === '::' || deux === '->') objet = deux;
+  if (objet !== null) {
+    const fin = objet === 'point' ? de - 1 : de - 2;
+    let debut = fin;
+    while (debut > 0 && estMot(texte.charCodeAt(debut - 1))) debut--;
+    const nom = texte.slice(debut, fin);
+    const membres = candidatsMembres(langue, deux === '->' ? '*' : nom);
+    const connu = membres.length > 0;
+    return filtrer([...membres, ...(connu && nom !== '' && Object.hasOwn(DEFINITIONS, langue) ? [] : [...motsDuTexte(texte, de, a, false)].map((t) => ({ texte: t, genre: 'mot' })))], prefixe);
+  }
+  const sansTiret = langue !== 'sh' && langue !== 'make' && langue !== 'dockerfile';
+  return filtrer([
+    ...candidatsLangage(langue),
+    ...[...motsDuTexte(texte, de, a, !sansTiret)].map((t) => ({ texte: t, genre: 'mot' })),
+    ...candidatsExtraits(langue),
+  ], prefixe);
+}
+
+/** PHP : seul le code entre « <?php » et « ?> » reçoit des suggestions. */
+function dansPhp(texte, position) {
+  return texte.lastIndexOf('<?', position - 1) > texte.lastIndexOf('?>', position - 1);
 }
 
 // ---------------------------------------------------------------------------------------------- API
 /**
- * @returns null, ou { de, a, liste } — `a` est la position du curseur.
+ * @returns null, ou { de, a, liste } — `a` est la position du curseur ; chaque proposition : { texte, genre, insertion?, affichage? }.
  */
 export function proposer(texte, position, langue, jetons = []) {
-  if (!['js', 'css', 'html', 'json'].includes(langue)) return null;
+  const generique = Object.hasOwn(DEFINITIONS, langue);
+  if (!(JS_COMME.has(langue) || CSS_COMME.has(langue) || ['html', 'xml', 'json'].includes(langue) || generique)) return null;
   if (position < 0 || position > texte.length) return null;
   let de = position;
-  while (de > 0 && (estMot(texte.charCodeAt(de - 1)) || (texte.charCodeAt(de - 1) === 36 && langue !== 'css') || (texte.charCodeAt(de - 1) === 45 && (langue === 'css' || langue === 'html')))) de--;
+  const tiretDansMot = CSS_COMME.has(langue) || langue === 'html' || langue === 'xml';
+  while (de > 0 && (estMot(texte.charCodeAt(de - 1)) || (texte.charCodeAt(de - 1) === 36 && !CSS_COMME.has(langue)) || (texte.charCodeAt(de - 1) === 45 && tiretDansMot))) de--;
   // le tiret au début ne fait pas partie du mot, sauf « -- » (variables CSS)
-  if (langue !== 'css') while (de < position && texte.charCodeAt(de) === 45) de++;
+  if (!CSS_COMME.has(langue)) while (de < position && texte.charCodeAt(de) === 45) de++;
   const longueur = position - de;
   // Un mot qui continue après le curseur : on ne propose rien (on est au milieu d'un mot)
   if (position < texte.length && estMot(texte.charCodeAt(position))) return null;
   const j = jetonAvant(jetons, position);
   if (j && ['commentaire', 'chaine', 'regex', 'code', 'nombre'].includes(j.t)) return null;
   let resultat;
-  if (langue === 'js') {
+  if (JS_COMME.has(langue)) {
     if (longueur < MIN_LETTRES) return null;
-    resultat = propositionsJs(texte, de, position, jetons);
-  } else if (langue === 'css') {
+    resultat = propositionsJs(texte, de, position, jetons, langue);
+  } else if (CSS_COMME.has(langue)) {
     const apres = de > 0 ? texte[de - 1] : '';
     if (longueur < MIN_LETTRES && apres !== '@' && !(apres === ':' && longueur >= 1)) return null;
-    resultat = propositionsCss(texte, de, position);
+    resultat = propositionsCss(texte, de, position, langue);
   } else if (langue === 'json') {
     if (longueur < 1) return null;
     resultat = filtrer(liste(['true', 'false', 'null'], 'motcle'), texte.slice(de, position));
+  } else if (langue === 'xml') {
+    const avant = de > 0 ? texte[de - 1] : '';
+    if (longueur < 1 && !(avant === '/' && texte[de - 2] === '<')) return null;
+    resultat = propositionsXml(texte, de, position);
+  } else if (generique) {
+    if (longueur < MIN_LETTRES) return null;
+    if (langue === 'php' && !dansPhp(texte, position)) return null;
+    resultat = propositionsGenerique(texte, de, position, langue);
   } else {
     const zone = zoneHtml(texte, position);
-    if (zone === 'script') { if (longueur < MIN_LETTRES) return null; resultat = propositionsJs(texte, de, position, jetons); }
-    else if (zone === 'style') { if (longueur < MIN_LETTRES) return null; resultat = propositionsCss(texte, de, position); }
+    if (zone === 'script') { if (longueur < MIN_LETTRES) return null; resultat = propositionsJs(texte, de, position, jetons, 'js'); }
+    else if (zone === 'style') { if (longueur < MIN_LETTRES) return null; resultat = propositionsCss(texte, de, position, 'css'); }
     else {
       const avant = de > 0 ? texte[de - 1] : '';
       // Au moins une lettre, sauf juste après « </ » où l'on propose la balise à fermer.

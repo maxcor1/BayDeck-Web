@@ -1453,20 +1453,24 @@ try {
     await taper('<sec');
     assert.deepEqual(await liste(), ['section']);
     await touche('Tab', 'Tab', 9);
-    await taper(' cla');
+    assert.equal(await champ('t.value'), '<section></section>', 'la balise est complétée avec sa fermante');
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('\n<a cla');
     assert.deepEqual(await liste(), ['class']);
     await touche('Tab', 'Tab', 9);
-    await taper('="a"></');
-    assert.deepEqual(await liste(), ['section']);
+    assert.equal(await champ('t.value.endsWith("<a class=\\"\\"")'), true, 'l’attribut est écrit avec ses guillemets');
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('>texte</');
+    assert.deepEqual(await liste(), ['a']);
     await touche('Tab', 'Tab', 9);
-    assert.equal(await champ('t.value'), '<section class="a"></section>', 'la balise est aussi fermée par « > »');
+    assert.equal(await champ('t.value'), '<section></section>\n<a class="">texte</a>', 'la balise à fermer est aussi fermée par « > »');
     await taper('\n<script>\nlet z = 1;\nret');
     assert.deepEqual(await liste(), ['return']);
     await echap();
     await taper('\n</script>\n<style>\na { dis');
     assert.deepEqual((await liste()).slice(0, 1), ['display']);
     await touche('Tab', 'Tab', 9);
-    await taper(': fl');
+    await taper('fl'); // la propriété a déjà écrit « display: ; » et le curseur est avant le point-virgule
     assert.deepEqual((await liste()).slice(0, 1), ['flex']);
     await echap();
     await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/sugg.html"))`);
@@ -1592,6 +1596,57 @@ try {
     await pause(150);
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-division").disabled'), true);
     for (const f of ['cote1.js', 'cote2.css', 'cote3.txt']) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${f}")`);
+  });
+
+  // ------------------------------------------------------------------------------- éditeur : extraits et balises complètes
+  await essai('suggestions : une balise se complète avec sa fermante ; un extrait garde l’indentation, le curseur va à sa place ; Entrée ne le déclenche pas', async () => {
+    await ecrire('snip.html', '');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/snip.html")`);
+    await pause(150);
+    await taper('<spa');
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), '<span></span>');
+    assert.equal(await champ('t.selectionStart'), 6, 'le curseur est entre les deux balises');
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/snip.html"))`);
+    await ecrire('snip.js', 'function f() {\n  ');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/snip.js")`);
+    await pause(150);
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('forof');
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestion-genre').textContent`), 'extrait');
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), 'function f() {\n  for (const  of ) {\n    \n  }');
+    assert.equal(await champ('t.selectionStart'), 'function f() {\n  for (const '.length, 'le curseur est à la place de $0');
+    await capture('extrait');
+    // Entrée n'accepte pas un extrait : elle ajoute une ligne.
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('\nfor');
+    await entree();
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestions').hidden`), true);
+    assert.equal(await champ('t.value.endsWith("\\nfor\\n")'), true, 'une nouvelle ligne, pas d’extrait');
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/snip.js"))`);
+    await pause(150);
+    for (const f of ['snip.html', 'snip.js']) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${f}")`);
+  });
+
+  await essai('nouveaux langages : Python se colore, est analysé et reçoit des suggestions', async () => {
+    await ecrire('essai.py', 'def f(x)\n    return x\nimport os\nprint "a"\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/essai.py")`);
+    await pause(600);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'Python (auto)');
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .t-motcle')`), true, 'mots-clés colorés');
+    const codesPy = await evaluer('[...document.querySelectorAll(".diagnostic")].map((e) => e.dataset.code)');
+    assert.ok(codesPy.includes('py-deux-points-manquants'), JSON.stringify(codesPy));
+    assert.ok(await evaluer('document.querySelectorAll(".diagnostics [data-categorie=avertissements] .diagnostic").length') >= 1, 'avertissement (import inutilisé)');
+    assert.match(await texteDe('.diagnostic[data-code="py-deux-points-manquants"]'), /Il manque « : »/);
+    await capture('python');
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('x = le');
+    assert.equal(await evaluer(`[...document.querySelectorAll('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestion-texte')].map((e) => e.textContent).includes('len')`), true);
+    await echap();
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/essai.py"))`);
+    await pause(150);
+    await evaluer('window.devstationWeb.disque.supprimer("/mon-site/essai.py")');
   });
 
   // ------------------------------------------------------------------------------- retour à l'accueil

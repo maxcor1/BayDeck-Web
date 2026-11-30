@@ -149,6 +149,7 @@ export const en = {
     genres: {
       motcle: 'keyword', global: 'global', membre: 'member', mot: 'in file', propriete: 'property',
       valeur: 'value', pseudo: 'pseudo-class', regle: 'rule', balise: 'tag', attribut: 'attribute',
+      type: 'type', extrait: 'snippet', fonction: 'function', constante: 'constant',
     },
   },
   recherche: {

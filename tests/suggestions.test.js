@@ -96,3 +96,89 @@ test('performance : 250 Ko de texte, une proposition en moins de 60 ms', () => {
   assert.ok(r);
   assert.ok(performance.now() - t0 < 60, `trop lent : ${performance.now() - t0} ms`);
 });
+
+// ------------------------------------------------------------------------- langages supplémentaires et extraits
+import { appliquerExtrait, candidatsExtraits, EXTRAITS } from '../js/suggestions-langages.js';
+import { NOMS_LANGUES } from '../js/lexiques.js';
+
+const genres = (r) => r.liste.map((x) => `${x.genre}:${x.texte}`);
+
+test('Python, Go, Rust, SQL, Shell, Java : mots-clés, noms courants, membres', () => {
+  assert.ok(suggerer('pri|', 'py').textes.includes('print'));
+  assert.ok(suggerer('def f(x):\n    retu|', 'py').textes.includes('return'));
+  assert.ok(suggerer('import os\nos.pa|', 'py').textes.includes('path'));
+  assert.ok(suggerer('x = []\nx.app|', 'py').textes.includes('append'));
+  assert.deepEqual(suggerer('fmt.Pri|', 'go').textes, ['Println', 'Printf', 'Print']);
+  assert.ok(suggerer('printl|', 'rs').textes.includes('println!'));
+  assert.ok(suggerer('let v = a.unw|', 'rs').textes.includes('unwrap'));
+  assert.ok(suggerer('sel|', 'sql').textes.includes('SELECT'), 'SQL : mots-clés en majuscules');
+  assert.ok(suggerer('ech|', 'sh').textes.includes('echo'));
+  assert.ok(suggerer('System.out.pri|', 'java').textes.includes('println'));
+  assert.ok(suggerer('int main() { prin| }', 'c').textes.includes('printf'));
+  assert.ok(suggerer('interf|', 'ts').textes.includes('interface'), 'mots-clés TypeScript');
+  assert.ok(suggerer('let a: numb|', 'ts').textes.includes('number'));
+  assert.ok(suggerer('const maVariableLongue = 1;\nmaVar|', 'rs').textes.includes('maVariableLongue'), 'mots du fichier');
+});
+
+test('PHP : seulement dans <?php … ?> ; Python : jamais dans une chaîne ou un commentaire', () => {
+  assert.equal(suggerer('<p>ech|</p>', 'php'), null);
+  assert.ok(suggerer('<?php\nech|', 'php').textes.includes('echo'));
+  assert.equal(suggerer('<?php ?>\n<p>ech|</p>', 'php'), null);
+  assert.equal(suggerer('x = "pri|"', 'py'), null);
+  assert.equal(suggerer('# pri|', 'py'), null);
+  assert.equal(suggerer('"""pri|"""', 'py'), null);
+});
+
+test('balises et attributs HTML : l’insertion complète (fermante, guillemets) sauf si on modifie une balise existante', () => {
+  const r = suggerer('<di|', 'html');
+  assert.deepEqual(r.liste.find((x) => x.texte === 'div').insertion, 'div>$0</div>');
+  assert.equal(suggerer('<di|>', 'html').liste.find((x) => x.texte === 'div').insertion, undefined, 'la balise est déjà complète');
+  assert.equal(suggerer('<im|', 'html').liste.find((x) => x.texte === 'img').insertion, 'img src="$0" alt="">');
+  assert.equal(suggerer('<b|', 'html').liste.find((x) => x.texte === 'br').insertion, 'br>', 'élément vide : pas de fermante');
+  assert.equal(suggerer('<a hr|', 'html').liste[0].insertion, 'href="$0"');
+  assert.equal(suggerer('<input dis|', 'html').liste[0].insertion, undefined, 'attribut booléen : rien à compléter');
+  assert.equal(suggerer('<a hr|=""', 'html').liste[0].insertion, undefined, 'l’attribut a déjà son signe égal');
+});
+
+test('CSS : une propriété s’écrit avec « : ; » sauf si les deux-points suivent déjà', () => {
+  assert.equal(suggerer('a { col|', 'css').liste.find((x) => x.texte === 'color').insertion, 'color: $0;');
+  assert.equal(suggerer('a { col|: red; }', 'css').liste.find((x) => x.texte === 'color').insertion, undefined);
+  assert.ok(suggerer('a { fle|', 'css').liste.some((x) => x.genre === 'extrait' && x.texte === 'flex'), 'extrait flex dans un bloc');
+  assert.ok(suggerer('med|', 'css').liste.some((x) => x.genre === 'extrait' && x.texte === 'media'), 'extrait @media hors bloc');
+  assert.ok(suggerer('a { col|', 'scss').textes.includes('color'), 'SCSS comme CSS');
+});
+
+test('extraits : proposés avec leur nom, écrits avec indentation et curseur', () => {
+  const r = suggerer('fo|', 'js');
+  const e = r.liste.find((x) => x.genre === 'extrait' && x.texte === 'for');
+  assert.equal(e.affichage, 'for (let i…)');
+  assert.ok(r.liste.some((x) => x.genre === 'motcle' && x.texte === 'for'), 'le mot-clé reste proposé');
+  assert.ok(suggerer('htm|', 'html').liste.some((x) => x.texte === 'html5'), 'page HTML complète');
+  assert.ok(suggerer('forof|', 'js').liste.some((x) => x.genre === 'extrait' && x.texte === 'forof'), 'un extrait reste proposé quand on a tapé son nom en entier');
+  const ex = appliquerExtrait('if ($0) {\n\t\n}', { indentLigne: '    ', unite: '  ' });
+  assert.equal(ex.par, 'if () {\n      \n    }');
+  assert.equal(ex.curseur, 4);
+  assert.deepEqual(appliquerExtrait('a\n\tb', { indentLigne: '', unite: '\t' }), { par: 'a\n\tb', curseur: 4 }, 'sans $0 : le curseur va à la fin');
+  for (const [langue, liste] of Object.entries(EXTRAITS)) {
+    for (const e2 of liste) {
+      assert.ok(e2.declencheur.length >= 1 && e2.nom && e2.code, `${langue}/${e2.declencheur}`);
+      assert.ok((e2.code.match(/\$0/g) ?? []).length <= 1, `${langue}/${e2.declencheur} : un seul $0`);
+    }
+  }
+  assert.ok(candidatsExtraits('py').length > 5);
+});
+
+test('XML : balises du fichier, balise à fermer, attributs utilisés', () => {
+  assert.deepEqual(suggerer('<a><b></|', 'xml').textes, ['b']);
+  assert.ok(suggerer('<Racine><Item/><Ite|', 'xml').textes.includes('Item'));
+  assert.ok(suggerer('<a titre="x"><b ti|', 'xml').textes.includes('titre'));
+});
+
+test('tous les langages : aucun plantage ni boucle, même sur des textes étranges', () => {
+  const langues = [...Object.keys(NOMS_LANGUES), 'md', null];
+  for (const langue of langues) {
+    for (const t of ['', '|', '.|', '::|', '->|', '<|', '</|', '$|', '"|', 'fn(|', '{{{{ a|', 'a.b.c.|', 'x'.repeat(5000) + '|', '<?php |', '--|', '@|']) {
+      assert.doesNotThrow(() => suggerer(t, langue), `${langue} : ${t.slice(0, 20)}`);
+    }
+  }
+});
