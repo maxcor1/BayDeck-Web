@@ -73,6 +73,7 @@ export function demanderNom({ titre, etiquette, valeur = '', bouton: texteBouton
     champ.addEventListener('input', () => { erreur.textContent = ''; champ.removeAttribute('aria-invalid'); });
     annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
     dialogue.addEventListener('close', terminer);
+    dialogue.addEventListener('cancel', terminer); // Échap
     dialogue.showModal();
     champ.focus();
     // Sélectionne le nom sans l'extension, comme un gestionnaire de fichiers.
@@ -90,9 +91,12 @@ export function confirmer({ titre, message, bouton: texteBouton, danger = false 
     const ok = bouton(texteBouton, danger ? 'danger' : 'principal', 'submit');
     const { dialogue, form } = creer(titre, [p], [annuler, ok]);
     let resultat = false;
-    form.addEventListener('submit', (e) => { e.preventDefault(); resultat = true; dialogue.close(); });
-    annuler.addEventListener('click', () => dialogue.close());
-    dialogue.addEventListener('close', () => { dialogue.remove(); fini(resultat); });
+    let fait = false;
+    const terminer = () => { if (fait) return; fait = true; dialogue.remove(); fini(resultat); };
+    form.addEventListener('submit', (e) => { e.preventDefault(); resultat = true; dialogue.close(); terminer(); });
+    annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
+    dialogue.addEventListener('close', terminer);
+    dialogue.addEventListener('cancel', terminer); // Échap
     dialogue.showModal();
     annuler.focus(); // action destructrice : le focus part sur « Annuler »
   });
@@ -109,8 +113,11 @@ export function choisir({ titre, message, boutons, defaut = 0 }) {
     const elements = boutons.map((b) => bouton(b.texte, b.classe ?? 'secondaire', 'button'));
     const { dialogue } = creer(titre, [p], elements);
     let resultat = null;
-    elements.forEach((e, i) => e.addEventListener('click', () => { resultat = boutons[i].valeur; dialogue.close(); }));
-    dialogue.addEventListener('close', () => { dialogue.remove(); fini(resultat); });
+    let fait = false;
+    const terminer = () => { if (fait) return; fait = true; dialogue.remove(); fini(resultat); };
+    elements.forEach((e, i) => e.addEventListener('click', () => { resultat = boutons[i].valeur; dialogue.close(); terminer(); }));
+    dialogue.addEventListener('close', terminer);
+    dialogue.addEventListener('cancel', terminer); // Échap
     dialogue.showModal();
     elements[defaut].focus();
   });
