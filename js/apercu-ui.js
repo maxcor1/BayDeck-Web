@@ -109,6 +109,7 @@ export function creerApercu(racineEl, { disque }) {
   const visible = () => racineEl.clientWidth > 0 && racineEl.clientHeight > 0;
 
   function montrerVide(texte) {
+    effacer();
     cadre.hidden = true;
     cadre.removeAttribute('srcdoc');
     vide.textContent = texte;

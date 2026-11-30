@@ -1,4 +1,5 @@
 import { messagesPlus, conseilsPlus } from './textes-diag-fr.js';
+import { terminalFr } from './textes-terminal-fr.js';
 
 // Tous les textes de l'interface en français (la langue de référence). Les textes anglais sont dans
 // textes-en.js, avec EXACTEMENT les mêmes clés (un test le vérifie).
@@ -333,6 +334,7 @@ export const fr = {
   aimantOff: 'Aimantation des fenêtres : désactivée (cliquer pour l’activer)',
   reglages: 'Réglages',
   fermerReglages: 'Fermer les réglages',
+  terminal: terminalFr,
   apercu: {
     page: 'Page affichée',
     recharger: 'Recharger l’aperçu',

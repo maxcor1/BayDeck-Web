@@ -806,6 +806,27 @@ export function creerEditeur(racine, disque, options = {}) {
       const ligne = (n) => { const d = o.debuts[n - 1] ?? 0; const f = o.debuts[n] === undefined ? o.textarea.value.length : o.debuts[n] - 1; return o.textarea.value.slice(d, f); };
       return { mode: o.diags.length > 0 ? 'problemes' : 'ok', nom: o.nom, chemin: o.chemin, diags: o.diags, ligne };
     },
+    /**
+     * Le disque a changé (par exemple depuis le terminal) : un fichier ouvert qui n'existe plus est marqué supprimé ; un fichier
+     * non modifié dans l'éditeur est relu s'il a changé sur le disque. Un fichier modifié dans l'éditeur n'est jamais touché.
+     */
+    verifierDisque() {
+      for (const o of onglets) {
+        if (disque.type(o.chemin) !== 'fichier') { if (!o.supprime) { o.supprime = true; dessinerOnglet(o); } continue; }
+        if (o.supprime) { o.supprime = false; dessinerOnglet(o); } // le fichier existe de nouveau
+        if (!o.textarea || modifie(o)) continue;
+        const lu = decoder(disque.lire(o.chemin));
+        if (lu.binaire || lu.texte === o.base) continue;
+        const ta = o.textarea;
+        const d = Math.min(ta.selectionStart, lu.texte.length); const f = Math.min(ta.selectionEnd, lu.texte.length);
+        Object.assign(o, { base: lu.texte, finDeLigne: lu.finDeLigne, bom: lu.bom, mixte: lu.mixte });
+        ta.value = lu.texte;
+        ta.setSelectionRange(d, f);
+        o.mettreAJour();
+        planifierAnalyse(o);
+      }
+      majBandeau();
+    },
     /** Les réglages d'affichage des problèmes ont changé : on redessine marques et soulignements. */
     rafraichirDiagnostics: () => { for (const o of onglets) if (o.textarea) analyserOnglet(o); },
     /** Le mode d'enregistrement a changé : en automatique, les modifications en attente sont enregistrées sous peu. */

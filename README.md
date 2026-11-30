@@ -4,10 +4,10 @@ DevStation dans le navigateur : la version lite de DevStation (accueil avec les 
 redimensionnables, aimantation, bordures, trois thèmes, dispositions prêtes à l'emploi, français et anglais), écrite
 en HTML, CSS et JavaScript, **sans dépendance** et **sans serveur**. Tout reste dans ton navigateur.
 
-> **État : étape 4 sur 7** (voir `reprise.md`). Le disque virtuel (enregistré dans le navigateur, import et
+> **État : étape 6 sur 7** (voir `reprise.md`). Le disque virtuel (enregistré dans le navigateur, import et
 > export en `.zip`), l'explorateur, l'éditeur de texte (onglets, deux fichiers côte à côte, recherche et remplacement, suggestions de code,
-> enregistrement manuel ou automatique), la coloration syntaxique et les diagnostics (31 langages : HTML, CSS, JavaScript, TypeScript, Python, Rust, Go, C, Java, PHP, SQL, YAML…) fonctionnent ; l'aperçu, le
-> terminal simulé et Git arrivent aux étapes suivantes.
+> enregistrement manuel ou automatique), la coloration syntaxique et les diagnostics (31 langages : HTML, CSS, JavaScript, TypeScript, Python, Rust, Go, C, Java, PHP, SQL, YAML…) fonctionnent ; l'**aperçu en direct** (cadre isolé) et le
+> **terminal simulé** (36 commandes sur les fichiers du projet) fonctionnent ; Git arrive à l'étape suivante.
 
 ## Ouvrir
 

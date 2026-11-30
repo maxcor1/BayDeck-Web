@@ -1755,6 +1755,144 @@ try {
     await pause(100);
   });
 
+  // ------------------------------------------------------------------------------- terminal simulé
+  const SESSION = '.terminal-session:not([hidden])';
+  const sortieTerm = () => evaluer(`document.querySelector('${SESSION} .terminal-sortie').innerText`);
+  const termCmd = async (ligne) => {
+    await cliquer(`${SESSION} .terminal-champ`);
+    await taper(ligne);
+    await entree();
+    await pause(250);
+  };
+  const termMs = 'window.devstationWeb.terminal()';
+
+  await essai('terminal : démarre dans le dossier du projet ; ls, pwd, echo, redirection, cat', async () => {
+    await evaluer(`(async () => { const d = window.devstationWeb.disque; await d.ecrire('/term-test/lisez.md', '# Bonjour\\n'); await d.ecrire('/term-test/src/a.js', 'let a = 1;\\n'); })()`);
+    await evaluer('location.hash = "#projet/term-test"');
+    await pause(500);
+    assert.equal(await evaluer(`${termMs}.etat().racine`), '/term-test');
+    assert.equal(await texteDe(`${SESSION} .terminal-saisie .terminal-invite`), '~ $');
+    assert.match(await sortieTerm(), /Terminal simulé/);
+    await termCmd('ls');
+    assert.match(await sortieTerm(), /~ \$ ls\nlisez\.md {2}src\/\n/);
+    await termCmd('pwd');
+    assert.match(await sortieTerm(), /\n\/term-test\n/);
+    await termCmd('echo "salut le monde" > a.txt');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/term-test/a.txt")'), 'salut le monde\n');
+    assert.ok((await noeuds()).includes('/term-test/a.txt'), 'l’explorateur voit le nouveau fichier');
+    await termCmd('cat a.txt');
+    assert.match(await sortieTerm(), /\nsalut le monde\n/);
+    await termCmd('grep -rn "let" .');
+    assert.match(await sortieTerm(), /src\/a\.js:1:let a = 1;/);
+    await capture('terminal');
+  });
+
+  await essai('terminal : erreurs en rouge, historique aux flèches, complétion avec Tab, Ctrl+C, Ctrl+L', async () => {
+    await termCmd('commandeinconnue');
+    assert.match(await sortieTerm(), /commandeinconnue : commande introuvable/);
+    assert.equal(await evaluer(`!!document.querySelector('${SESSION} .terminal-erreur')`), true, 'texte d’erreur en classe « erreur »');
+    await cliquer(`${SESSION} .terminal-champ`);
+    await touche('ArrowUp', 'ArrowUp', 38);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), 'commandeinconnue');
+    await touche('ArrowUp', 'ArrowUp', 38);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), 'grep -rn "let" .');
+    await touche('ArrowDown', 'ArrowDown', 40);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), 'commandeinconnue');
+    await touche('ArrowDown', 'ArrowDown', 40);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), '', 'retour à la ligne en cours');
+    await taper('cat a.t');
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), 'cat a.txt ');
+    await taper('xyz');
+    await touche('c', 'KeyC', 67, 2);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), '', 'Ctrl+C annule la ligne');
+    assert.match(await sortieTerm(), /cat a\.txt xyz\^C/);
+    await taper('l');
+    await touche('Tab', 'Tab', 9);
+    await taper('s');
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), 'ls src/', 'un seul candidat : complété, dossier suivi d’un /');
+    await touche('c', 'KeyC', 67, 2);
+    await touche('l', 'KeyL', 76, 2);
+    assert.equal(await sortieTerm(), '', 'Ctrl+L efface l’écran');
+    await taper('mk');
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), 'mkdir ');
+    await touche('c', 'KeyC', 67, 2);
+    await touche('l', 'KeyL', 76, 2);
+  });
+
+  await essai('terminal : plusieurs terminaux en onglets, chacun garde son dossier ; exit ferme', async () => {
+    await termCmd('cd src');
+    assert.equal(await texteDe(`${SESSION} .terminal-saisie .terminal-invite`), '~/src $');
+    await cliquer('.terminal-nouveau');
+    await pause(200);
+    assert.deepEqual(await evaluer(`${termMs}.etat().sessions.map((s) => s.nom)`), ['Terminal 1', 'Terminal 2']);
+    assert.equal(await evaluer(`${termMs}.etat().actif`), 1);
+    assert.equal(await texteDe(`${SESSION} .terminal-saisie .terminal-invite`), '~ $', 'le nouveau terminal démarre dans le projet');
+    await cliquer('.terminal-onglet:nth-child(1) .terminal-onglet-titre');
+    await pause(150);
+    assert.equal(await texteDe(`${SESSION} .terminal-saisie .terminal-invite`), '~/src $', 'le premier a gardé son dossier');
+    await termCmd('exit');
+    assert.deepEqual(await evaluer(`${termMs}.etat().sessions.map((s) => s.nom)`), ['Terminal 2']);
+    await termCmd('exit');
+    assert.equal(await evaluer(`${termMs}.etat().sessions.length`), 1, 'fermer le dernier terminal en rouvre un neuf');
+  });
+
+  await essai('terminal : open ouvre l’éditeur ; l’éditeur suit les changements faits depuis le terminal', async () => {
+    const E = 'window.devstationWeb.editeurs.get("term-test")';
+    await termCmd('open src/a.js');
+    assert.deepEqual(await evaluer(`${E}.ouverts()`), ['/term-test/src/a.js']);
+    // Fichier non modifié dans l'éditeur : il est relu quand le terminal le change.
+    await termCmd('echo "let b = 2;" > src/a.js');
+    await pause(300);
+    assert.equal(await champ('t.value'), 'let b = 2;\n');
+    assert.equal(await evaluer(`${E}.modifies().length`), 0);
+    // Fichier modifié dans l'éditeur : jamais écrasé.
+    await champ('(t.focus(), t.setSelectionRange(0, 0), 0)');
+    await taper('// ');
+    await termCmd('echo "let c = 3;" > src/a.js');
+    await pause(300);
+    assert.equal(await champ('t.value'), '// let b = 2;\n', 'le texte de l’éditeur est intact');
+    assert.equal(await evaluer(`${E}.modifies().length`), 1);
+    // Supprimé depuis le terminal : l'onglet est marqué (barré), le texte reste.
+    await termCmd('rm src/a.js');
+    await pause(300);
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .onglet[data-chemin="/term-test/src/a.js"]').classList.contains('supprime')`), true);
+    assert.equal(await champ('t.value'), '// let b = 2;\n');
+    await touche('s', 'KeyS', 83, 2);
+    await pause(300);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/term-test/src/a.js")'), true, 'enregistrer recrée le fichier');
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .onglet[data-chemin="/term-test/src/a.js"]').classList.contains('supprime')`), false);
+  });
+
+  await essai('terminal : les terminaux sont par projet, et gardent leur contenu quand on revient', async () => {
+    await evaluer('location.hash = ""');
+    await pause(300);
+    await evaluer('location.hash = "#projet/term-test"');
+    await pause(400);
+    assert.match(await sortieTerm(), /rm src\/a\.js/, 'le terminal a gardé son historique à l’écran');
+    await evaluer('window.devstationWeb.disque.creerDossier("/autre-projet")');
+    await evaluer('location.hash = "#projet/autre-projet"');
+    await pause(400);
+    assert.equal(await evaluer(`${termMs}.etat().racine`), '/autre-projet');
+    assert.equal(await evaluer(`${termMs}.etat().sessions.length`), 1);
+    assert.doesNotMatch(await sortieTerm(), /rm src/, 'un autre projet a son propre terminal');
+    await termCmd('help');
+    assert.match(await sortieTerm(), /Commandes disponibles[\s\S]*grep/);
+    await evaluer('location.hash = ""');
+    await pause(300);
+    assert.match(await texteDe('.terminal-vide'), /Ouvre un projet/);
+    assert.equal(await evaluer('document.querySelector(".terminal-nouveau").disabled'), true);
+  });
+
+  await essai('terminal : nettoyage (supprime les projets de test)', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("term-test")?.enregistrerTout()');
+    await evaluer('window.devstationWeb.disque.supprimer("/term-test")');
+    await evaluer('window.devstationWeb.disque.supprimer("/autre-projet")');
+    await pause(100);
+  });
+
   // ------------------------------------------------------------------------------- retour à l'accueil
   await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');

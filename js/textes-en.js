@@ -1,5 +1,6 @@
 // All interface texts in English. Same keys as textes-fr.js (a test checks it).
 import { messagesPlus, conseilsPlus } from './textes-diag-en.js';
+import { terminalEn } from './textes-terminal-en.js';
 
 export const en = {
   langue: { code: 'en', nom: 'English', changer: 'Change language', choisir: 'Language' },
@@ -331,6 +332,7 @@ export const en = {
   aimantOff: 'Window magnet: off (click to turn it on)',
   reglages: 'Settings',
   fermerReglages: 'Close the settings',
+  terminal: terminalEn,
   apercu: {
     page: 'Page shown',
     recharger: 'Reload the preview',

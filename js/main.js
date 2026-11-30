@@ -14,6 +14,7 @@ import { creerExplorateur } from './explorateur.js';
 import { creerEditeur } from './editeur.js';
 import { creerPanneauDiagnostics } from './panneau-diagnostics.js';
 import { creerApercu } from './apercu-ui.js';
+import { creerTerminal } from './terminal-ui.js';
 import { ouvrirMenu } from './menu.js';
 import { ICONES } from './icones.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
@@ -213,6 +214,7 @@ let disque = null;
 let accueil = null;
 let explorateur = null;
 let apercu = null;
+let terminal = null;
 let projetCourant = null;
 
 const contenuEditeur = fenetres.contenu('editeur');
@@ -282,6 +284,7 @@ function afficher(page) {
 
 function quitterProjet() {
   apercu?.definirRacine(null);
+  terminal?.definirRacine(null);
   explorateur?.detruire();
   explorateur = null;
   if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
@@ -303,6 +306,7 @@ function ouvrirProjetPage(nom) {
     });
     majPanneau();
     apercu?.definirRacine(`/${nom}`);
+    terminal?.definirRacine(`/${nom}`);
   }
   definirProjet(reglages, nom, Date.now());
   sauver();
@@ -370,6 +374,9 @@ async function demarrerDisque() {
   disque = new Disque(adaptateur);
   await disque.charger();
   apercu = creerApercu(fenetres.contenu('apercu'), { disque });
+  terminal = creerTerminal(fenetres.contenu('terminal'), { disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin) });
+  // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient.
+  disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
   accueil = creerAccueil(accueilEl, {
     disque,
     meta: () => reglages.projets,
@@ -379,11 +386,13 @@ async function demarrerDisque() {
       const e = editeurs.get(ancien);
       if (e) { e.renommerRacine(`/${ancien}`, `/${nouveau}`); editeurs.delete(ancien); editeurs.set(nouveau, e); }
       apercu?.renommer(`/${ancien}`, `/${nouveau}`);
+      terminal?.oublier(`/${ancien}`);
       renommerProjetReglages(reglages, ancien, nouveau);
       sauver();
       accueil.dessiner();
     },
     apresSuppression(nom) {
+      terminal?.oublier(`/${nom}`);
       editeurs.get(nom)?.detruire();
       editeurs.delete(nom);
       oublierProjet(reglages, nom);
@@ -396,5 +405,5 @@ async function demarrerDisque() {
 }
 
 // Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
-window.devstationWeb = { reglages, fenetres, disque: null, pret: null, editeurs, apercu: () => apercu };
+window.devstationWeb = { reglages, fenetres, disque: null, pret: null, editeurs, apercu: () => apercu, terminal: () => terminal };
 window.devstationWeb.pret = demarrerDisque().then((d) => { window.devstationWeb.disque = d; return true; });
