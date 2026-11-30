@@ -126,6 +126,13 @@ export const en = {
       abandonner: 'Don’t save',
       annuler: 'Cancel',
     },
+    fermetureProjet: {
+      titre: 'Close the project',
+      message: (nom, n) => `The project “${nom}” has ${n === 1 ? '1 file with unsaved changes' : `${n} files with unsaved changes`}.`,
+      enregistrer: 'Save all',
+      abandonner: 'Close without saving',
+      annuler: 'Cancel',
+    },
     quitter: 'Some files have unsaved changes.',
     taille: { octets: (n) => `${n} B`, ko: (n) => `${n} KB`, mo: (n) => `${n} MB` },
   },

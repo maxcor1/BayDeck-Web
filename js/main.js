@@ -17,6 +17,7 @@ import { ouvrirMenu } from './menu.js';
 import { ICONES } from './icones.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
 import { Disque } from './disque.js';
+import { choisir } from './dialogues.js';
 import { ouvrirBase } from './persistance.js';
 
 const reglages = charger();
@@ -299,9 +300,44 @@ function ouvrirProjetPage(nom) {
   afficher('projet');
 }
 
-function route() {
-  if (disque === null) return; // le disque n'est pas encore chargé
-  const r = lireRoute();
+/**
+ * Quitter un projet qui a des fichiers modifiés : on propose de les enregistrer, de fermer sans enregistrer
+ * (les onglets du projet sont alors fermés) ou d'annuler. Retourne true si on peut quitter le projet.
+ */
+async function accepterFermeture(nom) {
+  const e = editeurs.get(nom);
+  const n = e?.modifies().length ?? 0;
+  if (n === 0) return true;
+  const F = T.editeur.fermetureProjet;
+  const choix = await choisir({
+    titre: F.titre,
+    message: F.message(nom, n),
+    defaut: 0,
+    boutons: [
+      { texte: F.enregistrer, valeur: 'enregistrer', classe: 'principal' },
+      { texte: F.abandonner, valeur: 'abandonner', classe: 'danger' },
+      { texte: F.annuler, valeur: 'annuler' },
+    ],
+  });
+  if (choix === 'enregistrer') {
+    await e.enregistrerTout();
+    return e.modifies().length === 0; // un enregistrement refusé garde le projet ouvert
+  }
+  if (choix === 'abandonner') { e.detruire(); editeurs.delete(nom); return true; }
+  return false;
+}
+
+let questionEnCours = false;
+async function route() {
+  if (disque === null || questionEnCours) return; // le disque n'est pas encore chargé, ou une question est posée
+  let r = lireRoute();
+  if (projetCourant !== null && !(r.page === 'projet' && r.nom === projetCourant)) {
+    questionEnCours = true;
+    let ok = false;
+    try { ok = await accepterFermeture(projetCourant); } finally { questionEnCours = false; }
+    if (!ok) { history.replaceState(null, '', location.pathname + location.search + adresseProjet(projetCourant)); return; }
+    r = lireRoute(); // l'adresse a pu changer pendant la question
+  }
   if (r.page === 'projet' && disque.type(`/${r.nom}`) === 'dossier') {
     ouvrirProjetPage(r.nom);
     return;

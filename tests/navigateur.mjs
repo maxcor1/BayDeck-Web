@@ -705,24 +705,67 @@ try {
     assert.equal(await evaluer('document.querySelector(".editeur-bandeau").hidden'), true);
   });
 
-  await essai('éditeur : les modifications survivent à l’accueil, et fermer la page les signale', async () => {
+  await essai('fermer un projet avec des fichiers modifiés : Annuler / Tout enregistrer / Fermer sans enregistrer', async () => {
     await ouvrirFichier('/mon-site/style.css');
     await placer(0);
     await taper('/* en cours */ ');
-    const evt = (nom) => evaluer(`(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })()`);
+    const evt = () => evaluer(`(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })()`);
+    const boutonsDialogue = () => evaluer('[...document.querySelectorAll("dialog.petite .bouton")].map((b) => b.textContent)');
     assert.equal(await evt(), true, 'fermer la page avec une modification non enregistrée demande confirmation');
+    // 1. Quitter vers l'accueil : la question est posée ; Annuler garde le projet ouvert.
     await cliquer('#titre');
-    await pause(150);
-    assert.equal(await evt(), true, 'même depuis l’accueil');
-    await cliquer('.projet[data-projet="mon-site"] .projet-nom');
-    await pause(200);
-    assert.equal(await champ('t.value.startsWith("/* en cours */ ")'), true, 'le texte est toujours dans l’éditeur');
+    await pause(250);
+    assert.match(await texteDe('dialog.petite h2'), /Fermer le projet/);
+    assert.match(await texteDe('dialog.petite p'), /mon-site.*1 fichier modifié non enregistré/);
+    assert.deepEqual(await boutonsDialogue(), ['Tout enregistrer', 'Fermer sans enregistrer', 'Annuler']);
+    assert.equal(await evaluer('document.activeElement.textContent'), 'Tout enregistrer', 'le choix le plus sûr a le focus');
+    await capture('fermer-projet');
+    await cliquer('dialog.petite .bouton:nth-child(3)');
+    await pause(250);
+    assert.equal(await evaluer('location.hash'), '#projet/mon-site', 'toujours dans le projet');
+    assert.equal(await evaluer('document.getElementById("espace").hidden'), false);
+    assert.equal(await champ('t.value.startsWith("/* en cours */ ")'), true);
     assert.equal(await evaluer(`document.querySelector('${onglet('/mon-site/style.css')}').classList.contains('modifie')`), true);
-    // Ctrl + S enregistre même si le focus n'est pas dans l'éditeur (ici : sur la carte du projet, d'où l'on arrive).
+    // Ctrl + S enregistre même si le focus n'est pas dans l'éditeur (il est sur le titre, d'où l'on vient).
     assert.equal(await evaluer('document.activeElement.classList.contains("editeur-champ")'), false);
     await touche('s', 'KeyS', 83, 2);
     await pause(150);
     assert.equal(await evt(), false, 'plus rien à signaler une fois enregistré');
+    // 2. Tout enregistrer : on arrive à l'accueil, le fichier est sur le disque, l'onglet est gardé.
+    await placer(0);
+    await taper('/* deux */ ');
+    await cliquer('#titre');
+    await pause(250);
+    await cliquer('dialog.petite .bouton:nth-child(1)');
+    await pause(300);
+    assert.equal(await evaluer('location.hash'), '');
+    assert.equal(await evaluer('document.getElementById("accueil").hidden'), false);
+    assert.equal((await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/style.css")')).startsWith('/* deux */ '), true);
+    assert.equal(await evt(), false);
+    await cliquer('.projet[data-projet="mon-site"] .projet-nom');
+    await pause(250);
+    assert.equal(await evaluer(`document.querySelector('${onglet('/mon-site/style.css')}').classList.contains('modifie')`), false, 'l’onglet est gardé, enregistré');
+    // 3. Fermer sans enregistrer : les onglets du projet sont fermés, le disque garde l'ancien texte.
+    await placer(0);
+    await taper('/* trois */ ');
+    await cliquer('#titre');
+    await pause(250);
+    await cliquer('dialog.petite .bouton:nth-child(2)');
+    await pause(300);
+    assert.equal(await evaluer('document.getElementById("accueil").hidden'), false);
+    assert.equal((await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/style.css")')).includes('trois'), false);
+    assert.equal(await evt(), false);
+    await cliquer('.projet[data-projet="mon-site"] .projet-nom');
+    await pause(250);
+    assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .onglet").length'), 0, 'les onglets ont été fermés');
+    // Sans modification, on quitte sans question.
+    await ouvrirFichier('/mon-site/style.css');
+    await cliquer('#titre');
+    await pause(250);
+    assert.equal(await evaluer('!!document.querySelector("dialog[open]")'), false);
+    assert.equal(await evaluer('document.getElementById("accueil").hidden'), false);
+    await cliquer('.projet[data-projet="mon-site"] .projet-nom');
+    await pause(250);
   });
 
   await essai('éditeur : fermer le dernier onglet rend l’état vide ; la barre d’état se vide', async () => {

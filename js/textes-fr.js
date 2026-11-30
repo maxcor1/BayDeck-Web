@@ -127,6 +127,13 @@ export const fr = {
       abandonner: 'Ne pas enregistrer',
       annuler: 'Annuler',
     },
+    fermetureProjet: {
+      titre: 'Fermer le projet',
+      message: (nom, n) => `Le projet « ${nom} » a ${n === 1 ? '1 fichier modifié non enregistré' : `${n} fichiers modifiés non enregistrés`}.`,
+      enregistrer: 'Tout enregistrer',
+      abandonner: 'Fermer sans enregistrer',
+      annuler: 'Annuler',
+    },
     quitter: 'Des fichiers ont des modifications non enregistrées.',
     taille: { octets: (n) => `${n} o`, ko: (n) => `${n} Ko`, mo: (n) => `${n} Mo` },
   },
