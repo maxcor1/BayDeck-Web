@@ -1,0 +1,170 @@
+// Les fonctions pures de l'éditeur : décodage et encodage des fichiers texte, position du curseur,
+// indentation. Aucune page : testées avec `node --test`.
+//
+// Dans l'éditeur, le texte n'a QUE des « \n » (c'est ce que fait un <textarea>) ; les fins de ligne
+// d'origine (\r\n) sont retenues à part et remises à l'enregistrement.
+
+/** Au-delà, l'éditeur refuse d'ouvrir le fichier (le champ de texte deviendrait trop lent). */
+export const LIMITE_EDITION = 1024 * 1024;
+
+const decodeurStrict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const encodeur = new TextEncoder();
+
+/**
+ * Lit les octets d'un fichier comme du texte UTF-8.
+ * @returns { binaire: true, raison } si ce n'est pas du texte éditable (octets nuls, UTF-8 invalide, trop gros),
+ *          sinon { texte, finDeLigne: 'lf' | 'crlf', mixte, bom }
+ */
+export function decoder(octets, limite = LIMITE_EDITION) {
+  if (octets.length > limite) return { binaire: true, raison: 'trop-gros', taille: octets.length };
+  // Un octet nul dans le début du fichier : c'est du binaire (image, archive, programme…).
+  for (let i = 0, n = Math.min(octets.length, 8192); i < n; i++) if (octets[i] === 0) return { binaire: true, raison: 'binaire' };
+  const bom = octets.length >= 3 && octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf;
+  let texte;
+  try { texte = decodeurStrict.decode(bom ? octets.subarray(3) : octets); } catch { return { binaire: true, raison: 'encodage' }; }
+  let crlf = 0; let lf = 0; let cr = 0;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte.charCodeAt(i);
+    if (c === 13) { if (texte.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; }
+    else if (c === 10) lf++;
+  }
+  const types = [crlf, lf, cr].filter((n) => n > 0).length;
+  const finDeLigne = crlf > lf && crlf >= cr ? 'crlf' : 'lf';
+  const normalise = crlf + cr > 0 ? texte.replace(/\r\n?/g, '\n') : texte;
+  return { binaire: false, texte: normalise, finDeLigne, mixte: types > 1, bom };
+}
+
+/** Remet les fins de ligne d'origine (et le BOM) et code en UTF-8. */
+export function encoder(texte, { finDeLigne = 'lf', bom = false } = {}) {
+  const corps = encodeur.encode(finDeLigne === 'crlf' ? texte.replace(/\n/g, '\r\n') : texte);
+  if (!bom) return corps;
+  const sortie = new Uint8Array(corps.length + 3);
+  sortie.set([0xef, 0xbb, 0xbf]);
+  sortie.set(corps, 3);
+  return sortie;
+}
+
+/** Position (ligne, colonne, à partir de 1) d'un décalage dans le texte. La colonne compte les unités UTF-16. */
+export function positionCurseur(texte, decalage) {
+  const d = Math.max(0, Math.min(decalage, texte.length));
+  let ligne = 1;
+  let debut = 0;
+  for (let i = texte.indexOf('\n'); i !== -1 && i < d; i = texte.indexOf('\n', i + 1)) { ligne++; debut = i + 1; }
+  return { ligne, colonne: d - debut + 1 };
+}
+
+export function nombreDeLignes(texte) {
+  let n = 1;
+  for (let i = texte.indexOf('\n'); i !== -1; i = texte.indexOf('\n', i + 1)) n++;
+  return n;
+}
+
+/** Début de la ligne qui contient le décalage `d`. */
+export const debutDeLigne = (texte, d) => texte.lastIndexOf('\n', d - 1) + 1;
+/** Fin de la ligne (position du « \n » ou fin du texte). */
+export function finDeLigneDe(texte, d) {
+  const i = texte.indexOf('\n', d);
+  return i === -1 ? texte.length : i;
+}
+
+/**
+ * Devine l'indentation du fichier : « \t » ou un nombre d'espaces (2 par défaut). On regarde les
+ * lignes indentées : majorité de tabulations, sinon le plus grand commun écart d'espaces le plus fréquent.
+ */
+export function detecterIndentation(texte) {
+  let tabs = 0;
+  const ecarts = new Map();
+  let precedente = 0;
+  let vues = 0;
+  for (const ligne of texte.split('\n', 2000)) {
+    if (ligne.trim() === '') continue;
+    const m = ligne.match(/^( +|\t+)/);
+    if (m && m[1][0] === '\t') { tabs++; vues++; precedente = 0; continue; }
+    const espaces = m ? m[1].length : 0;
+    if (espaces > precedente) { ecarts.set(espaces - precedente, (ecarts.get(espaces - precedente) ?? 0) + 1); vues++; }
+    precedente = espaces;
+  }
+  if (tabs > 0 && tabs >= vues - tabs) return '\t';
+  let meilleur = 2; let n = 0;
+  for (const [ecart, compte] of ecarts) if ([2, 3, 4, 8].includes(ecart) && compte > n) { meilleur = ecart; n = compte; }
+  return ' '.repeat(meilleur);
+}
+
+/** Les espaces ou tabulations au début de la ligne qui contient `d`. */
+export function indentationDeLigne(texte, d) {
+  const debut = debutDeLigne(texte, d);
+  return texte.slice(debut).match(/^[ \t]*/)[0];
+}
+
+// Chaque fonction d'édition retourne UN remplacement : { de, a, par, debut, fin } = remplacer texte[de, a)
+// par `par`, puis placer la sélection en [debut, fin) (positions dans le NOUVEAU texte). Un seul
+// remplacement = une seule étape d'annulation dans le champ de texte.
+
+/** Tabulation : insère l'indentation au curseur, ou indente toutes les lignes touchées par la sélection. */
+export function indenter(texte, debut, fin, unite) {
+  if (debut === fin) {
+    // Sans sélection : avance jusqu'au prochain taquet (espaces) ou insère une tabulation.
+    if (unite === '\t') return { de: debut, a: fin, par: '\t', debut: debut + 1, fin: debut + 1 };
+    const colonne = debut - debutDeLigne(texte, debut);
+    const n = unite.length - (colonne % unite.length);
+    return { de: debut, a: fin, par: ' '.repeat(n), debut: debut + n, fin: debut + n };
+  }
+  const de = debutDeLigne(texte, debut);
+  // Une sélection qui finit en début de ligne ne touche pas cette dernière ligne.
+  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
+  const a = finDeLigneDe(texte, finEffective);
+  const lignes = texte.slice(de, a).split('\n');
+  const par = lignes.map((l) => (l === '' ? l : unite + l)).join('\n');
+  const ajoutPremiere = lignes[0] === '' ? 0 : unite.length;
+  // La sélection garde les mêmes caractères : début et fin avancent de tout ce qui a été ajouté avant eux.
+  return { de, a, par, debut: debut + ajoutPremiere, fin: fin + (par.length - (a - de)) };
+}
+
+/** Maj+Tab : retire une indentation au début de chaque ligne touchée. */
+export function desindenter(texte, debut, fin, unite) {
+  const de = debutDeLigne(texte, debut);
+  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
+  const a = finDeLigneDe(texte, finEffective);
+  const largeur = unite === '\t' ? 1 : unite.length;
+  let retireDebut = 0; let retireTotal = 0;
+  const lignes = texte.slice(de, a).split('\n').map((l, i) => {
+    let n = 0;
+    if (l[0] === '\t') n = 1;
+    else while (n < largeur && l[n] === ' ') n++;
+    if (i === 0) retireDebut = n;
+    retireTotal += n;
+    return l.slice(n);
+  });
+  if (retireTotal === 0) return null; // rien à retirer
+  const par = lignes.join('\n');
+  // Le curseur de début ne recule pas avant le début de sa ligne.
+  const nouveauDebut = Math.max(de, debut - Math.min(retireDebut, debut - de));
+  return { de, a, par, debut: nouveauDebut, fin: Math.max(nouveauDebut, fin - retireTotal) };
+}
+
+const PAIRES = { '{': '}', '[': ']', '(': ')' };
+
+/**
+ * Entrée : nouvelle ligne avec l'indentation de la ligne courante ; plus un niveau après « { [ ( » ;
+ * entre deux signes d'une paire (« {|} »), la fermeture passe sur sa propre ligne.
+ */
+export function entree(texte, debut, fin, unite) {
+  const base = indentationDeLigne(texte, debut);
+  const avant = texte.slice(debutDeLigne(texte, debut), debut).trimEnd();
+  const dernier = avant.at(-1);
+  const apres = texte[fin];
+  const ouvre = dernier !== undefined && Object.hasOwn(PAIRES, dernier);
+  if (ouvre && apres === PAIRES[dernier]) {
+    const par = `\n${base}${unite}\n${base}`;
+    const curseur = debut + 1 + base.length + unite.length;
+    return { de: debut, a: fin, par, debut: curseur, fin: curseur };
+  }
+  const retrait = ouvre ? base + unite : base;
+  const par = `\n${retrait}`;
+  return { de: debut, a: fin, par, debut: debut + par.length, fin: debut + par.length };
+}
+
+/** Applique un remplacement à un texte (pour les tests et les contrôles). */
+export function appliquer(texte, r) {
+  return texte.slice(0, r.de) + r.par + texte.slice(r.a);
+}

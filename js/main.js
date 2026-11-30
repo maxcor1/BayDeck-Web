@@ -9,6 +9,7 @@ import { creerFenetres } from './fenetres.js';
 import { creerReglages } from './reglages.js';
 import { creerAccueil } from './accueil.js';
 import { creerExplorateur } from './explorateur.js';
+import { creerEditeur } from './editeur.js';
 import { ouvrirMenu } from './menu.js';
 import { ICONES } from './icones.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
@@ -156,11 +157,16 @@ for (const outils of document.querySelectorAll('[data-outils]')) {
   outils.append(bLangue, bReglages);
 }
 
-// Raccourci : Ctrl + virgule ouvre les réglages (comme DevStation).
+// Raccourcis : Ctrl + virgule ouvre les réglages (comme DevStation) ; Ctrl + S enregistre le fichier actif
+// où que soit le focus dans l'espace de travail (et empêche le navigateur d'enregistrer la page).
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  if (e.key === ',') {
     e.preventDefault();
     dialogueReglages.ouvrir();
+  } else if (e.key.toLowerCase() === 's' && projetCourant !== null && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    editeurs.get(projetCourant)?.enregistrerActif();
   }
 });
 
@@ -173,6 +179,28 @@ let projetCourant = null;
 const contenuEditeur = fenetres.contenu('editeur');
 const contenuExplorateur = fenetres.contenu('explorateur');
 contenuExplorateur.classList.add('sans-marge');
+contenuEditeur.classList.add('sans-marge');
+contenuEditeur.querySelector('.bientot')?.remove();
+/** Un éditeur par projet : ses onglets et ses modifications non enregistrées restent quand on passe par l'accueil. */
+const editeurs = new Map();
+
+function editeurDe(nom) {
+  let e = editeurs.get(nom);
+  if (!e) {
+    e = creerEditeur(contenuEditeur, disque, {});
+    e.afficher(false);
+    editeurs.set(nom, e);
+  }
+  return e;
+}
+
+/** Y a-t-il des modifications non enregistrées, dans un projet quelconque ? */
+const aDesModifications = () => [...editeurs.values()].some((e) => e.modifies().length > 0);
+// Fermer ou recharger la page avec des modifications non enregistrées : le navigateur demande confirmation
+// (le texte du message est choisi par lui, pas par la page).
+window.addEventListener('beforeunload', (e) => {
+  if (aDesModifications()) { e.preventDefault(); e.returnValue = T.editeur.quitter; }
+});
 
 /** Lit l'adresse : { page: 'accueil' } ou { page: 'projet', nom }. */
 function lireRoute() {
@@ -194,6 +222,7 @@ function afficher(page) {
 function quitterProjet() {
   explorateur?.detruire();
   explorateur = null;
+  if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
   projetCourant = null;
 }
 
@@ -201,12 +230,13 @@ function ouvrirProjetPage(nom) {
   if (projetCourant !== nom) {
     quitterProjet();
     projetCourant = nom;
-    contenuEditeur.querySelector('.bientot').textContent = T.bientot.editeur;
+    const editeur = editeurDe(nom);
+    editeur.afficher(true);
     explorateur = creerExplorateur(contenuExplorateur, disque, {
       racine: `/${nom}`,
-      auOuvrir(chemin) {
-        contenuEditeur.querySelector('.bientot').textContent = `${T.explorateur.fichierOuvert(chemin)} — ${T.bientot.editeur}`;
-      },
+      auOuvrir: (chemin) => editeur.ouvrir(chemin),
+      auRenommer: (ancien, nouveau) => editeur.renommer(ancien, nouveau),
+      auSupprime: (chemin) => editeur.supprime(chemin),
     });
   }
   definirProjet(reglages, nom, Date.now());
@@ -245,11 +275,15 @@ async function demarrerDisque() {
     maintenant: () => Date.now(),
     ouvrirProjet(nom) { location.hash = adresseProjet(nom); },
     apresRenommage(ancien, nouveau) {
+      const e = editeurs.get(ancien);
+      if (e) { e.renommerRacine(`/${ancien}`, `/${nouveau}`); editeurs.delete(ancien); editeurs.set(nouveau, e); }
       renommerProjetReglages(reglages, ancien, nouveau);
       sauver();
       accueil.dessiner();
     },
     apresSuppression(nom) {
+      editeurs.get(nom)?.detruire();
+      editeurs.delete(nom);
       oublierProjet(reglages, nom);
       sauver();
       accueil.dessiner();
@@ -260,5 +294,5 @@ async function demarrerDisque() {
 }
 
 // Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
-window.devstationWeb = { reglages, fenetres, disque: null, pret: null };
+window.devstationWeb = { reglages, fenetres, disque: null, pret: null, editeurs };
 window.devstationWeb.pret = demarrerDisque().then((d) => { window.devstationWeb.disque = d; return true; });

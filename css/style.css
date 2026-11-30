@@ -8,6 +8,7 @@
   --danger: rgb(255, 145, 145);
   --police: "Ubuntu", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --hauteur-barre: 44px;
+  --mono: ui-monospace, "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -133,6 +134,48 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .sans-js { padding: 24px; max-width: 640px; }
 .sans-js h2 { margin: 0 0 12px; font-weight: 400; }
 .sans-js code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--bordure); }
+
+/* Éditeur */
+.sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.editeur { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.editeur[hidden] { display: none; }
+.editeur-onglets { display: flex; flex: none; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--bordure); background: var(--fond); }
+.editeur-onglets:empty { display: none; }
+.onglet { display: flex; align-items: center; flex: none; height: 32px; padding-left: 8px; border-right: 1px solid var(--bordure); color: var(--discret); cursor: pointer; }
+.onglet:hover { background: var(--survol); color: var(--texte); }
+.onglet[aria-selected="true"] { background: var(--panneau); color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
+.onglet-titre { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; background: none; border: 0; cursor: pointer; }
+.onglet.supprime .onglet-titre { text-decoration: line-through; opacity: .7; }
+.onglet-etat { display: inline-flex; color: var(--accent); }
+.onglet-etat[hidden] { display: none; }
+.onglet-fermer { width: 22px; height: 22px; margin: 0 4px; }
+.editeur-bandeau { margin: 0; padding: 6px 12px; font-size: 12.5px; background: color-mix(in srgb, var(--jaune) 16%, var(--panneau)); border-bottom: 1px solid var(--bordure); flex: none; }
+.editeur-bandeau[hidden] { display: none; }
+.editeur-corps { position: relative; display: flex; flex: 1; min-height: 0; }
+.editeur-vide { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 20px; text-align: center; color: var(--discret); }
+.editeur-vide[hidden] { display: none; }
+.editeur-vide .titre { margin: 0; font-size: 16px; color: var(--texte); }
+.editeur-vide .aide { margin: 0; font-size: 13px; }
+.editeur-zone { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.editeur-zone[hidden], .editeur-nontexte[hidden] { display: none; }
+.gouttiere { flex: none; width: calc(var(--chiffres, 3) * 1ch + 22px); overflow: hidden; background: var(--panneau); color: var(--discret); text-align: right; font: 13px/20px var(--mono); user-select: none; border-right: 1px solid var(--bordure); }
+.gouttiere-texte { white-space: pre; padding: 8px 10px 8px 0; }
+.editeur-saisie { position: relative; flex: 1; min-width: 0; }
+.ligne-courante { position: absolute; left: 0; right: 0; top: 8px; height: 20px; background: var(--survol); opacity: .55; pointer-events: none; }
+.ligne-courante[hidden] { display: none; }
+.editeur-champ {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 8px 12px; overflow: auto; resize: none;
+  border: 0; outline: none; background: transparent; color: var(--texte); caret-color: var(--accent);
+  font: 13px/20px var(--mono); tab-size: 4; white-space: pre; overflow-wrap: normal;
+}
+.editeur-champ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.editeur-nontexte { flex: 1; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 20px; text-align: center; color: var(--discret); }
+.editeur-nontexte .titre { margin: 0; font-size: 16px; color: var(--texte); }
+.editeur-nontexte p { margin: 0; max-width: 44ch; }
+.editeur-statut { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; padding: 3px 12px; font-size: 12px; color: var(--discret); border-top: 1px solid var(--bordure); background: var(--panneau); }
+.statut-message { flex: 1; text-align: center; color: var(--accent); }
+.statut-message.erreur { color: var(--danger); }
+.statut-message:empty { display: none; }
 
 /* Accueil */
 #accueil { flex: 1; min-height: 0; overflow: auto; background: var(--fond); }

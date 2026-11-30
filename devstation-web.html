@@ -18,6 +18,7 @@
   --danger: rgb(255, 145, 145);
   --police: "Ubuntu", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --hauteur-barre: 44px;
+  --mono: ui-monospace, "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -143,6 +144,48 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .sans-js { padding: 24px; max-width: 640px; }
 .sans-js h2 { margin: 0 0 12px; font-weight: 400; }
 .sans-js code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--bordure); }
+
+/* Éditeur */
+.sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.editeur { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.editeur[hidden] { display: none; }
+.editeur-onglets { display: flex; flex: none; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--bordure); background: var(--fond); }
+.editeur-onglets:empty { display: none; }
+.onglet { display: flex; align-items: center; flex: none; height: 32px; padding-left: 8px; border-right: 1px solid var(--bordure); color: var(--discret); cursor: pointer; }
+.onglet:hover { background: var(--survol); color: var(--texte); }
+.onglet[aria-selected="true"] { background: var(--panneau); color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
+.onglet-titre { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; background: none; border: 0; cursor: pointer; }
+.onglet.supprime .onglet-titre { text-decoration: line-through; opacity: .7; }
+.onglet-etat { display: inline-flex; color: var(--accent); }
+.onglet-etat[hidden] { display: none; }
+.onglet-fermer { width: 22px; height: 22px; margin: 0 4px; }
+.editeur-bandeau { margin: 0; padding: 6px 12px; font-size: 12.5px; background: color-mix(in srgb, var(--jaune) 16%, var(--panneau)); border-bottom: 1px solid var(--bordure); flex: none; }
+.editeur-bandeau[hidden] { display: none; }
+.editeur-corps { position: relative; display: flex; flex: 1; min-height: 0; }
+.editeur-vide { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 20px; text-align: center; color: var(--discret); }
+.editeur-vide[hidden] { display: none; }
+.editeur-vide .titre { margin: 0; font-size: 16px; color: var(--texte); }
+.editeur-vide .aide { margin: 0; font-size: 13px; }
+.editeur-zone { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.editeur-zone[hidden], .editeur-nontexte[hidden] { display: none; }
+.gouttiere { flex: none; width: calc(var(--chiffres, 3) * 1ch + 22px); overflow: hidden; background: var(--panneau); color: var(--discret); text-align: right; font: 13px/20px var(--mono); user-select: none; border-right: 1px solid var(--bordure); }
+.gouttiere-texte { white-space: pre; padding: 8px 10px 8px 0; }
+.editeur-saisie { position: relative; flex: 1; min-width: 0; }
+.ligne-courante { position: absolute; left: 0; right: 0; top: 8px; height: 20px; background: var(--survol); opacity: .55; pointer-events: none; }
+.ligne-courante[hidden] { display: none; }
+.editeur-champ {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 8px 12px; overflow: auto; resize: none;
+  border: 0; outline: none; background: transparent; color: var(--texte); caret-color: var(--accent);
+  font: 13px/20px var(--mono); tab-size: 4; white-space: pre; overflow-wrap: normal;
+}
+.editeur-champ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.editeur-nontexte { flex: 1; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 20px; text-align: center; color: var(--discret); }
+.editeur-nontexte .titre { margin: 0; font-size: 16px; color: var(--texte); }
+.editeur-nontexte p { margin: 0; max-width: 44ch; }
+.editeur-statut { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; padding: 3px 12px; font-size: 12px; color: var(--discret); border-top: 1px solid var(--bordure); background: var(--panneau); }
+.statut-message { flex: 1; text-align: center; color: var(--accent); }
+.statut-message.erreur { color: var(--danger); }
+.statut-message:empty { display: none; }
 
 /* Accueil */
 #accueil { flex: 1; min-height: 0; overflow: auto; background: var(--fond); }
@@ -564,6 +607,7 @@ const ICONES = {
   supprimer: svg('<path d="M2.5 4.25h11M6.25 4.25V2.5h3.5v1.75M4 4.25l.6 9h6.8l.6-9M6.5 7v4M9.5 7v4"/>'),
   importer: svg('<path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 10v3.25h11V10"/>'),
   exporter: svg('<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10v3.25h11V10"/>'),
+  point: svg('<circle cx="8" cy="8" r="3.2" fill="currentColor" stroke="none"/>', 12),
   coche: svg('<path d="m3.5 8.5 3 3 6-7"/>', 14),
   plus: svg('<path d="M8 3v10M3 8h10"/>', 14),
   globe: svg('<circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c-2 2-2.75 4-2.75 6.25S6 12.25 8 14.25c2-2 2.75-4 2.75-6.25S10 3.75 8 1.75Z"/>', 18),
@@ -585,7 +629,6 @@ const fr = {
   },
   bientot: {
     explorateur: 'Chargement du disque…',
-    editeur: "L'éditeur arrive à l'étape 3.",
     diagnostics: "Les diagnostics arrivent à l'étape 4.",
     terminal: "Le terminal simulé arrive à l'étape 6.",
     apercu: "L'aperçu arrive à l'étape 5.",
@@ -663,10 +706,46 @@ const fr = {
     exporte: (n, fichier) => `${n} ${n === 1 ? 'élément exporté' : 'éléments exportés'} dans « ${fichier} ».`,
     rienAExporter: 'Il n’y a rien à exporter.',
     pasEnregistre: 'Ces fichiers ne peuvent pas être enregistrés dans ce navigateur : ils seront perdus à la fermeture. Exporte-les en .zip pour les garder.',
-    fichierOuvert: (chemin) => `Fichier sélectionné : ${chemin}`,
     archiveTropGrosse: 'L’archive est trop grosse (50 Mo au plus).',
     erreurImport: (m) => `Import impossible : ${m}`,
     erreurAction: (m) => `Action impossible : ${m}`,
+  },
+  editeur: {
+    vide: 'Aucun fichier ouvert',
+    videAide: 'Sélectionne un fichier dans l’explorateur pour l’ouvrir ici (double-clic ou Entrée).',
+    onglets: 'Fichiers ouverts',
+    fermerOnglet: (nom) => `Fermer ${nom}`,
+    modifie: 'modifié',
+    supprime: 'supprimé',
+    champ: (nom) => `Éditeur : ${nom}`,
+    ligneColonne: (l, c) => `Ln ${l}, Col ${c}`,
+    selection: (n) => `${n} sélectionné${n > 1 ? 's' : ''}`,
+    lignes: (n) => `${n} ligne${n > 1 ? 's' : ''}`,
+    indentationTab: 'Tabulations',
+    indentationEspaces: (n) => `${n} espaces`,
+    encodage: 'UTF-8',
+    enregistre: (nom) => `« ${nom} » enregistré.`,
+    erreurEnregistrement: (m) => `Enregistrement impossible : ${m}`,
+    pasModifie: 'Aucune modification à enregistrer.',
+    bandeauSupprime: 'Ce fichier a été supprimé du disque. Enregistrer le recréera.',
+    bandeauMixte: 'Ce fichier mélangeait deux types de fins de ligne : elles seront uniformisées à l’enregistrement.',
+    tabulationLibre: 'La touche Tab déplace maintenant le focus (Échap a désactivé l’indentation).',
+    illisible: (m) => `Lecture impossible : ${m}`,
+    nonTexte: {
+      titre: 'Ce fichier ne peut pas être modifié ici',
+      binaire: 'Ce fichier n’est pas du texte (il contient des données binaires, comme une image ou une archive).',
+      encodage: 'Ce fichier n’est pas en UTF-8 : l’éditeur ne l’ouvre pas, pour ne pas abîmer ses accents.',
+      tropGros: (taille) => `Ce fichier est trop gros pour l’éditeur (${taille}, 1 Mo au plus).`,
+    },
+    fermeture: {
+      titre: 'Fermer le fichier',
+      message: (nom) => `« ${nom} » a des modifications non enregistrées.`,
+      enregistrer: 'Enregistrer',
+      abandonner: 'Ne pas enregistrer',
+      annuler: 'Annuler',
+    },
+    quitter: 'Des fichiers ont des modifications non enregistrées.',
+    taille: { octets: (n) => `${n} o`, ko: (n) => `${n} Ko`, mo: (n) => `${n} Mo` },
   },
   problemesDeNom: {
     vide: 'Le nom ne peut pas être vide.',
@@ -753,6 +832,7 @@ const fr = {
       'Glisse la barre de titre d’une fenêtre pour la déplacer, ses bords pour la redimensionner. Au clavier : flèches pour déplacer, Ctrl + flèches pour redimensionner (Maj pour aller plus vite).',
       'Le bouton aimant colle les fenêtres entre elles et aux bords quand tu les déplaces ; sans lui, elles se placent librement.',
       'Les boutons de la barre du haut ouvrent ou ferment chaque fenêtre.',
+      'Éditeur : double-clique un fichier (ou Entrée) pour l’ouvrir dans un onglet ; Ctrl + S enregistre. Tab indente, Maj + Tab désindente ; Échap puis Tab sort de l’éditeur sans indenter.',
       'Tes projets et réglages sont gardés dans ce navigateur, sur cet ordinateur : exporte un projet en .zip pour en garder une copie.',
     ],
   },
@@ -770,7 +850,6 @@ const en = {
   },
   bientot: {
     explorateur: 'Loading the disk…',
-    editeur: 'The editor arrives in step 3.',
     diagnostics: 'Diagnostics arrive in step 4.',
     terminal: 'The simulated terminal arrives in step 6.',
     apercu: 'The preview arrives in step 5.',
@@ -848,10 +927,46 @@ const en = {
     exporte: (n, fichier) => `${n} ${n === 1 ? 'item' : 'items'} exported to “${fichier}”.`,
     rienAExporter: 'There is nothing to export.',
     pasEnregistre: 'These files cannot be saved in this browser: they will be lost when you close it. Export them as a .zip to keep them.',
-    fichierOuvert: (chemin) => `Selected file: ${chemin}`,
     archiveTropGrosse: 'The archive is too big (50 MB at most).',
     erreurImport: (m) => `Import failed: ${m}`,
     erreurAction: (m) => `Action failed: ${m}`,
+  },
+  editeur: {
+    vide: 'No file open',
+    videAide: 'Select a file in the explorer to open it here (double-click or Enter).',
+    onglets: 'Open files',
+    fermerOnglet: (nom) => `Close ${nom}`,
+    modifie: 'modified',
+    supprime: 'deleted',
+    champ: (nom) => `Editor: ${nom}`,
+    ligneColonne: (l, c) => `Ln ${l}, Col ${c}`,
+    selection: (n) => `${n} selected`,
+    lignes: (n) => `${n} line${n > 1 ? 's' : ''}`,
+    indentationTab: 'Tabs',
+    indentationEspaces: (n) => `${n} spaces`,
+    encodage: 'UTF-8',
+    enregistre: (nom) => `“${nom}” saved.`,
+    erreurEnregistrement: (m) => `Could not save: ${m}`,
+    pasModifie: 'No changes to save.',
+    bandeauSupprime: 'This file was deleted from the disk. Saving will recreate it.',
+    bandeauMixte: 'This file mixed two kinds of line endings: they will be made uniform when saved.',
+    tabulationLibre: 'The Tab key now moves the focus (Escape turned indentation off).',
+    illisible: (m) => `Could not read: ${m}`,
+    nonTexte: {
+      titre: 'This file cannot be edited here',
+      binaire: 'This file is not text (it contains binary data, like an image or an archive).',
+      encodage: 'This file is not UTF-8: the editor does not open it, so as not to damage its accents.',
+      tropGros: (taille) => `This file is too big for the editor (${taille}, 1 MB at most).`,
+    },
+    fermeture: {
+      titre: 'Close the file',
+      message: (nom) => `“${nom}” has unsaved changes.`,
+      enregistrer: 'Save',
+      abandonner: 'Don’t save',
+      annuler: 'Cancel',
+    },
+    quitter: 'Some files have unsaved changes.',
+    taille: { octets: (n) => `${n} B`, ko: (n) => `${n} KB`, mo: (n) => `${n} MB` },
   },
   problemesDeNom: {
     vide: 'The name cannot be empty.',
@@ -937,6 +1052,7 @@ const en = {
       'Drag a window’s title bar to move it, its edges to resize it. With the keyboard: arrow keys to move, Ctrl + arrows to resize (Shift to go faster).',
       'The magnet button snaps windows to each other and to the edges as you move them; without it, they move freely.',
       'The buttons in the top bar open or close each window.',
+      'Editor: double-click a file (or press Enter) to open it in a tab; Ctrl + S saves. Tab indents, Shift + Tab unindents; Escape then Tab leaves the editor without indenting.',
       'Your projects and settings are kept in this browser, on this computer: export a project as a .zip to keep a copy.',
     ],
   },
@@ -2108,7 +2224,25 @@ function confirmer({ titre, message, bouton: texteBouton, danger = false }) {
     annuler.focus(); // action destructrice : le focus part sur « Annuler »
   });
 }
-return { demanderNom, confirmer };
+
+/**
+ * Une question à plusieurs réponses. `boutons` : [{ texte, valeur, classe? }] (le dernier bouton de
+ * `defaut` reçoit le focus). Retourne la `valeur` choisie, ou `null` si on ferme (Échap).
+ */
+function choisir({ titre, message, boutons, defaut = 0 }) {
+  return new Promise((fini) => {
+    const p = document.createElement('p');
+    p.textContent = message;
+    const elements = boutons.map((b) => bouton(b.texte, b.classe ?? 'secondaire', 'button'));
+    const { dialogue } = creer(titre, [p], elements);
+    let resultat = null;
+    elements.forEach((e, i) => e.addEventListener('click', () => { resultat = boutons[i].valeur; dialogue.close(); }));
+    dialogue.addEventListener('close', () => { dialogue.remove(); fini(resultat); });
+    dialogue.showModal();
+    elements[defaut].focus();
+  });
+}
+return { demanderNom, confirmer, choisir };
 };
 __defs['js/menu.js'] = () => {
 // Menu contextuel : une petite liste d'actions qui s'ouvre sous un bouton (cartes de projet, choix de
@@ -2436,6 +2570,7 @@ function creerExplorateur(racine, disque, options = {}) {
     try {
       await disque.renommer(ancien, nouveauChemin);
     } catch (e) { direErreur(e); return; }
+    options.auRenommer?.(ancien, nouveauChemin);
     // Les dossiers dépliés sous l'ancien chemin le restent sous le nouveau.
     for (const o of [...ouverts]) {
       if (o === ancien || o.startsWith(`${ancien}/`)) { ouverts.delete(o); ouverts.add(nouveauChemin + o.slice(ancien.length)); }
@@ -2456,6 +2591,7 @@ function creerExplorateur(racine, disque, options = {}) {
     try {
       await disque.supprimer(chemin);
     } catch (e) { direErreur(e); return; }
+    options.auSupprime?.(chemin);
     for (const o of [...ouverts]) if (o === chemin || o.startsWith(`${chemin}/`)) ouverts.delete(o);
     selection = null;
     dessiner();
@@ -2973,6 +3109,570 @@ function creerAccueil(racine, api) {
 }
 return { creerAccueil };
 };
+__defs['js/texte.js'] = () => {
+// Les fonctions pures de l'éditeur : décodage et encodage des fichiers texte, position du curseur,
+// indentation. Aucune page : testées avec `node --test`.
+//
+// Dans l'éditeur, le texte n'a QUE des « \n » (c'est ce que fait un <textarea>) ; les fins de ligne
+// d'origine (\r\n) sont retenues à part et remises à l'enregistrement.
+
+/** Au-delà, l'éditeur refuse d'ouvrir le fichier (le champ de texte deviendrait trop lent). */
+const LIMITE_EDITION = 1024 * 1024;
+
+const decodeurStrict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const encodeur = new TextEncoder();
+
+/**
+ * Lit les octets d'un fichier comme du texte UTF-8.
+ * @returns { binaire: true, raison } si ce n'est pas du texte éditable (octets nuls, UTF-8 invalide, trop gros),
+ *          sinon { texte, finDeLigne: 'lf' | 'crlf', mixte, bom }
+ */
+function decoder(octets, limite = LIMITE_EDITION) {
+  if (octets.length > limite) return { binaire: true, raison: 'trop-gros', taille: octets.length };
+  // Un octet nul dans le début du fichier : c'est du binaire (image, archive, programme…).
+  for (let i = 0, n = Math.min(octets.length, 8192); i < n; i++) if (octets[i] === 0) return { binaire: true, raison: 'binaire' };
+  const bom = octets.length >= 3 && octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf;
+  let texte;
+  try { texte = decodeurStrict.decode(bom ? octets.subarray(3) : octets); } catch { return { binaire: true, raison: 'encodage' }; }
+  let crlf = 0; let lf = 0; let cr = 0;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte.charCodeAt(i);
+    if (c === 13) { if (texte.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; }
+    else if (c === 10) lf++;
+  }
+  const types = [crlf, lf, cr].filter((n) => n > 0).length;
+  const finDeLigne = crlf > lf && crlf >= cr ? 'crlf' : 'lf';
+  const normalise = crlf + cr > 0 ? texte.replace(/\r\n?/g, '\n') : texte;
+  return { binaire: false, texte: normalise, finDeLigne, mixte: types > 1, bom };
+}
+
+/** Remet les fins de ligne d'origine (et le BOM) et code en UTF-8. */
+function encoder(texte, { finDeLigne = 'lf', bom = false } = {}) {
+  const corps = encodeur.encode(finDeLigne === 'crlf' ? texte.replace(/\n/g, '\r\n') : texte);
+  if (!bom) return corps;
+  const sortie = new Uint8Array(corps.length + 3);
+  sortie.set([0xef, 0xbb, 0xbf]);
+  sortie.set(corps, 3);
+  return sortie;
+}
+
+/** Position (ligne, colonne, à partir de 1) d'un décalage dans le texte. La colonne compte les unités UTF-16. */
+function positionCurseur(texte, decalage) {
+  const d = Math.max(0, Math.min(decalage, texte.length));
+  let ligne = 1;
+  let debut = 0;
+  for (let i = texte.indexOf('\n'); i !== -1 && i < d; i = texte.indexOf('\n', i + 1)) { ligne++; debut = i + 1; }
+  return { ligne, colonne: d - debut + 1 };
+}
+
+function nombreDeLignes(texte) {
+  let n = 1;
+  for (let i = texte.indexOf('\n'); i !== -1; i = texte.indexOf('\n', i + 1)) n++;
+  return n;
+}
+
+/** Début de la ligne qui contient le décalage `d`. */
+const debutDeLigne = (texte, d) => texte.lastIndexOf('\n', d - 1) + 1;
+/** Fin de la ligne (position du « \n » ou fin du texte). */
+function finDeLigneDe(texte, d) {
+  const i = texte.indexOf('\n', d);
+  return i === -1 ? texte.length : i;
+}
+
+/**
+ * Devine l'indentation du fichier : « \t » ou un nombre d'espaces (2 par défaut). On regarde les
+ * lignes indentées : majorité de tabulations, sinon le plus grand commun écart d'espaces le plus fréquent.
+ */
+function detecterIndentation(texte) {
+  let tabs = 0;
+  const ecarts = new Map();
+  let precedente = 0;
+  let vues = 0;
+  for (const ligne of texte.split('\n', 2000)) {
+    if (ligne.trim() === '') continue;
+    const m = ligne.match(/^( +|\t+)/);
+    if (m && m[1][0] === '\t') { tabs++; vues++; precedente = 0; continue; }
+    const espaces = m ? m[1].length : 0;
+    if (espaces > precedente) { ecarts.set(espaces - precedente, (ecarts.get(espaces - precedente) ?? 0) + 1); vues++; }
+    precedente = espaces;
+  }
+  if (tabs > 0 && tabs >= vues - tabs) return '\t';
+  let meilleur = 2; let n = 0;
+  for (const [ecart, compte] of ecarts) if ([2, 3, 4, 8].includes(ecart) && compte > n) { meilleur = ecart; n = compte; }
+  return ' '.repeat(meilleur);
+}
+
+/** Les espaces ou tabulations au début de la ligne qui contient `d`. */
+function indentationDeLigne(texte, d) {
+  const debut = debutDeLigne(texte, d);
+  return texte.slice(debut).match(/^[ \t]*/)[0];
+}
+
+// Chaque fonction d'édition retourne UN remplacement : { de, a, par, debut, fin } = remplacer texte[de, a)
+// par `par`, puis placer la sélection en [debut, fin) (positions dans le NOUVEAU texte). Un seul
+// remplacement = une seule étape d'annulation dans le champ de texte.
+
+/** Tabulation : insère l'indentation au curseur, ou indente toutes les lignes touchées par la sélection. */
+function indenter(texte, debut, fin, unite) {
+  if (debut === fin) {
+    // Sans sélection : avance jusqu'au prochain taquet (espaces) ou insère une tabulation.
+    if (unite === '\t') return { de: debut, a: fin, par: '\t', debut: debut + 1, fin: debut + 1 };
+    const colonne = debut - debutDeLigne(texte, debut);
+    const n = unite.length - (colonne % unite.length);
+    return { de: debut, a: fin, par: ' '.repeat(n), debut: debut + n, fin: debut + n };
+  }
+  const de = debutDeLigne(texte, debut);
+  // Une sélection qui finit en début de ligne ne touche pas cette dernière ligne.
+  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
+  const a = finDeLigneDe(texte, finEffective);
+  const lignes = texte.slice(de, a).split('\n');
+  const par = lignes.map((l) => (l === '' ? l : unite + l)).join('\n');
+  const ajoutPremiere = lignes[0] === '' ? 0 : unite.length;
+  // La sélection garde les mêmes caractères : début et fin avancent de tout ce qui a été ajouté avant eux.
+  return { de, a, par, debut: debut + ajoutPremiere, fin: fin + (par.length - (a - de)) };
+}
+
+/** Maj+Tab : retire une indentation au début de chaque ligne touchée. */
+function desindenter(texte, debut, fin, unite) {
+  const de = debutDeLigne(texte, debut);
+  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
+  const a = finDeLigneDe(texte, finEffective);
+  const largeur = unite === '\t' ? 1 : unite.length;
+  let retireDebut = 0; let retireTotal = 0;
+  const lignes = texte.slice(de, a).split('\n').map((l, i) => {
+    let n = 0;
+    if (l[0] === '\t') n = 1;
+    else while (n < largeur && l[n] === ' ') n++;
+    if (i === 0) retireDebut = n;
+    retireTotal += n;
+    return l.slice(n);
+  });
+  if (retireTotal === 0) return null; // rien à retirer
+  const par = lignes.join('\n');
+  // Le curseur de début ne recule pas avant le début de sa ligne.
+  const nouveauDebut = Math.max(de, debut - Math.min(retireDebut, debut - de));
+  return { de, a, par, debut: nouveauDebut, fin: Math.max(nouveauDebut, fin - retireTotal) };
+}
+
+const PAIRES = { '{': '}', '[': ']', '(': ')' };
+
+/**
+ * Entrée : nouvelle ligne avec l'indentation de la ligne courante ; plus un niveau après « { [ ( » ;
+ * entre deux signes d'une paire (« {|} »), la fermeture passe sur sa propre ligne.
+ */
+function entree(texte, debut, fin, unite) {
+  const base = indentationDeLigne(texte, debut);
+  const avant = texte.slice(debutDeLigne(texte, debut), debut).trimEnd();
+  const dernier = avant.at(-1);
+  const apres = texte[fin];
+  const ouvre = dernier !== undefined && Object.hasOwn(PAIRES, dernier);
+  if (ouvre && apres === PAIRES[dernier]) {
+    const par = `\n${base}${unite}\n${base}`;
+    const curseur = debut + 1 + base.length + unite.length;
+    return { de: debut, a: fin, par, debut: curseur, fin: curseur };
+  }
+  const retrait = ouvre ? base + unite : base;
+  const par = `\n${retrait}`;
+  return { de: debut, a: fin, par, debut: debut + par.length, fin: debut + par.length };
+}
+
+/** Applique un remplacement à un texte (pour les tests et les contrôles). */
+function appliquer(texte, r) {
+  return texte.slice(0, r.de) + r.par + texte.slice(r.a);
+}
+return { LIMITE_EDITION, decoder, encoder, positionCurseur, nombreDeLignes, debutDeLigne, finDeLigneDe, detecterIndentation, indentationDeLigne, indenter, desindenter, entree, appliquer };
+};
+__defs['js/editeur.js'] = () => {
+// L'éditeur de texte : des onglets, un champ de saisie par fichier, des numéros de ligne, la ligne
+// courante, l'indentation, les fins de ligne, l'enregistrement.
+//
+// Choix de conception : la saisie, le curseur, la sélection, le copier-coller, la méthode de saisie
+// (clavier virtuel, langues asiatiques), annuler / rétablir et l'accessibilité viennent du <textarea> natif
+// du navigateur ; tout le reste est écrit ici. Un champ par fichier ouvert : chacun garde SON historique
+// d'annulation. Il y a un éditeur par projet (voir main.js) : les modifications non enregistrées
+// restent quand on passe par l'accueil.
+
+const { ICONES } = __m('js/icones.js');
+const { choisir } = __m('js/dialogues.js');
+const { texteErreur, T } = __m('js/textes.js');
+const { nomDe } = __m('js/disque.js');
+const { decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree } = __m('js/texte.js');
+
+const E = T.editeur;
+
+function el(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+/** Une taille lisible, avec la virgule ou le point de la langue (« 1,0 Mo » ou « 1.0 MB »). */
+function formaterTaille(n) {
+  const nombre = (v) => v.toLocaleString(T.langue.code, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (n < 1024) return E.taille.octets(n);
+  if (n < 1024 * 1024) return E.taille.ko(nombre(n / 1024));
+  return E.taille.mo(nombre(n / 1024 / 1024));
+}
+
+/** Remplace une zone du champ de texte en gardant l'historique d'annulation (une seule étape). */
+function remplacer(ta, r) {
+  ta.focus();
+  ta.setSelectionRange(r.de, r.a);
+  let fait = false;
+  try { fait = document.execCommand('insertText', false, r.par); } catch { fait = false; }
+  if (!fait || ta.value.slice(r.de, r.de + r.par.length) !== r.par) {
+    // Repli (navigateur sans execCommand) : le texte change, mais pas dans l'historique d'annulation.
+    ta.setRangeText(r.par, r.de, r.a, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  ta.setSelectionRange(r.debut, r.fin);
+}
+
+/**
+ * @param {HTMLElement} racine  où installer l'éditeur (la zone de contenu de la fenêtre)
+ * @param {Disque} disque
+ * @param {object} options { auChangement() : appelé quand l'état « modifié » change }
+ */
+function creerEditeur(racine, disque, options = {}) {
+  const onglets = []; // { chemin, nom, ... } dans l'ordre d'affichage
+  let actif = null;
+  let tabLibre = false; // Échap a été pressé : le prochain Tab déplace le focus au lieu d'indenter
+  let minuterie = null;
+
+  // La sélection change aussi autrement qu'au clavier et à la souris (méthode de saisie, poignées tactiles) :
+  // on suit le document entier plutôt que quelques événements.
+  const surSelection = () => actif?.surSelection?.();
+  document.addEventListener('selectionchange', surSelection);
+
+  const conteneur = el('div', 'editeur');
+  const barre = el('div', 'editeur-onglets');
+  barre.setAttribute('role', 'tablist');
+  barre.setAttribute('aria-label', E.onglets);
+  const bandeau = el('p', 'editeur-bandeau');
+  bandeau.hidden = true;
+  const corps = el('div', 'editeur-corps');
+  const vide = el('div', 'editeur-vide');
+  vide.append(el('p', 'titre', E.vide), el('p', 'aide', E.videAide));
+  const statut = el('div', 'editeur-statut');
+  const statutGauche = el('span', 'statut-gauche');
+  const statutDroite = el('span', 'statut-droite');
+  const message = el('span', 'statut-message');
+  message.setAttribute('role', 'status');
+  statut.append(statutGauche, message, statutDroite);
+  corps.append(vide);
+  conteneur.append(barre, bandeau, corps, statut);
+  racine.append(conteneur);
+
+  // --- Aides ----------------------------------------------------------------------------------
+  const modifie = (o) => o.textarea !== undefined && o.textarea.value !== o.base;
+
+  function dire(texte, erreur = false) {
+    clearTimeout(minuterie);
+    message.textContent = texte;
+    message.classList.toggle('erreur', erreur);
+    if (texte) minuterie = setTimeout(() => { message.textContent = ''; }, erreur ? 8000 : 3500);
+  }
+
+  function prevenir() {
+    options.auChangement?.();
+  }
+
+  // --- Barre d'onglets ------------------------------------------------------------------------
+  function dessinerOnglet(o) {
+    const sale = modifie(o);
+    o.element.classList.toggle('modifie', sale);
+    o.element.classList.toggle('supprime', o.supprime);
+    o.element.setAttribute('aria-selected', String(o === actif));
+    o.element.tabIndex = o === actif ? 0 : -1;
+    o.titre.textContent = o.nom;
+    o.titre.title = o.chemin;
+    // Un point pour « modifié » (avec son texte pour les lecteurs d'écran) ; « supprimé » = nom barré.
+    o.etat.hidden = !sale;
+    o.etat.innerHTML = sale ? `${ICONES.point}<span class="sr-seul">${E.modifie}</span>` : '';
+    o.etat.title = sale ? E.modifie : '';
+    o.element.title = o.supprime ? E.supprime : '';
+    o.fermer.setAttribute('aria-label', E.fermerOnglet(o.nom));
+    o.fermer.title = E.fermerOnglet(o.nom);
+    if (o.textarea) o.textarea.setAttribute('aria-label', E.champ(o.nom));
+  }
+
+  function creerOnglet(o) {
+    const element = el('div', 'onglet');
+    element.setAttribute('role', 'tab');
+    element.dataset.chemin = o.chemin;
+    const titre = el('button', 'onglet-titre');
+    titre.type = 'button';
+    titre.tabIndex = -1;
+    const etat = el('span', 'onglet-etat');
+    const fermer = el('button', 'bouton-icone onglet-fermer');
+    fermer.type = 'button';
+    fermer.tabIndex = -1;
+    fermer.innerHTML = ICONES.fermer;
+    element.append(titre, etat, fermer);
+    o.element = element; o.titre = titre; o.etat = etat; o.fermer = fermer;
+    titre.addEventListener('click', () => activer(o));
+    fermer.addEventListener('click', (e) => { e.stopPropagation(); fermerOnglet(o); });
+    element.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); fermerOnglet(o); } });
+    element.addEventListener('keydown', (e) => {
+      const i = onglets.indexOf(o);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const suivant = onglets[(i + (e.key === 'ArrowRight' ? 1 : -1) + onglets.length) % onglets.length];
+        activer(suivant);
+        suivant.element.focus();
+        e.preventDefault();
+      } else if (e.key === 'Home' || e.key === 'End') {
+        const cible = e.key === 'Home' ? onglets[0] : onglets.at(-1);
+        activer(cible); cible.element.focus(); e.preventDefault();
+      } else if (e.key === 'Delete') { fermerOnglet(o); e.preventDefault(); }
+      else if ((e.key === 'Enter' || e.key === ' ') && o.textarea) { o.textarea.focus(); e.preventDefault(); }
+    });
+    barre.append(element);
+  }
+
+  // --- Zone de saisie d'un fichier ------------------------------------------------------------
+  function creerZone(o, texte) {
+    const zone = el('div', 'editeur-zone');
+    const gouttiere = el('div', 'gouttiere');
+    gouttiere.setAttribute('aria-hidden', 'true');
+    const gouttiereTexte = el('div', 'gouttiere-texte');
+    gouttiere.append(gouttiereTexte);
+    const saisie = el('div', 'editeur-saisie');
+    const ligneCourante = el('div', 'ligne-courante');
+    ligneCourante.setAttribute('aria-hidden', 'true');
+    const ta = el('textarea', 'editeur-champ');
+    ta.value = texte;
+    ta.setSelectionRange(0, 0); // affecter `value` place le curseur à la FIN : on repart du début du fichier
+    ta.spellcheck = false;
+    ta.setAttribute('wrap', 'off');
+    ta.setAttribute('autocomplete', 'off');
+    ta.setAttribute('autocapitalize', 'off');
+    ta.setAttribute('autocorrect', 'off');
+    ta.setAttribute('aria-multiline', 'true');
+    saisie.append(ligneCourante, ta);
+    zone.append(gouttiere, saisie);
+    Object.assign(o, { zone, gouttiere, gouttiereTexte, ligneCourante, textarea: ta, lignes: 0 });
+
+    const majGouttiere = () => {
+      const n = nombreDeLignes(ta.value);
+      if (n === o.lignes) return;
+      o.lignes = n;
+      let sortie = '1';
+      for (let i = 2; i <= n; i++) sortie += `\n${i}`;
+      gouttiereTexte.textContent = sortie;
+      zone.style.setProperty('--chiffres', String(Math.max(3, String(n).length)));
+    };
+    const majDefilement = () => {
+      gouttiere.scrollTop = ta.scrollTop;
+      // La barre de défilement horizontale réduit la hauteur visible : la gouttière doit pouvoir descendre autant.
+      gouttiereTexte.style.paddingBottom = `${ta.offsetHeight - ta.clientHeight + 8}px`;
+      majLigneCourante();
+    };
+    const majLigneCourante = () => {
+      const vide = ta.selectionStart !== ta.selectionEnd;
+      ligneCourante.hidden = vide;
+      if (vide) return;
+      const { ligne } = positionCurseur(ta.value, ta.selectionStart);
+      ligneCourante.style.transform = `translateY(${(ligne - 1) * 20 - ta.scrollTop}px)`;
+    };
+    o.mettreAJour = () => {
+      majGouttiere();
+      majLigneCourante();
+      if (o === actif) majStatut();
+      dessinerOnglet(o);
+    };
+    ta.addEventListener('input', () => { o.mettreAJour(); prevenir(); });
+    ta.addEventListener('scroll', majDefilement);
+    for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
+    o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
+    ta.addEventListener('keydown', (e) => touche(e, o));
+    ta.addEventListener('blur', () => { tabLibre = false; });
+    majGouttiere();
+    majDefilement();
+    return zone;
+  }
+
+  function touche(e, o) {
+    const ta = o.textarea;
+    if (e.isComposing) return; // saisie par méthode de saisie en cours : on n'y touche pas
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(o); return; }
+    if (e.key === 'Escape') {
+      // Piège du clavier : Échap rend sa liberté à la touche Tab (norme d'accessibilité des éditeurs).
+      tabLibre = true;
+      dire(E.tabulationLibre);
+      return;
+    }
+    if (e.key === 'Tab' && !mod && !e.altKey) {
+      if (tabLibre) return; // Tab fait son travail normal : le focus quitte l'éditeur
+      e.preventDefault();
+      const unite = o.indent;
+      const r = e.shiftKey ? desindenter(ta.value, ta.selectionStart, ta.selectionEnd, unite) : indenter(ta.value, ta.selectionStart, ta.selectionEnd, unite);
+      if (r) remplacer(ta, r);
+      return;
+    }
+    tabLibre = false;
+    if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      remplacer(ta, entree(ta.value, ta.selectionStart, ta.selectionEnd, o.indent));
+    }
+  }
+
+  // --- Barre d'état ---------------------------------------------------------------------------
+  function majStatut() {
+    if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutDroite.textContent = ''; return; }
+    const ta = actif.textarea;
+    const { ligne, colonne } = positionCurseur(ta.value, ta.selectionEnd);
+    const n = Math.abs(ta.selectionEnd - ta.selectionStart);
+    statutGauche.textContent = E.ligneColonne(ligne, colonne) + (n > 0 ? `  ·  ${E.selection(n)}` : '');
+    const indent = actif.indent === '\t' ? E.indentationTab : E.indentationEspaces(actif.indent.length);
+    statutDroite.textContent = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'].join('  ·  ');
+  }
+
+  function majBandeau() {
+    let texte = '';
+    if (actif?.supprime) texte = E.bandeauSupprime;
+    else if (actif?.mixte && !actif.mixteVu) texte = E.bandeauMixte;
+    bandeau.textContent = texte;
+    bandeau.hidden = texte === '';
+  }
+
+  // --- Ouverture, activation, fermeture -------------------------------------------------------
+  function activer(o, { focus = false } = {}) {
+    actif = o;
+    for (const autre of onglets) {
+      autre.zone?.toggleAttribute('hidden', autre !== o);
+      if (autre.panneau) autre.panneau.hidden = autre !== o;
+      dessinerOnglet(autre);
+    }
+    vide.hidden = onglets.length > 0;
+    o?.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (o?.textarea) { o.mettreAJour(); if (focus) o.textarea.focus(); }
+    majStatut();
+    majBandeau();
+  }
+
+  /** Ouvre un fichier du disque dans un onglet (ou active celui qui est déjà ouvert). */
+  function ouvrir(chemin) {
+    let o = onglets.find((x) => x.chemin === chemin);
+    if (!o) {
+      let octets;
+      try { octets = disque.lire(chemin); } catch (e) { dire(E.illisible(texteErreur(e)), true); return; }
+      o = { chemin, nom: nomDe(chemin), base: '', supprime: false, indent: '  ', finDeLigne: 'lf', bom: false, mixte: false, mixteVu: false };
+      creerOnglet(o);
+      onglets.push(o);
+      const lu = decoder(octets);
+      if (lu.binaire) {
+        const panneau = el('div', 'editeur-nontexte');
+        panneau.append(el('p', 'titre', E.nonTexte.titre));
+        panneau.append(el('p', '', lu.raison === 'trop-gros' ? E.nonTexte.tropGros(formaterTaille(lu.taille)) : lu.raison === 'encodage' ? E.nonTexte.encodage : E.nonTexte.binaire));
+        o.panneau = panneau;
+        corps.append(panneau);
+      } else {
+        Object.assign(o, { base: lu.texte, finDeLigne: lu.finDeLigne, bom: lu.bom, mixte: lu.mixte, indent: detecterIndentation(lu.texte) });
+        corps.append(creerZone(o, lu.texte));
+      }
+      dessinerOnglet(o);
+    }
+    activer(o, { focus: true });
+  }
+
+  async function fermerOnglet(o) {
+    if (modifie(o)) {
+      const choix = await choisir({
+        titre: E.fermeture.titre,
+        message: E.fermeture.message(o.nom),
+        defaut: 0,
+        boutons: [
+          { texte: E.fermeture.enregistrer, valeur: 'enregistrer', classe: 'principal' },
+          { texte: E.fermeture.abandonner, valeur: 'abandonner', classe: 'danger' },
+          { texte: E.fermeture.annuler, valeur: 'annuler' },
+        ],
+      });
+      if (choix === null || choix === 'annuler') return false;
+      if (choix === 'enregistrer' && !(await enregistrer(o))) return false;
+    }
+    retirer(o);
+    return true;
+  }
+
+  function retirer(o) {
+    const aLeFocus = o.textarea && document.activeElement === o.textarea;
+    const i = onglets.indexOf(o);
+    onglets.splice(i, 1);
+    o.element.remove();
+    o.zone?.remove();
+    o.panneau?.remove();
+    if (actif === o) {
+      actif = null;
+      const voisin = onglets[Math.min(i, onglets.length - 1)];
+      if (voisin) activer(voisin, { focus: aLeFocus }); else { vide.hidden = false; majStatut(); majBandeau(); }
+    }
+    prevenir();
+  }
+
+  // --- Enregistrement -------------------------------------------------------------------------
+  async function enregistrer(o) {
+    if (!o.textarea) return true;
+    if (!modifie(o) && !o.supprime) { if (o === actif) dire(E.pasModifie); return true; }
+    const texte = o.textarea.value;
+    try {
+      await disque.ecrire(o.chemin, encoder(texte, { finDeLigne: o.finDeLigne, bom: o.bom }));
+    } catch (e) {
+      dire(E.erreurEnregistrement(texteErreur(e)), true);
+      return false;
+    }
+    o.base = texte;
+    o.supprime = false;
+    o.mixteVu = true; // les fins de ligne sont uniformisées : l'avertissement n'a plus lieu d'être
+    dessinerOnglet(o);
+    if (o === actif) { majBandeau(); dire(E.enregistre(o.nom)); }
+    prevenir();
+    return true;
+  }
+
+  // --- Quand le disque change sous les onglets ------------------------------------------------
+  /** Un fichier ou un dossier a été renommé : les onglets suivent. */
+  function renommer(ancien, nouveau) {
+    for (const o of onglets) {
+      if (o.chemin === ancien || o.chemin.startsWith(`${ancien}/`)) {
+        o.chemin = nouveau + o.chemin.slice(ancien.length);
+        o.nom = nomDe(o.chemin);
+        o.element.dataset.chemin = o.chemin;
+        dessinerOnglet(o);
+      }
+    }
+  }
+  /** Un fichier ou un dossier a été supprimé : les onglets concernés restent (le texte n'est pas perdu) mais sont marqués. */
+  function supprime(chemin) {
+    for (const o of onglets) {
+      if (o.chemin === chemin || o.chemin.startsWith(`${chemin}/`)) { o.supprime = true; dessinerOnglet(o); }
+    }
+    majBandeau();
+  }
+
+  /** Remplace la racine du projet (le projet a été renommé). */
+  function renommerRacine(ancien, nouveau) { renommer(ancien, nouveau); }
+
+  return {
+    element: conteneur,
+    ouvrir,
+    renommer,
+    renommerRacine,
+    supprime,
+    /** Les onglets avec des modifications non enregistrées. */
+    modifies: () => onglets.filter(modifie).map((o) => o.chemin),
+    ouverts: () => onglets.map((o) => o.chemin),
+    actif: () => actif?.chemin ?? null,
+    enregistrerTout: async () => { for (const o of [...onglets]) if (modifie(o)) await enregistrer(o); },
+    enregistrerActif: () => (actif ? enregistrer(actif) : Promise.resolve(true)),
+    fermer: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? fermerOnglet(o) : Promise.resolve(true); },
+    afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) { actif.mettreAJour(); } },
+    detruire: () => { clearTimeout(minuterie); document.removeEventListener('selectionchange', surSelection); conteneur.remove(); },
+  };
+}
+return { creerEditeur };
+};
 __defs['js/persistance.js'] = () => {
 // Enregistrement du disque virtuel dans IndexedDB (la base du navigateur). Un seul « magasin » :
 // un enregistrement par fichier ou dossier, rangé par chemin. Si IndexedDB n'existe pas ou refuse
@@ -3038,6 +3738,7 @@ const { creerFenetres } = __m('js/fenetres.js');
 const { creerReglages } = __m('js/reglages.js');
 const { creerAccueil } = __m('js/accueil.js');
 const { creerExplorateur } = __m('js/explorateur.js');
+const { creerEditeur } = __m('js/editeur.js');
 const { ouvrirMenu } = __m('js/menu.js');
 const { ICONES } = __m('js/icones.js');
 const { T, LANGUES, langue, memoriserLangue } = __m('js/textes.js');
@@ -3185,11 +3886,16 @@ for (const outils of document.querySelectorAll('[data-outils]')) {
   outils.append(bLangue, bReglages);
 }
 
-// Raccourci : Ctrl + virgule ouvre les réglages (comme DevStation).
+// Raccourcis : Ctrl + virgule ouvre les réglages (comme DevStation) ; Ctrl + S enregistre le fichier actif
+// où que soit le focus dans l'espace de travail (et empêche le navigateur d'enregistrer la page).
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  if (e.key === ',') {
     e.preventDefault();
     dialogueReglages.ouvrir();
+  } else if (e.key.toLowerCase() === 's' && projetCourant !== null && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    editeurs.get(projetCourant)?.enregistrerActif();
   }
 });
 
@@ -3202,6 +3908,28 @@ let projetCourant = null;
 const contenuEditeur = fenetres.contenu('editeur');
 const contenuExplorateur = fenetres.contenu('explorateur');
 contenuExplorateur.classList.add('sans-marge');
+contenuEditeur.classList.add('sans-marge');
+contenuEditeur.querySelector('.bientot')?.remove();
+/** Un éditeur par projet : ses onglets et ses modifications non enregistrées restent quand on passe par l'accueil. */
+const editeurs = new Map();
+
+function editeurDe(nom) {
+  let e = editeurs.get(nom);
+  if (!e) {
+    e = creerEditeur(contenuEditeur, disque, {});
+    e.afficher(false);
+    editeurs.set(nom, e);
+  }
+  return e;
+}
+
+/** Y a-t-il des modifications non enregistrées, dans un projet quelconque ? */
+const aDesModifications = () => [...editeurs.values()].some((e) => e.modifies().length > 0);
+// Fermer ou recharger la page avec des modifications non enregistrées : le navigateur demande confirmation
+// (le texte du message est choisi par lui, pas par la page).
+window.addEventListener('beforeunload', (e) => {
+  if (aDesModifications()) { e.preventDefault(); e.returnValue = T.editeur.quitter; }
+});
 
 /** Lit l'adresse : { page: 'accueil' } ou { page: 'projet', nom }. */
 function lireRoute() {
@@ -3223,6 +3951,7 @@ function afficher(page) {
 function quitterProjet() {
   explorateur?.detruire();
   explorateur = null;
+  if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
   projetCourant = null;
 }
 
@@ -3230,12 +3959,13 @@ function ouvrirProjetPage(nom) {
   if (projetCourant !== nom) {
     quitterProjet();
     projetCourant = nom;
-    contenuEditeur.querySelector('.bientot').textContent = T.bientot.editeur;
+    const editeur = editeurDe(nom);
+    editeur.afficher(true);
     explorateur = creerExplorateur(contenuExplorateur, disque, {
       racine: `/${nom}`,
-      auOuvrir(chemin) {
-        contenuEditeur.querySelector('.bientot').textContent = `${T.explorateur.fichierOuvert(chemin)} — ${T.bientot.editeur}`;
-      },
+      auOuvrir: (chemin) => editeur.ouvrir(chemin),
+      auRenommer: (ancien, nouveau) => editeur.renommer(ancien, nouveau),
+      auSupprime: (chemin) => editeur.supprime(chemin),
     });
   }
   definirProjet(reglages, nom, Date.now());
@@ -3274,11 +4004,15 @@ async function demarrerDisque() {
     maintenant: () => Date.now(),
     ouvrirProjet(nom) { location.hash = adresseProjet(nom); },
     apresRenommage(ancien, nouveau) {
+      const e = editeurs.get(ancien);
+      if (e) { e.renommerRacine(`/${ancien}`, `/${nouveau}`); editeurs.delete(ancien); editeurs.set(nouveau, e); }
       renommerProjetReglages(reglages, ancien, nouveau);
       sauver();
       accueil.dessiner();
     },
     apresSuppression(nom) {
+      editeurs.get(nom)?.detruire();
+      editeurs.delete(nom);
       oublierProjet(reglages, nom);
       sauver();
       accueil.dessiner();
@@ -3289,7 +4023,7 @@ async function demarrerDisque() {
 }
 
 // Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
-window.devstationWeb = { reglages, fenetres, disque: null, pret: null };
+window.devstationWeb = { reglages, fenetres, disque: null, pret: null, editeurs };
 window.devstationWeb.pret = demarrerDisque().then((d) => { window.devstationWeb.disque = d; return true; });
 return {  };
 };

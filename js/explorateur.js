@@ -241,6 +241,7 @@ export function creerExplorateur(racine, disque, options = {}) {
     try {
       await disque.renommer(ancien, nouveauChemin);
     } catch (e) { direErreur(e); return; }
+    options.auRenommer?.(ancien, nouveauChemin);
     // Les dossiers dépliés sous l'ancien chemin le restent sous le nouveau.
     for (const o of [...ouverts]) {
       if (o === ancien || o.startsWith(`${ancien}/`)) { ouverts.delete(o); ouverts.add(nouveauChemin + o.slice(ancien.length)); }
@@ -261,6 +262,7 @@ export function creerExplorateur(racine, disque, options = {}) {
     try {
       await disque.supprimer(chemin);
     } catch (e) { direErreur(e); return; }
+    options.auSupprime?.(chemin);
     for (const o of [...ouverts]) if (o === chemin || o.startsWith(`${chemin}/`)) ouverts.delete(o);
     selection = null;
     dessiner();

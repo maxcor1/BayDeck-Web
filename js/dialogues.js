@@ -93,3 +93,21 @@ export function confirmer({ titre, message, bouton: texteBouton, danger = false 
     annuler.focus(); // action destructrice : le focus part sur « Annuler »
   });
 }
+
+/**
+ * Une question à plusieurs réponses. `boutons` : [{ texte, valeur, classe? }] (le dernier bouton de
+ * `defaut` reçoit le focus). Retourne la `valeur` choisie, ou `null` si on ferme (Échap).
+ */
+export function choisir({ titre, message, boutons, defaut = 0 }) {
+  return new Promise((fini) => {
+    const p = document.createElement('p');
+    p.textContent = message;
+    const elements = boutons.map((b) => bouton(b.texte, b.classe ?? 'secondaire', 'button'));
+    const { dialogue } = creer(titre, [p], elements);
+    let resultat = null;
+    elements.forEach((e, i) => e.addEventListener('click', () => { resultat = boutons[i].valeur; dialogue.close(); }));
+    dialogue.addEventListener('close', () => { dialogue.remove(); fini(resultat); });
+    dialogue.showModal();
+    elements[defaut].focus();
+  });
+}

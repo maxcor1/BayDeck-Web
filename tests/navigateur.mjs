@@ -115,8 +115,8 @@ async function capture(nom) {
   fs.writeFileSync(path.join(process.env.CAPTURES, `${nom}.png`), Buffer.from(r.data, 'base64'));
 }
 
-const touche = async (key, code, vk, modifiers = 0, text) => {
-  await cdp('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, ...(text ? { text } : {}) });
+const touche = async (key, code, vk, modifiers = 0, text, commands) => {
+  await cdp('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, ...(text ? { text } : {}), ...(commands ? { commands } : {}) });
   await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers });
   await pause(80);
 };
@@ -313,14 +313,15 @@ try {
     await capture('explorateur-arbre');
   });
 
-  await essai('explorateur : ouvrir un fichier (double-clic) prévient l’éditeur', async () => {
+  await essai('explorateur : ouvrir un fichier (double-clic) l’ouvre dans un onglet de l’éditeur', async () => {
     const c = await centre('.noeud[data-chemin="/mon-site/style.css"] .noeud-nom');
     for (const n of [1, 2]) {
       await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: c.x, y: c.y, button: 'left', clickCount: n });
       await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: c.x, y: c.y, button: 'left', clickCount: n });
     }
-    await pause(100);
-    assert.match(await texteDe('.fenetre-editeur .bientot'), /\/mon-site\/style\.css/);
+    await pause(150);
+    assert.equal(await evaluer('document.querySelector(\'.onglet[data-chemin="/mon-site/style.css"]\').getAttribute("aria-selected")'), 'true');
+    assert.equal(await evaluer('document.activeElement.classList.contains("editeur-champ")'), true, 'le focus passe dans l’éditeur');
   });
 
   await essai('explorateur : nouveau fichier (créé à côté du fichier sélectionné)', async () => {
@@ -464,7 +465,7 @@ try {
       const barre = document.querySelector('.explorateur-outils').getBoundingClientRect();
       return { importer: b('importer'), exporter: b('exporter'), nf: b('nouveau-fichier'), bord: Math.round(barre.right) };
     })()`);
-    const etat = (largeur) => `window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), explorateur: { rect: [0, 0, ${largeur} / 1270, 0.5], visible: true } })`;
+    const etat = (largeur, hauteur = 0.5) => `window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), explorateur: { rect: [0, 0, ${largeur} / 1270, ${hauteur}], visible: true } })`;
     for (const largeur of [260, 180, 130]) {
       await evaluer(etat(largeur));
       await pause(80);
@@ -475,7 +476,263 @@ try {
       if (largeur >= 180) assert.equal(p.nf.y, p.importer.y, `${largeur} px : les six boutons tiennent sur une seule ligne`);
     }
     await capture('explorateur-etroit');
-    await evaluer(etat(0.16 * 1270));
+    await evaluer(etat(0.16 * 1270, 0.78)); // on remet la taille d'origine de la fenêtre
+  });
+
+  // ------------------------------------------------------------------------------- éditeur
+  const CHAMP = '.editeur:not([hidden]) .editeur-zone:not([hidden]) .editeur-champ';
+  const champ = (expr) => evaluer(`(() => { const t = document.querySelector('${CHAMP}'); return ${expr}; })()`);
+  const onglet = (chemin) => `.editeur:not([hidden]) .onglet[data-chemin="${chemin}"]`;
+  const ouvrirFichier = async (chemin) => {
+    await evaluer(`window.devstationWeb.editeurs.get('mon-site').ouvrir(${JSON.stringify(chemin)})`);
+    await pause(80);
+  };
+  const disque = (expr) => evaluer(`window.devstationWeb.disque.${expr}`);
+  const placer = (debut, fin = debut) => evaluer(`(() => { const t = document.querySelector('${CHAMP}'); t.focus(); t.setSelectionRange(${debut}, ${fin}); })()`);
+
+  await essai('éditeur : le contenu du fichier, les numéros de ligne et la barre d’état', async () => {
+    await ouvrirFichier('/mon-site/style.css');
+    const texte = await disque('lireTexte("/mon-site/style.css")');
+    assert.equal(await champ('t.value'), texte);
+    const lignes = texte.split('\n').length;
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere-texte").textContent.split("\\n").length'), lignes);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-gauche'), 'Ln 1, Col 1');
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-droite'), new RegExp(`${lignes} lignes  ·  2 espaces  ·  UTF-8  ·  LF`));
+    assert.equal(await champ('t.getAttribute("aria-label")'), 'Éditeur : style.css');
+    assert.equal(await champ('t.spellcheck'), false);
+    await capture('editeur');
+  });
+
+  await essai('éditeur : ouvrir deux fois le même fichier ne crée qu’un onglet', async () => {
+    await ouvrirFichier('/mon-site/style.css');
+    assert.equal(await evaluer('document.querySelectorAll(\'.editeur:not([hidden]) .onglet\').length'), 1);
+  });
+
+  await essai('éditeur : taper marque « modifié » ; le disque ne change qu’à Ctrl + S', async () => {
+    const avant = await disque('lireTexte("/mon-site/style.css")');
+    await placer(0);
+    await taper('/* a */ ');
+    assert.equal(await evaluer(`document.querySelector('${onglet('/mon-site/style.css')}').classList.contains('modifie')`), true);
+    assert.match(await evaluer(`document.querySelector('${onglet('/mon-site/style.css')}').textContent`), /modifié/);
+    assert.equal(await disque('lireTexte("/mon-site/style.css")'), avant, 'rien n’est enregistré tout seul');
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-gauche'), 'Ln 1, Col 9');
+    await touche('s', 'KeyS', 83, 2);
+    await pause(150);
+    assert.equal(await disque('lireTexte("/mon-site/style.css")'), `/* a */ ${avant}`);
+    assert.equal(await evaluer(`document.querySelector('${onglet('/mon-site/style.css')}').classList.contains('modifie')`), false);
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-message'), /style\.css/);
+  });
+
+  await essai('éditeur : Tab indente (2 espaces), Maj + Tab désindente toute la sélection', async () => {
+    await evaluer(`(() => { const t = document.querySelector('${CHAMP}'); t.focus(); t.setSelectionRange(0, t.value.length); })()`);
+    const avant = await champ('t.value');
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), avant.split('\n').map((l) => (l === '' ? l : `  ${l}`)).join('\n'), 'chaque ligne non vide est indentée');
+    assert.equal(await champ('t.selectionStart === 2 && t.selectionEnd > 2'), true, 'la sélection reste sur les mêmes caractères');
+    await touche('Tab', 'Tab', 9, 8);
+    assert.equal(await champ('t.value'), avant, 'Maj + Tab remet le texte d’origine');
+    // Sans sélection : Tab insère jusqu'au prochain taquet.
+    await placer(0);
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value.slice(0, 2)'), '  ');
+    await evaluer(`document.querySelector('${CHAMP}').dispatchEvent(new Event('x'))`);
+    await champ('(document.execCommand("undo"), 0)');
+  });
+
+  await essai('éditeur : Entrée garde l’indentation et ajoute un niveau après une accolade', async () => {
+    const t0 = await champ('t.value');
+    const finPremiere = t0.indexOf('\n'); // « body { » (après le commentaire du test précédent)
+    await placer(finPremiere);
+    await entree();
+    assert.equal(await champ('t.value.split("\\n")[1].length'), 2, 'la ligne suivante commence par 2 espaces (un niveau)');
+    assert.equal(await champ('t.selectionStart === t.value.indexOf("\\n") + 3'), true, 'le curseur est après l’indentation');
+    await champ('(document.execCommand("undo"), 0)');
+    assert.equal(await champ('t.value'), t0, 'une seule étape d’annulation défait l’Entrée');
+  });
+
+  await essai('éditeur : annuler et rétablir (Ctrl + Z / Ctrl + Y) ; chaque onglet a son propre historique', async () => {
+    await ouvrirFichier('/mon-site/script.js');
+    const js0 = await champ('t.value');
+    await placer(0);
+    await taper('// js ');
+    await ouvrirFichier('/mon-site/style.css');
+    const css0 = await champ('t.value');
+    await placer(0);
+    await taper('/* css */ ');
+    await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
+    assert.equal(await champ('t.value'), css0, 'annuler dans style.css défait SA saisie');
+    await ouvrirFichier('/mon-site/script.js');
+    assert.equal(await champ('t.value'), `// js ${js0}`, 'script.js a gardé sa saisie');
+    await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
+    assert.equal(await champ('t.value'), js0, 'et son propre historique');
+    await touche('y', 'KeyY', 89, 2, undefined, ['redo']);
+    assert.equal(await champ('t.value'), `// js ${js0}`, 'rétablir');
+  });
+
+  await essai('éditeur : les onglets se parcourent aux flèches ; Échap puis Tab laisse sortir l’éditeur', async () => {
+    await evaluer(`document.querySelector('${onglet('/mon-site/script.js')}').focus()`);
+    await touche('ArrowLeft', 'ArrowLeft', 37);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .onglet[aria-selected=true]").dataset.chemin'), '/mon-site/style.css');
+    await placer(0);
+    await echap();
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-message'), /Tab/);
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await evaluer('document.activeElement.classList.contains("editeur-champ")'), false, 'le focus a quitté le champ');
+    const avant = await champ('t.value');
+    await placer(0);
+    await touche('Tab', 'Tab', 9);
+    assert.notEqual(await champ('t.value'), avant, 'après avoir quitté, Tab indente de nouveau');
+    await champ('(document.execCommand("undo"), 0)');
+  });
+
+  await essai('éditeur : la ligne courante suit le curseur et disparaît pendant une sélection', async () => {
+    await placer(0);
+    const ligne3 = await champ('t.value.split("\\n").slice(0, 2).join("\\n").length + 1');
+    await placer(ligne3);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .ligne-courante").style.transform'), 'translateY(40px)');
+    await placer(2, 9);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .ligne-courante").hidden'), true);
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-gauche'), /7 sélectionnés/);
+  });
+
+  await essai('éditeur : les numéros de ligne suivent le défilement', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/long.txt", Array.from({ length: 300 }, (_, i) => "ligne " + (i + 1)).join("\\n"))');
+    await ouvrirFichier('/mon-site/long.txt');
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere-texte").textContent.split("\\n").length'), 300);
+    assert.equal(await champ('getComputedStyle(document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere")).getPropertyValue("width") !== ""'), true);
+    await champ('(t.scrollTop = 1000, 0)');
+    await pause(80);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere").scrollTop'), await champ('t.scrollTop'));
+    assert.ok((await champ('t.scrollTop')) >= 900, 'le champ a bien défilé');
+    // Taper en bas du fichier ne perd pas la gouttière : 300 lignes + 1.
+    await placer(await champ('t.value.length'));
+    await entree();
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere-texte").textContent.split("\\n").length'), 301);
+    await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
+  });
+
+  await essai('éditeur : fins de ligne CRLF et BOM conservés à l’enregistrement', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/win.txt", new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("a\\r\\nb\\r\\nc")]))');
+    await ouvrirFichier('/mon-site/win.txt');
+    assert.equal(await champ('t.value'), 'a\nb\nc', 'le champ ne contient que des \\n');
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-droite'), /CRLF/);
+    await placer(1);
+    await taper('X');
+    await touche('s', 'KeyS', 83, 2);
+    await pause(150);
+    assert.deepEqual(await evaluer('Array.from(window.devstationWeb.disque.lire("/mon-site/win.txt"))'), [0xef, 0xbb, 0xbf, 0x61, 0x58, 0x0d, 0x0a, 0x62, 0x0d, 0x0a, 0x63]);
+    // Et un fichier aux fins de ligne mélangées est annoncé, puis uniformisé.
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/mixte.txt", "a\\r\\nb\\r\\nc\\nd")');
+    await ouvrirFichier('/mon-site/mixte.txt');
+    assert.equal(await evaluer('document.querySelector(".editeur-bandeau").hidden'), false);
+    await placer(0);
+    await taper('Z');
+    await touche('s', 'KeyS', 83, 2);
+    await pause(150);
+    assert.equal(await disque('lireTexte("/mon-site/mixte.txt")'), 'Za\r\nb\r\nc\r\nd');
+    assert.equal(await evaluer('document.querySelector(".editeur-bandeau").hidden'), true);
+  });
+
+  await essai('éditeur : un fichier binaire, non UTF-8 ou trop gros n’est pas ouvert (message, pas de champ)', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/image.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]))');
+    await ouvrirFichier('/mon-site/image.png');
+    assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .editeur-zone:not([hidden])").length'), 0, 'pas de champ de saisie');
+    assert.match(await texteDe('.editeur:not([hidden]) .editeur-nontexte:not([hidden])'), /n’est pas du texte/);
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/latin1.txt", new Uint8Array([0x63, 0x61, 0x66, 0xe9]))');
+    await ouvrirFichier('/mon-site/latin1.txt');
+    assert.match(await texteDe('.editeur:not([hidden]) .editeur-nontexte:not([hidden])'), /pas en UTF-8/);
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/gros.txt", new Uint8Array(1100000).fill(97))');
+    await ouvrirFichier('/mon-site/gros.txt');
+    assert.match(await texteDe('.editeur:not([hidden]) .editeur-nontexte:not([hidden])'), /trop gros.*1,0 Mo/);
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-gauche') || '', /^$/, 'pas de position pour un fichier non texte');
+    await capture('editeur-binaire');
+    for (const f of ['image.png', 'latin1.txt', 'gros.txt']) await evaluer(`window.devstationWeb.editeurs.get('mon-site').fermer("/mon-site/${f}")`);
+    await pause(100);
+  });
+
+  await essai('éditeur : fermer un onglet modifié demande quoi faire (Enregistrer par défaut) ; Annuler le garde', async () => {
+    await ouvrirFichier('/mon-site/script.js');
+    await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
+    await placer(0);
+    await taper('// perdu ? ');
+    await cliquer(`${onglet('/mon-site/script.js')} .onglet-fermer`);
+    assert.equal(await evaluer('document.querySelector("dialog.petite").open'), true);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll("dialog.petite .bouton")].map((b) => b.textContent)'), ['Enregistrer', 'Ne pas enregistrer', 'Annuler']);
+    assert.match(await evaluer('document.activeElement.textContent'), /Enregistrer/);
+    await capture('editeur-fermeture');
+    await cliquer('dialog.petite .bouton:nth-child(3)'); // Annuler
+    assert.equal(await evaluer(`!!document.querySelector('${onglet('/mon-site/script.js')}')`), true, 'l’onglet est toujours là');
+    await cliquer(`${onglet('/mon-site/script.js')} .onglet-fermer`);
+    await cliquer('dialog.petite .bouton:nth-child(2)'); // Ne pas enregistrer
+    assert.equal(await evaluer(`!!document.querySelector('${onglet('/mon-site/script.js')}')`), false);
+    assert.doesNotMatch(await disque('lireTexte("/mon-site/script.js")'), /perdu/, 'rien n’a été enregistré');
+  });
+
+  await essai('éditeur : « Enregistrer » à la fermeture enregistre puis ferme', async () => {
+    await ouvrirFichier('/mon-site/script.js');
+    await placer(0);
+    await taper('// gardé ');
+    await cliquer(`${onglet('/mon-site/script.js')} .onglet-fermer`);
+    await cliquer('dialog.petite .bouton:nth-child(1)');
+    await pause(200);
+    assert.equal(await evaluer(`!!document.querySelector('${onglet('/mon-site/script.js')}')`), false);
+    assert.match(await disque('lireTexte("/mon-site/script.js")'), /^\/\/ gardé /);
+  });
+
+  await essai('éditeur : renommer le fichier dans l’explorateur renomme son onglet ; le supprimer le marque (barré) et enregistrer le recrée', async () => {
+    await ouvrirFichier('/mon-site/README.md');
+    await placer(0);
+    await taper('Salut ');
+    await cliquer('.noeud[data-chemin="/mon-site/README.md"] .noeud-nom');
+    await touche('F2', 'F2', 113);
+    assert.equal(await evaluer('document.querySelector("dialog.petite")?.open'), true, 'la boîte de renommage s’ouvre');
+    await taper('LISEZMOI');
+    await entree();
+    assert.equal(await evaluer(`!!document.querySelector('${onglet('/mon-site/LISEZMOI.md')}')`), true, `l’onglet suit le nouveau nom (onglets : ${await evaluer('window.devstationWeb.editeurs.get("mon-site").ouverts().join(", ")')} ; disque : ${await evaluer('window.devstationWeb.disque.lister("/mon-site").map((n) => n.nom).join(", ")')})`);
+    assert.equal(await champ('t.value.startsWith("Salut ")'), true, 'les modifications ne sont pas perdues par le renommage');
+    await cliquer('.noeud[data-chemin="/mon-site/LISEZMOI.md"] .noeud-nom');
+    await touche('Delete', 'Delete', 46);
+    await cliquer('dialog.petite .bouton.danger');
+    await pause(150);
+    assert.equal(await evaluer(`document.querySelector('${onglet('/mon-site/LISEZMOI.md')}').classList.contains('supprime')`), true);
+    assert.equal(await evaluer('document.querySelector(".editeur-bandeau").hidden'), false);
+    assert.equal(await champ('t.value.startsWith("Salut ")'), true, 'le texte est toujours là');
+    await placer(0);
+    await touche('s', 'KeyS', 83, 2);
+    await pause(200);
+    assert.match(await disque('lireTexte("/mon-site/LISEZMOI.md")'), /^Salut /);
+    assert.equal(await evaluer(`document.querySelector('${onglet('/mon-site/LISEZMOI.md')}').classList.contains('supprime')`), false);
+    assert.equal(await evaluer('document.querySelector(".editeur-bandeau").hidden'), true);
+  });
+
+  await essai('éditeur : les modifications survivent à l’accueil, et fermer la page les signale', async () => {
+    await ouvrirFichier('/mon-site/style.css');
+    await placer(0);
+    await taper('/* en cours */ ');
+    const evt = (nom) => evaluer(`(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })()`);
+    assert.equal(await evt(), true, 'fermer la page avec une modification non enregistrée demande confirmation');
+    await cliquer('#titre');
+    await pause(150);
+    assert.equal(await evt(), true, 'même depuis l’accueil');
+    await cliquer('.projet[data-projet="mon-site"] .projet-nom');
+    await pause(200);
+    assert.equal(await champ('t.value.startsWith("/* en cours */ ")'), true, 'le texte est toujours dans l’éditeur');
+    assert.equal(await evaluer(`document.querySelector('${onglet('/mon-site/style.css')}').classList.contains('modifie')`), true);
+    // Ctrl + S enregistre même si le focus n'est pas dans l'éditeur (ici : sur la carte du projet, d'où l'on arrive).
+    assert.equal(await evaluer('document.activeElement.classList.contains("editeur-champ")'), false);
+    await touche('s', 'KeyS', 83, 2);
+    await pause(150);
+    assert.equal(await evt(), false, 'plus rien à signaler une fois enregistré');
+  });
+
+  await essai('éditeur : fermer le dernier onglet rend l’état vide ; la barre d’état se vide', async () => {
+    for (const f of await evaluer('window.devstationWeb.editeurs.get("mon-site").ouverts()')) await evaluer(`window.devstationWeb.editeurs.get("mon-site").fermer(${JSON.stringify(f)})`);
+    await pause(150);
+    assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .onglet").length'), 0);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-vide").hidden'), false);
+    assert.match(await texteDe('.editeur:not([hidden]) .editeur-vide'), /Aucun fichier ouvert/);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-gauche'), '');
+    await capture('editeur-vide');
   });
 
   // ------------------------------------------------------------------------------- retour à l'accueil

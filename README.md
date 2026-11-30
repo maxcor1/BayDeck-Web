@@ -4,9 +4,9 @@ DevStation dans le navigateur : la version lite de DevStation (accueil avec les 
 redimensionnables, aimantation, bordures, trois thèmes, dispositions prêtes à l'emploi, français et anglais), écrite
 en HTML, CSS et JavaScript, **sans dépendance** et **sans serveur**. Tout reste dans ton navigateur.
 
-> **État : étape 2 sur 7** (voir `reprise.md`). L'explorateur et le disque virtuel (enregistré dans le navigateur,
-> import et export en `.zip`) fonctionnent ; l'éditeur, les diagnostics, l'aperçu, le terminal simulé et Git
-> arrivent aux étapes suivantes.
+> **État : étape 3 sur 7** (voir `reprise.md`). Le disque virtuel (enregistré dans le navigateur, import et
+> export en `.zip`), l'explorateur et l'éditeur de texte (onglets, indentation, enregistrement) fonctionnent ; la
+> coloration, les diagnostics, l'aperçu, le terminal simulé et Git arrivent aux étapes suivantes.
 
 ## Ouvrir
 
