@@ -147,7 +147,7 @@ export function jokerVersRegex(motif) {
       if (f > 0) { let classe = motif.slice(i + 1, f); if (classe[0] === '!') classe = `^${classe.slice(1)}`; r += `[${classe.replace(/\\/g, '\\\\')}]`; i = f; } else r += '\\[';
     } else r += c.replace(/[.+^${}()|\\/]/g, '\\$&');
   }
-  return new RegExp(`${r}$`);
+  try { return new RegExp(`${r}$`); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`); } // classe invalide (« [z-a] ») : le motif est pris tel quel
 }
 
 // ---------------------------------------------------------------------------------------------------- shell
@@ -216,7 +216,7 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
           if (re.test(e.nom)) suivants.push(base === null ? e.nom : `${base}/${e.nom}`.replace(/^\/\//, '/'));
         }
       }
-      bases = suivants;
+      bases = suivants.slice(0, 5000); // plafond : « echo */*/*/* » sur un grand disque ne doit pas geler la page
       if (bases.length === 0) break;
     }
     const trouves = bases.filter((b) => b !== null && existe(chemin(b)));
@@ -713,7 +713,9 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
       let versFichier = null; let erreurVersFichier = null; let erreurDansSortie = false; let ok = true;
       for (const r of cmd.redirs) {
         if (r.op === 'dup') { if (r.fd === 2 && r.cible === 1) erreurDansSortie = true; continue; }
-        const cible = developper(r.cible)[0] ?? '';
+        const cibles = developper(r.cible);
+        if (cibles.length > 1) { segments.push({ flux: 'erreur', texte: `${T.erreurs.redirection('ambigu')}\n` }); ok = false; break; } // « > a* » : plusieurs fichiers
+        const cible = cibles[0] ?? '';
         const c = chemin(cible);
         if (r.op === '<') {
           if (!existe(c) || type(c) === 'dossier') { segments.push({ flux: 'erreur', texte: `${(type(c) === 'dossier' ? T.erreurs.estDossier('', cible) : T.erreurs.introuvable('', cible)).replace(/^ ?: ?/, '')}\n` }); ok = false; break; }

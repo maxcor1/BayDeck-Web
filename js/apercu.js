@@ -150,7 +150,7 @@ export function construirePage({ disque, racine, page }) {
 
   /** Le CSS d'une feuille : @import suivis, url(…) locales remplacées par des données. */
   function traiterCss(css, depuis, profondeur = 0) {
-    let sortie = css.replace(/@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?\s*([^;]*);/gi, (tout, q, ref, medias) => {
+    let sortie = css.replace(/@import\s+(?:url\(\s*)?(["']?)([^"')\s;]{1,500})\1\s*\)?\s*([^;]{0,200});/gi, (tout, q, ref, medias) => {
       const chemin = resoudre(racine, depuis, ref);
       if (chemin === null || profondeur > 8) return tout;
       const octets = lire(chemin);
@@ -161,7 +161,7 @@ export function construirePage({ disque, racine, page }) {
       const contenu = traiterCss(new TextDecoder().decode(octets), chemin, profondeur + 1);
       return medias.trim() ? `@media ${medias.trim()} {\n${contenu}\n}` : contenu;
     });
-    sortie = sortie.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (tout, q, ref) => {
+    sortie = sortie.replace(/url\(\s*(["']?)([^"')]{1,500})\1\s*\)/gi, (tout, q, ref) => {
       const donnees = enDonnees(ref, depuis);
       return donnees === null ? tout : `url("${donnees}")`;
     });

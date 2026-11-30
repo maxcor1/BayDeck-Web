@@ -169,8 +169,9 @@ export function creerApercu(racineEl, { disque }) {
       basculerConsole(true);
     } else if (m.type === 'naviguer' && typeof m.href === 'string') {
       const courante = pageParProjet.get(racine);
-      const chemin = courante ? resoudre(racine, courante, m.href) : null;
-      if (chemin === null || disque.type(chemin) !== 'fichier') ajouterMessage('warn', A.lienIntrouvable(m.href.slice(0, 200)));
+      let chemin = null;
+      try { chemin = courante ? resoudre(racine, courante, m.href) : null; if (chemin !== null && disque.type(chemin) !== 'fichier') chemin = null; } catch { chemin = null; } // chemin invalide (nul, trop profond…)
+      if (chemin === null) ajouterMessage('warn', A.lienIntrouvable(m.href.slice(0, 200)));
       else if (!estPageHtml(chemin)) ajouterMessage('info', A.lienAutre(relatif(chemin)));
       else { pageParProjet.set(racine, chemin); reconstruire(); }
     }
