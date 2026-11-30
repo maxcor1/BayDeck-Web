@@ -125,6 +125,47 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .sans-js h2 { margin: 0 0 12px; font-weight: 400; }
 .sans-js code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--bordure); }
 
+/* Explorateur */
+.fenetre-contenu.sans-marge { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.explorateur-outils { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--bordure); flex: none; flex-wrap: wrap; }
+.explorateur-outils .bouton-icone { width: 28px; height: 28px; }
+.explorateur-outils .bouton-icone:disabled { opacity: .4; cursor: default; background: transparent; color: var(--discret); }
+.separateur { width: 1px; height: 18px; margin: 0 4px; background: var(--bordure); }
+.explorateur-arbre { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
+.noeud { display: flex; align-items: center; gap: 4px; min-height: 26px; padding-right: 8px; cursor: default; white-space: nowrap; user-select: none; }
+.noeud:hover { background: var(--survol); }
+.noeud.selectionne { background: var(--accent-sombre); }
+.noeud:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.noeud-fleche { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; color: var(--discret); }
+.noeud-fleche svg { transition: transform .1s; }
+.noeud[aria-expanded="true"] .noeud-fleche svg { transform: rotate(90deg); }
+.noeud-icone { display: inline-flex; flex: none; }
+.noeud-icone.dossier { color: var(--jaune); }
+.noeud-icone.fichier { color: var(--discret); }
+.noeud-nom { overflow: hidden; text-overflow: ellipsis; }
+.explorateur-vide { padding: 18px 12px; text-align: center; color: var(--discret); }
+.explorateur-vide p { margin: 0 0 4px; }
+.explorateur-vide .aide { font-size: 13px; }
+.explorateur-message { margin: 0; padding: 6px 10px; font-size: 12.5px; background: var(--accent-sombre); border-bottom: 1px solid var(--bordure); }
+.explorateur-message.erreur { background: color-mix(in srgb, var(--danger) 18%, var(--panneau)); }
+
+/* Petites boîtes de dialogue */
+dialog.petite { width: min(420px, 92vw); padding: 0; font: inherit; background: var(--panneau); color: var(--texte); border: 1px solid var(--bordure); }
+dialog.petite::backdrop { background: rgb(0 0 0 / .55); }
+dialog.petite form { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+dialog.petite h2 { margin: 0; font-size: 17px; font-weight: 400; }
+dialog.petite p { margin: 0; }
+dialog.petite input[type="text"] { padding: 7px 9px; font: inherit; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
+.petite-erreur { min-height: 1.3em; color: var(--danger); font-size: 13px; }
+.petite-boutons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.bouton { padding: 6px 14px; font: inherit; cursor: pointer; border: 1px solid var(--bordure); background: var(--surface); color: var(--texte); }
+.bouton:hover { background: var(--survol); }
+.bouton.principal { background: var(--accent); border-color: var(--accent); color: var(--fond); }
+.bouton.principal:hover { filter: brightness(1.08); background: var(--accent); }
+.bouton.danger { background: var(--danger); border-color: var(--danger); color: var(--fond); }
+.bouton.danger:hover { background: var(--danger); filter: brightness(1.08); }
+
 @media (max-width: 760px) {
   #barre { gap: 8px; }
   .bouton-fenetre span:not(.bouton-icone-fenetre) { display: none; }

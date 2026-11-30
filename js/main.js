@@ -7,6 +7,10 @@ import { creerFenetres } from './fenetres.js';
 import { creerReglages } from './reglages.js';
 import { ICONES } from './icones.js';
 import { T } from './textes.js';
+import { Disque } from './disque.js';
+import { ouvrirBase } from './persistance.js';
+import { creerExplorateur } from './explorateur.js';
+import { creerExempleSiPremiereFois } from './exemple.js';
 
 const reglages = charger();
 let minuterie = null;
@@ -101,5 +105,27 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Pour les tests dans un vrai navigateur.
-window.devstationWeb = { reglages, fenetres };
+// Le disque virtuel (enregistré dans le navigateur) et l'explorateur. L'interface est déjà utilisable
+// pendant qu'il se charge. Si IndexedDB tarde trop ou refuse, on continue en mémoire : l'explorateur
+// prévient alors que les fichiers seront perdus à la fermeture.
+async function demarrerDisque() {
+  const adaptateur = await Promise.race([ouvrirBase(), new Promise((ok) => setTimeout(() => ok(null), 4000))]);
+  const disque = new Disque(adaptateur);
+  await disque.charger();
+  await creerExempleSiPremiereFois(disque);
+
+  const contenuExplorateur = fenetres.contenu('explorateur');
+  contenuExplorateur.classList.add('sans-marge');
+  const contenuEditeur = fenetres.contenu('editeur');
+  creerExplorateur(contenuExplorateur, disque, {
+    // L'éditeur arrive à l'étape 3 : en attendant, il montre le fichier choisi.
+    auOuvrir(chemin) {
+      contenuEditeur.querySelector('.bientot').textContent = `${T.explorateur.fichierOuvert(chemin)} — ${T.bientot.editeur}`;
+    },
+  });
+  return disque;
+}
+
+// Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
+window.devstationWeb = { reglages, fenetres, disque: null, pret: null };
+window.devstationWeb.pret = demarrerDisque().then((disque) => { window.devstationWeb.disque = disque; return true; });

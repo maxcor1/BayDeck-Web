@@ -13,7 +13,7 @@ Dépôt séparé de `Projects/DevStation` (code natif, fermé) ; celui-ci est so
 
 ## Plan par étapes
 1. **Socle** : fenêtres déplaçables / redimensionnables, aimantation, bordures, 3 thèmes, 5 dispositions, réglages. FAIT (voir ci-dessous).
-2. Disque virtuel (IndexedDB) + explorateur + export/import `.zip`.
+2. Disque virtuel (IndexedDB) + explorateur + export/import `.zip`. FAIT (voir ci-dessous).
 3. Éditeur (prototype jetable d'abord) : texte, curseur, sélection, annuler/rétablir, numéros de ligne.
 4. Coloration (HTML, CSS, JS, JSON, Markdown) et diagnostics de syntaxe.
 5. Aperçu : cadre isolé qui montre HTML/CSS/JS du disque virtuel.
@@ -21,6 +21,19 @@ Dépôt séparé de `Projects/DevStation` (code natif, fermé) ; celui-ci est so
 7. Git : bibliothèque (`isomorphic-git`, dépendance à valider) ou version réduite écrite par nous.
 
 Ne rien lancer d'une étape suivante sans validation. Aucune dépendance sans accord.
+
+## État de l'étape 2 (30 novembre 2026)
+**Fait** : `js/disque.js` (disque virtuel : fichiers = octets, dossiers, noms et chemins validés, limites : 32 niveaux, 255 caractères, 5 000 éléments, 20 Mo par fichier, 50 Mo au total ; jamais d'écrasement silencieux ; `importer` atomique), `js/persistance.js` (IndexedDB : une transaction par changement, tout ou rien ; sans IndexedDB ou en cas de refus le disque continue en mémoire et le dit), `js/zip.js` (lecture et écriture de `.zip` sans dépendance : stocké et deflate, noms UTF-8, CRC-32 vérifié ; refuse `..`, chemins absolus et lecteurs Windows, archives chiffrées, Zip64, tailles mensongères / bombes de décompression, doublons), `js/dialogues.js` (saisie d'un nom et confirmation sur `<dialog>`, sans `window.prompt`), `js/explorateur.js` (arbre ARIA : flèches, Origine/Fin, Entrée, F2, Suppr ; nouveau fichier/dossier, renommer, supprimer avec confirmation « Annuler » par défaut, importer et exporter en `.zip`, clic dans le vide = désélectionner), `js/exemple.js` (projet « mon-site » créé une seule fois au premier lancement).
+**Règles retenues** : un import crée toujours un **dossier neuf** (« nom », « nom (2) »…) et n'écrase rien ; l'export vise le dossier sélectionné, sinon tout le disque ; tout ce qui vient d'un `.zip` est traité comme hostile.
+
+**Vérifié** (Chromium sans interface + écran du propriétaire) :
+- `node --test tests/` : **41 tests** (disque : normalisation, noms, tri naturel, copies, renommage, limites, import atomique, enregistrement, relecture de données abîmées, quota refusé ; zip : CRC, aller-retour, binaire, **archive créée par nous validée par le vrai `zipfile` de Python**, **archive créée par Python relue par nous**, chemins dangereux, archives tronquées/abîmées, bombe de décompression, limites, chiffrement, doublons).
+- `node tests/navigateur.mjs` : **30 vérifications** dans un vrai Chromium (nouveautés : exemple au premier lancement, dépliage et tri, clavier, double-clic, nouveau fichier par dialogue, noms invalides/déjà pris, F2 avec sélection hors extension, confirmation de suppression, import d'un vrai `.zip` (et de l'archive fausse), export (nom et contenu du `.zip` capturé), persistance après rechargement (IndexedDB), IndexedDB refusé).
+- Vu sur l'écran du propriétaire dans un vrai Chromium : arbre, dialogue de saisie, confirmation de suppression.
+
+**Défauts trouvés par ces tests et corrigés** : (1) `false?.dataset.chemin` faisait planter l'explorateur à l'affichage ; (2) des `await` au niveau du module retardaient le raccourci clavier tant que IndexedDB n'avait pas répondu : le disque se charge maintenant en parallèle (« Chargement du disque… ») ; (3) `getAll()` d'IndexedDB attendait un événement déjà passé : le chargement ne se terminait jamais ; (4) l'arbre était redessiné à chaque clic, ce qui cassait le double-clic : la sélection change maintenant sans redessin.
+
+**Non fait / limites** : glisser-déposer d'un `.zip` ou de fichiers sur l'explorateur ; glisser-déposer pour déplacer dans l'arbre ; copier/coller ; dossiers dépliés non mémorisés après rechargement ; import de fichiers isolés (seulement `.zip`) ; taille et date des fichiers peu visibles (info-bulle de la taille seulement) ; un seul « projet » (la racine du disque) ; Firefox et Safari non essayés ; quota réel d'IndexedDB non mesuré (les 50 Mo sont une limite choisie). **Étape 3 (éditeur) non commencée.**
 
 ## État de l'étape 1 (30 novembre 2026)
 **Fait** : `index.html`, `css/style.css`, `js/` : `themes.js` (Menthe, Minuit, Clair : couleurs reprises de la version native), `layouts.js` (5 dispositions, positions en fractions), `snap.js` (aimantation et redimensionnement, fonctions pures), `store.js` (réglages dans `localStorage`, jamais confiance aux données lues), `fenetres.js` (gestion des fenêtres, souris, clavier), `reglages.js` (dialogue : Disposition / Thèmes / Aide), `icones.js` (SVG dessinés, aucun glyphe décoratif), `textes.js` (tous les textes, français seulement pour l'instant), `main.js`.

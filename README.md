@@ -5,8 +5,9 @@ déplaçables et redimensionnables, aimantation, bordures, trois thèmes, dispos
 l'emploi), en HTML, CSS et JavaScript, **sans dépendance** et **sans serveur**. Tout reste dans ton
 navigateur.
 
-> **État : étape 1 sur 7** (voir `reprise.md`). Les fenêtres sont des cadres vides ; l'explorateur, l'éditeur,
-> les diagnostics, l'aperçu, le terminal simulé et Git arrivent aux étapes suivantes.
+> **État : étape 2 sur 7** (voir `reprise.md`). L'explorateur et le disque virtuel (enregistré dans le navigateur,
+> import et export en `.zip`) fonctionnent ; l'éditeur, les diagnostics, l'aperçu, le terminal simulé et Git
+> arrivent aux étapes suivantes.
 
 ## Essayer
 

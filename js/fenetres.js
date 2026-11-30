@@ -152,7 +152,7 @@ export function creerFenetres(espace, options) {
       `<span class="fenetre-titre">${titre}</span>` +
       `<button type="button" class="fenetre-fermer bouton-icone" aria-label="${T.fermerFenetre(titre)}">${ICONES.fermer}</button>` +
       `</header>` +
-      `<div class="fenetre-contenu"><p class="bientot">${T.bientot[nom]}</p></div>`;
+      `<div class="fenetre-contenu"><p class="bientot">${T.bientot[nom] ?? ""}</p></div>`;
     for (const poignee of POIGNEES) {
       const p = document.createElement('div');
       p.className = `poignee poignee-${poignee.classe}`;
@@ -188,6 +188,8 @@ export function creerFenetres(espace, options) {
     /** État actuel : { fenetre: { rect, visible } } (copie). */
     etat: () => structuredClone(etat),
     visible: (nom) => etat[nom].visible,
+    /** La zone de contenu d'une fenêtre : les outils s'y installent. */
+    contenu: (nom) => elements.get(nom).querySelector('.fenetre-contenu'),
     basculer: (nom) => definirVisible(nom, !etat[nom].visible),
     appliquerEtat(nouveau) {
       etat = structuredClone(nouveau);
