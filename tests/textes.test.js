@@ -36,7 +36,7 @@ test('même type pour chaque clé (texte ou fonction), même nombre de paramètr
 test('aucun texte vide ; l’anglais n’est pas une copie du français (sauf noms propres et techniques)', () => {
   const identiquesAutorises = new Set([
     'app.nom', 'app.badge', 'fenetres.terminal', 'fenetres.diagnostics', 'disposition.liste.web.nom',
-    'langue.code', 'dialogues.valider', 'editeur.encodage', 'editeur.ligneColonne', // termes techniques identiques
+    'langue.code', 'dialogues.valider', 'editeur.encodage', 'editeur.ligneColonne', 'diagnostics.titre', // termes techniques ou identiques
   ]);
   for (const c of cles(fr)) {
     const a = lire(fr, c);
@@ -52,8 +52,9 @@ test('les fonctions de texte produisent un texte non vide et mentionnent leurs p
   for (const langue of [fr, en]) {
     for (const c of cles(langue)) {
       const f = lire(langue, c);
-      if (typeof f !== 'function' || c.startsWith('erreurs.')) continue;
-      const args = ['alpha', 'beta', 'gamma'].slice(0, f.length).map((v, i) => (c.includes('compte') || c.includes('elements') || c.includes('jours') || c.endsWith('supprimerDossier') && i === 1 ? 3 : v));
+      if (typeof f !== 'function' || c.startsWith('erreurs.') || c.startsWith('diagnostics.messages.') || c.startsWith('diagnostics.conseils.')) continue;
+      const numerique = /compte|elements|jours|resume|position|aller|tropDeProblemes|problemes|ligneColonne|selection|lignes|indentationEspaces/.test(c);
+      const args = ['alpha', 'beta', 'gamma'].slice(0, f.length).map((v, i) => (numerique || (c.endsWith('supprimerDossier') && i === 1) ? i + 2 : v));
       const texte = f(...args);
       assert.equal(typeof texte, 'string', `${c}`);
       assert.ok(texte.length > 2, `${c} : trop court`);
@@ -156,4 +157,26 @@ test('tous les motifs d’erreur lancés par le code ont une traduction', async 
     for (const m of motifsTaille) assert.doesNotMatch(langue.erreurs.taille({ motif: m, nom: 'f' }), /^C’est trop gros|^It is too big/, `${nom}/taille/${m}`);
     for (const m of motifsZip) assert.doesNotMatch(langue.erreurs.zip({ motif: m, nom: 'f' }), /^archive invalide|^invalid archive/, `${nom}/zip/${m}`);
   }
+});
+
+test('diagnostics : chaque message et chaque conseil, appelé avec de vrais paramètres, est un texte complet', () => {
+  const params = { c: '(', mot: 'NaN', nom: 'class', id: 'menu', ouvre: '{', attendu: ')', trouve: ']' };
+  for (const [nom, langue] of [['fr', fr], ['en', en]]) {
+    for (const table of ['messages', 'conseils']) {
+      for (const [code, f] of Object.entries(langue.diagnostics[table])) {
+        const texte = f(params);
+        assert.equal(typeof texte, 'string', `${nom}/${table}/${code}`);
+        assert.ok(texte.trim().length > 8, `${nom}/${table}/${code} : trop court`);
+        assert.doesNotMatch(texte, /undefined/, `${nom}/${table}/${code} : « ${texte} »`);
+        if (table === 'messages') assert.match(texte, /[.]$/, `${nom}/${code} : un message se termine par un point`);
+      }
+    }
+    assert.equal(langue.diagnostics.problemes(0), nom === 'fr' ? 'aucun problème' : 'no problems');
+    assert.match(langue.diagnostics.resume(2, 1), /2 .*1/);
+    assert.equal(langue.diagnostics.resume(0, 0), '');
+  }
+  // Les messages qui citent le mot reçu le montrent bien.
+  assert.match(fr.diagnostics.messages['json-mot-inconnu'](params), /NaN/);
+  assert.match(en.diagnostics.messages['attribut-en-double'](params), /class/);
+  assert.match(fr.diagnostics.messages['mauvaise-fermeture'](params), /\].*\)/);
 });

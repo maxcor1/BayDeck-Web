@@ -14,6 +14,8 @@ export function reglagesParDefaut() {
     bordures: true,
     /** Dates d'ouverture des projets : { nom: { ouvert: ms } }. */
     projets: {},
+    /** Signalement des problèmes (décisions du cahier des charges) : soulignement dans le code désactivé par défaut ; catégorie des avertissements affichée par défaut. */
+    diagnostics: { soulignement: false, avertissements: true },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
 }
@@ -54,6 +56,10 @@ export function assainir(brut) {
   if (DISPOSITIONS.some((d) => d.id === brut.disposition)) base.disposition = brut.disposition;
   if (typeof brut.aimantation === 'boolean') base.aimantation = brut.aimantation;
   if (typeof brut.bordures === 'boolean') base.bordures = brut.bordures;
+  if (typeof brut.diagnostics === 'object' && brut.diagnostics !== null) {
+    if (typeof brut.diagnostics.soulignement === 'boolean') base.diagnostics.soulignement = brut.diagnostics.soulignement;
+    if (typeof brut.diagnostics.avertissements === 'boolean') base.diagnostics.avertissements = brut.diagnostics.avertissements;
+  }
   if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
     for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
       if (p && nombreOk(p.ouvert) && p.ouvert >= 0) definirProjet(base, nom, p.ouvert);

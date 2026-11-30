@@ -10,6 +10,7 @@ import { creerReglages } from './reglages.js';
 import { creerAccueil } from './accueil.js';
 import { creerExplorateur } from './explorateur.js';
 import { creerEditeur } from './editeur.js';
+import { creerPanneauDiagnostics } from './panneau-diagnostics.js';
 import { ouvrirMenu } from './menu.js';
 import { ICONES } from './icones.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
@@ -184,10 +185,24 @@ contenuEditeur.querySelector('.bientot')?.remove();
 /** Un éditeur par projet : ses onglets et ses modifications non enregistrées restent quand on passe par l'accueil. */
 const editeurs = new Map();
 
+/** La fenêtre Diagnostics montre les problèmes du fichier actif du projet ouvert. */
+const panneauDiagnostics = creerPanneauDiagnostics(fenetres.contenu('diagnostics'), {
+  aller: (chemin, d, f) => editeurs.get(projetCourant)?.aller(chemin, d, f),
+  avertissementsAffiches: () => reglages.diagnostics.avertissements,
+  basculerAvertissements() {
+    reglages.diagnostics.avertissements = !reglages.diagnostics.avertissements;
+    sauver();
+    majPanneau();
+  },
+});
+function majPanneau() {
+  panneauDiagnostics.afficher(projetCourant !== null ? (editeurs.get(projetCourant)?.etatDiagnostics() ?? null) : null);
+}
+
 function editeurDe(nom) {
   let e = editeurs.get(nom);
   if (!e) {
-    e = creerEditeur(contenuEditeur, disque, {});
+    e = creerEditeur(contenuEditeur, disque, { auDiagnostics: majPanneau, soulignement: () => reglages.diagnostics.soulignement });
     e.afficher(false);
     editeurs.set(nom, e);
   }
@@ -224,6 +239,7 @@ function quitterProjet() {
   explorateur = null;
   if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
   projetCourant = null;
+  majPanneau();
 }
 
 function ouvrirProjetPage(nom) {
@@ -238,6 +254,7 @@ function ouvrirProjetPage(nom) {
       auRenommer: (ancien, nouveau) => editeur.renommer(ancien, nouveau),
       auSupprime: (chemin) => editeur.supprime(chemin),
     });
+    majPanneau();
   }
   definirProjet(reglages, nom, Date.now());
   sauver();

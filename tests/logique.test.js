@@ -152,3 +152,15 @@ test('enregistrer puis charger redonne les mêmes réglages', () => {
   assert.ok(memoire.has(CLE));
   assert.deepEqual(charger(stockage), r);
 });
+
+test('les couleurs de la coloration syntaxique restent lisibles sur le fond de l’éditeur (contraste WCAG ≥ 3)', () => {
+  // Les mêmes couleurs que css/style.css (.t-…) : { jeton: couleur du thème }.
+  const usages = { commentaire: 'discret', chaine: 'jaune', nombre: 'accent', motcle: 'attribut', fonction: 'fonction', type: 'type', constante: 'bleu', propriete: 'bleu', balise: 'danger', attribut: 'fonction', interpolation: 'attribut', regex: 'fonction', titre: 'accent', code: 'jaune', lien: 'bleu', citation: 'discret' };
+  for (const t of THEMES) {
+    for (const [jeton, couleur] of Object.entries(usages)) {
+      for (const fond of ['panneau', 'fond']) {
+        assert.ok(contraste(t.couleurs[couleur], t.couleurs[fond]) >= 3, `${t.id} : « ${jeton} » (${couleur}) sur ${fond} : ${contraste(t.couleurs[couleur], t.couleurs[fond]).toFixed(2)}`);
+      }
+    }
+  }
+});

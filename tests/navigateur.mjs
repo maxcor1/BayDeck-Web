@@ -735,6 +735,275 @@ try {
     await capture('editeur-vide');
   });
 
+  // ------------------------------------------------------------------------------- coloration et diagnostics
+  const COUCHE = '.editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration-pre';
+  const ecrire = (nom, texte) => evaluer(`window.devstationWeb.disque.ecrire("/mon-site/${nom}", ${JSON.stringify(texte)})`);
+  const couleurDe = (selecteur) => evaluer(`getComputedStyle(document.querySelector(${JSON.stringify(selecteur)})).color`);
+  const variable = (nom) => evaluer(`(() => { const d = document.createElement('i'); d.style.color = getComputedStyle(document.documentElement).getPropertyValue('${nom}'); document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()`);
+  /** Position à l'écran du caractère (ligne, colonne) dans la COUCHE colorée, et celle qu'il devrait avoir d'après le champ de saisie. */
+  const alignement = (ligne, colonne) => evaluer(`(() => {
+    const zone = document.querySelector('.editeur:not([hidden]) .editeur-zone:not([hidden])');
+    const ta = zone.querySelector('.editeur-champ'); const pre = zone.querySelector('.coloration-pre');
+    const mesure = document.createElement('span');
+    mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px ' + getComputedStyle(ta).fontFamily;
+    mesure.textContent = 'M'.repeat(50); zone.append(mesure);
+    const largeur = mesure.getBoundingClientRect().width / 50; mesure.remove();
+    // Décalage entre le haut d'une ligne de 20 px et le haut du glyphe (dû à l'interligne) : mesuré, pas supposé.
+    const etalon = document.createElement('div');
+    etalon.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:pre;font:13px/20px ' + getComputedStyle(ta).fontFamily;
+    etalon.textContent = 'M'; zone.append(etalon);
+    const rr = document.createRange(); rr.selectNodeContents(etalon);
+    const decalageY = rr.getBoundingClientRect().top - etalon.getBoundingClientRect().top; etalon.remove();
+    const lignes = ta.value.split('\\n');
+    const debut = (n) => lignes.slice(0, n).reduce((s, l) => s + l.length + 1, 0);
+    const premiere = Number(pre.dataset.premiere);
+    const cible = debut(${ligne}) + ${colonne} - debut(premiere);
+    let reste = cible; let noeud = null; let decalage = 0;
+    const marche = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+    for (let n = marche.nextNode(); n; n = marche.nextNode()) { if (reste < n.length) { noeud = n; decalage = reste; break; } reste -= n.length; }
+    if (!noeud) return { erreur: 'caractère introuvable dans la couche', premiere, cible };
+    const r = document.createRange(); r.setStart(noeud, decalage); r.setEnd(noeud, decalage + 1);
+    const re = r.getBoundingClientRect(); const rt = ta.getBoundingClientRect();
+    return { x: re.left, y: re.top, attenduX: rt.left + 12 + ${colonne} * largeur - ta.scrollLeft, attenduY: rt.top + 8 + ${ligne} * 20 - ta.scrollTop + decalageY, premiere };
+  })()`);
+
+  await essai('coloration : le champ est transparent et la couche montre le même texte, aux couleurs du thème', async () => {
+    await ecrire('couleurs.js', "const nom = 'Ada'; // commentaire\nfunction salut(x) { return `a ${x}` + 42; }\n");
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
+    await pause(150);
+    assert.equal(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)', 'le texte du champ est transparent (la couche le montre)');
+    assert.equal(await evaluer(`document.querySelector('${COUCHE}').textContent`), await champ('t.value'), 'la couche contient exactement le texte');
+    assert.equal(await texteDe(`${COUCHE} .t-motcle`), 'const');
+    assert.equal(await texteDe(`${COUCHE} .t-chaine`), "'Ada'");
+    assert.equal(await texteDe(`${COUCHE} .t-commentaire`), '// commentaire');
+    assert.equal(await texteDe(`${COUCHE} .t-fonction`), 'salut');
+    assert.equal(await texteDe(`${COUCHE} .t-nombre`), '42');
+    assert.equal(await couleurDe(`${COUCHE} .t-chaine`), await variable('--jaune'));
+    assert.equal(await couleurDe(`${COUCHE} .t-motcle`), await variable('--attribut'));
+    assert.equal(await champ('getComputedStyle(t).caretColor'), await variable('--accent'), 'le curseur reste visible (couleur d’accent)');
+    await capture('coloration');
+  });
+
+  await essai('coloration : la couche est superposée au champ au pixel près (police, position, défilement)', async () => {
+    const lignes = Array.from({ length: 300 }, (_, i) => `const variable${i} = ${i}; // ${'x'.repeat(i % 7)}${i === 150 ? ' ' + 'très long '.repeat(40) : ''}`);
+    await ecrire('long.js', lignes.join('\n'));
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.js")');
+    await pause(150);
+    const memePolice = await evaluer(`(() => { const a = getComputedStyle(document.querySelector('${CHAMP}')); const b = getComputedStyle(document.querySelector('${COUCHE}')); return ['fontFamily', 'fontSize', 'lineHeight', 'tabSize', 'whiteSpace', 'letterSpacing'].every((k) => a[k] === b[k]); })()`);
+    assert.equal(memePolice, true, 'même police, même interligne, même tabulation');
+    const proche = (a, b, nom) => assert.ok(Math.abs(a - b) < 0.75, `${nom} : ${a} contre ${b}`);
+    let m = await alignement(3, 6);
+    proche(m.x, m.attenduX, 'x en haut'); proche(m.y, m.attenduY, 'y en haut');
+    await champ('(t.scrollTop = 1234, 0)');
+    await pause(120);
+    m = await alignement(70, 4);
+    proche(m.x, m.attenduX, 'x après défilement'); proche(m.y, m.attenduY, 'y après défilement');
+    await champ('(t.scrollTop = 20 * 280, 0)');
+    await pause(120);
+    m = await alignement(290, 2);
+    proche(m.x, m.attenduX, 'x en bas'); proche(m.y, m.attenduY, 'y en bas');
+    await champ('(t.scrollTop = 20 * 140, t.scrollLeft = 350, 0)'); // la ligne 150 est très longue
+    await pause(120);
+    m = await alignement(150, 60);
+    proche(m.x, m.attenduX, 'x défilé à droite'); proche(m.y, m.attenduY, 'y défilé à droite');
+  });
+
+  await essai('coloration : seules les lignes visibles (et une marge) sont dessinées ; le défilement lointain redessine', async () => {
+    const n = await evaluer(`document.querySelector('${COUCHE}').textContent.split('\\n').length`);
+    assert.ok(n < 120, `${n} lignes dessinées sur 300 : seulement la zone visible et sa marge`);
+    await champ('(t.scrollTop = 0, 0)');
+    await pause(100);
+    assert.match(await evaluer(`document.querySelector('${COUCHE}').textContent.slice(0, 20)`), /^const variable0 /);
+    await champ('(t.scrollTop = t.scrollHeight, 0)');
+    await pause(120);
+    assert.match(await evaluer(`document.querySelector('${COUCHE}').textContent`), /variable299 = 299/);
+  });
+
+  await essai('coloration : taper recolore tout de suite', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
+    await pause(100);
+    await placer(0);
+    await taper('let zz = 1234;\n');
+    assert.equal(await champ('t.value.startsWith("let zz = 1234;")'), true);
+    assert.equal(await texteDe(`${COUCHE} .t-motcle`), 'let');
+    assert.deepEqual(await evaluer(`[...document.querySelectorAll('${COUCHE} .t-nombre')].map((e) => e.textContent)`), ['1234', '42']);
+    assert.equal(await evaluer(`document.querySelector('${COUCHE}').textContent`), await champ('t.value'));
+    await champ('(document.execCommand("undo"), 0)');
+  });
+
+  await essai('coloration : pendant une saisie par méthode de saisie, le champ est visible et la couche cachée', async () => {
+    await champ('(t.dispatchEvent(new CompositionEvent("compositionstart")), 0)');
+    assert.notEqual(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)', 'le texte en composition est visible');
+    assert.equal(await evaluer(`getComputedStyle(document.querySelector('${COUCHE}').parentElement).visibility`), 'hidden');
+    await champ('(t.dispatchEvent(new CompositionEvent("compositionend")), 0)');
+    assert.equal(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)');
+    assert.equal(await evaluer(`getComputedStyle(document.querySelector('${COUCHE}').parentElement).visibility`), 'visible');
+  });
+
+  await essai('coloration : un fichier texte brut n’a pas de couche (texte du champ visible) ; un très gros fichier non plus', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.txt")');
+    await pause(100);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration").hidden'), true);
+    assert.notEqual(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)');
+    await ecrire('enorme.js', 'a = 1;\n'.repeat(60000));
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/enorme.js")');
+    await pause(250);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration").hidden'), true, 'au-delà de 300 000 caractères : pas de coloration');
+    assert.notEqual(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)', 'et le texte reste lisible');
+    assert.match(await texteDe('#diagnostics-test, .diagnostics'), /n’est pas analysé/);
+    for (const f of ['enorme.js', 'long.js']) await evaluer(`window.devstationWeb.editeurs.get('mon-site').fermer("/mon-site/${f}")`);
+    await pause(100);
+  });
+
+  await essai('diagnostics : le JSON invalide est signalé (message, position, ligne, conseil), marqué dans la gouttière et souligné', async () => {
+    await ecrire('bad.json', '{\n  "a": 1,\n}\n');
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad.json")');
+    await pause(600);
+    assert.equal(await evaluer('document.querySelectorAll(".diagnostics .diagnostic").length'), 1);
+    assert.equal(await evaluer('document.querySelector(".diagnostic").dataset.code'), 'json-virgule-finale');
+    assert.equal(await texteDe('.diagnostic .diagnostic-message'), 'Virgule en trop avant la fermeture.');
+    assert.equal(await texteDe('.diagnostic .diagnostic-position'), 'Ligne 3, colonne 1  ·  Syntaxe');
+    assert.equal(await texteDe('.diagnostic .diagnostic-ligne'), '}');
+    assert.match(await texteDe('.diagnostic .diagnostic-conseil'), /^Conseil : Supprime la dernière virgule/);
+    assert.match(await texteDe('.diagnostics-entete'), /bad\.json.*1 erreur/);
+    assert.equal(await texteDe('.editeur:not([hidden]) .gouttiere-texte .g-erreur'), '3');
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-erreur')`), false, 'le soulignement dans le code est désactivé par défaut');
+    assert.equal(await evaluer('document.querySelector(".diagnostic").tagName'), 'BUTTON', 'une erreur est cliquable');
+    assert.match(await texteDe('.diagnostic .diagnostic-position'), /Syntaxe$/, 'l’origine est indiquée');
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-droite'), /1 erreur/);
+    await capture('diagnostics');
+  });
+
+  await essai('diagnostics : cliquer sur un problème amène l’éditeur à l’endroit (sélection de la plage)', async () => {
+    await champ('(t.blur(), 0)');
+    await cliquer('.diagnostic');
+    assert.equal(await evaluer('document.activeElement.classList.contains("editeur-champ")'), true, 'le focus passe à l’éditeur');
+    const attendu = await champ('t.value.indexOf("}")');
+    assert.equal(await champ('t.selectionStart'), attendu);
+    assert.equal(await champ('t.selectionEnd'), attendu + 1);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-gauche'), 'Ln 3, Col 2  ·  1 sélectionné', 'la position affichée est celle de la fin de la sélection, comme dans les éditeurs');
+  });
+
+  await essai('diagnostics : corriger le fichier fait disparaître le problème ; aucun problème est annoncé', async () => {
+    const virgule = await champ('t.value.indexOf(",")');
+    await placer(virgule, virgule + 1);
+    await touche('Backspace', 'Backspace', 8);
+    await pause(600);
+    assert.equal(await champ('t.value.includes(",")'), false);
+    assert.equal(await evaluer('document.querySelectorAll(".diagnostics .diagnostic").length'), 0);
+    assert.match(await texteDe('.diagnostics'), /Aucun problème/);
+    assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .g-erreur").length'), 0);
+    assert.doesNotMatch(await texteDe('.editeur:not([hidden]) .statut-droite'), /erreur/);
+    await touche('s', 'KeyS', 83, 2); // enregistré : l'onglet ne reste pas « modifié »
+    await pause(150);
+  });
+
+  await essai('diagnostics : JavaScript (signes, chaînes), HTML (balises) et CSS, avec des messages écrits en toutes lettres', async () => {
+    const verifier = async (nom, texte, code, message, severite = 'erreur') => {
+      await ecrire(nom, texte);
+      await evaluer(`window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/${nom}")`);
+      await pause(550);
+      assert.equal(await evaluer('document.querySelector(".diagnostic")?.dataset.code'), code, nom);
+      assert.equal(await texteDe('.diagnostic .diagnostic-message'), message, nom);
+      assert.equal(await evaluer(`document.querySelector('.diagnostic').classList.contains('${severite}')`), true, `${nom} : ${severite}`);
+      assert.ok((await texteDe('.diagnostic .diagnostic-conseil')).length > 20, `${nom} : un conseil`);
+    };
+    await verifier('a.js', 'f(1, [2)\n', 'mauvaise-fermeture', '« ) » trouvé, mais « ] » était attendu.');
+    await verifier('b.js', 'const s = "pas fermée;\n', 'chaine-non-terminee', 'Chaîne jamais fermée : il manque le guillemet de fin.');
+    await verifier('c.html', '<div><span>texte</div>\n', 'balise-mal-fermee', '</div> trouvé, mais <span> est encore ouverte.');
+    await verifier('d.html', '<ul><li>un</li></ul></ul>\n', 'balise-fermante-orpheline', 'La balise </ul> ne ferme aucune balise ouverte.');
+    await verifier('e.css', 'a { color: red;\n', 'ouvert-non-ferme', '« { » n’est jamais fermé.');
+    await verifier('f.html', '<p id="x">a</p><p id="x">b</p>\n', 'id-en-double', 'L’identifiant « x » est déjà utilisé plus haut.', 'avertissement');
+    assert.match(await texteDe('.diagnostics-entete'), /1 avertissement/);
+    await verifier('g.md', '# t\n\n```js\nconst a = 1;\n', 'bloc-code-non-ferme', 'Bloc de code jamais fermé.');
+  });
+
+  await essai('diagnostics : le soulignement dans le code se règle (erreurs seulement) ; la marge et la liste restent affichées', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad.json")');
+    await ecrire('bad2.json', '{"a": 1,}');
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad2.json")');
+    await pause(550);
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-erreur')`), false);
+    assert.equal(await evaluer('!!document.querySelector(".editeur-zone:not([hidden]) .g-erreur")'), true, 'icône dans la marge : affichée par défaut');
+    await evaluer('window.devstationWeb.reglages.diagnostics.soulignement = true; window.devstationWeb.editeurs.get("mon-site").rafraichirDiagnostics()');
+    await pause(100);
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-erreur')`), true, 'soulignement activé');
+    await capture('diagnostics-souligne');
+    await evaluer('window.devstationWeb.reglages.diagnostics.soulignement = false; window.devstationWeb.editeurs.get("mon-site").rafraichirDiagnostics()');
+    await pause(100);
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-erreur')`), false);
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").fermer("/mon-site/bad2.json")');
+    await pause(100);
+  });
+
+  await essai('diagnostics : les avertissements ont leur catégorie, ne sont pas cliquables, ne sont pas signalés dans le code et se masquent', async () => {
+    await ecrire('avert.html', '<p id="x">a</p><p id="x">b</p>\n');
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/avert.html")');
+    await pause(550);
+    assert.match(await texteDe('.diagnostics [data-categorie=erreurs]'), /Aucune erreur/);
+    assert.match(await texteDe('.diagnostics [data-categorie=avertissements] .diagnostics-titre'), /Avertissements \(1\)/);
+    assert.equal(await evaluer('document.querySelector(".diagnostic.avertissement").tagName'), 'DIV', 'un avertissement n’est pas cliquable');
+    assert.equal(await evaluer('!!document.querySelector(".editeur-zone:not([hidden]) .g-erreur, .editeur-zone:not([hidden]) .g-avertissement")'), false, 'pas de marque dans la marge');
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-avertissement')`), false, 'pas de soulignement');
+    assert.doesNotMatch(await texteDe('.editeur:not([hidden]) .statut-droite'), /avertissement|erreur/);
+    await capture('diagnostics-avertissement');
+    // Masquer la catégorie, sans toucher aux erreurs.
+    await cliquer('.diagnostics [data-categorie=avertissements] .diagnostics-titre');
+    assert.equal(await evaluer('document.querySelectorAll(".diagnostic.avertissement").length'), 0, 'la catégorie est repliée');
+    assert.equal(await evaluer('window.devstationWeb.reglages.diagnostics.avertissements'), false);
+    assert.match(await texteDe('.diagnostics [data-categorie=avertissements] .diagnostics-titre'), /Avertissements \(1\)/, 'le compte reste visible');
+    await cliquer('.diagnostics [data-categorie=avertissements] .diagnostics-titre');
+    assert.equal(await evaluer('document.querySelectorAll(".diagnostic.avertissement").length'), 1);
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").fermer("/mon-site/avert.html")');
+    await pause(100);
+  });
+
+  await essai('diagnostics : les signes dans une chaîne, un commentaire ou une expression régulière ne comptent pas', async () => {
+    await ecrire('ok.js', "const a = '(' + \"[\" + `{`; // ) ] }\nconst r = /[(]/;\nfunction f() { return [a, r]; }\n");
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/ok.js")');
+    await pause(550);
+    assert.match(await texteDe('.diagnostics'), /Aucun problème/);
+  });
+
+  await essai('diagnostics : le panneau suit l’onglet actif ; texte brut, fichier non texte et éditeur vide ont leur message', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/e.css")');
+    await pause(150);
+    assert.equal(await evaluer('document.querySelector(".diagnostic")?.dataset.code'), 'ouvert-non-ferme');
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/ok.js")');
+    await pause(150);
+    assert.match(await texteDe('.diagnostics'), /Aucun problème/);
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.txt")');
+    await pause(150);
+    assert.match(await texteDe('.diagnostics'), /n’est pas analysé/);
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/image2.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1]))');
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/image2.png")');
+    await pause(150);
+    assert.match(await texteDe('.diagnostics'), /n’est pas un texte modifiable/);
+    for (const f of await evaluer('window.devstationWeb.editeurs.get("mon-site").ouverts()')) await evaluer(`window.devstationWeb.editeurs.get("mon-site").fermer(${JSON.stringify(f)})`);
+    await pause(200);
+    assert.match(await texteDe('.diagnostics'), /Ouvre un fichier/);
+  });
+
+  await essai('coloration : les couleurs suivent le thème', async () => {
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
+    await pause(150);
+    const avant = await couleurDe(`${COUCHE} .t-motcle`);
+    await cliquer('#barre .bouton-reglages');
+    await cliquer('.reglages-onglet[data-section="themes"]');
+    await cliquer('.carte[data-theme="minuit"]');
+    await echap();
+    const apres = await couleurDe(`${COUCHE} .t-motcle`);
+    assert.notEqual(avant, apres, 'le mot-clé change de couleur avec le thème');
+    assert.equal(apres, await variable('--attribut'));
+    await capture('coloration-minuit');
+    await cliquer('#barre .bouton-reglages');
+    await cliquer('.carte[data-theme="clair"]');
+    await echap();
+    assert.equal(await couleurDe(`${COUCHE} .t-motcle`), avant, 'et revient');
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").fermer("/mon-site/couleurs.js")');
+    await pause(100);
+  });
+
   // ------------------------------------------------------------------------------- retour à l'accueil
   await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');
@@ -902,6 +1171,15 @@ try {
     assert.deepEqual(await evaluer('[...document.querySelectorAll(".carte-theme strong")].map((b) => b.textContent)'), ['Mint', 'Midnight', 'Light']);
     await capture('themes-english');
     await echap();
+    // Les diagnostics sont aussi en anglais.
+    await evaluer('window.devstationWeb.disque.ecrire("/site-v2/anglais.json", "[1,]")');
+    await evaluer('window.devstationWeb.editeurs.get("site-v2").ouvrir("/site-v2/anglais.json")');
+    await pause(600);
+    assert.equal(await texteDe('.diagnostic .diagnostic-message'), 'Extra comma before the closing sign.');
+    assert.match(await texteDe('.diagnostic .diagnostic-position'), /^Line 1, column 4  ·  Syntax$/);
+    assert.match(await texteDe('.diagnostic .diagnostic-conseil'), /^Tip: Remove the last comma/);
+    assert.match(await texteDe('.diagnostics-entete'), /1 error$/);
+    await evaluer('window.devstationWeb.editeurs.get("site-v2").fermer("/site-v2/anglais.json")');
     // Un nom déjà pris : message en anglais.
     await cliquer('[data-action="nouveau-fichier"]');
     await taper('index.html');

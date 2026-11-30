@@ -56,7 +56,11 @@ export function construire() {
     "function __m(id) { if (!(id in __cache)) __cache[id] = __defs[id](); return __cache[id]; }",
     ...modules.map(convertirModule),
     "__m('js/main.js');",
-  ].join('\n').replace(/<\/script/gi, '<\\/script');
+  ].join('\n')
+    // Dans une balise <script>, « </script » la ferme et « <!-- » change la lecture de la page par le navigateur :
+    // on les protège (la valeur d'une chaîne ou d'une expression régulière est la même avec l'antislash).
+    .replace(/<\/script/gi, '<\\/script')
+    .replace(/<!--/g, '<\\!--');
   const css = lire('css/style.css');
   if (/<\/style/i.test(css)) throw new Error('le CSS contient </style');
   const icone = `data:image/svg+xml,${encodeURIComponent(lire('icones/devstation.svg').trim())}`;

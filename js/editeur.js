@@ -11,6 +11,9 @@ import { ICONES } from './icones.js';
 import { choisir } from './dialogues.js';
 import { texteErreur, T } from './textes.js';
 import { nomDe } from './disque.js';
+import { detecterLangue, colorer, LIMITE_COLORATION } from './coloration.js';
+import { analyser, debutsDeLignes, LANGUES_ANALYSEES } from './diagnostics.js';
+import { htmlDeCoupe } from './rendu.js';
 import {
   decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree,
 } from './texte.js';
@@ -147,6 +150,80 @@ export function creerEditeur(racine, disque, options = {}) {
     barre.append(element);
   }
 
+  // --- Coloration et problèmes -----------------------------------------------------------------
+  const HAUTEUR_LIGNE = 20;
+  const MARGE_LIGNES = 12; // lignes dessinées au-dessus et au-dessous de la zone visible
+
+  /** Découpe le texte (jetons + balises) ; sans coloration pour un texte brut ou un fichier trop gros. */
+  function retokeniser(o) {
+    const texte = o.textarea.value;
+    o.coloree = o.langue !== null && texte.length <= LIMITE_COLORATION;
+    o.zone.classList.toggle('colore', o.coloree);
+    if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; return; }
+    const r = colorer(texte, o.langue);
+    o.tokens = r.tokens;
+    o.balises = r.balises;
+    o.debuts = debutsDeLignes(texte);
+    o.couche.hidden = false;
+  }
+
+  /** Dessine les lignes visibles (plus une marge) de la couche colorée, alignée sur le champ de saisie. */
+  function rendre(o, { force = false } = {}) {
+    if (!o.coloree) return;
+    const ta = o.textarea;
+    const premiere = Math.max(0, Math.floor(ta.scrollTop / HAUTEUR_LIGNE) - MARGE_LIGNES);
+    const visibles = Math.ceil((ta.clientHeight || 400) / HAUTEUR_LIGNE) + 2 * MARGE_LIGNES;
+    const derniere = Math.min(o.debuts.length, premiere + visibles); // exclue
+    const deja = o.rendue;
+    // Si la fenêtre dessinée couvre encore la zone visible, il suffit de déplacer la couche.
+    const couvre = deja && deja.premiere <= Math.max(0, Math.floor(ta.scrollTop / HAUTEUR_LIGNE) - 2)
+      && deja.derniere >= Math.min(o.debuts.length, Math.ceil((ta.scrollTop + (ta.clientHeight || 400)) / HAUTEUR_LIGNE) + 2);
+    if (force || !couvre) {
+      const de = o.debuts[premiere] ?? ta.value.length;
+      const a = derniere >= o.debuts.length ? ta.value.length : o.debuts[derniere] - 1;
+      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes);
+      o.rendue = { premiere, derniere };
+    }
+    // Même décalage que le champ : son remplissage (8 px, 12 px) moins son défilement.
+    o.pre.dataset.premiere = String(o.rendue.premiere);
+    o.pre.style.transform = `translate(${12 - ta.scrollLeft}px, ${8 + o.rendue.premiere * HAUTEUR_LIGNE - ta.scrollTop}px)`;
+  }
+
+  function dessinerGouttiere(o) {
+    const n = o.lignes;
+    const marques = new Map();
+    // Seules les erreurs sont signalées dans l'éditeur ; les avertissements restent dans le panneau Diagnostics.
+    for (const p of o.diags) if (p.severite === 'erreur') marques.set(p.ligne, 'erreur');
+    let sortie = '';
+    for (let i = 1; i <= n; i++) {
+      const g = marques.get(i);
+      sortie += (i > 1 ? '\n' : '') + (g ? `<span class="g-${g}">${i}</span>` : i);
+    }
+    o.gouttiereTexte.innerHTML = sortie;
+    o.zone.style.setProperty('--chiffres', String(Math.max(3, String(n).length)));
+  }
+
+  /** Analyse le texte (après une pause de frappe) et met à jour marques, soulignements et fenêtre Diagnostics. */
+  function analyserOnglet(o) {
+    const texte = o.textarea.value;
+    o.diags = o.langue && LANGUES_ANALYSEES.has(o.langue) && texte.length <= LIMITE_COLORATION
+      ? analyser(texte, o.langue, o.coloree ? { tokens: o.tokens, balises: o.balises } : null)
+      : [];
+    // Soulignement dans le code : désactivé par défaut, réglable ; erreurs seulement.
+    o.soulignes = options.soulignement?.()
+      ? o.diags.filter((p) => p.severite === 'erreur').map((p) => ({ d: p.d, f: Math.max(p.f, Math.min(p.d + 1, texte.length)), severite: p.severite }))
+      : [];
+    dessinerGouttiere(o);
+    rendre(o, { force: true });
+    if (o === actif) majStatut();
+    options.auDiagnostics?.();
+  }
+
+  function planifierAnalyse(o) {
+    clearTimeout(o.minuterieAnalyse);
+    o.minuterieAnalyse = setTimeout(() => analyserOnglet(o), 300);
+  }
+
   // --- Zone de saisie d'un fichier ------------------------------------------------------------
   function creerZone(o, texte) {
     const zone = el('div', 'editeur-zone');
@@ -157,6 +234,10 @@ export function creerEditeur(racine, disque, options = {}) {
     const saisie = el('div', 'editeur-saisie');
     const ligneCourante = el('div', 'ligne-courante');
     ligneCourante.setAttribute('aria-hidden', 'true');
+    const couche = el('div', 'coloration');
+    couche.setAttribute('aria-hidden', 'true');
+    const pre = el('pre', 'coloration-pre');
+    couche.append(pre);
     const ta = el('textarea', 'editeur-champ');
     ta.value = texte;
     ta.setSelectionRange(0, 0); // affecter `value` place le curseur à la FIN : on repart du début du fichier
@@ -166,46 +247,62 @@ export function creerEditeur(racine, disque, options = {}) {
     ta.setAttribute('autocapitalize', 'off');
     ta.setAttribute('autocorrect', 'off');
     ta.setAttribute('aria-multiline', 'true');
-    saisie.append(ligneCourante, ta);
+    saisie.append(ligneCourante, couche, ta);
     zone.append(gouttiere, saisie);
-    Object.assign(o, { zone, gouttiere, gouttiereTexte, ligneCourante, textarea: ta, lignes: 0 });
+    Object.assign(o, {
+      zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, textarea: ta, lignes: 0,
+      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], coloree: false, rendue: null,
+    });
 
     const majGouttiere = () => {
       const n = nombreDeLignes(ta.value);
       if (n === o.lignes) return;
       o.lignes = n;
-      let sortie = '1';
-      for (let i = 2; i <= n; i++) sortie += `\n${i}`;
-      gouttiereTexte.textContent = sortie;
-      zone.style.setProperty('--chiffres', String(Math.max(3, String(n).length)));
+      dessinerGouttiere(o);
     };
     const majDefilement = () => {
       gouttiere.scrollTop = ta.scrollTop;
       // La barre de défilement horizontale réduit la hauteur visible : la gouttière doit pouvoir descendre autant.
       gouttiereTexte.style.paddingBottom = `${ta.offsetHeight - ta.clientHeight + 8}px`;
       majLigneCourante();
+      rendre(o);
     };
     const majLigneCourante = () => {
       const vide = ta.selectionStart !== ta.selectionEnd;
       ligneCourante.hidden = vide;
       if (vide) return;
       const { ligne } = positionCurseur(ta.value, ta.selectionStart);
-      ligneCourante.style.transform = `translateY(${(ligne - 1) * 20 - ta.scrollTop}px)`;
+      ligneCourante.style.transform = `translateY(${(ligne - 1) * HAUTEUR_LIGNE - ta.scrollTop}px)`;
     };
+    /** Après une modification du texte : recolore, recompte les lignes, met à jour l'état. */
     o.mettreAJour = () => {
+      retokeniser(o);
       majGouttiere();
       majLigneCourante();
+      rendre(o, { force: true });
       if (o === actif) majStatut();
       dessinerOnglet(o);
     };
-    ta.addEventListener('input', () => { o.mettreAJour(); prevenir(); });
+    /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
+    o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
+    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); prevenir(); });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
     o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
     ta.addEventListener('keydown', (e) => touche(e, o));
     ta.addEventListener('blur', () => { tabLibre = false; });
+    // Saisie par méthode de saisie : le texte en cours de composition doit rester visible (le champ a un texte
+    // transparent quand la couche colorée est affichée) : on montre le champ et on cache la couche pendant la composition.
+    ta.addEventListener('compositionstart', () => zone.classList.add('composition'));
+    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); });
+    o.observateur = new ResizeObserver(() => { majDefilement(); rendre(o, { force: true }); });
+    o.observateur.observe(zone);
+    o.lignes = 0;
+    retokeniser(o);
     majGouttiere();
     majDefilement();
+    rendre(o, { force: true });
+    analyserOnglet(o);
     return zone;
   }
 
@@ -243,7 +340,10 @@ export function creerEditeur(racine, disque, options = {}) {
     const n = Math.abs(ta.selectionEnd - ta.selectionStart);
     statutGauche.textContent = E.ligneColonne(ligne, colonne) + (n > 0 ? `  ·  ${E.selection(n)}` : '');
     const indent = actif.indent === '\t' ? E.indentationTab : E.indentationEspaces(actif.indent.length);
-    statutDroite.textContent = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'].join('  ·  ');
+    const morceaux = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'];
+    const erreurs = actif.diags.filter((p) => p.severite === 'erreur').length;
+    if (erreurs > 0) morceaux.unshift(T.diagnostics.resume(erreurs, 0));
+    statutDroite.textContent = morceaux.join('  ·  ');
   }
 
   function majBandeau() {
@@ -264,9 +364,10 @@ export function creerEditeur(racine, disque, options = {}) {
     }
     vide.hidden = onglets.length > 0;
     o?.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    if (o?.textarea) { o.mettreAJour(); if (focus) o.textarea.focus(); }
+    if (o?.textarea) { o.afficher(); if (focus) o.textarea.focus(); }
     majStatut();
     majBandeau();
+    options.auDiagnostics?.(); // la fenêtre Diagnostics suit l'onglet actif
   }
 
   /** Ouvre un fichier du disque dans un onglet (ou active celui qui est déjà ouvert). */
@@ -275,7 +376,7 @@ export function creerEditeur(racine, disque, options = {}) {
     if (!o) {
       let octets;
       try { octets = disque.lire(chemin); } catch (e) { dire(E.illisible(texteErreur(e)), true); return; }
-      o = { chemin, nom: nomDe(chemin), base: '', supprime: false, indent: '  ', finDeLigne: 'lf', bom: false, mixte: false, mixteVu: false };
+      o = { chemin, nom: nomDe(chemin), base: '', supprime: false, indent: '  ', finDeLigne: 'lf', bom: false, mixte: false, mixteVu: false, langue: detecterLangue(nomDe(chemin)) };
       creerOnglet(o);
       onglets.push(o);
       const lu = decoder(octets);
@@ -317,6 +418,8 @@ export function creerEditeur(racine, disque, options = {}) {
     const aLeFocus = o.textarea && document.activeElement === o.textarea;
     const i = onglets.indexOf(o);
     onglets.splice(i, 1);
+    clearTimeout(o.minuterieAnalyse);
+    o.observateur?.disconnect();
     o.element.remove();
     o.zone?.remove();
     o.panneau?.remove();
@@ -326,6 +429,7 @@ export function creerEditeur(racine, disque, options = {}) {
       if (voisin) activer(voisin, { focus: aLeFocus }); else { vide.hidden = false; majStatut(); majBandeau(); }
     }
     prevenir();
+    options.auDiagnostics?.();
   }
 
   // --- Enregistrement -------------------------------------------------------------------------
@@ -356,6 +460,8 @@ export function creerEditeur(racine, disque, options = {}) {
         o.chemin = nouveau + o.chemin.slice(ancien.length);
         o.nom = nomDe(o.chemin);
         o.element.dataset.chemin = o.chemin;
+        const langue = detecterLangue(o.nom);
+        if (langue !== o.langue && o.textarea) { o.langue = langue; o.mettreAJour(); analyserOnglet(o); } else o.langue = langue;
         dessinerOnglet(o);
       }
     }
@@ -384,7 +490,43 @@ export function creerEditeur(racine, disque, options = {}) {
     enregistrerTout: async () => { for (const o of [...onglets]) if (modifie(o)) await enregistrer(o); },
     enregistrerActif: () => (actif ? enregistrer(actif) : Promise.resolve(true)),
     fermer: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? fermerOnglet(o) : Promise.resolve(true); },
-    afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) { actif.mettreAJour(); } },
-    detruire: () => { clearTimeout(minuterie); document.removeEventListener('selectionchange', surSelection); conteneur.remove(); },
+    afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) actif.afficher(); },
+    detruire: () => {
+      clearTimeout(minuterie);
+      for (const o of onglets) { clearTimeout(o.minuterieAnalyse); o.observateur?.disconnect(); }
+      document.removeEventListener('selectionchange', surSelection);
+      conteneur.remove();
+    },
+    /** Ce que la fenêtre Diagnostics doit montrer pour l'onglet actif. */
+    etatDiagnostics() {
+      if (!actif) return { mode: 'aucun' };
+      if (!actif.textarea) return { mode: 'non-texte', nom: actif.nom };
+      if (!actif.langue || !LANGUES_ANALYSEES.has(actif.langue) || actif.textarea.value.length > LIMITE_COLORATION) return { mode: 'non-analyse', nom: actif.nom };
+      const o = actif;
+      const ligne = (n) => { const d = o.debuts[n - 1] ?? 0; const f = o.debuts[n] === undefined ? o.textarea.value.length : o.debuts[n] - 1; return o.textarea.value.slice(d, f); };
+      return { mode: o.diags.length > 0 ? 'problemes' : 'ok', nom: o.nom, chemin: o.chemin, diags: o.diags, ligne };
+    },
+    /** Les réglages d'affichage des problèmes ont changé : on redessine marques et soulignements. */
+    rafraichirDiagnostics: () => { for (const o of onglets) if (o.textarea) analyserOnglet(o); },
+    /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
+    aller(chemin, d, f) {
+      const o = onglets.find((x) => x.chemin === chemin);
+      if (!o?.textarea) return;
+      activer(o);
+      const ta = o.textarea;
+      ta.focus();
+      ta.setSelectionRange(d, Math.max(d, f));
+      const { ligne, colonne } = positionCurseur(ta.value, d);
+      ta.scrollTop = Math.max(0, (ligne - 1) * HAUTEUR_LIGNE - ta.clientHeight / 2);
+      const mesure = document.createElement('span');
+      mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
+      mesure.textContent = 'M'.repeat(50);
+      ta.parentElement.append(mesure);
+      const largeur = mesure.getBoundingClientRect().width / 50;
+      mesure.remove();
+      const x = (colonne - 1) * largeur;
+      ta.scrollLeft = x < ta.clientWidth - 80 ? 0 : Math.max(0, x - ta.clientWidth / 2);
+      o.afficher();
+    },
   };
 }

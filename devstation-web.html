@@ -145,6 +145,65 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .sans-js h2 { margin: 0 0 12px; font-weight: 400; }
 .sans-js code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--bordure); }
 
+/* Coloration syntaxique : une couche dessinée derrière le champ de saisie (dont le texte est alors transparent) */
+.coloration { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.coloration[hidden] { display: none; }
+.coloration-pre { position: absolute; left: 0; top: 0; margin: 0; font: 13px/20px var(--mono); tab-size: 4; white-space: pre; color: var(--texte); will-change: transform; }
+.editeur-zone.colore .editeur-champ { color: transparent; }
+.editeur-zone.colore.composition .editeur-champ { color: var(--texte); }
+.editeur-zone.colore.composition .coloration { visibility: hidden; }
+.t-commentaire { color: var(--discret); font-style: italic; }
+.t-chaine { color: var(--jaune); }
+.t-nombre { color: var(--accent); }
+.t-motcle { color: var(--attribut); }
+.t-fonction { color: var(--fonction); }
+.t-type { color: var(--type); }
+.t-constante { color: var(--bleu); }
+.t-propriete { color: var(--bleu); }
+.t-balise { color: var(--danger); }
+.t-attribut { color: var(--fonction); }
+.t-interpolation { color: var(--attribut); }
+.t-regex { color: var(--fonction); }
+.t-titre { color: var(--accent); font-weight: 700; }
+.t-gras { font-weight: 700; }
+.t-italique { font-style: italic; }
+.t-code { color: var(--jaune); }
+.t-lien { color: var(--bleu); text-decoration: underline; }
+.t-citation { color: var(--discret); }
+.diag-erreur { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.diag-avertissement { text-decoration: underline wavy var(--jaune); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.g-erreur { color: var(--danger); font-weight: 700; }
+.g-avertissement { color: var(--jaune); font-weight: 700; }
+
+/* Fenêtre Diagnostics */
+.diagnostics { flex: 1; min-height: 0; overflow: auto; }
+.diagnostics-vide { margin: 0; padding: 22px 16px; text-align: center; color: var(--discret); }
+.diagnostics-message { display: flex; align-items: center; gap: 8px; padding: 14px 16px; }
+.diagnostics-message.ok { color: var(--accent); }
+.diagnostics-icone { display: inline-flex; flex: none; }
+.diagnostics-entete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--bordure); font-size: 13px; }
+.diagnostics-entete span { color: var(--discret); }
+.diagnostics-liste { list-style: none; margin: 0; padding: 0; }
+.diagnostics-section { border-bottom: 1px solid var(--bordure); }
+.diagnostics-titre { display: flex; align-items: center; gap: 6px; margin: 0; padding: 7px 12px; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: none; color: var(--discret); background: transparent; border: 0; width: 100%; text-align: left; }
+button.diagnostics-titre { cursor: pointer; }
+button.diagnostics-titre:hover { background: var(--survol); color: var(--texte); }
+button.diagnostics-titre .fleche { display: inline-flex; transition: transform .1s; }
+button.diagnostics-titre[aria-expanded="true"] .fleche { transform: rotate(90deg); }
+div.diagnostic { cursor: default; }
+div.diagnostic:hover { background: transparent; }
+.diagnostics-section .diagnostics-message { padding: 10px 12px; }
+.diagnostic { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--bordure); cursor: pointer; }
+.diagnostic:hover { background: var(--survol); }
+.diagnostic.erreur .diagnostics-icone { color: var(--danger); }
+.diagnostic.avertissement .diagnostics-icone { color: var(--jaune); }
+.diagnostic-corps { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.diagnostic-message { font-weight: 600; }
+.diagnostic-position { font-size: 12px; color: var(--discret); }
+.diagnostic-ligne { padding: 2px 6px; font: 12px/1.5 var(--mono); background: var(--fond); border: 1px solid var(--bordure); overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.diagnostic-conseil { font-size: 12.5px; color: var(--discret); }
+.diagnostics-limite { margin: 0; padding: 8px 12px; font-size: 12px; color: var(--discret); }
+
 /* Éditeur */
 .sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .editeur { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -507,6 +566,8 @@ function reglagesParDefaut() {
     bordures: true,
     /** Dates d'ouverture des projets : { nom: { ouvert: ms } }. */
     projets: {},
+    /** Signalement des problèmes (décisions du cahier des charges) : soulignement dans le code désactivé par défaut ; catégorie des avertissements affichée par défaut. */
+    diagnostics: { soulignement: false, avertissements: true },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
 }
@@ -547,6 +608,10 @@ function assainir(brut) {
   if (DISPOSITIONS.some((d) => d.id === brut.disposition)) base.disposition = brut.disposition;
   if (typeof brut.aimantation === 'boolean') base.aimantation = brut.aimantation;
   if (typeof brut.bordures === 'boolean') base.bordures = brut.bordures;
+  if (typeof brut.diagnostics === 'object' && brut.diagnostics !== null) {
+    if (typeof brut.diagnostics.soulignement === 'boolean') base.diagnostics.soulignement = brut.diagnostics.soulignement;
+    if (typeof brut.diagnostics.avertissements === 'boolean') base.diagnostics.avertissements = brut.diagnostics.avertissements;
+  }
   if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
     for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
       if (p && nombreOk(p.ouvert) && p.ouvert >= 0) definirProjet(base, nom, p.ouvert);
@@ -746,6 +811,102 @@ const fr = {
     },
     quitter: 'Des fichiers ont des modifications non enregistrées.',
     taille: { octets: (n) => `${n} o`, ko: (n) => `${n} Ko`, mo: (n) => `${n} Mo` },
+  },
+  diagnostics: {
+    titre: 'Diagnostics',
+    aucunProbleme: 'Aucun problème',
+    aucuneErreur: 'Aucune erreur',
+    origine: 'Syntaxe',
+    sectionErreurs: (n) => `Erreurs (${n})`,
+    sectionAvertissements: (n) => `Avertissements (${n})`,
+    masquerAvertissements: 'Masquer les avertissements',
+    afficherAvertissements: 'Afficher les avertissements',
+    ouvreUnFichier: 'Ouvre un fichier pour afficher ses problèmes.',
+    nonAnalyse: 'Ce type de fichier n’est pas analysé (HTML, CSS, JavaScript, JSON et Markdown le sont).',
+    nonTexte: 'Ce fichier n’est pas un texte modifiable : il n’y a rien à analyser.',
+    resume: (e, a) => [e > 0 ? `${e} erreur${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} avertissement${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
+    erreur: 'Erreur',
+    avertissement: 'Avertissement',
+    conseil: (texte) => `Conseil : ${texte}`,
+    position: (l, c) => `Ligne ${l}, colonne ${c}`,
+    aller: (l, c) => `Aller à la ligne ${l}, colonne ${c}`,
+    tropDeProblemes: (n) => `Seuls les ${n} premiers problèmes sont affichés.`,
+    liste: 'Problèmes du fichier',
+    problemes: (n) => (n === 0 ? 'aucun problème' : n === 1 ? '1 problème' : `${n} problèmes`),
+    messages: {
+      'json-vide': () => 'Le fichier JSON est vide.',
+      'json-fin-inattendue': (p) => (p.ouvre ? `Le fichier se termine avant la fermeture de « ${p.ouvre} ».` : 'Le fichier se termine trop tôt : une valeur est attendue.'),
+      'json-caractere-inattendu': (p) => `Caractère inattendu « ${p.c} ».`,
+      'json-virgule-finale': () => 'Virgule en trop avant la fermeture.',
+      'json-cle-attendue': (p) => `Un nom de clé entre guillemets est attendu, pas « ${p.c} ».`,
+      'json-cle-sans-guillemets': () => 'Le nom de la clé n’est pas entre guillemets.',
+      'json-guillemets-simples': () => 'Guillemets simples utilisés : le JSON n’accepte que les guillemets doubles.',
+      'json-deux-points-attendu': () => 'Il manque les deux-points « : » entre la clé et sa valeur.',
+      'json-valeur-attendue': (p) => `Une valeur est attendue ici, pas « ${p.c} ».`,
+      'json-virgule-attendue': () => 'Il manque une virgule entre deux éléments.',
+      'json-contenu-apres': () => 'Il y a du texte après la fin de la valeur JSON.',
+      'json-nombre-invalide': () => 'Ce nombre n’est pas valable en JSON.',
+      'json-echappement-invalide': () => 'Séquence d’échappement invalide dans la chaîne.',
+      'json-controle-dans-chaine': () => 'Caractère de contrôle (tabulation…) non échappé dans une chaîne.',
+      'json-chaine-non-terminee': () => 'Chaîne jamais fermée : il manque le guillemet de fin.',
+      'json-commentaire': () => 'Le JSON n’accepte pas les commentaires.',
+      'json-mot-inconnu': (p) => `« ${p.mot} » n’est pas une valeur JSON.`,
+      'json-trop-profond': () => 'Les éléments sont imbriqués sur trop de niveaux (200 au plus).',
+      'ferme-sans-ouvrir': (p) => `« ${p.c} » ferme quelque chose qui n’a pas été ouvert.`,
+      'ouvert-non-ferme': (p) => `« ${p.c} » n’est jamais fermé.`,
+      'mauvaise-fermeture': (p) => `« ${p.trouve} » trouvé, mais « ${p.attendu} » était attendu.`,
+      'chaine-non-terminee': () => 'Chaîne jamais fermée : il manque le guillemet de fin.',
+      'gabarit-non-termine': () => 'Chaîne à accents graves jamais fermée.',
+      'commentaire-non-termine': () => 'Commentaire jamais fermé : il manque « */ ».',
+      'regex-non-termine': () => 'Expression régulière jamais fermée.',
+      'balise-non-fermee': (p) => `La balise <${p.nom}> n’est jamais fermée.`,
+      'balise-fermante-orpheline': (p) => `La balise </${p.nom}> ne ferme aucune balise ouverte.`,
+      'balise-mal-fermee': (p) => `</${p.trouve}> trouvé, mais <${p.attendu}> est encore ouverte.`,
+      'balise-incomplete': () => 'Balise jamais terminée par « > ».',
+      'attribut-non-ferme': () => 'Valeur d’attribut jamais fermée : il manque le guillemet de fin.',
+      'commentaire-html-non-termine': () => 'Commentaire jamais fermé : il manque « --> ».',
+      'doctype-manquant': () => 'Il manque la déclaration <!doctype html> au début du document.',
+      'attribut-en-double': (p) => `L’attribut « ${p.nom} » est écrit deux fois sur la même balise.`,
+      'id-en-double': (p) => `L’identifiant « ${p.id} » est déjà utilisé plus haut.`,
+      'bloc-code-non-ferme': () => 'Bloc de code jamais fermé.',
+    },
+    conseils: {
+      'json-vide': () => 'Un fichier JSON contient au moins une valeur : {} pour un objet vide, [] pour une liste vide.',
+      'json-fin-inattendue': () => 'Il manque peut-être une valeur, une accolade « } » ou un crochet « ] » à la fin.',
+      'json-caractere-inattendu': () => 'Ce signe n’a pas sa place ici : il est peut-être de trop, ou il vient d’un autre langage.',
+      'json-virgule-finale': () => 'Supprime la dernière virgule : en JSON, rien ne suit le dernier élément.',
+      'json-cle-attendue': () => 'Dans un objet, chaque clé est un texte entre guillemets doubles, par exemple "nom": 1.',
+      'json-cle-sans-guillemets': () => 'Mets la clé entre guillemets doubles : "nom": 1 (et non nom: 1).',
+      'json-guillemets-simples': () => 'Remplace les guillemets simples \' par des guillemets doubles ".',
+      'json-deux-points-attendu': () => 'Écris la clé, puis « : », puis la valeur : "nom": "valeur".',
+      'json-valeur-attendue': () => 'Il manque peut-être une valeur entre deux virgules ou après les deux-points.',
+      'json-virgule-attendue': () => 'Sépare les éléments (ou les paires clé/valeur) par des virgules.',
+      'json-contenu-apres': () => 'Un fichier JSON ne contient qu’une valeur : il y a peut-être une accolade ou un crochet en trop plus haut.',
+      'json-nombre-invalide': () => 'Pas de zéro au début (01), pas de « + », ni de point seul (.5 ou 1.) : écris 0.5, 1.0 ou 1.',
+      'json-echappement-invalide': () => 'Après un antislash, seuls " \\ / b f n r t et uXXXX sont permis. Pour un antislash, écris \\\\.',
+      'json-controle-dans-chaine': () => 'Écris \\t pour une tabulation et \\n pour un retour à la ligne dans une chaîne.',
+      'json-chaine-non-terminee': () => 'Ajoute le guillemet de fin sur la même ligne (une chaîne JSON ne passe pas à la ligne).',
+      'json-commentaire': () => 'Supprime le commentaire : JSON n’en connaît pas (certains outils acceptent un autre format, JSONC).',
+      'json-mot-inconnu': () => 'Les seules valeurs sans guillemets sont true, false et null (en minuscules). Un texte va entre guillemets.',
+      'json-trop-profond': () => 'Simplifie la structure ou aplatis certains niveaux.',
+      'ferme-sans-ouvrir': () => 'Il y a peut-être un signe ouvrant oublié plus haut, ou ce signe fermant est en trop.',
+      'ouvert-non-ferme': () => 'Il manque peut-être le signe fermant correspondant plus bas.',
+      'mauvaise-fermeture': () => 'Les signes doivent se fermer dans l’ordre inverse de leur ouverture : vérifie les paires juste avant.',
+      'chaine-non-terminee': () => 'Ajoute le guillemet de fin sur la même ligne, ou utilise des accents graves ` pour écrire sur plusieurs lignes.',
+      'gabarit-non-termine': () => 'Ajoute l’accent grave ` de fin.',
+      'commentaire-non-termine': () => 'Ajoute « */ » pour fermer le commentaire, sinon tout ce qui suit en fait partie.',
+      'regex-non-termine': () => 'Ajoute le « / » de fin. Si ce « / » est une division, vérifie ce qui le précède.',
+      'balise-non-fermee': () => 'Ajoute la balise fermante correspondante, ou écris la balise avec « /> » si elle n’a pas de contenu.',
+      'balise-fermante-orpheline': () => 'Il y a peut-être une balise fermante en trop, ou la balise ouvrante est mal écrite plus haut.',
+      'balise-mal-fermee': () => 'Les balises doivent se fermer dans l’ordre inverse de leur ouverture : ferme d’abord celle qui est restée ouverte.',
+      'balise-incomplete': () => 'Ajoute « > » à la fin de la balise. Un « < » dans le texte s’écrit &lt;.',
+      'attribut-non-ferme': () => 'Ajoute le guillemet de fin de la valeur.',
+      'commentaire-html-non-termine': () => 'Ajoute « --> » pour fermer le commentaire.',
+      'doctype-manquant': () => 'Écris <!doctype html> sur la première ligne : sans elle, le navigateur affiche la page en mode de compatibilité.',
+      'attribut-en-double': () => 'Garde un seul exemplaire de cet attribut : seul le premier est pris en compte.',
+      'id-en-double': () => 'Un identifiant doit être unique dans la page : donne un autre nom à l’un des deux.',
+      'bloc-code-non-ferme': () => 'Ajoute une ligne avec ``` pour fermer le bloc, sinon tout le reste du texte en fait partie.',
+    },
   },
   problemesDeNom: {
     vide: 'Le nom ne peut pas être vide.',
@@ -967,6 +1128,102 @@ const en = {
     },
     quitter: 'Some files have unsaved changes.',
     taille: { octets: (n) => `${n} B`, ko: (n) => `${n} KB`, mo: (n) => `${n} MB` },
+  },
+  diagnostics: {
+    titre: 'Diagnostics',
+    aucunProbleme: 'No problems',
+    aucuneErreur: 'No errors',
+    origine: 'Syntax',
+    sectionErreurs: (n) => `Errors (${n})`,
+    sectionAvertissements: (n) => `Warnings (${n})`,
+    masquerAvertissements: 'Hide warnings',
+    afficherAvertissements: 'Show warnings',
+    ouvreUnFichier: 'Open a file to see its problems.',
+    nonAnalyse: 'This kind of file is not analyzed (HTML, CSS, JavaScript, JSON and Markdown are).',
+    nonTexte: 'This file is not editable text: there is nothing to analyze.',
+    resume: (e, a) => [e > 0 ? `${e} error${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} warning${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
+    erreur: 'Error',
+    avertissement: 'Warning',
+    conseil: (texte) => `Tip: ${texte}`,
+    position: (l, c) => `Line ${l}, column ${c}`,
+    aller: (l, c) => `Go to line ${l}, column ${c}`,
+    tropDeProblemes: (n) => `Only the first ${n} problems are shown.`,
+    liste: 'File problems',
+    problemes: (n) => (n === 0 ? 'no problems' : n === 1 ? '1 problem' : `${n} problems`),
+    messages: {
+      'json-vide': () => 'The JSON file is empty.',
+      'json-fin-inattendue': (p) => (p.ouvre ? `The file ends before “${p.ouvre}” is closed.` : 'The file ends too early: a value is expected.'),
+      'json-caractere-inattendu': (p) => `Unexpected character “${p.c}”.`,
+      'json-virgule-finale': () => 'Extra comma before the closing sign.',
+      'json-cle-attendue': (p) => `A key in double quotes is expected, not “${p.c}”.`,
+      'json-cle-sans-guillemets': () => 'The key name is not in quotes.',
+      'json-guillemets-simples': () => 'Single quotes used: JSON only accepts double quotes.',
+      'json-deux-points-attendu': () => 'The colon “:” between the key and its value is missing.',
+      'json-valeur-attendue': (p) => `A value is expected here, not “${p.c}”.`,
+      'json-virgule-attendue': () => 'A comma is missing between two items.',
+      'json-contenu-apres': () => 'There is text after the end of the JSON value.',
+      'json-nombre-invalide': () => 'This number is not valid in JSON.',
+      'json-echappement-invalide': () => 'Invalid escape sequence in the string.',
+      'json-controle-dans-chaine': () => 'Unescaped control character (tab…) in a string.',
+      'json-chaine-non-terminee': () => 'The string is never closed: the ending quote is missing.',
+      'json-commentaire': () => 'JSON does not accept comments.',
+      'json-mot-inconnu': (p) => `“${p.mot}” is not a JSON value.`,
+      'json-trop-profond': () => 'Items are nested too deeply (200 levels at most).',
+      'ferme-sans-ouvrir': (p) => `“${p.c}” closes something that was never opened.`,
+      'ouvert-non-ferme': (p) => `“${p.c}” is never closed.`,
+      'mauvaise-fermeture': (p) => `Found “${p.trouve}”, but “${p.attendu}” was expected.`,
+      'chaine-non-terminee': () => 'The string is never closed: the ending quote is missing.',
+      'gabarit-non-termine': () => 'The backtick string is never closed.',
+      'commentaire-non-termine': () => 'The comment is never closed: “*/” is missing.',
+      'regex-non-termine': () => 'The regular expression is never closed.',
+      'balise-non-fermee': (p) => `The <${p.nom}> tag is never closed.`,
+      'balise-fermante-orpheline': (p) => `The </${p.nom}> tag does not close any open tag.`,
+      'balise-mal-fermee': (p) => `Found </${p.trouve}>, but <${p.attendu}> is still open.`,
+      'balise-incomplete': () => 'The tag is never ended by “>”.',
+      'attribut-non-ferme': () => 'The attribute value is never closed: the ending quote is missing.',
+      'commentaire-html-non-termine': () => 'The comment is never closed: “-->” is missing.',
+      'doctype-manquant': () => 'The <!doctype html> declaration is missing at the start of the document.',
+      'attribut-en-double': (p) => `The “${p.nom}” attribute is written twice on the same tag.`,
+      'id-en-double': (p) => `The identifier “${p.id}” is already used above.`,
+      'bloc-code-non-ferme': () => 'The code block is never closed.',
+    },
+    conseils: {
+      'json-vide': () => 'A JSON file holds at least one value: {} for an empty object, [] for an empty list.',
+      'json-fin-inattendue': () => 'A value, a closing brace “}” or a bracket “]” may be missing at the end.',
+      'json-caractere-inattendu': () => 'This sign does not belong here: it may be extra, or come from another language.',
+      'json-virgule-finale': () => 'Remove the last comma: in JSON, nothing follows the last item.',
+      'json-cle-attendue': () => 'In an object, each key is a text in double quotes, for example "name": 1.',
+      'json-cle-sans-guillemets': () => 'Put the key in double quotes: "name": 1 (not name: 1).',
+      'json-guillemets-simples': () => 'Replace the single quotes \' with double quotes ".',
+      'json-deux-points-attendu': () => 'Write the key, then “:”, then the value: "name": "value".',
+      'json-valeur-attendue': () => 'A value may be missing between two commas or after the colon.',
+      'json-virgule-attendue': () => 'Separate items (or key/value pairs) with commas.',
+      'json-contenu-apres': () => 'A JSON file holds a single value: there may be an extra brace or bracket above.',
+      'json-nombre-invalide': () => 'No leading zero (01), no “+”, no lone dot (.5 or 1.): write 0.5, 1.0 or 1.',
+      'json-echappement-invalide': () => 'After a backslash, only " \\ / b f n r t and uXXXX are allowed. For a backslash, write \\\\.',
+      'json-controle-dans-chaine': () => 'Write \\t for a tab and \\n for a line break inside a string.',
+      'json-chaine-non-terminee': () => 'Add the ending quote on the same line (a JSON string cannot span lines).',
+      'json-commentaire': () => 'Remove the comment: JSON has none (some tools accept another format, JSONC).',
+      'json-mot-inconnu': () => 'The only values without quotes are true, false and null (lowercase). Text goes in quotes.',
+      'json-trop-profond': () => 'Simplify the structure or flatten some levels.',
+      'ferme-sans-ouvrir': () => 'An opening sign may be missing above, or this closing sign is extra.',
+      'ouvert-non-ferme': () => 'The matching closing sign may be missing further down.',
+      'mauvaise-fermeture': () => 'Signs must close in the reverse order they were opened: check the pairs just before.',
+      'chaine-non-terminee': () => 'Add the ending quote on the same line, or use backticks ` to write over several lines.',
+      'gabarit-non-termine': () => 'Add the closing backtick `.',
+      'commentaire-non-termine': () => 'Add “*/” to close the comment, otherwise everything after it is part of it.',
+      'regex-non-termine': () => 'Add the ending “/”. If this “/” is a division, check what comes before it.',
+      'balise-non-fermee': () => 'Add the matching closing tag, or write the tag with “/>” if it has no content.',
+      'balise-fermante-orpheline': () => 'There may be an extra closing tag, or the opening tag is misspelled above.',
+      'balise-mal-fermee': () => 'Tags must close in the reverse order they were opened: close the one left open first.',
+      'balise-incomplete': () => 'Add “>” at the end of the tag. A “<” in the text is written &lt;.',
+      'attribut-non-ferme': () => 'Add the closing quote of the value.',
+      'commentaire-html-non-termine': () => 'Add “-->” to close the comment.',
+      'doctype-manquant': () => 'Write <!doctype html> on the first line: without it, the browser shows the page in quirks mode.',
+      'attribut-en-double': () => 'Keep a single copy of this attribute: only the first one counts.',
+      'id-en-double': () => 'An identifier must be unique in the page: rename one of the two.',
+      'bloc-code-non-ferme': () => 'Add a line with ``` to close the block, otherwise the rest of the text is part of it.',
+    },
   },
   problemesDeNom: {
     vide: 'The name cannot be empty.',
@@ -3109,6 +3366,1019 @@ function creerAccueil(racine, api) {
 }
 return { creerAccueil };
 };
+__defs['js/coloration.js'] = () => {
+// La coloration syntaxique : découpe un texte en « jetons » (début, fin, type) pour JavaScript, JSON,
+// CSS, HTML (avec le CSS et le JavaScript qu'il contient) et Markdown. Fonctions pures, testées avec
+// `node --test`, y compris sur des entrées aléatoires : un analyseur ne doit jamais planter ni boucler.
+//
+// Ce n'est PAS une analyse syntaxique complète des langages : c'est un découpage lexical (comme celui de
+// la plupart des éditeurs légers). Un jeton { d, f, t, x? } couvre texte[d, f) ; `x: 'non-termine'` marque
+// une chaîne, un commentaire ou une expression régulière qui n'est pas fermé. Les jetons sont triés, ne se
+// chevauchent pas, et ce qui n'est dans aucun jeton est du texte ordinaire.
+
+const LIMITE_COLORATION = 300_000;
+
+const EXTENSIONS = {
+  js: 'js', mjs: 'js', cjs: 'js',
+  json: 'json', webmanifest: 'json',
+  css: 'css',
+  html: 'html', htm: 'html',
+  md: 'md', markdown: 'md',
+};
+
+/** Le langage d'après le nom du fichier, ou null (texte brut). */
+function detecterLangue(nom) {
+  const point = nom.lastIndexOf('.');
+  if (point < 0) return null;
+  const extension = nom.slice(point + 1).toLowerCase();
+  return Object.hasOwn(EXTENSIONS, extension) ? EXTENSIONS[extension] : null;
+}
+
+const estChiffre = (c) => c >= 48 && c <= 57;
+const estHex = (c) => estChiffre(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
+const estEspace = (c) => c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 11;
+const estIdentDebut = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36 || c > 127;
+const estIdent = (c) => estIdentDebut(c) || estChiffre(c);
+
+function ajouter(sortie, d, f, t, x) {
+  if (f > d) sortie.push(x ? { d, f, t, x } : { d, f, t });
+}
+
+// ------------------------------------------------------------------------------------- JavaScript
+const MOTS_CLES = new Set([
+  'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do',
+  'else', 'export', 'extends', 'finally', 'for', 'from', 'function', 'get', 'if', 'import', 'in', 'instanceof',
+  'let', 'new', 'of', 'return', 'set', 'static', 'switch', 'throw', 'try', 'typeof', 'var', 'void', 'while',
+  'with', 'yield',
+]);
+const CONSTANTES = new Set(['true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'this', 'super']);
+// Après ces mots, un « / » commence une expression régulière (et non une division).
+const AVANT_REGEX = new Set(['return', 'typeof', 'case', 'in', 'of', 'delete', 'void', 'throw', 'new', 'else', 'do', 'yield', 'await']);
+
+/** Lit une chaîne entre guillemets à partir de i ; retourne la position après la chaîne et si elle est fermée. */
+function finChaine(t, i, f0) {
+  const guillemet = t.charCodeAt(i);
+  let j = i + 1;
+  while (j < f0) {
+    const c = t.charCodeAt(j);
+    if (c === 92) { j += 2; continue; } // antislash : saute le caractère suivant
+    if (c === guillemet) return { fin: j + 1, ferme: true };
+    if (c === 10) return { fin: j, ferme: false }; // une chaîne ne passe pas à la ligne
+    j++;
+  }
+  return { fin: Math.min(j, f0), ferme: false };
+}
+
+function colorerJs(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+  const pile = []; // profondeur d'accolades à chaque « ${ » de gabarit ouvert
+  let accolades = 0;
+  let dernier = null; // dernier jeton significatif : { t, mot, c }
+  const retenir = (type, mot, c) => { dernier = { t: type, mot, c }; };
+
+  /** Lit un morceau de gabarit : le jeton commence à `depart` (l'accent grave ouvrant, ou le « } » qui rouvre le texte), la lecture à `lecture`. */
+  function gabarit(depart, lecture) {
+    let j = lecture;
+    while (j < f0) {
+      const c = t.charCodeAt(j);
+      if (c === 92) { j += 2; continue; }
+      if (c === 96) { ajouter(sortie, depart, j + 1, 'chaine'); retenir('chaine'); return j + 1; }
+      if (c === 36 && t.charCodeAt(j + 1) === 123) {
+        ajouter(sortie, depart, j, 'chaine');
+        ajouter(sortie, j, j + 2, 'interpolation');
+        pile.push(accolades);
+        accolades++;
+        retenir('op', '${');
+        return j + 2;
+      }
+      j++;
+    }
+    ajouter(sortie, depart, Math.min(j, f0), 'chaine', 'non-termine');
+    return Math.min(j, f0);
+  }
+
+  while (i < f0) {
+    const c = t.charCodeAt(i);
+    if (estEspace(c)) { i++; continue; }
+    const suivant = t.charCodeAt(i + 1);
+
+    if (c === 47 && suivant === 47) { // commentaire de ligne
+      let j = t.indexOf('\n', i);
+      if (j < 0 || j > f0) j = f0;
+      ajouter(sortie, i, j, 'commentaire');
+      i = j;
+      continue;
+    }
+    if (c === 47 && suivant === 42) { // commentaire de bloc
+      let j = t.indexOf('*/', i + 2);
+      const ferme = j >= 0 && j + 2 <= f0;
+      j = ferme ? j + 2 : f0;
+      ajouter(sortie, i, j, 'commentaire', ferme ? undefined : 'non-termine');
+      i = j;
+      continue;
+    }
+    if (c === 34 || c === 39) { // chaîne
+      const { fin, ferme } = finChaine(t, i, f0);
+      ajouter(sortie, i, fin, 'chaine', ferme ? undefined : 'non-termine');
+      retenir('chaine');
+      i = Math.max(fin, i + 1);
+      continue;
+    }
+    if (c === 96) { i = gabarit(i, i + 1); continue; }
+    if (c === 125 && pile.length > 0 && pile.at(-1) === accolades - 1) { // « } » qui ferme une interpolation
+      pile.pop();
+      accolades--;
+      ajouter(sortie, i, i + 1, 'interpolation');
+      i = gabarit(i + 1, i + 1);
+      continue;
+    }
+    if (c === 123) { accolades++; retenir('ponct', '{'); i++; continue; }
+    if (c === 125) { accolades = Math.max(0, accolades - 1); retenir('ponct', '}'); i++; continue; }
+    if (estChiffre(c) || (c === 46 && estChiffre(suivant))) { // nombre
+      let j = i;
+      if (c === 48 && (suivant === 120 || suivant === 88)) { j += 2; while (j < f0 && (estHex(t.charCodeAt(j)) || t.charCodeAt(j) === 95)) j++; }
+      else if (c === 48 && (suivant === 98 || suivant === 66 || suivant === 111 || suivant === 79)) { j += 2; while (j < f0 && (estChiffre(t.charCodeAt(j)) || t.charCodeAt(j) === 95)) j++; }
+      else {
+        while (j < f0 && (estChiffre(t.charCodeAt(j)) || t.charCodeAt(j) === 95)) j++;
+        if (t.charCodeAt(j) === 46) { j++; while (j < f0 && (estChiffre(t.charCodeAt(j)) || t.charCodeAt(j) === 95)) j++; }
+        if ((t.charCodeAt(j) === 101 || t.charCodeAt(j) === 69) && (estChiffre(t.charCodeAt(j + 1)) || ((t.charCodeAt(j + 1) === 43 || t.charCodeAt(j + 1) === 45) && estChiffre(t.charCodeAt(j + 2))))) {
+          j += 2; while (j < f0 && estChiffre(t.charCodeAt(j))) j++;
+        }
+      }
+      if (t.charCodeAt(j) === 110) j++; // BigInt
+      ajouter(sortie, i, j, 'nombre');
+      retenir('nombre');
+      i = Math.max(j, i + 1);
+      continue;
+    }
+    if (estIdentDebut(c)) { // identifiant, mot-clé, constante
+      let j = i + 1;
+      while (j < f0 && estIdent(t.charCodeAt(j))) j++;
+      const mot = t.slice(i, j);
+      let k = j;
+      while (k < f0 && (t.charCodeAt(k) === 32 || t.charCodeAt(k) === 9)) k++;
+      const suiteParenthese = t.charCodeAt(k) === 40;
+      let type = null;
+      if (dernier?.t === 'op' && (dernier.mot === '.' || dernier.mot === '?.')) type = suiteParenthese ? 'fonction' : 'propriete';
+      else if (CONSTANTES.has(mot)) type = 'constante';
+      else if (MOTS_CLES.has(mot) && !(dernier?.t === 'op' && dernier.mot === '?.')) type = 'motcle';
+      else if (dernier?.t === 'mot' && (dernier.mot === 'class' || dernier.mot === 'extends' || dernier.mot === 'new')) type = 'type';
+      else if (suiteParenthese) type = 'fonction';
+      else if (/^[A-Z]/.test(mot) && /[a-z]/.test(mot)) type = 'type';
+      if (type !== null) ajouter(sortie, i, j, type);
+      retenir(MOTS_CLES.has(mot) || CONSTANTES.has(mot) ? 'mot' : 'ident', mot);
+      i = j;
+      continue;
+    }
+    if (c === 47) { // division ou expression régulière
+      const avant = dernier;
+      // Après un opérateur, « ( , [ { ; } » ou un mot comme « return » : expression régulière. Après un nom, un nombre, « ) » ou « ] » : division.
+      const regexPossible = avant === null || avant.t === 'op' || (avant.t === 'ponct' && '({[,;}'.includes(avant.mot)) || (avant.t === 'mot' && AVANT_REGEX.has(avant.mot));
+      if (regexPossible) {
+        let j = i + 1; let classe = false; let ferme = false;
+        while (j < f0) {
+          const x = t.charCodeAt(j);
+          if (x === 92) { j += 2; continue; }
+          if (x === 10) break;
+          if (x === 91) classe = true; else if (x === 93) classe = false;
+          else if (x === 47 && !classe) { ferme = true; j++; break; }
+          j++;
+        }
+        j = Math.min(j, f0);
+        if (ferme) { while (j < f0 && estIdent(t.charCodeAt(j))) j++; }
+        ajouter(sortie, i, j, 'regex', ferme ? undefined : 'non-termine');
+        retenir('regex');
+        i = Math.max(j, i + 1);
+        continue;
+      }
+    }
+    // Ponctuation et opérateurs
+    if (c === 46 && suivant === 46 && t.charCodeAt(i + 2) === 46) { ajouter(sortie, i, i + 3, 'operateur'); retenir('op', '...'); i += 3; continue; }
+    if (c === 63 && suivant === 46 && !estChiffre(t.charCodeAt(i + 2))) { ajouter(sortie, i, i + 2, 'operateur'); retenir('op', '?.'); i += 2; continue; }
+    if (c === 46) { retenir('op', '.'); i++; continue; }
+    if ('+-*/%=<>!&|^~?:'.includes(t[i])) {
+      let j = i + 1;
+      while (j < f0 && '+-*/%=<>!&|^~?:'.includes(t[j]) && j - i < 4) j++;
+      ajouter(sortie, i, j, 'operateur');
+      retenir('op', t.slice(i, j));
+      i = j;
+      continue;
+    }
+    retenir('ponct', t[i], t[i]);
+    i++;
+  }
+  return sortie;
+}
+
+// ------------------------------------------------------------------------------------------ JSON
+function colorerJson(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+  while (i < f0) {
+    const c = t.charCodeAt(i);
+    if (estEspace(c)) { i++; continue; }
+    if (c === 34) {
+      const { fin, ferme } = finChaine(t, i, f0);
+      let j = fin;
+      while (j < f0 && estEspace(t.charCodeAt(j))) j++;
+      ajouter(sortie, i, fin, t.charCodeAt(j) === 58 ? 'propriete' : 'chaine', ferme ? undefined : 'non-termine');
+      i = Math.max(fin, i + 1);
+    } else if (c === 47 && t.charCodeAt(i + 1) === 47) { // pas permis en JSON, mais on le colore (et on le signale)
+      let j = t.indexOf('\n', i);
+      if (j < 0 || j > f0) j = f0;
+      ajouter(sortie, i, j, 'commentaire');
+      i = j;
+    } else if (c === 47 && t.charCodeAt(i + 1) === 42) {
+      let j = t.indexOf('*/', i + 2);
+      const ferme = j >= 0 && j + 2 <= f0;
+      j = ferme ? j + 2 : f0;
+      ajouter(sortie, i, j, 'commentaire', ferme ? undefined : 'non-termine');
+      i = j;
+    } else if (estChiffre(c) || c === 45) {
+      let j = i + 1;
+      while (j < f0 && (estChiffre(t.charCodeAt(j)) || t[j] === '.' || t[j] === 'e' || t[j] === 'E' || t[j] === '+' || t[j] === '-')) j++;
+      ajouter(sortie, i, j, 'nombre');
+      i = j;
+    } else if (estIdentDebut(c)) {
+      let j = i + 1;
+      while (j < f0 && estIdent(t.charCodeAt(j))) j++;
+      const mot = t.slice(i, j);
+      if (mot === 'true' || mot === 'false' || mot === 'null') ajouter(sortie, i, j, 'constante');
+      i = j;
+    } else i++;
+  }
+  return sortie;
+}
+
+// ------------------------------------------------------------------------------------------- CSS
+const AT_CONTENEUR = new Set(['media', 'supports', 'layer', 'container', 'document', 'scope', 'starting-style', 'keyframes', '-webkit-keyframes', 'font-feature-values']);
+
+function colorerCss(t, d0 = 0, f0 = t.length, sortie = []) {
+  const pile = [];
+  let i = d0;
+  const estNomCss = (c) => estIdent(c) || c === 45;
+
+  /** Passe commentaires et chaînes à partir de i (retourne la position après, ou -1 s'il n'y en a pas). */
+  function commentaireOuChaine(j) {
+    const c = t.charCodeAt(j);
+    if (c === 47 && t.charCodeAt(j + 1) === 42) {
+      let k = t.indexOf('*/', j + 2);
+      const ferme = k >= 0 && k + 2 <= f0;
+      k = ferme ? k + 2 : f0;
+      ajouter(sortie, j, k, 'commentaire', ferme ? undefined : 'non-termine');
+      return Math.max(k, j + 1);
+    }
+    if (c === 34 || c === 39) {
+      const { fin, ferme } = finChaine(t, j, f0);
+      ajouter(sortie, j, fin, 'chaine', ferme ? undefined : 'non-termine');
+      return Math.max(fin, j + 1);
+    }
+    return -1;
+  }
+
+  /** Cherche le premier « ; », « { » ou « } » hors chaînes, commentaires et parenthèses. */
+  function prochainSeparateur(j) {
+    let prof = 0;
+    while (j < f0) {
+      const c = t.charCodeAt(j);
+      if (c === 47 && t.charCodeAt(j + 1) === 42) { const k = t.indexOf('*/', j + 2); j = k < 0 ? f0 : k + 2; continue; }
+      if (c === 34 || c === 39) { j = Math.max(finChaine(t, j, f0).fin, j + 1); continue; }
+      if (c === 40) prof++;
+      else if (c === 41) prof = Math.max(0, prof - 1);
+      else if (prof === 0 && (c === 59 || c === 123 || c === 125)) return c;
+      j++;
+    }
+    return -1;
+  }
+
+  function valeur(j) {
+    // Jusqu'à « ; » ou « } » (non consommés).
+    while (j < f0) {
+      const c = t.charCodeAt(j);
+      if (c === 59 || c === 125) return j;
+      const k = commentaireOuChaine(j);
+      if (k >= 0) { j = k; continue; }
+      if (c === 35 && estHex(t.charCodeAt(j + 1))) { // couleur #rrggbb
+        let m = j + 1; while (m < f0 && estHex(t.charCodeAt(m))) m++;
+        ajouter(sortie, j, m, 'nombre'); j = m; continue;
+      }
+      if (estChiffre(c) || ((c === 46 || c === 45 || c === 43) && (estChiffre(t.charCodeAt(j + 1)) || (t.charCodeAt(j + 1) === 46 && estChiffre(t.charCodeAt(j + 2)))))) {
+        let m = j + 1;
+        while (m < f0 && (estChiffre(t.charCodeAt(m)) || t.charCodeAt(m) === 46)) m++;
+        while (m < f0 && (estIdentDebut(t.charCodeAt(m)) || t.charCodeAt(m) === 37)) m++; // unité : px, rem, %…
+        ajouter(sortie, j, m, 'nombre'); j = m; continue;
+      }
+      if (c === 33) { // !important
+        let m = j + 1; while (m < f0 && estEspace(t.charCodeAt(m)) && t.charCodeAt(m) !== 10) m++;
+        let n = m; while (n < f0 && estIdent(t.charCodeAt(n))) n++;
+        if (n > m) { ajouter(sortie, j, n, 'motcle'); j = n; continue; }
+      }
+      if (estNomCss(c)) {
+        let m = j + 1; while (m < f0 && estNomCss(t.charCodeAt(m))) m++;
+        const nom = t.slice(j, m).toLowerCase();
+        if (t.charCodeAt(m) === 40) {
+          ajouter(sortie, j, m, 'fonction');
+          if (nom === 'url') { // url(non-guillemets) : le contenu est une adresse
+            let n = m + 1; while (n < f0 && estEspace(t.charCodeAt(n))) n++;
+            if (t.charCodeAt(n) !== 34 && t.charCodeAt(n) !== 39) {
+              let fin = n; while (fin < f0 && t.charCodeAt(fin) !== 41 && t.charCodeAt(fin) !== 10) fin++;
+              ajouter(sortie, n, fin, 'chaine'); j = fin; continue;
+            }
+          }
+        }
+        j = m; continue;
+      }
+      j++;
+    }
+    return j;
+  }
+
+  function selecteur(j) {
+    // Jusqu'à « { » (consommé par l'appelant) ou « } » / fin.
+    while (j < f0) {
+      const c = t.charCodeAt(j);
+      if (c === 123 || c === 125 || c === 59) return j;
+      const k = commentaireOuChaine(j);
+      if (k >= 0) { j = k; continue; }
+      if (c === 46 || c === 35) { let m = j + 1; while (m < f0 && estNomCss(t.charCodeAt(m))) m++; if (m > j + 1) { ajouter(sortie, j, m, 'fonction'); j = m; continue; } }
+      if (c === 58) { let m = j + 1; if (t.charCodeAt(m) === 58) m++; while (m < f0 && estNomCss(t.charCodeAt(m))) m++; if (m > j + 1) { ajouter(sortie, j, m, 'attribut'); j = m; continue; } }
+      if (c === 91) { const k2 = t.indexOf(']', j); const fin = k2 < 0 || k2 >= f0 ? Math.min(t.indexOf('\n', j) < 0 ? f0 : t.indexOf('\n', j), f0) : k2 + 1; ajouter(sortie, j, fin, 'propriete'); j = Math.max(fin, j + 1); continue; }
+      if (estIdentDebut(c)) { let m = j + 1; while (m < f0 && estNomCss(t.charCodeAt(m))) m++; ajouter(sortie, j, m, 'balise'); j = m; continue; }
+      j++;
+    }
+    return j;
+  }
+
+  while (i < f0) {
+    const c = t.charCodeAt(i);
+    if (estEspace(c)) { i++; continue; }
+    const k = commentaireOuChaine(i);
+    if (k >= 0) { i = k; continue; }
+    if (c === 125) { pile.pop(); i++; continue; }
+    if (c === 59) { i++; continue; }
+    if (c === 123) { pile.push('declarations'); i++; continue; }
+    if (c === 64) { // règle @…
+      let m = i + 1; while (m < f0 && estNomCss(t.charCodeAt(m))) m++;
+      const nom = t.slice(i + 1, m).toLowerCase();
+      ajouter(sortie, i, m, 'motcle');
+      let j = m;
+      // Le préambule (conditions d'un @media, nom d'un @keyframes…) : chaînes et nombres seulement.
+      while (j < f0 && t.charCodeAt(j) !== 123 && t.charCodeAt(j) !== 59 && t.charCodeAt(j) !== 125) {
+        const kk = commentaireOuChaine(j);
+        if (kk >= 0) { j = kk; continue; }
+        const cc = t.charCodeAt(j);
+        if (estChiffre(cc)) { let n = j + 1; while (n < f0 && (estChiffre(t.charCodeAt(n)) || t.charCodeAt(n) === 46)) n++; while (n < f0 && estIdentDebut(t.charCodeAt(n))) n++; ajouter(sortie, j, n, 'nombre'); j = n; continue; }
+        j++;
+      }
+      if (t.charCodeAt(j) === 123) { pile.push(AT_CONTENEUR.has(nom) ? 'conteneur' : 'declarations'); j++; }
+      else if (t.charCodeAt(j) === 59) j++;
+      i = Math.max(j, i + 1);
+      continue;
+    }
+    const contexte = pile.at(-1) ?? 'conteneur';
+    // Dans un bloc de déclarations, on regarde ce qui vient : « { » d'abord = règle imbriquée, sinon déclaration.
+    const estSelecteur = contexte === 'conteneur' || prochainSeparateur(i) === 123;
+    if (estSelecteur) {
+      const fin = selecteur(i);
+      i = Math.max(fin, i + 1);
+      if (t.charCodeAt(fin) === 123) { pile.push('declarations'); }
+      else if (t.charCodeAt(fin) === 125) { /* géré à la boucle suivante */ i = fin; }
+      continue;
+    }
+    // Déclaration : nom de propriété jusqu'à « : », puis valeur.
+    let m = i; while (m < f0 && (estNomCss(t.charCodeAt(m)) )) m++;
+    if (m > i) ajouter(sortie, i, m, 'propriete');
+    let n = Math.max(m, i + 1);
+    while (n < f0 && t.charCodeAt(n) !== 58 && t.charCodeAt(n) !== 59 && t.charCodeAt(n) !== 125 && t.charCodeAt(n) !== 10) n++;
+    if (t.charCodeAt(n) === 58) { i = valeur(n + 1); } else i = n;
+  }
+  return sortie;
+}
+
+// ------------------------------------------------------------------------------------------ HTML
+const RACINE_BRUTE = new Set(['script', 'style', 'textarea', 'title']);
+
+/**
+ * Colore le HTML et collecte les balises (pour les diagnostics) : { nom, d, f, type: 'ouvre' | 'ferme',
+ * auto, attrs: [{ nom, d, f }] }.
+ */
+function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
+  let i = d0;
+  const estNomBalise = (c) => estIdent(c) || c === 45 || c === 58 || c === 46;
+
+  function entites(a, b) {
+    for (let j = t.indexOf('&', a); j >= 0 && j < b; j = t.indexOf('&', j + 1)) {
+      let k = j + 1;
+      if (t.charCodeAt(k) === 35) k++;
+      const debut = k;
+      while (k < b && k - debut < 10 && (estIdent(t.charCodeAt(k)))) k++;
+      if (k > debut && t.charCodeAt(k) === 59) ajouter(sortie, j, k + 1, 'constante');
+    }
+  }
+
+  while (i < f0) {
+    let j = t.indexOf('<', i);
+    if (j < 0 || j >= f0) { entites(i, f0); break; }
+    entites(i, j);
+    i = j;
+    const suivant = t.charCodeAt(i + 1);
+    if (t.startsWith('<\!--', i)) {
+      let k = t.indexOf('-->', i + 4);
+      const ferme = k >= 0 && k + 3 <= f0;
+      k = ferme ? k + 3 : f0;
+      ajouter(sortie, i, k, 'commentaire', ferme ? undefined : 'non-termine');
+      i = Math.max(k, i + 1);
+      continue;
+    }
+    if (suivant === 33 || suivant === 63) { // <!doctype …> ou <? … ?>
+      let k = t.indexOf('>', i); if (k < 0 || k >= f0) k = f0; else k++;
+      ajouter(sortie, i, k, suivant === 33 ? 'motcle' : 'commentaire');
+      i = Math.max(k, i + 1);
+      continue;
+    }
+    const ferme = suivant === 47;
+    const debutNom = i + (ferme ? 2 : 1);
+    if (!(estIdentDebut(t.charCodeAt(debutNom)) && t.charCodeAt(debutNom) !== 36)) { i++; continue; } // « < » ordinaire
+    let m = debutNom; while (m < f0 && estNomBalise(t.charCodeAt(m))) m++;
+    const nom = t.slice(debutNom, m).toLowerCase();
+    if (ferme) {
+      let k = m; while (k < f0 && t.charCodeAt(k) !== 62 && t.charCodeAt(k) !== 60) k++;
+      const ok = t.charCodeAt(k) === 62 && k < f0;
+      ajouter(sortie, i, ok ? k + 1 : k, 'balise', ok ? undefined : 'non-termine');
+      balises.push({ nom, d: i, f: ok ? k + 1 : k, type: 'ferme', auto: false, attrs: [] });
+      i = Math.max(ok ? k + 1 : k, i + 1);
+      continue;
+    }
+    // Balise ouvrante : « <nom », puis les attributs, puis « > » ou « /> ».
+    const jetonNom = { d: i, f: m, t: 'balise' };
+    sortie.push(jetonNom);
+    const attrs = [];
+    let k = m; let auto = false; let termine = false;
+    while (k < f0) {
+      const c = t.charCodeAt(k);
+      if (estEspace(c)) { k++; continue; }
+      if (c === 62) { ajouter(sortie, k, k + 1, 'balise'); k++; termine = true; break; }
+      if (c === 47 && t.charCodeAt(k + 1) === 62) { ajouter(sortie, k, k + 2, 'balise'); k += 2; auto = true; termine = true; break; }
+      if (c === 60) break; // « < » : la balise n'est pas fermée
+      if (c === 47) { k++; continue; }
+      let n = k; while (n < f0 && !estEspace(t.charCodeAt(n)) && t.charCodeAt(n) !== 61 && t.charCodeAt(n) !== 62 && t.charCodeAt(n) !== 47 && t.charCodeAt(n) !== 60) n++;
+      if (n === k) { k++; continue; }
+      ajouter(sortie, k, n, 'attribut');
+      attrs.push({ nom: t.slice(k, n).toLowerCase(), d: k, f: n, valeur: null });
+      k = n;
+      while (k < f0 && estEspace(t.charCodeAt(k))) k++;
+      if (t.charCodeAt(k) === 61) {
+        k++;
+        while (k < f0 && estEspace(t.charCodeAt(k))) k++;
+        const q = t.charCodeAt(k);
+        if (q === 34 || q === 39) {
+          let fin = t.indexOf(t[k], k + 1);
+          const okFin = fin >= 0 && fin < f0;
+          fin = okFin ? fin + 1 : f0;
+          ajouter(sortie, k, fin, 'chaine', okFin ? undefined : 'non-termine');
+          attrs.at(-1).valeur = t.slice(k + 1, okFin ? fin - 1 : fin);
+          k = Math.max(fin, k + 1);
+        } else {
+          let fin = k; while (fin < f0 && !estEspace(t.charCodeAt(fin)) && t.charCodeAt(fin) !== 62) fin++;
+          ajouter(sortie, k, fin, 'chaine');
+          attrs.at(-1).valeur = t.slice(k, fin);
+          k = Math.max(fin, k + 1);
+        }
+      }
+    }
+    if (!termine) jetonNom.x = 'non-termine'; // balise ouverte jamais fermée par « > »
+    balises.push({ nom, d: i, f: k, type: 'ouvre', auto, attrs, ferme: termine });
+    i = Math.max(k, i + 1);
+    if (termine && !auto && RACINE_BRUTE.has(nom)) { // contenu brut : script, style…
+      const re = new RegExp(`</${nom}(?=[\\s/>])`, 'gi');
+      re.lastIndex = i;
+      const trouve = re.exec(t);
+      const finBrut = trouve && trouve.index < f0 ? trouve.index : f0;
+      if (nom === 'script') {
+        const type = (attrs.find((a) => a.nom === 'type')?.valeur ?? 'text/javascript').toLowerCase();
+        if (attrs.some((a) => a.nom === 'src' && attrs.length === 1) && t.slice(i, finBrut).trim() === '') { /* rien */ }
+        else if (type.includes('json')) colorerJson(t, i, finBrut, sortie);
+        else if (type === '' || type.includes('javascript') || type === 'module' || type.includes('ecmascript')) colorerJs(t, i, finBrut, sortie);
+      } else if (nom === 'style') colorerCss(t, i, finBrut, sortie);
+      i = finBrut;
+    }
+  }
+  return sortie;
+}
+
+// ------------------------------------------------------------------------------------- Markdown
+function colorerMd(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+
+  /** Éléments « en ligne » d'une ligne [a, b). */
+  function enLigne(a, b) {
+    let j = a;
+    while (j < b) {
+      const c = t[j];
+      if (c === '\\') { j += 2; continue; }
+      if (c === '`') {
+        let n = 1; while (t[j + n] === '`') n++;
+        const marque = '`'.repeat(n);
+        const fin = t.indexOf(marque, j + n);
+        if (fin >= 0 && fin + n <= b) { ajouter(sortie, j, fin + n, 'code'); j = fin + n; continue; }
+        j += n; continue;
+      }
+      if (c === '<') {
+        if (t.startsWith('<\!--', j)) { const fin = t.indexOf('-->', j); if (fin >= 0 && fin + 3 <= b) { ajouter(sortie, j, fin + 3, 'commentaire'); j = fin + 3; continue; } }
+        const m = /^<(https?:\/\/|mailto:)[^\s<>]*>/.exec(t.slice(j, Math.min(b, j + 300)));
+        if (m) { ajouter(sortie, j, j + m[0].length, 'lien'); j += m[0].length; continue; }
+        j++; continue;
+      }
+      if (c === '[' || (c === '!' && t[j + 1] === '[')) {
+        const debutCrochet = c === '!' ? j + 1 : j;
+        const fermeture = t.indexOf(']', debutCrochet + 1);
+        if (fermeture >= 0 && fermeture < b && t[fermeture + 1] === '(') {
+          const parenthese = t.indexOf(')', fermeture + 2);
+          if (parenthese >= 0 && parenthese < b) {
+            ajouter(sortie, j, fermeture + 1, 'lien');
+            ajouter(sortie, fermeture + 2, parenthese, 'chaine');
+            j = parenthese + 1; continue;
+          }
+        }
+        j++; continue;
+      }
+      if ((c === '*' || c === '_') ) {
+        const double = t[j + 1] === c;
+        const marque = double ? c + c : c;
+        const apres = t[j + marque.length];
+        const avant = j > a ? t[j - 1] : ' ';
+        if (apres !== undefined && apres !== ' ' && apres !== '\n' && !(c === '_' && /[\p{L}\p{N}]/u.test(avant))) {
+          let fin = t.indexOf(marque, j + marque.length);
+          while (fin >= 0 && fin < b && (t[fin - 1] === ' ' || t[fin - 1] === '\n')) fin = t.indexOf(marque, fin + 1);
+          if (fin >= 0 && fin + marque.length <= b && fin > j + marque.length) {
+            ajouter(sortie, j, fin + marque.length, double ? 'gras' : 'italique');
+            j = fin + marque.length; continue;
+          }
+        }
+        j += marque.length; continue;
+      }
+      j++;
+    }
+  }
+
+  while (i < f0) {
+    let fin = t.indexOf('\n', i);
+    if (fin < 0 || fin > f0) fin = f0;
+    const ligne = t.slice(i, fin);
+    const barriere = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/.exec(ligne);
+    if (barriere) {
+      // Bloc de code : jusqu'à la barrière fermante (même caractère, au moins aussi longue).
+      const marque = barriere[1];
+      let k = fin + 1; let ferme = -1; let debutFermante = f0;
+      while (k <= f0) {
+        let kf = t.indexOf('\n', k); if (kf < 0 || kf > f0) kf = f0;
+        const l = t.slice(k, kf);
+        const m = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(l);
+        if (m && m[1][0] === marque[0] && m[1].length >= marque.length) { ferme = kf; debutFermante = k; break; }
+        if (kf >= f0) break;
+        k = kf + 1;
+      }
+      const ok = ferme >= 0;
+      ajouter(sortie, i, fin, 'code', ok ? undefined : 'non-termine');
+      const debutContenu = Math.min(fin + 1, f0);
+      const finContenu = ok ? debutFermante : f0;
+      if (finContenu > debutContenu) {
+        const langue = detecterLangue(`x.${barriere[2].toLowerCase().replace('javascript', 'js')}`);
+        if (langue === 'js') colorerJs(t, debutContenu, finContenu, sortie);
+        else if (langue === 'json') colorerJson(t, debutContenu, finContenu, sortie);
+        else if (langue === 'css') colorerCss(t, debutContenu, finContenu, sortie);
+        else if (langue === 'html') colorerHtml(t, debutContenu, finContenu, sortie);
+        else ajouter(sortie, debutContenu, finContenu, 'code');
+      }
+      if (ok) { ajouter(sortie, debutFermante, ferme, 'code'); i = ferme + 1; } else i = f0;
+      continue;
+    }
+    if (/^ {0,3}#{1,6}(\s|$)/.test(ligne)) { ajouter(sortie, i, fin, 'titre'); i = fin + 1; continue; }
+    if (/^ {0,3}([-*_])( *\1){2,} *$/.test(ligne)) { ajouter(sortie, i, fin, 'operateur'); i = fin + 1; continue; }
+    let debutTexte = i;
+    const cite = /^ {0,3}(>[ >]*)/.exec(ligne);
+    if (cite) { ajouter(sortie, i, i + cite[1].length, 'citation'); debutTexte = i + cite[1].length; }
+    const liste = /^ *([-*+]|\d{1,9}[.)])\s/.exec(t.slice(debutTexte, fin));
+    if (liste) {
+      const decalage = debutTexte + liste[0].indexOf(liste[1]);
+      ajouter(sortie, decalage, decalage + liste[1].length, 'operateur');
+    }
+    enLigne(debutTexte, fin);
+    i = fin + 1;
+  }
+  return sortie;
+}
+
+// ------------------------------------------------------------------------------- Point d'entrée
+/** Garantit des jetons triés, sans chevauchement et dans les limites (même si un analyseur se trompait). */
+function assainir(jetons, longueur) {
+  const sortie = [];
+  let fin = 0;
+  const trie = jetons.some((j, k) => k > 0 && j.d < jetons[k - 1].d) ? [...jetons].sort((a, b) => a.d - b.d || a.f - b.f) : jetons;
+  for (const j of trie) {
+    const d = Math.max(j.d, fin);
+    const f = Math.min(j.f, longueur);
+    if (f > d) { sortie.push(d === j.d && f === j.f ? j : { ...j, d, f }); fin = f; }
+  }
+  return sortie;
+}
+
+/** Les jetons (et, pour le HTML, les balises) d'un texte dans un langage ; { tokens: [], balises: [] } pour un texte brut. */
+function colorer(texte, langue) {
+  const brut = [];
+  const balises = [];
+  switch (langue) {
+    case 'js': colorerJs(texte, 0, texte.length, brut); break;
+    case 'json': colorerJson(texte, 0, texte.length, brut); break;
+    case 'css': colorerCss(texte, 0, texte.length, brut); break;
+    case 'html': colorerHtml(texte, 0, texte.length, brut, balises); break;
+    case 'md': colorerMd(texte, 0, texte.length, brut); break;
+    default: break;
+  }
+  return { tokens: assainir(brut, texte.length), balises };
+}
+return { LIMITE_COLORATION, detecterLangue, colorerJs, colorerJson, colorerCss, colorerHtml, colorerMd, colorer };
+};
+__defs['js/diagnostics.js'] = () => {
+// Les diagnostics de syntaxe : ce qui ne va pas dans un fichier, avec sa position. Fonctions pures,
+// testées avec `node --test`.
+//
+// Ce n'est PAS une analyse complète des langages : on repère les erreurs que l'on sait signaler de façon
+// fiable (JSON invalide, parenthèses / crochets / accolades mal fermés, chaînes et commentaires jamais
+// fermés, balises HTML mal imbriquées). Une erreur de grammaire du JavaScript ou du CSS qui n'est pas de ce
+// genre n'est pas détectée. Chaque problème porte un CODE : l'interface écrit le message et le conseil dans la
+// langue choisie. JAMAIS de correction automatique : on explique, l'utilisateur corrige.
+
+const { colorer } = __m('js/coloration.js');
+
+const MAX_DIAGNOSTICS = 200;
+
+/** Un problème : { code, severite: 'erreur' | 'avertissement', d, f, params, ligne, colonne }. */
+function creer(code, severite, d, f, params = {}) {
+  return { code, severite, d, f, params };
+}
+
+// ------------------------------------------------------------------------------------------ JSON
+class ErreurJson {
+  constructor(code, d, f, params) { this.diag = creer(code, 'erreur', d, f, params); }
+}
+
+const estEspace = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
+
+/** Valide un texte JSON ; retourne la liste des problèmes (le premier problème de structure, plus les commentaires). */
+function analyserJson(t) {
+  const problemes = [];
+  let i = 0;
+  const n = t.length;
+  let profondeur = 0;
+
+  function espaces() {
+    for (;;) {
+      while (i < n && estEspace(t[i])) i++;
+      if (t[i] === '/' && t[i + 1] === '/') { // pas permis en JSON : signalé, puis ignoré pour voir la suite
+        const fin = t.indexOf('\n', i);
+        const f = fin < 0 ? n : fin;
+        if (problemes.length < 20) problemes.push(creer('json-commentaire', 'erreur', i, Math.min(i + 2, n)));
+        i = f;
+      } else if (t[i] === '/' && t[i + 1] === '*') {
+        const fin = t.indexOf('*/', i + 2);
+        if (problemes.length < 20) problemes.push(creer('json-commentaire', 'erreur', i, Math.min(i + 2, n)));
+        i = fin < 0 ? n : fin + 2;
+      } else return;
+    }
+  }
+
+  function fin(code, d = i, params) {
+    throw new ErreurJson(code, Math.min(d, Math.max(0, n - 1)), Math.min(Math.max(d + 1, 1), n), params);
+  }
+
+  function chaine() {
+    const debut = i;
+    i++;
+    while (i < n) {
+      const c = t[i];
+      if (c === '"') { i++; return; }
+      if (c === '\\') {
+        const e = t[i + 1];
+        if (e === 'u') {
+          if (!/^[0-9a-fA-F]{4}$/.test(t.slice(i + 2, i + 6))) fin('json-echappement-invalide', i);
+          i += 6;
+        } else if (e !== undefined && '"\\/bfnrt'.includes(e)) i += 2;
+        else fin('json-echappement-invalide', i);
+        continue;
+      }
+      if (c === '\n') throw new ErreurJson('json-chaine-non-terminee', debut, Math.min(debut + 1, n));
+      if (c < ' ') fin('json-controle-dans-chaine', i);
+      i++;
+    }
+    throw new ErreurJson('json-chaine-non-terminee', debut, Math.min(debut + 1, n));
+  }
+
+  function nombre() {
+    const debut = i;
+    if (t[i] === '-') i++;
+    if (t[i] === '0') { i++; if (t[i] >= '0' && t[i] <= '9') fin('json-nombre-invalide', debut); }
+    else if (t[i] >= '1' && t[i] <= '9') { while (t[i] >= '0' && t[i] <= '9') i++; }
+    else fin('json-nombre-invalide', debut);
+    if (t[i] === '.') { i++; if (!(t[i] >= '0' && t[i] <= '9')) fin('json-nombre-invalide', debut); while (t[i] >= '0' && t[i] <= '9') i++; }
+    if (t[i] === 'e' || t[i] === 'E') {
+      i++; if (t[i] === '+' || t[i] === '-') i++;
+      if (!(t[i] >= '0' && t[i] <= '9')) fin('json-nombre-invalide', debut);
+      while (t[i] >= '0' && t[i] <= '9') i++;
+    }
+  }
+
+  function valeur() {
+    espaces();
+    if (i >= n) fin('json-fin-inattendue', n - 1);
+    const c = t[i];
+    if (c === '{') {
+      if (++profondeur > 200) fin('json-trop-profond', i);
+      const ouvre = i;
+      i++;
+      espaces();
+      if (t[i] === '}') { i++; profondeur--; return; }
+      for (;;) {
+        espaces();
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' });
+        if (t[i] === '"') chaine();
+        else if (t[i] === '}') fin('json-virgule-finale', i);
+        else if (t[i] === "'") fin('json-guillemets-simples', i);
+        else if (/[A-Za-z_$]/.test(t[i])) fin('json-cle-sans-guillemets', i);
+        else fin('json-cle-attendue', i, { c: t[i] });
+        espaces();
+        if (t[i] !== ':') { if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' }); fin('json-deux-points-attendu', i); }
+        i++;
+        valeur();
+        espaces();
+        if (t[i] === ',') { i++; continue; }
+        if (t[i] === '}') { i++; profondeur--; return; }
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' });
+        fin('json-virgule-attendue', i);
+      }
+    }
+    if (c === '[') {
+      if (++profondeur > 200) fin('json-trop-profond', i);
+      const ouvre = i;
+      i++;
+      espaces();
+      if (t[i] === ']') { i++; profondeur--; return; }
+      for (;;) {
+        espaces();
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '[' });
+        if (t[i] === ']') fin('json-virgule-finale', i);
+        valeur();
+        espaces();
+        if (t[i] === ',') { i++; continue; }
+        if (t[i] === ']') { i++; profondeur--; return; }
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '[' });
+        fin('json-virgule-attendue', i);
+      }
+    }
+    if (c === '"') { chaine(); return; }
+    if (c === '-' || (c >= '0' && c <= '9')) { nombre(); return; }
+    if (c === "'") fin('json-guillemets-simples', i);
+    if (/[A-Za-z_$]/.test(c)) {
+      let j = i; while (j < n && /[\w$]/.test(t[j])) j++;
+      const mot = t.slice(i, j);
+      if (mot === 'true' || mot === 'false' || mot === 'null') { i = j; return; }
+      throw new ErreurJson('json-mot-inconnu', i, j, { mot });
+    }
+    if (c === ',' || c === '}' || c === ']' || c === ':') fin('json-valeur-attendue', i, { c });
+    fin('json-caractere-inattendu', i, { c });
+  }
+
+  try {
+    espaces();
+    if (i >= n) { if (n === 0 || t.trim() === '') problemes.push(creer('json-vide', 'erreur', 0, Math.min(1, n))); return problemes; }
+    valeur();
+    espaces();
+    if (i < n) fin('json-contenu-apres', i);
+  } catch (e) {
+    if (e instanceof ErreurJson) problemes.push(e.diag);
+    else throw e;
+  }
+  return problemes;
+}
+
+// ----------------------------------------------------------------------- signes et éléments non fermés
+const OUVRANTS = { '(': ')', '[': ']', '{': '}' };
+const FERMANTS = { ')': '(', ']': '[', '}': '{' };
+
+/** Parenthèses, crochets, accolades (hors chaînes, commentaires, expressions régulières) sur [a, b). */
+function analyserSignes(t, tokens, a, b, problemes) {
+  const pile = [];
+  let ti = 0;
+  while (ti < tokens.length && tokens[ti].f <= a) ti++;
+  let i = a;
+  while (i < b) {
+    while (ti < tokens.length && tokens[ti].f <= i) ti++;
+    const tok = tokens[ti];
+    if (tok && tok.d <= i) {
+      if (tok.t === 'interpolation') {
+        if (t[tok.d] === '$') pile.push({ c: '{', d: tok.d });
+        else { const k = pile.map((p) => p.c).lastIndexOf('{'); if (k >= 0) pile.length = k; else problemes.push(creer('ferme-sans-ouvrir', 'erreur', tok.d, tok.d + 1, { c: '}' })); }
+      }
+      i = Math.max(tok.f, i + 1);
+      continue;
+    }
+    const c = t[i];
+    if (Object.hasOwn(OUVRANTS, c)) pile.push({ c, d: i });
+    else if (Object.hasOwn(FERMANTS, c)) {
+      const attendu = FERMANTS[c];
+      if (pile.length > 0 && pile.at(-1).c === attendu) pile.pop();
+      else {
+        const k = pile.map((p) => p.c).lastIndexOf(attendu);
+        if (pile.length > 0 && k >= 0) {
+          const dessus = pile.at(-1);
+          problemes.push(creer('mauvaise-fermeture', 'erreur', i, i + 1, { attendu: OUVRANTS[dessus.c], trouve: c, ouvre: dessus.d }));
+          pile.length = k; // on repart de l'ouvrant qui correspond
+        } else problemes.push(creer('ferme-sans-ouvrir', 'erreur', i, i + 1, { c }));
+      }
+    }
+    i++;
+  }
+  for (const p of pile) problemes.push(creer('ouvert-non-ferme', 'erreur', p.d, p.d + 1, { c: p.c }));
+}
+
+/** Les éléments jamais fermés (chaîne, commentaire, gabarit, expression régulière, balise…). */
+function analyserNonTermines(t, tokens, brutes, langue, problemes) {
+  for (const tok of tokens) {
+    if (tok.x !== 'non-termine') continue;
+    const dansBrut = brutes.some((r) => tok.d >= r.d && tok.d < r.f);
+    let code;
+    if (langue === 'html' && !dansBrut) {
+      code = tok.t === 'balise' ? 'balise-incomplete' : tok.t === 'chaine' ? 'attribut-non-ferme' : 'commentaire-html-non-termine';
+    } else if (langue === 'md') {
+      code = 'bloc-code-non-ferme';
+    } else if (tok.t === 'commentaire') code = 'commentaire-non-termine';
+    else if (tok.t === 'regex') code = 'regex-non-termine';
+    else code = t[tok.d] === '`' || (tok.t === 'chaine' && tokens.some((o) => o.t === 'interpolation' && o.f === tok.d)) ? 'gabarit-non-termine' : 'chaine-non-terminee';
+    problemes.push(creer(code, 'erreur', tok.d, Math.min(tok.d + (code === 'bloc-code-non-ferme' ? tok.f - tok.d : 1), tok.f)));
+  }
+}
+
+// ------------------------------------------------------------------------------------------ HTML
+const VIDES = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+// Éléments dont la balise fermante peut être omise.
+const FERMETURE_FACULTATIVE = new Set(['p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'option', 'optgroup', 'colgroup', 'caption', 'rt', 'rp', 'head', 'body', 'html']);
+// Ces éléments en ouvrent la fermeture d'un frère du même genre : <li><li>, <td><td>…
+const FERME_FRERE = { li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], tr: ['tr', 'td', 'th'], td: ['td', 'th'], th: ['td', 'th'], option: ['option'], optgroup: ['optgroup', 'option'], thead: ['tbody', 'tfoot'], tbody: ['thead', 'tbody'], tfoot: ['thead', 'tbody'] };
+const FERME_PARAGRAPHE = new Set(['address', 'article', 'aside', 'blockquote', 'div', 'dl', 'fieldset', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'ul']);
+
+function analyserHtml(t, balises, problemes) {
+  const pile = [];
+  const ids = new Map();
+  for (const b of balises) {
+    if (b.type === 'ouvre') {
+      // Une balise ouvrante peut en fermer une autre sans l'écrire.
+      if (b.nom === 'p' || FERME_PARAGRAPHE.has(b.nom)) { if (pile.at(-1)?.nom === 'p') pile.pop(); }
+      const freres = FERME_FRERE[b.nom];
+      if (freres) {
+        // On remonte jusqu'à un frère du même genre sans traverser de conteneur de liste ou de tableau.
+        for (let k = pile.length - 1; k >= 0; k--) {
+          if (freres.includes(pile[k].nom)) { pile.length = k; break; }
+          if (['ul', 'ol', 'table', 'dl', 'select', 'datalist', 'thead', 'tbody', 'tfoot'].includes(pile[k].nom) && !freres.includes(pile[k].nom)) break;
+        }
+      }
+      // Attributs en double, identifiants en double.
+      const vus = new Set();
+      for (const a of b.attrs) {
+        if (vus.has(a.nom)) problemes.push(creer('attribut-en-double', 'avertissement', a.d, a.f, { nom: a.nom }));
+        vus.add(a.nom);
+        if (a.nom === 'id' && a.valeur) {
+          if (ids.has(a.valeur)) problemes.push(creer('id-en-double', 'avertissement', a.d, a.f, { id: a.valeur }));
+          else ids.set(a.valeur, a.d);
+        }
+      }
+      if (!b.auto && !VIDES.has(b.nom) && b.ferme) pile.push(b);
+    } else if (!VIDES.has(b.nom)) {
+      const k = pile.map((p) => p.nom).lastIndexOf(b.nom);
+      if (k < 0) { problemes.push(creer('balise-fermante-orpheline', 'erreur', b.d, b.f, { nom: b.nom })); continue; }
+      // Ce qui reste ouvert entre la balise trouvée et le sommet doit pouvoir se fermer tout seul.
+      const intrus = pile.slice(k + 1).find((p) => !FERMETURE_FACULTATIVE.has(p.nom));
+      if (intrus) problemes.push(creer('balise-mal-fermee', 'erreur', b.d, b.f, { attendu: intrus.nom, trouve: b.nom, ouvre: intrus.d }));
+      pile.length = k;
+    }
+  }
+  for (const p of pile) if (!FERMETURE_FACULTATIVE.has(p.nom)) problemes.push(creer('balise-non-fermee', 'erreur', p.d, p.f, { nom: p.nom }));
+  if (/<html[\s>]/i.test(t) && !/^\s*(<\!--[\s\S]*?-->\s*)*<!doctype/i.test(t)) {
+    const h = balises.find((b) => b.type === 'ouvre' && b.nom === 'html');
+    if (h) problemes.push(creer('doctype-manquant', 'avertissement', h.d, Math.min(h.f, h.d + 5)));
+  }
+}
+
+// --------------------------------------------------------------------------------------- Entrée
+/** Début de chaque ligne (positions), pour retrouver ligne et colonne d'un décalage. */
+function debutsDeLignes(t) {
+  const debuts = [0];
+  for (let i = t.indexOf('\n'); i >= 0; i = t.indexOf('\n', i + 1)) debuts.push(i + 1);
+  return debuts;
+}
+
+function ligneColonne(debuts, decalage) {
+  let a = 0; let b = debuts.length - 1;
+  while (a < b) { const m = (a + b + 1) >> 1; if (debuts[m] <= decalage) a = m; else b = m - 1; }
+  return { ligne: a + 1, colonne: decalage - debuts[a] + 1 };
+}
+
+/**
+ * Analyse un texte. `coloration` : le résultat de `colorer` si on l'a déjà (évite de refaire le travail).
+ * Retourne les problèmes triés par position, avec ligne et colonne.
+ */
+function analyser(texte, langue, coloration = null) {
+  let problemes = [];
+  if (langue === 'json') problemes = analyserJson(texte);
+  else if (langue === 'js' || langue === 'css' || langue === 'html' || langue === 'md') {
+    const { tokens, balises } = coloration ?? colorer(texte, langue);
+    // Les contenus bruts du HTML (<script>, <style>) : la zone où les signes ont un sens.
+    const brutes = [];
+    if (langue === 'html') {
+      for (let k = 0; k < balises.length; k++) {
+        const b = balises[k];
+        if (b.type === 'ouvre' && (b.nom === 'script' || b.nom === 'style') && b.ferme && !b.auto) {
+          const fermante = balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === b.nom);
+          brutes.push({ d: b.f, f: fermante ? fermante.d : texte.length, nom: b.nom });
+        }
+      }
+    }
+    analyserNonTermines(texte, tokens, brutes, langue, problemes);
+    if (langue === 'js' || langue === 'css') analyserSignes(texte, tokens, 0, texte.length, problemes);
+    if (langue === 'html') {
+      for (const r of brutes) analyserSignes(texte, tokens, r.d, r.f, problemes);
+      analyserHtml(texte, balises, problemes);
+    }
+  }
+  problemes.sort((x, y) => x.d - y.d || x.f - y.f);
+  if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
+  const debuts = debutsDeLignes(texte);
+  for (const p of problemes) {
+    p.d = Math.max(0, Math.min(p.d, texte.length));
+    p.f = Math.max(p.d, Math.min(p.f, texte.length));
+    Object.assign(p, ligneColonne(debuts, p.d));
+  }
+  return problemes;
+}
+
+/** Les langues que l'on sait analyser. */
+const LANGUES_ANALYSEES = new Set(['json', 'js', 'css', 'html', 'md']);
+return { MAX_DIAGNOSTICS, analyserJson, debutsDeLignes, ligneColonne, analyser, LANGUES_ANALYSEES };
+};
+__defs['js/rendu.js'] = () => {
+// Fabrique le HTML de la coloration pour une portion du texte : des <span class="t-…"> pour les jetons et
+// un soulignement ondulé pour les problèmes. Fonction pure, testée : le TEXTE affiché doit toujours être
+// exactement celui du fichier (la couche colorée est alignée caractère par caractère avec le champ de saisie).
+
+function echapper(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Premier jeton qui finit après `position` (jetons triés, sans chevauchement). */
+function premierApres(jetons, position) {
+  let a = 0; let b = jetons.length;
+  while (a < b) { const m = (a + b) >> 1; if (jetons[m].f > position) b = m; else a = m + 1; }
+  return a;
+}
+
+/**
+ * @param texte     le texte entier
+ * @param jetons    [{ d, f, t }] triés
+ * @param de, a     la portion à rendre : texte[de, a)
+ * @param soulignes [{ d, f, severite }] : les problèmes à souligner (triés par début)
+ */
+function htmlDeCoupe(texte, jetons, de, a, soulignes = []) {
+  if (a <= de) return '';
+  const points = new Set([de, a]);
+  const dansCoupe = [];
+  for (let k = premierApres(jetons, de); k < jetons.length && jetons[k].d < a; k++) {
+    dansCoupe.push(jetons[k]);
+    points.add(Math.max(jetons[k].d, de));
+    points.add(Math.min(jetons[k].f, a));
+  }
+  const problemes = [];
+  for (const s of soulignes) {
+    if (s.f <= de || s.d >= a) continue;
+    problemes.push(s);
+    points.add(Math.max(s.d, de));
+    points.add(Math.min(s.f, a));
+  }
+  const bornes = [...points].sort((x, y) => x - y);
+  let sortie = '';
+  let tk = 0;
+  for (let k = 0; k + 1 < bornes.length; k++) {
+    const x = bornes[k]; const y = bornes[k + 1];
+    while (tk < dansCoupe.length && dansCoupe[tk].f <= x) tk++;
+    const jeton = dansCoupe[tk] && dansCoupe[tk].d <= x ? dansCoupe[tk] : null;
+    let gravite = null;
+    for (const p of problemes) if (p.d <= x && p.f >= y && p.f > p.d) { if (gravite !== 'erreur') gravite = p.severite; }
+    const texteSegment = echapper(texte.slice(x, y));
+    if (!jeton && !gravite) { sortie += texteSegment; continue; }
+    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : ''].filter(Boolean).join(' ');
+    sortie += `<span class="${classes}">${texteSegment}</span>`;
+  }
+  return sortie;
+}
+return { echapper, htmlDeCoupe };
+};
 __defs['js/texte.js'] = () => {
 // Les fonctions pures de l'éditeur : décodage et encodage des fichiers texte, position du curseur,
 // indentation. Aucune page : testées avec `node --test`.
@@ -3296,6 +4566,9 @@ const { ICONES } = __m('js/icones.js');
 const { choisir } = __m('js/dialogues.js');
 const { texteErreur, T } = __m('js/textes.js');
 const { nomDe } = __m('js/disque.js');
+const { detecterLangue, colorer, LIMITE_COLORATION } = __m('js/coloration.js');
+const { analyser, debutsDeLignes, LANGUES_ANALYSEES } = __m('js/diagnostics.js');
+const { htmlDeCoupe } = __m('js/rendu.js');
 const { decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree } = __m('js/texte.js');
 
 const E = T.editeur;
@@ -3430,6 +4703,80 @@ function creerEditeur(racine, disque, options = {}) {
     barre.append(element);
   }
 
+  // --- Coloration et problèmes -----------------------------------------------------------------
+  const HAUTEUR_LIGNE = 20;
+  const MARGE_LIGNES = 12; // lignes dessinées au-dessus et au-dessous de la zone visible
+
+  /** Découpe le texte (jetons + balises) ; sans coloration pour un texte brut ou un fichier trop gros. */
+  function retokeniser(o) {
+    const texte = o.textarea.value;
+    o.coloree = o.langue !== null && texte.length <= LIMITE_COLORATION;
+    o.zone.classList.toggle('colore', o.coloree);
+    if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; return; }
+    const r = colorer(texte, o.langue);
+    o.tokens = r.tokens;
+    o.balises = r.balises;
+    o.debuts = debutsDeLignes(texte);
+    o.couche.hidden = false;
+  }
+
+  /** Dessine les lignes visibles (plus une marge) de la couche colorée, alignée sur le champ de saisie. */
+  function rendre(o, { force = false } = {}) {
+    if (!o.coloree) return;
+    const ta = o.textarea;
+    const premiere = Math.max(0, Math.floor(ta.scrollTop / HAUTEUR_LIGNE) - MARGE_LIGNES);
+    const visibles = Math.ceil((ta.clientHeight || 400) / HAUTEUR_LIGNE) + 2 * MARGE_LIGNES;
+    const derniere = Math.min(o.debuts.length, premiere + visibles); // exclue
+    const deja = o.rendue;
+    // Si la fenêtre dessinée couvre encore la zone visible, il suffit de déplacer la couche.
+    const couvre = deja && deja.premiere <= Math.max(0, Math.floor(ta.scrollTop / HAUTEUR_LIGNE) - 2)
+      && deja.derniere >= Math.min(o.debuts.length, Math.ceil((ta.scrollTop + (ta.clientHeight || 400)) / HAUTEUR_LIGNE) + 2);
+    if (force || !couvre) {
+      const de = o.debuts[premiere] ?? ta.value.length;
+      const a = derniere >= o.debuts.length ? ta.value.length : o.debuts[derniere] - 1;
+      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes);
+      o.rendue = { premiere, derniere };
+    }
+    // Même décalage que le champ : son remplissage (8 px, 12 px) moins son défilement.
+    o.pre.dataset.premiere = String(o.rendue.premiere);
+    o.pre.style.transform = `translate(${12 - ta.scrollLeft}px, ${8 + o.rendue.premiere * HAUTEUR_LIGNE - ta.scrollTop}px)`;
+  }
+
+  function dessinerGouttiere(o) {
+    const n = o.lignes;
+    const marques = new Map();
+    // Seules les erreurs sont signalées dans l'éditeur ; les avertissements restent dans le panneau Diagnostics.
+    for (const p of o.diags) if (p.severite === 'erreur') marques.set(p.ligne, 'erreur');
+    let sortie = '';
+    for (let i = 1; i <= n; i++) {
+      const g = marques.get(i);
+      sortie += (i > 1 ? '\n' : '') + (g ? `<span class="g-${g}">${i}</span>` : i);
+    }
+    o.gouttiereTexte.innerHTML = sortie;
+    o.zone.style.setProperty('--chiffres', String(Math.max(3, String(n).length)));
+  }
+
+  /** Analyse le texte (après une pause de frappe) et met à jour marques, soulignements et fenêtre Diagnostics. */
+  function analyserOnglet(o) {
+    const texte = o.textarea.value;
+    o.diags = o.langue && LANGUES_ANALYSEES.has(o.langue) && texte.length <= LIMITE_COLORATION
+      ? analyser(texte, o.langue, o.coloree ? { tokens: o.tokens, balises: o.balises } : null)
+      : [];
+    // Soulignement dans le code : désactivé par défaut, réglable ; erreurs seulement.
+    o.soulignes = options.soulignement?.()
+      ? o.diags.filter((p) => p.severite === 'erreur').map((p) => ({ d: p.d, f: Math.max(p.f, Math.min(p.d + 1, texte.length)), severite: p.severite }))
+      : [];
+    dessinerGouttiere(o);
+    rendre(o, { force: true });
+    if (o === actif) majStatut();
+    options.auDiagnostics?.();
+  }
+
+  function planifierAnalyse(o) {
+    clearTimeout(o.minuterieAnalyse);
+    o.minuterieAnalyse = setTimeout(() => analyserOnglet(o), 300);
+  }
+
   // --- Zone de saisie d'un fichier ------------------------------------------------------------
   function creerZone(o, texte) {
     const zone = el('div', 'editeur-zone');
@@ -3440,6 +4787,10 @@ function creerEditeur(racine, disque, options = {}) {
     const saisie = el('div', 'editeur-saisie');
     const ligneCourante = el('div', 'ligne-courante');
     ligneCourante.setAttribute('aria-hidden', 'true');
+    const couche = el('div', 'coloration');
+    couche.setAttribute('aria-hidden', 'true');
+    const pre = el('pre', 'coloration-pre');
+    couche.append(pre);
     const ta = el('textarea', 'editeur-champ');
     ta.value = texte;
     ta.setSelectionRange(0, 0); // affecter `value` place le curseur à la FIN : on repart du début du fichier
@@ -3449,46 +4800,62 @@ function creerEditeur(racine, disque, options = {}) {
     ta.setAttribute('autocapitalize', 'off');
     ta.setAttribute('autocorrect', 'off');
     ta.setAttribute('aria-multiline', 'true');
-    saisie.append(ligneCourante, ta);
+    saisie.append(ligneCourante, couche, ta);
     zone.append(gouttiere, saisie);
-    Object.assign(o, { zone, gouttiere, gouttiereTexte, ligneCourante, textarea: ta, lignes: 0 });
+    Object.assign(o, {
+      zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, textarea: ta, lignes: 0,
+      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], coloree: false, rendue: null,
+    });
 
     const majGouttiere = () => {
       const n = nombreDeLignes(ta.value);
       if (n === o.lignes) return;
       o.lignes = n;
-      let sortie = '1';
-      for (let i = 2; i <= n; i++) sortie += `\n${i}`;
-      gouttiereTexte.textContent = sortie;
-      zone.style.setProperty('--chiffres', String(Math.max(3, String(n).length)));
+      dessinerGouttiere(o);
     };
     const majDefilement = () => {
       gouttiere.scrollTop = ta.scrollTop;
       // La barre de défilement horizontale réduit la hauteur visible : la gouttière doit pouvoir descendre autant.
       gouttiereTexte.style.paddingBottom = `${ta.offsetHeight - ta.clientHeight + 8}px`;
       majLigneCourante();
+      rendre(o);
     };
     const majLigneCourante = () => {
       const vide = ta.selectionStart !== ta.selectionEnd;
       ligneCourante.hidden = vide;
       if (vide) return;
       const { ligne } = positionCurseur(ta.value, ta.selectionStart);
-      ligneCourante.style.transform = `translateY(${(ligne - 1) * 20 - ta.scrollTop}px)`;
+      ligneCourante.style.transform = `translateY(${(ligne - 1) * HAUTEUR_LIGNE - ta.scrollTop}px)`;
     };
+    /** Après une modification du texte : recolore, recompte les lignes, met à jour l'état. */
     o.mettreAJour = () => {
+      retokeniser(o);
       majGouttiere();
       majLigneCourante();
+      rendre(o, { force: true });
       if (o === actif) majStatut();
       dessinerOnglet(o);
     };
-    ta.addEventListener('input', () => { o.mettreAJour(); prevenir(); });
+    /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
+    o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
+    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); prevenir(); });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
     o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
     ta.addEventListener('keydown', (e) => touche(e, o));
     ta.addEventListener('blur', () => { tabLibre = false; });
+    // Saisie par méthode de saisie : le texte en cours de composition doit rester visible (le champ a un texte
+    // transparent quand la couche colorée est affichée) : on montre le champ et on cache la couche pendant la composition.
+    ta.addEventListener('compositionstart', () => zone.classList.add('composition'));
+    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); });
+    o.observateur = new ResizeObserver(() => { majDefilement(); rendre(o, { force: true }); });
+    o.observateur.observe(zone);
+    o.lignes = 0;
+    retokeniser(o);
     majGouttiere();
     majDefilement();
+    rendre(o, { force: true });
+    analyserOnglet(o);
     return zone;
   }
 
@@ -3526,7 +4893,10 @@ function creerEditeur(racine, disque, options = {}) {
     const n = Math.abs(ta.selectionEnd - ta.selectionStart);
     statutGauche.textContent = E.ligneColonne(ligne, colonne) + (n > 0 ? `  ·  ${E.selection(n)}` : '');
     const indent = actif.indent === '\t' ? E.indentationTab : E.indentationEspaces(actif.indent.length);
-    statutDroite.textContent = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'].join('  ·  ');
+    const morceaux = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'];
+    const erreurs = actif.diags.filter((p) => p.severite === 'erreur').length;
+    if (erreurs > 0) morceaux.unshift(T.diagnostics.resume(erreurs, 0));
+    statutDroite.textContent = morceaux.join('  ·  ');
   }
 
   function majBandeau() {
@@ -3547,9 +4917,10 @@ function creerEditeur(racine, disque, options = {}) {
     }
     vide.hidden = onglets.length > 0;
     o?.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    if (o?.textarea) { o.mettreAJour(); if (focus) o.textarea.focus(); }
+    if (o?.textarea) { o.afficher(); if (focus) o.textarea.focus(); }
     majStatut();
     majBandeau();
+    options.auDiagnostics?.(); // la fenêtre Diagnostics suit l'onglet actif
   }
 
   /** Ouvre un fichier du disque dans un onglet (ou active celui qui est déjà ouvert). */
@@ -3558,7 +4929,7 @@ function creerEditeur(racine, disque, options = {}) {
     if (!o) {
       let octets;
       try { octets = disque.lire(chemin); } catch (e) { dire(E.illisible(texteErreur(e)), true); return; }
-      o = { chemin, nom: nomDe(chemin), base: '', supprime: false, indent: '  ', finDeLigne: 'lf', bom: false, mixte: false, mixteVu: false };
+      o = { chemin, nom: nomDe(chemin), base: '', supprime: false, indent: '  ', finDeLigne: 'lf', bom: false, mixte: false, mixteVu: false, langue: detecterLangue(nomDe(chemin)) };
       creerOnglet(o);
       onglets.push(o);
       const lu = decoder(octets);
@@ -3600,6 +4971,8 @@ function creerEditeur(racine, disque, options = {}) {
     const aLeFocus = o.textarea && document.activeElement === o.textarea;
     const i = onglets.indexOf(o);
     onglets.splice(i, 1);
+    clearTimeout(o.minuterieAnalyse);
+    o.observateur?.disconnect();
     o.element.remove();
     o.zone?.remove();
     o.panneau?.remove();
@@ -3609,6 +4982,7 @@ function creerEditeur(racine, disque, options = {}) {
       if (voisin) activer(voisin, { focus: aLeFocus }); else { vide.hidden = false; majStatut(); majBandeau(); }
     }
     prevenir();
+    options.auDiagnostics?.();
   }
 
   // --- Enregistrement -------------------------------------------------------------------------
@@ -3639,6 +5013,8 @@ function creerEditeur(racine, disque, options = {}) {
         o.chemin = nouveau + o.chemin.slice(ancien.length);
         o.nom = nomDe(o.chemin);
         o.element.dataset.chemin = o.chemin;
+        const langue = detecterLangue(o.nom);
+        if (langue !== o.langue && o.textarea) { o.langue = langue; o.mettreAJour(); analyserOnglet(o); } else o.langue = langue;
         dessinerOnglet(o);
       }
     }
@@ -3667,11 +5043,160 @@ function creerEditeur(racine, disque, options = {}) {
     enregistrerTout: async () => { for (const o of [...onglets]) if (modifie(o)) await enregistrer(o); },
     enregistrerActif: () => (actif ? enregistrer(actif) : Promise.resolve(true)),
     fermer: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? fermerOnglet(o) : Promise.resolve(true); },
-    afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) { actif.mettreAJour(); } },
-    detruire: () => { clearTimeout(minuterie); document.removeEventListener('selectionchange', surSelection); conteneur.remove(); },
+    afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) actif.afficher(); },
+    detruire: () => {
+      clearTimeout(minuterie);
+      for (const o of onglets) { clearTimeout(o.minuterieAnalyse); o.observateur?.disconnect(); }
+      document.removeEventListener('selectionchange', surSelection);
+      conteneur.remove();
+    },
+    /** Ce que la fenêtre Diagnostics doit montrer pour l'onglet actif. */
+    etatDiagnostics() {
+      if (!actif) return { mode: 'aucun' };
+      if (!actif.textarea) return { mode: 'non-texte', nom: actif.nom };
+      if (!actif.langue || !LANGUES_ANALYSEES.has(actif.langue) || actif.textarea.value.length > LIMITE_COLORATION) return { mode: 'non-analyse', nom: actif.nom };
+      const o = actif;
+      const ligne = (n) => { const d = o.debuts[n - 1] ?? 0; const f = o.debuts[n] === undefined ? o.textarea.value.length : o.debuts[n] - 1; return o.textarea.value.slice(d, f); };
+      return { mode: o.diags.length > 0 ? 'problemes' : 'ok', nom: o.nom, chemin: o.chemin, diags: o.diags, ligne };
+    },
+    /** Les réglages d'affichage des problèmes ont changé : on redessine marques et soulignements. */
+    rafraichirDiagnostics: () => { for (const o of onglets) if (o.textarea) analyserOnglet(o); },
+    /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
+    aller(chemin, d, f) {
+      const o = onglets.find((x) => x.chemin === chemin);
+      if (!o?.textarea) return;
+      activer(o);
+      const ta = o.textarea;
+      ta.focus();
+      ta.setSelectionRange(d, Math.max(d, f));
+      const { ligne, colonne } = positionCurseur(ta.value, d);
+      ta.scrollTop = Math.max(0, (ligne - 1) * HAUTEUR_LIGNE - ta.clientHeight / 2);
+      const mesure = document.createElement('span');
+      mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
+      mesure.textContent = 'M'.repeat(50);
+      ta.parentElement.append(mesure);
+      const largeur = mesure.getBoundingClientRect().width / 50;
+      mesure.remove();
+      const x = (colonne - 1) * largeur;
+      ta.scrollLeft = x < ta.clientWidth - 80 ? 0 : Math.max(0, x - ta.clientWidth / 2);
+      o.afficher();
+    },
   };
 }
 return { creerEditeur };
+};
+__defs['js/panneau-diagnostics.js'] = () => {
+// La fenêtre « Diagnostics » : la liste des problèmes du fichier ouvert dans l'éditeur, avec ce qui ne va
+// pas, où, la ligne concernée et un conseil. Cliquer sur un problème y amène l'éditeur (c'est tout : aucune
+// correction automatique, l'utilisateur corrige lui-même).
+
+const { ICONES } = __m('js/icones.js');
+const { T } = __m('js/textes.js');
+const { MAX_DIAGNOSTICS } = __m('js/diagnostics.js');
+
+const D = T.diagnostics;
+
+function el(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+/** @param {object} api { aller(chemin, d, f), avertissementsAffiches(), basculerAvertissements() } */
+function creerPanneauDiagnostics(racine, api) {
+  racine.replaceChildren();
+  racine.classList.add('sans-marge');
+  const panneau = el('div', 'diagnostics');
+  racine.append(panneau);
+
+  function message(icone, texte, classe = '') {
+    const m = el('div', `diagnostics-message ${classe}`.trim());
+    const i = el('span', 'diagnostics-icone');
+    i.innerHTML = icone;
+    m.append(i, el('span', '', texte));
+    return m;
+  }
+
+  /** @param etat  ce que retourne `editeur.etatDiagnostics()` (ou null : aucun éditeur) */
+  function afficher(etat) {
+    panneau.replaceChildren();
+    panneau.dataset.mode = etat?.mode ?? 'aucun';
+    if (!etat || etat.mode === 'aucun') { panneau.append(el('p', 'diagnostics-vide', D.ouvreUnFichier)); return; }
+    if (etat.mode === 'non-texte') { panneau.append(el('p', 'diagnostics-vide', D.nonTexte)); return; }
+    if (etat.mode === 'non-analyse') { panneau.append(el('p', 'diagnostics-vide', D.nonAnalyse)); return; }
+    const erreurs = etat.diags.filter((p) => p.severite === 'erreur');
+    const avertissements = etat.diags.filter((p) => p.severite !== 'erreur');
+    if (etat.mode === 'ok') {
+      panneau.append(message(ICONES.coche, D.aucunProbleme, 'ok'));
+      return;
+    }
+    const entete = el('div', 'diagnostics-entete');
+    entete.append(el('strong', '', etat.nom), el('span', '', D.resume(erreurs.length, avertissements.length)));
+    panneau.append(entete);
+
+    /** Une ligne de la liste : un bouton pour une erreur (un clic amène à la ligne), un simple bloc pour un avertissement. */
+    function ligne(p, cliquable) {
+      const li = el('li', '');
+      const b = el(cliquable ? 'button' : 'div', `diagnostic ${p.severite}`);
+      if (cliquable) { b.type = 'button'; b.title = D.aller(p.ligne, p.colonne); b.addEventListener('click', () => api.aller(etat.chemin, p.d, p.f)); }
+      b.dataset.code = p.code;
+      const icone = el('span', 'diagnostics-icone');
+      icone.innerHTML = ICONES.diagnostics;
+      icone.setAttribute('role', 'img');
+      icone.setAttribute('aria-label', p.severite === 'erreur' ? D.erreur : D.avertissement);
+      const corps = el('span', 'diagnostic-corps');
+      const texte = etat.ligne(p.ligne).trim();
+      corps.append(
+        el('span', 'diagnostic-message', (D.messages[p.code] ?? (() => p.code))(p.params)),
+        el('span', 'diagnostic-position', `${D.position(p.ligne, p.colonne)}  ·  ${D.origine}`),
+      );
+      if (texte !== '') corps.append(el('code', 'diagnostic-ligne', texte.length > 110 ? `${texte.slice(0, 110)}…` : texte));
+      const conseil = D.conseils[p.code]?.(p.params);
+      if (conseil) corps.append(el('span', 'diagnostic-conseil', D.conseil(conseil)));
+      b.append(icone, corps);
+      li.append(b);
+      return li;
+    }
+
+    const sectionE = el('section', 'diagnostics-section');
+    sectionE.dataset.categorie = 'erreurs';
+    if (erreurs.length > 0) {
+      sectionE.append(el('h3', 'diagnostics-titre', D.sectionErreurs(erreurs.length)));
+      const liste = el('ul', 'diagnostics-liste');
+      liste.setAttribute('aria-label', D.liste);
+      for (const p of erreurs) liste.append(ligne(p, true));
+      sectionE.append(liste);
+    } else sectionE.append(message(ICONES.coche, D.aucuneErreur, 'ok'));
+    panneau.append(sectionE);
+
+    // Les avertissements forment une catégorie à part, que l'on peut masquer sans masquer les erreurs.
+    if (avertissements.length > 0) {
+      const affiches = api.avertissementsAffiches();
+      const sectionA = el('section', 'diagnostics-section');
+      sectionA.dataset.categorie = 'avertissements';
+      const titre = el('button', 'diagnostics-titre basculer');
+      titre.type = 'button';
+      titre.setAttribute('aria-expanded', String(affiches));
+      titre.title = affiches ? D.masquerAvertissements : D.afficherAvertissements;
+      titre.append(el('span', 'fleche', ''), document.createTextNode(D.sectionAvertissements(avertissements.length)));
+      titre.firstChild.innerHTML = ICONES.fleche;
+      titre.addEventListener('click', () => api.basculerAvertissements());
+      sectionA.append(titre);
+      if (affiches) {
+        const liste = el('ul', 'diagnostics-liste');
+        for (const p of avertissements) liste.append(ligne(p, false));
+        sectionA.append(liste);
+      }
+      panneau.append(sectionA);
+    }
+    if (etat.diags.length >= MAX_DIAGNOSTICS) panneau.append(el('p', 'diagnostics-limite', D.tropDeProblemes(MAX_DIAGNOSTICS)));
+  }
+
+  afficher(null);
+  return { afficher };
+}
+return { creerPanneauDiagnostics };
 };
 __defs['js/persistance.js'] = () => {
 // Enregistrement du disque virtuel dans IndexedDB (la base du navigateur). Un seul « magasin » :
@@ -3739,6 +5264,7 @@ const { creerReglages } = __m('js/reglages.js');
 const { creerAccueil } = __m('js/accueil.js');
 const { creerExplorateur } = __m('js/explorateur.js');
 const { creerEditeur } = __m('js/editeur.js');
+const { creerPanneauDiagnostics } = __m('js/panneau-diagnostics.js');
 const { ouvrirMenu } = __m('js/menu.js');
 const { ICONES } = __m('js/icones.js');
 const { T, LANGUES, langue, memoriserLangue } = __m('js/textes.js');
@@ -3913,10 +5439,24 @@ contenuEditeur.querySelector('.bientot')?.remove();
 /** Un éditeur par projet : ses onglets et ses modifications non enregistrées restent quand on passe par l'accueil. */
 const editeurs = new Map();
 
+/** La fenêtre Diagnostics montre les problèmes du fichier actif du projet ouvert. */
+const panneauDiagnostics = creerPanneauDiagnostics(fenetres.contenu('diagnostics'), {
+  aller: (chemin, d, f) => editeurs.get(projetCourant)?.aller(chemin, d, f),
+  avertissementsAffiches: () => reglages.diagnostics.avertissements,
+  basculerAvertissements() {
+    reglages.diagnostics.avertissements = !reglages.diagnostics.avertissements;
+    sauver();
+    majPanneau();
+  },
+});
+function majPanneau() {
+  panneauDiagnostics.afficher(projetCourant !== null ? (editeurs.get(projetCourant)?.etatDiagnostics() ?? null) : null);
+}
+
 function editeurDe(nom) {
   let e = editeurs.get(nom);
   if (!e) {
-    e = creerEditeur(contenuEditeur, disque, {});
+    e = creerEditeur(contenuEditeur, disque, { auDiagnostics: majPanneau, soulignement: () => reglages.diagnostics.soulignement });
     e.afficher(false);
     editeurs.set(nom, e);
   }
@@ -3953,6 +5493,7 @@ function quitterProjet() {
   explorateur = null;
   if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
   projetCourant = null;
+  majPanneau();
 }
 
 function ouvrirProjetPage(nom) {
@@ -3967,6 +5508,7 @@ function ouvrirProjetPage(nom) {
       auRenommer: (ancien, nouveau) => editeur.renommer(ancien, nouveau),
       auSupprime: (chemin) => editeur.supprime(chemin),
     });
+    majPanneau();
   }
   definirProjet(reglages, nom, Date.now());
   sauver();

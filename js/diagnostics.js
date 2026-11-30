@@ -1,0 +1,322 @@
+// Les diagnostics de syntaxe : ce qui ne va pas dans un fichier, avec sa position. Fonctions pures,
+// testées avec `node --test`.
+//
+// Ce n'est PAS une analyse complète des langages : on repère les erreurs que l'on sait signaler de façon
+// fiable (JSON invalide, parenthèses / crochets / accolades mal fermés, chaînes et commentaires jamais
+// fermés, balises HTML mal imbriquées). Une erreur de grammaire du JavaScript ou du CSS qui n'est pas de ce
+// genre n'est pas détectée. Chaque problème porte un CODE : l'interface écrit le message et le conseil dans la
+// langue choisie. JAMAIS de correction automatique : on explique, l'utilisateur corrige.
+
+import { colorer } from './coloration.js';
+
+export const MAX_DIAGNOSTICS = 200;
+
+/** Un problème : { code, severite: 'erreur' | 'avertissement', d, f, params, ligne, colonne }. */
+function creer(code, severite, d, f, params = {}) {
+  return { code, severite, d, f, params };
+}
+
+// ------------------------------------------------------------------------------------------ JSON
+class ErreurJson {
+  constructor(code, d, f, params) { this.diag = creer(code, 'erreur', d, f, params); }
+}
+
+const estEspace = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
+
+/** Valide un texte JSON ; retourne la liste des problèmes (le premier problème de structure, plus les commentaires). */
+export function analyserJson(t) {
+  const problemes = [];
+  let i = 0;
+  const n = t.length;
+  let profondeur = 0;
+
+  function espaces() {
+    for (;;) {
+      while (i < n && estEspace(t[i])) i++;
+      if (t[i] === '/' && t[i + 1] === '/') { // pas permis en JSON : signalé, puis ignoré pour voir la suite
+        const fin = t.indexOf('\n', i);
+        const f = fin < 0 ? n : fin;
+        if (problemes.length < 20) problemes.push(creer('json-commentaire', 'erreur', i, Math.min(i + 2, n)));
+        i = f;
+      } else if (t[i] === '/' && t[i + 1] === '*') {
+        const fin = t.indexOf('*/', i + 2);
+        if (problemes.length < 20) problemes.push(creer('json-commentaire', 'erreur', i, Math.min(i + 2, n)));
+        i = fin < 0 ? n : fin + 2;
+      } else return;
+    }
+  }
+
+  function fin(code, d = i, params) {
+    throw new ErreurJson(code, Math.min(d, Math.max(0, n - 1)), Math.min(Math.max(d + 1, 1), n), params);
+  }
+
+  function chaine() {
+    const debut = i;
+    i++;
+    while (i < n) {
+      const c = t[i];
+      if (c === '"') { i++; return; }
+      if (c === '\\') {
+        const e = t[i + 1];
+        if (e === 'u') {
+          if (!/^[0-9a-fA-F]{4}$/.test(t.slice(i + 2, i + 6))) fin('json-echappement-invalide', i);
+          i += 6;
+        } else if (e !== undefined && '"\\/bfnrt'.includes(e)) i += 2;
+        else fin('json-echappement-invalide', i);
+        continue;
+      }
+      if (c === '\n') throw new ErreurJson('json-chaine-non-terminee', debut, Math.min(debut + 1, n));
+      if (c < ' ') fin('json-controle-dans-chaine', i);
+      i++;
+    }
+    throw new ErreurJson('json-chaine-non-terminee', debut, Math.min(debut + 1, n));
+  }
+
+  function nombre() {
+    const debut = i;
+    if (t[i] === '-') i++;
+    if (t[i] === '0') { i++; if (t[i] >= '0' && t[i] <= '9') fin('json-nombre-invalide', debut); }
+    else if (t[i] >= '1' && t[i] <= '9') { while (t[i] >= '0' && t[i] <= '9') i++; }
+    else fin('json-nombre-invalide', debut);
+    if (t[i] === '.') { i++; if (!(t[i] >= '0' && t[i] <= '9')) fin('json-nombre-invalide', debut); while (t[i] >= '0' && t[i] <= '9') i++; }
+    if (t[i] === 'e' || t[i] === 'E') {
+      i++; if (t[i] === '+' || t[i] === '-') i++;
+      if (!(t[i] >= '0' && t[i] <= '9')) fin('json-nombre-invalide', debut);
+      while (t[i] >= '0' && t[i] <= '9') i++;
+    }
+  }
+
+  function valeur() {
+    espaces();
+    if (i >= n) fin('json-fin-inattendue', n - 1);
+    const c = t[i];
+    if (c === '{') {
+      if (++profondeur > 200) fin('json-trop-profond', i);
+      const ouvre = i;
+      i++;
+      espaces();
+      if (t[i] === '}') { i++; profondeur--; return; }
+      for (;;) {
+        espaces();
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' });
+        if (t[i] === '"') chaine();
+        else if (t[i] === '}') fin('json-virgule-finale', i);
+        else if (t[i] === "'") fin('json-guillemets-simples', i);
+        else if (/[A-Za-z_$]/.test(t[i])) fin('json-cle-sans-guillemets', i);
+        else fin('json-cle-attendue', i, { c: t[i] });
+        espaces();
+        if (t[i] !== ':') { if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' }); fin('json-deux-points-attendu', i); }
+        i++;
+        valeur();
+        espaces();
+        if (t[i] === ',') { i++; continue; }
+        if (t[i] === '}') { i++; profondeur--; return; }
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' });
+        fin('json-virgule-attendue', i);
+      }
+    }
+    if (c === '[') {
+      if (++profondeur > 200) fin('json-trop-profond', i);
+      const ouvre = i;
+      i++;
+      espaces();
+      if (t[i] === ']') { i++; profondeur--; return; }
+      for (;;) {
+        espaces();
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '[' });
+        if (t[i] === ']') fin('json-virgule-finale', i);
+        valeur();
+        espaces();
+        if (t[i] === ',') { i++; continue; }
+        if (t[i] === ']') { i++; profondeur--; return; }
+        if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '[' });
+        fin('json-virgule-attendue', i);
+      }
+    }
+    if (c === '"') { chaine(); return; }
+    if (c === '-' || (c >= '0' && c <= '9')) { nombre(); return; }
+    if (c === "'") fin('json-guillemets-simples', i);
+    if (/[A-Za-z_$]/.test(c)) {
+      let j = i; while (j < n && /[\w$]/.test(t[j])) j++;
+      const mot = t.slice(i, j);
+      if (mot === 'true' || mot === 'false' || mot === 'null') { i = j; return; }
+      throw new ErreurJson('json-mot-inconnu', i, j, { mot });
+    }
+    if (c === ',' || c === '}' || c === ']' || c === ':') fin('json-valeur-attendue', i, { c });
+    fin('json-caractere-inattendu', i, { c });
+  }
+
+  try {
+    espaces();
+    if (i >= n) { if (n === 0 || t.trim() === '') problemes.push(creer('json-vide', 'erreur', 0, Math.min(1, n))); return problemes; }
+    valeur();
+    espaces();
+    if (i < n) fin('json-contenu-apres', i);
+  } catch (e) {
+    if (e instanceof ErreurJson) problemes.push(e.diag);
+    else throw e;
+  }
+  return problemes;
+}
+
+// ----------------------------------------------------------------------- signes et éléments non fermés
+const OUVRANTS = { '(': ')', '[': ']', '{': '}' };
+const FERMANTS = { ')': '(', ']': '[', '}': '{' };
+
+/** Parenthèses, crochets, accolades (hors chaînes, commentaires, expressions régulières) sur [a, b). */
+function analyserSignes(t, tokens, a, b, problemes) {
+  const pile = [];
+  let ti = 0;
+  while (ti < tokens.length && tokens[ti].f <= a) ti++;
+  let i = a;
+  while (i < b) {
+    while (ti < tokens.length && tokens[ti].f <= i) ti++;
+    const tok = tokens[ti];
+    if (tok && tok.d <= i) {
+      if (tok.t === 'interpolation') {
+        if (t[tok.d] === '$') pile.push({ c: '{', d: tok.d });
+        else { const k = pile.map((p) => p.c).lastIndexOf('{'); if (k >= 0) pile.length = k; else problemes.push(creer('ferme-sans-ouvrir', 'erreur', tok.d, tok.d + 1, { c: '}' })); }
+      }
+      i = Math.max(tok.f, i + 1);
+      continue;
+    }
+    const c = t[i];
+    if (Object.hasOwn(OUVRANTS, c)) pile.push({ c, d: i });
+    else if (Object.hasOwn(FERMANTS, c)) {
+      const attendu = FERMANTS[c];
+      if (pile.length > 0 && pile.at(-1).c === attendu) pile.pop();
+      else {
+        const k = pile.map((p) => p.c).lastIndexOf(attendu);
+        if (pile.length > 0 && k >= 0) {
+          const dessus = pile.at(-1);
+          problemes.push(creer('mauvaise-fermeture', 'erreur', i, i + 1, { attendu: OUVRANTS[dessus.c], trouve: c, ouvre: dessus.d }));
+          pile.length = k; // on repart de l'ouvrant qui correspond
+        } else problemes.push(creer('ferme-sans-ouvrir', 'erreur', i, i + 1, { c }));
+      }
+    }
+    i++;
+  }
+  for (const p of pile) problemes.push(creer('ouvert-non-ferme', 'erreur', p.d, p.d + 1, { c: p.c }));
+}
+
+/** Les éléments jamais fermés (chaîne, commentaire, gabarit, expression régulière, balise…). */
+function analyserNonTermines(t, tokens, brutes, langue, problemes) {
+  for (const tok of tokens) {
+    if (tok.x !== 'non-termine') continue;
+    const dansBrut = brutes.some((r) => tok.d >= r.d && tok.d < r.f);
+    let code;
+    if (langue === 'html' && !dansBrut) {
+      code = tok.t === 'balise' ? 'balise-incomplete' : tok.t === 'chaine' ? 'attribut-non-ferme' : 'commentaire-html-non-termine';
+    } else if (langue === 'md') {
+      code = 'bloc-code-non-ferme';
+    } else if (tok.t === 'commentaire') code = 'commentaire-non-termine';
+    else if (tok.t === 'regex') code = 'regex-non-termine';
+    else code = t[tok.d] === '`' || (tok.t === 'chaine' && tokens.some((o) => o.t === 'interpolation' && o.f === tok.d)) ? 'gabarit-non-termine' : 'chaine-non-terminee';
+    problemes.push(creer(code, 'erreur', tok.d, Math.min(tok.d + (code === 'bloc-code-non-ferme' ? tok.f - tok.d : 1), tok.f)));
+  }
+}
+
+// ------------------------------------------------------------------------------------------ HTML
+const VIDES = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+// Éléments dont la balise fermante peut être omise.
+const FERMETURE_FACULTATIVE = new Set(['p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'option', 'optgroup', 'colgroup', 'caption', 'rt', 'rp', 'head', 'body', 'html']);
+// Ces éléments en ouvrent la fermeture d'un frère du même genre : <li><li>, <td><td>…
+const FERME_FRERE = { li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], tr: ['tr', 'td', 'th'], td: ['td', 'th'], th: ['td', 'th'], option: ['option'], optgroup: ['optgroup', 'option'], thead: ['tbody', 'tfoot'], tbody: ['thead', 'tbody'], tfoot: ['thead', 'tbody'] };
+const FERME_PARAGRAPHE = new Set(['address', 'article', 'aside', 'blockquote', 'div', 'dl', 'fieldset', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'ul']);
+
+function analyserHtml(t, balises, problemes) {
+  const pile = [];
+  const ids = new Map();
+  for (const b of balises) {
+    if (b.type === 'ouvre') {
+      // Une balise ouvrante peut en fermer une autre sans l'écrire.
+      if (b.nom === 'p' || FERME_PARAGRAPHE.has(b.nom)) { if (pile.at(-1)?.nom === 'p') pile.pop(); }
+      const freres = FERME_FRERE[b.nom];
+      if (freres) {
+        // On remonte jusqu'à un frère du même genre sans traverser de conteneur de liste ou de tableau.
+        for (let k = pile.length - 1; k >= 0; k--) {
+          if (freres.includes(pile[k].nom)) { pile.length = k; break; }
+          if (['ul', 'ol', 'table', 'dl', 'select', 'datalist', 'thead', 'tbody', 'tfoot'].includes(pile[k].nom) && !freres.includes(pile[k].nom)) break;
+        }
+      }
+      // Attributs en double, identifiants en double.
+      const vus = new Set();
+      for (const a of b.attrs) {
+        if (vus.has(a.nom)) problemes.push(creer('attribut-en-double', 'avertissement', a.d, a.f, { nom: a.nom }));
+        vus.add(a.nom);
+        if (a.nom === 'id' && a.valeur) {
+          if (ids.has(a.valeur)) problemes.push(creer('id-en-double', 'avertissement', a.d, a.f, { id: a.valeur }));
+          else ids.set(a.valeur, a.d);
+        }
+      }
+      if (!b.auto && !VIDES.has(b.nom) && b.ferme) pile.push(b);
+    } else if (!VIDES.has(b.nom)) {
+      const k = pile.map((p) => p.nom).lastIndexOf(b.nom);
+      if (k < 0) { problemes.push(creer('balise-fermante-orpheline', 'erreur', b.d, b.f, { nom: b.nom })); continue; }
+      // Ce qui reste ouvert entre la balise trouvée et le sommet doit pouvoir se fermer tout seul.
+      const intrus = pile.slice(k + 1).find((p) => !FERMETURE_FACULTATIVE.has(p.nom));
+      if (intrus) problemes.push(creer('balise-mal-fermee', 'erreur', b.d, b.f, { attendu: intrus.nom, trouve: b.nom, ouvre: intrus.d }));
+      pile.length = k;
+    }
+  }
+  for (const p of pile) if (!FERMETURE_FACULTATIVE.has(p.nom)) problemes.push(creer('balise-non-fermee', 'erreur', p.d, p.f, { nom: p.nom }));
+  if (/<html[\s>]/i.test(t) && !/^\s*(<!--[\s\S]*?-->\s*)*<!doctype/i.test(t)) {
+    const h = balises.find((b) => b.type === 'ouvre' && b.nom === 'html');
+    if (h) problemes.push(creer('doctype-manquant', 'avertissement', h.d, Math.min(h.f, h.d + 5)));
+  }
+}
+
+// --------------------------------------------------------------------------------------- Entrée
+/** Début de chaque ligne (positions), pour retrouver ligne et colonne d'un décalage. */
+export function debutsDeLignes(t) {
+  const debuts = [0];
+  for (let i = t.indexOf('\n'); i >= 0; i = t.indexOf('\n', i + 1)) debuts.push(i + 1);
+  return debuts;
+}
+
+export function ligneColonne(debuts, decalage) {
+  let a = 0; let b = debuts.length - 1;
+  while (a < b) { const m = (a + b + 1) >> 1; if (debuts[m] <= decalage) a = m; else b = m - 1; }
+  return { ligne: a + 1, colonne: decalage - debuts[a] + 1 };
+}
+
+/**
+ * Analyse un texte. `coloration` : le résultat de `colorer` si on l'a déjà (évite de refaire le travail).
+ * Retourne les problèmes triés par position, avec ligne et colonne.
+ */
+export function analyser(texte, langue, coloration = null) {
+  let problemes = [];
+  if (langue === 'json') problemes = analyserJson(texte);
+  else if (langue === 'js' || langue === 'css' || langue === 'html' || langue === 'md') {
+    const { tokens, balises } = coloration ?? colorer(texte, langue);
+    // Les contenus bruts du HTML (<script>, <style>) : la zone où les signes ont un sens.
+    const brutes = [];
+    if (langue === 'html') {
+      for (let k = 0; k < balises.length; k++) {
+        const b = balises[k];
+        if (b.type === 'ouvre' && (b.nom === 'script' || b.nom === 'style') && b.ferme && !b.auto) {
+          const fermante = balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === b.nom);
+          brutes.push({ d: b.f, f: fermante ? fermante.d : texte.length, nom: b.nom });
+        }
+      }
+    }
+    analyserNonTermines(texte, tokens, brutes, langue, problemes);
+    if (langue === 'js' || langue === 'css') analyserSignes(texte, tokens, 0, texte.length, problemes);
+    if (langue === 'html') {
+      for (const r of brutes) analyserSignes(texte, tokens, r.d, r.f, problemes);
+      analyserHtml(texte, balises, problemes);
+    }
+  }
+  problemes.sort((x, y) => x.d - y.d || x.f - y.f);
+  if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
+  const debuts = debutsDeLignes(texte);
+  for (const p of problemes) {
+    p.d = Math.max(0, Math.min(p.d, texte.length));
+    p.f = Math.max(p.d, Math.min(p.f, texte.length));
+    Object.assign(p, ligneColonne(debuts, p.d));
+  }
+  return problemes;
+}
+
+/** Les langues que l'on sait analyser. */
+export const LANGUES_ANALYSEES = new Set(['json', 'js', 'css', 'html', 'md']);
