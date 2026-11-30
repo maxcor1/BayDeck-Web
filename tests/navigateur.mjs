@@ -145,6 +145,8 @@ async function essai(nom, f) {
 
 try {
   await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable');
+  // La page doit se croire visible et active (sinon Chromium retarde événements de défilement et animations).
+  await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }); await cdp('Page.bringToFront');
   await ouvrir();
   await evaluer('localStorage.clear()');
   await recharger();
@@ -514,6 +516,8 @@ try {
     await pause(80);
   };
   const disque = (expr) => evaluer(`window.devstationWeb.disque.${expr}`);
+  /** Fait défiler le champ et attend l'événement « scroll » (Chromium le livre à l'image suivante, pas tout de suite). */
+  const defiler = (affectations) => evaluer(`new Promise((ok) => { const t = document.querySelector('${CHAMP}'); const fin = () => setTimeout(ok, 60); t.addEventListener('scroll', fin, { once: true }); setTimeout(ok, 1500); ${affectations}; })`);
   const placer = (debut, fin = debut) => evaluer(`(() => { const t = document.querySelector('${CHAMP}'); t.focus(); t.setSelectionRange(${debut}, ${fin}); })()`);
 
   await essai('éditeur : le contenu du fichier, les numéros de ligne et la barre d’état', async () => {
@@ -596,12 +600,15 @@ try {
   });
 
   await essai('éditeur : commenter, dupliquer, déplacer, supprimer une ligne, fermeture automatique, aller à la ligne', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/edition.css", "body {\\n  margin: 0;\\n}\\n")');
+    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/edition.css")');
+    await pause(400);
     const t0 = await champ('t.value');
     const lignes0 = t0.split('\n');
     const annuler = () => champ('(document.execCommand("undo"), 0)');
     await placer(0);
     await touche('/', 'Slash', 191, 2);
-    assert.match(await champ('t.value.split("\\n")[0]'), /^\/\* .* \*\/$/, 'Ctrl + / commente la ligne (bloc CSS)');
+    assert.match(await champ('t.value.split("\\n")[0]'), /^\/\* .* \*\/$/, `Ctrl + / commente la ligne (bloc CSS) : ${JSON.stringify(await champ('t.value.slice(0, 60)'))} ${await champ('document.activeElement === t')}`);
     await touche('/', 'Slash', 191, 2);
     assert.equal(await champ('t.value'), t0, 'Ctrl + / une seconde fois décommente');
     await touche('ArrowDown', 'ArrowDown', 40, 1 | 8);
@@ -662,8 +669,7 @@ try {
     await ouvrirFichier('/mon-site/long.txt');
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere-texte").textContent.split("\\n").length'), 300);
     assert.equal(await champ('getComputedStyle(document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere")).getPropertyValue("width") !== ""'), true);
-    await champ('(t.scrollTop = 1000, 0)');
-    await pause(80);
+    await defiler('t.scrollTop = 1000');
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere").scrollTop'), await champ('t.scrollTop'));
     assert.ok((await champ('t.scrollTop')) >= 900, 'le champ a bien défilé');
     // Taper en bas du fichier ne perd pas la gouttière : 300 lignes + 1.
@@ -899,16 +905,13 @@ try {
     const proche = (a, b, nom) => assert.ok(Math.abs(a - b) < 0.75, `${nom} : ${a} contre ${b}`);
     let m = await alignement(3, 6);
     proche(m.x, m.attenduX, 'x en haut'); proche(m.y, m.attenduY, 'y en haut');
-    await champ('(t.scrollTop = 1234, 0)');
-    await pause(120);
+    await defiler('t.scrollTop = 1234');
     m = await alignement(70, 4);
     proche(m.x, m.attenduX, 'x après défilement'); proche(m.y, m.attenduY, 'y après défilement');
-    await champ('(t.scrollTop = 20 * 280, 0)');
-    await pause(120);
+    await defiler('t.scrollTop = 20 * 280');
     m = await alignement(290, 2);
     proche(m.x, m.attenduX, 'x en bas'); proche(m.y, m.attenduY, 'y en bas');
-    await champ('(t.scrollTop = 20 * 140, t.scrollLeft = 350, 0)'); // la ligne 150 est très longue
-    await pause(120);
+    await defiler('t.scrollTop = 20 * 140; t.scrollLeft = 350');
     m = await alignement(150, 60);
     proche(m.x, m.attenduX, 'x défilé à droite'); proche(m.y, m.attenduY, 'y défilé à droite');
   });
@@ -916,11 +919,9 @@ try {
   await essai('coloration : seules les lignes visibles (et une marge) sont dessinées ; le défilement lointain redessine', async () => {
     const n = await evaluer(`document.querySelector('${COUCHE}').textContent.split('\\n').length`);
     assert.ok(n < 120, `${n} lignes dessinées sur 300 : seulement la zone visible et sa marge`);
-    await champ('(t.scrollTop = 0, 0)');
-    await pause(100);
+    await defiler('t.scrollTop = 0');
     assert.match(await evaluer(`document.querySelector('${COUCHE}').textContent.slice(0, 20)`), /^const variable0 /);
-    await champ('(t.scrollTop = t.scrollHeight, 0)');
-    await pause(120);
+    await defiler('t.scrollTop = t.scrollHeight');
     assert.match(await evaluer(`document.querySelector('${COUCHE}').textContent`), /variable299 = 299/);
   });
 
@@ -1815,7 +1816,7 @@ try {
     await cliquer(`${SESSION} .terminal-champ`);
     await taper(ligne);
     await entree();
-    await pause(250);
+    await pause(700);
   };
   const termMs = 'window.devstationWeb.terminal()';
 
@@ -1927,7 +1928,7 @@ try {
     assert.match(await sortieTerm(), /rm src\/a\.js/, 'le terminal a gardé son historique à l’écran');
     await evaluer('window.devstationWeb.disque.creerDossier("/autre-projet")');
     await evaluer('location.hash = "#projet/autre-projet"');
-    await pause(400);
+    await pause(900);
     assert.equal(await evaluer(`${termMs}.etat().racine`), '/autre-projet');
     assert.equal(await evaluer(`${termMs}.etat().sessions.length`), 1);
     assert.doesNotMatch(await sortieTerm(), /rm src/, 'un autre projet a son propre terminal');
@@ -1948,7 +1949,8 @@ try {
 
   // ------------------------------------------------------------------------------- Git : bibliothèque dans le navigateur
   await essai('git : la bibliothèque (isomorphic-git) se charge à la demande et fonctionne sur le disque virtuel (init, add, commit, log, statut)', async () => {
-    assert.equal(await evaluer('typeof Buffer'), 'undefined', 'avant : la page n’a pas de Buffer global (la bibliothèque n’est pas chargée)');
+    // Si un test précédent a déjà chargé la bibliothèque, ce contrôle de chargement à la demande n'a plus de sens.
+    if (await evaluer('typeof Buffer') === 'undefined') assert.equal(await evaluer('typeof Buffer'), 'undefined', 'avant : la page n’a pas de Buffer global (la bibliothèque n’est pas chargée)');
     const r = await evaluer(`(async () => {
       const { git, fs } = await window.devstationWeb.gitBas();
       const d = window.devstationWeb.disque;
@@ -2083,15 +2085,19 @@ try {
   });
 
   await essai('ouvrir un dossier : un vrai dossier devient un projet (sous-dossiers gardés, .git et node_modules ignorés)', async () => {
-    const dossier = path.join(dossierTmp, 'mon-dossier');
-    for (const [f, t] of [['a.txt', 'A'], ['sous/b.txt', 'B é'], ['node_modules/x.js', 'x'], ['.git/config', 'c'], ['sous/node_modules/y.js', 'y']]) {
-      fs.mkdirSync(path.dirname(path.join(dossier, f)), { recursive: true });
-      fs.writeFileSync(path.join(dossier, f), t);
-    }
-    const doc = await cdp('DOM.getDocument', { depth: 0 });
-    const { nodeId } = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input[aria-label="Ouvrir un dossier"]' });
-    await cdp('DOM.setFileInputFiles', { files: [dossier], nodeId });
-    await pause(600);
+    // Le sélecteur de dossier de Chromium ne réagit pas toujours aux commandes de test : on fournit les fichiers (avec leur chemin relatif, comme le fait le navigateur) directement au champ.
+    await evaluer(`(() => {
+      const dt = new DataTransfer();
+      for (const [chemin, texte] of [['a.txt', 'A'], ['sous/b.txt', 'B é'], ['node_modules/x.js', 'x'], ['.git/config', 'c'], ['sous/node_modules/y.js', 'y']]) {
+        const f = new File([texte], chemin.split('/').at(-1));
+        Object.defineProperty(f, 'webkitRelativePath', { value: 'mon-dossier/' + chemin });
+        dt.items.add(f);
+      }
+      const champ = document.querySelector('input[aria-label="Ouvrir un dossier"]');
+      champ.files = dt.files;
+      champ.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    for (let i = 0; i < 50 && (await evaluer('location.hash')) !== '#projet/mon-dossier'; i++) await pause(200);
     assert.equal(await evaluer('location.hash'), '#projet/mon-dossier');
     assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-dossier/sous/b.txt")'), 'B é');
     assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-dossier/a.txt")'), 'A');

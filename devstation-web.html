@@ -6280,7 +6280,7 @@ function demanderNom({ titre, etiquette, valeur = '', bouton: texteBouton = T.di
     champ.addEventListener('input', () => { erreur.textContent = ''; champ.removeAttribute('aria-invalid'); });
     annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
     dialogue.addEventListener('close', terminer);
-    dialogue.addEventListener('cancel', terminer); // Échap
+    dialogue.addEventListener('cancel', () => setTimeout(terminer, 0)); // Échap : on attend la fermeture native (elle rend le focus)
     dialogue.showModal();
     champ.focus();
     // Sélectionne le nom sans l'extension, comme un gestionnaire de fichiers.
@@ -6303,7 +6303,7 @@ function confirmer({ titre, message, bouton: texteBouton, danger = false }) {
     form.addEventListener('submit', (e) => { e.preventDefault(); resultat = true; dialogue.close(); terminer(); });
     annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
     dialogue.addEventListener('close', terminer);
-    dialogue.addEventListener('cancel', terminer); // Échap
+    dialogue.addEventListener('cancel', () => setTimeout(terminer, 0)); // Échap : on attend la fermeture native (elle rend le focus)
     dialogue.showModal();
     annuler.focus(); // action destructrice : le focus part sur « Annuler »
   });
@@ -6324,7 +6324,7 @@ function choisir({ titre, message, boutons, defaut = 0 }) {
     const terminer = () => { if (fait) return; fait = true; dialogue.remove(); fini(resultat); };
     elements.forEach((e, i) => e.addEventListener('click', () => { resultat = boutons[i].valeur; dialogue.close(); terminer(); }));
     dialogue.addEventListener('close', terminer);
-    dialogue.addEventListener('cancel', terminer); // Échap
+    dialogue.addEventListener('cancel', () => setTimeout(terminer, 0)); // Échap : on attend la fermeture native (elle rend le focus)
     dialogue.showModal();
     elements[defaut].focus();
   });
@@ -6530,6 +6530,7 @@ function creerExplorateur(racine, disque, options = {}) {
   // --- Affichage ------------------------------------------------------------------------------
   /** Les éléments visibles, dans l'ordre d'affichage (pour la navigation au clavier). */
   function visibles(dossier = base, niveau = 1, sortie = []) {
+    if (!disque.existe(dossier) || disque.type(dossier) !== 'dossier') return sortie; // le projet a été supprimé ou remplacé : rien à montrer
     for (const n of disque.lister(dossier).filter((x) => x.nom !== '.git')) { // le dossier de Git est caché (des milliers de petits fichiers)
       sortie.push({ ...n, niveau });
       if (n.type === 'dossier' && ouverts.has(n.chemin)) visibles(n.chemin, niveau + 1, sortie);
@@ -11911,7 +11912,7 @@ function creerEditeur(racine, disque, options = {}) {
       ta.setSelectionRange(pos, pos);
       const hauteur = parseFloat(getComputedStyle(ta).lineHeight) || 20;
       ta.scrollTop = Math.max(0, (positionCurseur(ta.value, pos).ligne - 1) * hauteur - ta.clientHeight / 2);
-      majLigneCourante(); if (o === actif) majStatut();
+      o.surSelection();
     }, 0);
   }
 

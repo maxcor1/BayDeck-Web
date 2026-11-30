@@ -552,7 +552,7 @@ export function creerEditeur(racine, disque, options = {}) {
       ta.setSelectionRange(pos, pos);
       const hauteur = parseFloat(getComputedStyle(ta).lineHeight) || 20;
       ta.scrollTop = Math.max(0, (positionCurseur(ta.value, pos).ligne - 1) * hauteur - ta.clientHeight / 2);
-      majLigneCourante(); if (o === actif) majStatut();
+      o.surSelection();
     }, 0);
   }
 

@@ -73,7 +73,7 @@ export function demanderNom({ titre, etiquette, valeur = '', bouton: texteBouton
     champ.addEventListener('input', () => { erreur.textContent = ''; champ.removeAttribute('aria-invalid'); });
     annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
     dialogue.addEventListener('close', terminer);
-    dialogue.addEventListener('cancel', terminer); // Échap
+    dialogue.addEventListener('cancel', () => setTimeout(terminer, 0)); // Échap : on attend la fermeture native (elle rend le focus)
     dialogue.showModal();
     champ.focus();
     // Sélectionne le nom sans l'extension, comme un gestionnaire de fichiers.
@@ -96,7 +96,7 @@ export function confirmer({ titre, message, bouton: texteBouton, danger = false 
     form.addEventListener('submit', (e) => { e.preventDefault(); resultat = true; dialogue.close(); terminer(); });
     annuler.addEventListener('click', () => { dialogue.close(); terminer(); });
     dialogue.addEventListener('close', terminer);
-    dialogue.addEventListener('cancel', terminer); // Échap
+    dialogue.addEventListener('cancel', () => setTimeout(terminer, 0)); // Échap : on attend la fermeture native (elle rend le focus)
     dialogue.showModal();
     annuler.focus(); // action destructrice : le focus part sur « Annuler »
   });
@@ -117,7 +117,7 @@ export function choisir({ titre, message, boutons, defaut = 0 }) {
     const terminer = () => { if (fait) return; fait = true; dialogue.remove(); fini(resultat); };
     elements.forEach((e, i) => e.addEventListener('click', () => { resultat = boutons[i].valeur; dialogue.close(); terminer(); }));
     dialogue.addEventListener('close', terminer);
-    dialogue.addEventListener('cancel', terminer); // Échap
+    dialogue.addEventListener('cancel', () => setTimeout(terminer, 0)); // Échap : on attend la fermeture native (elle rend le focus)
     dialogue.showModal();
     elements[defaut].focus();
   });
