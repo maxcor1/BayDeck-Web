@@ -242,6 +242,13 @@ div.diagnostic:hover { background: transparent; }
 .editeur-nontexte .titre { margin: 0; font-size: 16px; color: var(--texte); }
 .editeur-nontexte p { margin: 0; max-width: 44ch; }
 .editeur-statut { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; padding: 3px 12px; font-size: 12px; color: var(--discret); border-top: 1px solid var(--bordure); background: var(--panneau); }
+.statut-droite { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+.statut-langue { padding: 1px 6px; font: inherit; color: var(--texte); background: transparent; border: 1px solid transparent; cursor: pointer; }
+.statut-langue:hover { border-color: var(--bordure); background: var(--surface); }
+.statut-langue[hidden] { display: none; }
+.choix-groupe { display: grid; gap: 6px; }
+.reglages-page > .interrupteur + .interrupteur { margin-top: 6px; }
+.reglages-page .note { margin: 8px 0; color: var(--discret); font-size: 13px; }
 .statut-message { flex: 1; text-align: center; color: var(--accent); }
 .statut-message.erreur { color: var(--danger); }
 .statut-message:empty { display: none; }
@@ -558,6 +565,40 @@ const { DISPOSITION_PAR_DEFAUT, DISPOSITIONS, FENETRES, etatDeDisposition } = __
 
 const CLE = 'devstation-web:reglages:v1';
 
+/** Les trois indicateurs de problèmes (soulignement, icône dans la marge, liste) et la catégorie des avertissements. */
+function diagnosticsParDefaut() {
+  return { soulignement: false, marge: true, liste: true, avertissements: true };
+}
+
+const CLES_DIAGNOSTICS = ['soulignement', 'marge', 'liste', 'avertissements'];
+
+/** Ne garde de `brut` que les booléens connus, par-dessus `base`. */
+function diagnosticsAssainis(brut, base) {
+  const r = { ...base };
+  if (typeof brut === 'object' && brut !== null) {
+    for (const c of CLES_DIAGNOSTICS) if (typeof brut[c] === 'boolean') r[c] = brut[c];
+  }
+  return r;
+}
+
+/** Les réglages d'indicateurs qui s'appliquent à un projet : les siens s'il en a, sinon ceux de l'application. */
+function diagnosticsDe(reglages, projet) {
+  const p = projet !== null && projet !== undefined && Object.hasOwn(reglages.projets, projet) ? reglages.projets[projet] : null;
+  return p?.diagnostics ?? reglages.diagnostics;
+}
+
+/** Le projet a-t-il ses propres réglages d'indicateurs ? */
+function aDiagnosticsProjet(reglages, projet) {
+  return Object.hasOwn(reglages.projets, projet) && reglages.projets[projet].diagnostics !== undefined;
+}
+
+/** Donne (ou, avec `null`, retire) ses propres réglages d'indicateurs à un projet. */
+function definirDiagnosticsProjet(reglages, projet, valeurs) {
+  if (!Object.hasOwn(reglages.projets, projet)) definirProjet(reglages, projet, 0);
+  if (valeurs === null) delete reglages.projets[projet].diagnostics;
+  else reglages.projets[projet].diagnostics = diagnosticsAssainis(valeurs, diagnosticsParDefaut());
+}
+
 function reglagesParDefaut() {
   return {
     theme: THEME_PAR_DEFAUT,
@@ -567,7 +608,9 @@ function reglagesParDefaut() {
     /** Dates d'ouverture des projets : { nom: { ouvert: ms } }. */
     projets: {},
     /** Signalement des problèmes (décisions du cahier des charges) : soulignement dans le code désactivé par défaut ; catégorie des avertissements affichée par défaut. */
-    diagnostics: { soulignement: false, avertissements: true },
+    diagnostics: diagnosticsParDefaut(),
+    /** Enregistrement : « manuel » (par défaut) ou « auto » (une seconde après la dernière frappe). Global, sans variante par projet. */
+    editeur: { enregistrement: 'manuel' },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
 }
@@ -577,7 +620,10 @@ function reglagesParDefaut() {
  * valable) : on crée une VRAIE propriété, jamais une affectation qui changerait le prototype de l'objet.
  */
 function definirProjet(reglages, nom, ouvert) {
-  Object.defineProperty(reglages.projets, nom, { value: { ouvert }, enumerable: true, writable: true, configurable: true });
+  const ancien = Object.hasOwn(reglages.projets, nom) ? reglages.projets[nom] : null;
+  const valeur = { ouvert };
+  if (ancien?.diagnostics) valeur.diagnostics = ancien.diagnostics; // la date change, pas les réglages du projet
+  Object.defineProperty(reglages.projets, nom, { value: valeur, enumerable: true, writable: true, configurable: true });
 }
 
 function oublierProjet(reglages, nom) {
@@ -586,7 +632,9 @@ function oublierProjet(reglages, nom) {
 
 function renommerProjetReglages(reglages, ancien, nouveau) {
   if (!Object.hasOwn(reglages.projets, ancien)) return;
+  const diag = reglages.projets[ancien].diagnostics;
   definirProjet(reglages, nouveau, reglages.projets[ancien].ouvert);
+  if (diag) reglages.projets[nouveau].diagnostics = diag;
   delete reglages.projets[ancien];
 }
 
@@ -608,13 +656,16 @@ function assainir(brut) {
   if (DISPOSITIONS.some((d) => d.id === brut.disposition)) base.disposition = brut.disposition;
   if (typeof brut.aimantation === 'boolean') base.aimantation = brut.aimantation;
   if (typeof brut.bordures === 'boolean') base.bordures = brut.bordures;
-  if (typeof brut.diagnostics === 'object' && brut.diagnostics !== null) {
-    if (typeof brut.diagnostics.soulignement === 'boolean') base.diagnostics.soulignement = brut.diagnostics.soulignement;
-    if (typeof brut.diagnostics.avertissements === 'boolean') base.diagnostics.avertissements = brut.diagnostics.avertissements;
+  base.diagnostics = diagnosticsAssainis(brut.diagnostics, base.diagnostics);
+  if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto'].includes(brut.editeur.enregistrement)) {
+    base.editeur.enregistrement = brut.editeur.enregistrement;
   }
   if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
     for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
-      if (p && nombreOk(p.ouvert) && p.ouvert >= 0) definirProjet(base, nom, p.ouvert);
+      if (p && nombreOk(p.ouvert) && p.ouvert >= 0) {
+        definirProjet(base, nom, p.ouvert);
+        if (typeof p.diagnostics === 'object' && p.diagnostics !== null) definirDiagnosticsProjet(base, nom, p.diagnostics);
+      }
     }
   }
   if (typeof brut.fenetres === 'object' && brut.fenetres !== null) {
@@ -646,7 +697,7 @@ function enregistrer(reglages, stockage = globalThis.localStorage) {
     return false;
   }
 }
-return { CLE, reglagesParDefaut, definirProjet, oublierProjet, renommerProjetReglages, assainir, charger, enregistrer };
+return { CLE, diagnosticsParDefaut, diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet, reglagesParDefaut, definirProjet, oublierProjet, renommerProjetReglages, assainir, charger, enregistrer };
 };
 __defs['js/icones.js'] = () => {
 // Icônes dessinées en SVG (aucun caractère décoratif : ils s'affichent mal selon les polices).
@@ -790,6 +841,9 @@ const fr = {
     indentationEspaces: (n) => `${n} espaces`,
     encodage: 'UTF-8',
     enregistre: (nom) => `« ${nom} » enregistré.`,
+    langues: { brut: 'Texte brut', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
+    langueAuto: (nom) => `${nom} (auto)`,
+    changerLangue: 'Changer le langage du fichier',
     erreurEnregistrement: (m) => `Enregistrement impossible : ${m}`,
     pasModifie: 'Aucune modification à enregistrer.',
     bandeauSupprime: 'Ce fichier a été supprimé du disque. Enregistrer le recréera.',
@@ -822,6 +876,7 @@ const fr = {
     masquerAvertissements: 'Masquer les avertissements',
     afficherAvertissements: 'Afficher les avertissements',
     ouvreUnFichier: 'Ouvre un fichier pour afficher ses problèmes.',
+    listeDesactivee: 'La liste des problèmes est désactivée (Réglages, Éditeur).',
     nonAnalyse: 'Ce type de fichier n’est pas analysé (HTML, CSS, JavaScript, JSON et Markdown le sont).',
     nonTexte: 'Ce fichier n’est pas un texte modifiable : il n’y a rien à analyser.',
     resume: (e, a) => [e > 0 ? `${e} erreur${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} avertissement${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
@@ -958,7 +1013,29 @@ const fr = {
   aimantOff: 'Aimantation des fenêtres : désactivée (cliquer pour l’activer)',
   reglages: 'Réglages',
   fermerReglages: 'Fermer les réglages',
-  sections: { disposition: 'Disposition', themes: 'Thèmes', aide: 'Aide' },
+  sections: { disposition: 'Disposition', themes: 'Thèmes', editeur: 'Éditeur', aide: 'Aide' },
+  reglagesEditeur: {
+    titre: 'Éditeur',
+    intro: 'Enregistrement des fichiers et signalement des problèmes.',
+    enregistrement: 'ENREGISTREMENT',
+    manuel: 'Manuel',
+    manuelAide: 'Ctrl + S enregistre le fichier ; rien n’est enregistré tout seul (réglage par défaut).',
+    auto: 'Automatique',
+    autoAide: 'Le fichier est enregistré une seconde après la dernière frappe ; Ctrl + S reste disponible.',
+    enregistrementPortee: 'Ce réglage vaut pour toute l’application, sans variante par projet.',
+    problemes: 'SIGNALEMENT DES PROBLÈMES',
+    personnaliser: (nom) => `Personnaliser pour le projet « ${nom} »`,
+    personnaliserAide: 'Sans cela, les réglages de toute l’application s’appliquent à ce projet.',
+    porteeApplication: 'Ces réglages valent pour toute l’application. Ouvre un projet pour les personnaliser pour lui seul.',
+    soulignement: 'Soulignement dans le code',
+    soulignementAide: 'Souligne les erreurs dans le texte (désactivé par défaut).',
+    marge: 'Icône dans la marge',
+    margeAide: 'Marque d’un trait rouge le numéro des lignes en erreur.',
+    liste: 'Liste des problèmes',
+    listeAide: 'Alimente la fenêtre Diagnostics.',
+    avertissements: 'Avertissements',
+    avertissementsAide: 'Les affiche, à part des erreurs, dans la fenêtre Diagnostics (jamais dans le code).',
+  },
   disposition: {
     titre: 'Disposition',
     intro: 'Clique sur une disposition pour l’appliquer.',
@@ -1107,6 +1184,9 @@ const en = {
     indentationEspaces: (n) => `${n} spaces`,
     encodage: 'UTF-8',
     enregistre: (nom) => `“${nom}” saved.`,
+    langues: { brut: 'Plain text', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
+    langueAuto: (nom) => `${nom} (auto)`,
+    changerLangue: 'Change the file’s language',
     erreurEnregistrement: (m) => `Could not save: ${m}`,
     pasModifie: 'No changes to save.',
     bandeauSupprime: 'This file was deleted from the disk. Saving will recreate it.',
@@ -1139,6 +1219,7 @@ const en = {
     masquerAvertissements: 'Hide warnings',
     afficherAvertissements: 'Show warnings',
     ouvreUnFichier: 'Open a file to see its problems.',
+    listeDesactivee: 'The problem list is turned off (Settings, Editor).',
     nonAnalyse: 'This kind of file is not analyzed (HTML, CSS, JavaScript, JSON and Markdown are).',
     nonTexte: 'This file is not editable text: there is nothing to analyze.',
     resume: (e, a) => [e > 0 ? `${e} error${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} warning${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
@@ -1274,7 +1355,29 @@ const en = {
   aimantOff: 'Window magnet: off (click to turn it on)',
   reglages: 'Settings',
   fermerReglages: 'Close the settings',
-  sections: { disposition: 'Layout', themes: 'Themes', aide: 'Help' },
+  sections: { disposition: 'Layout', themes: 'Themes', editeur: 'Editor', aide: 'Help' },
+  reglagesEditeur: {
+    titre: 'Editor',
+    intro: 'Saving files and reporting problems.',
+    enregistrement: 'SAVING',
+    manuel: 'Manual',
+    manuelAide: 'Ctrl + S saves the file; nothing is saved on its own (default).',
+    auto: 'Automatic',
+    autoAide: 'The file is saved one second after the last keystroke; Ctrl + S still works.',
+    enregistrementPortee: 'This setting applies to the whole application, with no per-project variant.',
+    problemes: 'REPORTING PROBLEMS',
+    personnaliser: (nom) => `Customize for the project “${nom}”`,
+    personnaliserAide: 'Without this, the settings of the whole application apply to this project.',
+    porteeApplication: 'These settings apply to the whole application. Open a project to customize them for it alone.',
+    soulignement: 'Underline in the code',
+    soulignementAide: 'Underlines errors in the text (off by default).',
+    marge: 'Icon in the margin',
+    margeAide: 'Marks the numbers of lines with errors with a red bar.',
+    liste: 'Problem list',
+    listeAide: 'Feeds the Diagnostics window.',
+    avertissements: 'Warnings',
+    avertissementsAide: 'Shows them, apart from errors, in the Diagnostics window (never in the code).',
+  },
   disposition: {
     titre: 'Layout',
     intro: 'Click a layout to apply it.',
@@ -1652,7 +1755,7 @@ const { THEMES, css } = __m('js/themes.js');
 const { ICONES } = __m('js/icones.js');
 const { T } = __m('js/textes.js');
 
-const SECTIONS = ['disposition', 'themes', 'aide'];
+const SECTIONS = ['disposition', 'themes', 'editeur', 'aide'];
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -1679,7 +1782,10 @@ function miniature(disposition) {
 }
 
 /**
- * @param {object} api { lireReglages(), choisirDisposition(id), choisirTheme(id), definirBordures(b) }
+ * @param {object} api { lireReglages(), choisirDisposition(id), choisirTheme(id), definirBordures(b),
+ *   projetCourant() : nom du projet ouvert ou null, diagnosticsDuProjet() : les réglages d'indicateurs qui s'appliquent
+ *   (et `personnalise` : le projet a les siens), choisirEnregistrement(mode), definirIndicateur(cle, valeur),
+ *   personnaliserProjet(oui) }
  */
 function creerReglages(api) {
   const dialogue = el('dialog', 'reglages');
@@ -1765,6 +1871,55 @@ function creerReglages(api) {
     return frag;
   }
 
+  /** Un interrupteur : titre, aide, case à cocher. */
+  function interrupteur(titre, aide, coche, auChangement, id) {
+    const label = el('label', 'interrupteur');
+    const boite = el('input');
+    boite.type = 'checkbox';
+    boite.setAttribute('role', 'switch');
+    boite.checked = coche;
+    if (id) boite.dataset.reglage = id;
+    boite.addEventListener('change', () => auChangement(boite.checked));
+    const texte = el('span', 'interrupteur-texte');
+    texte.append(el('strong', '', titre), el('small', '', aide));
+    label.append(boite, texte);
+    return label;
+  }
+
+  function pageEditeur(reglages) {
+    const R = T.reglagesEditeur;
+    const frag = document.createDocumentFragment();
+    frag.append(el('h3', '', R.titre), el('p', 'intro', R.intro), el('h4', 'etiquette', R.enregistrement));
+    const groupe = el('div', 'choix-groupe');
+    groupe.setAttribute('role', 'radiogroup');
+    groupe.setAttribute('aria-label', R.enregistrement);
+    for (const [mode, titre, aide] of [['manuel', R.manuel, R.manuelAide], ['auto', R.auto, R.autoAide]]) {
+      const label = el('label', 'interrupteur');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'enregistrement';
+      radio.value = mode;
+      radio.checked = reglages.editeur.enregistrement === mode;
+      radio.addEventListener('change', () => { if (radio.checked) api.choisirEnregistrement(mode); });
+      const texte = el('span', 'interrupteur-texte');
+      texte.append(el('strong', '', titre), el('small', '', aide));
+      label.append(radio, texte);
+      groupe.append(label);
+    }
+    frag.append(groupe, el('p', 'note', R.enregistrementPortee), el('h4', 'etiquette', R.problemes));
+    const projet = api.projetCourant();
+    const etat = api.diagnosticsDuProjet();
+    if (projet !== null) {
+      frag.append(interrupteur(R.personnaliser(projet), R.personnaliserAide, etat.personnalise, (oui) => { api.personnaliserProjet(oui); dessiner(); }, 'personnaliser'));
+    } else {
+      frag.append(el('p', 'note', R.porteeApplication));
+    }
+    for (const cle of ['soulignement', 'marge', 'liste', 'avertissements']) {
+      frag.append(interrupteur(R[cle], R[`${cle}Aide`], etat.valeurs[cle], (v) => api.definirIndicateur(cle, v), cle));
+    }
+    return frag;
+  }
+
   function pageAide() {
     const frag = document.createDocumentFragment();
     frag.append(el('h3', '', T.aide.titre));
@@ -1781,7 +1936,7 @@ function creerReglages(api) {
     const reglages = api.lireReglages();
     page.replaceChildren(
       section === 'disposition' ? pageDisposition(reglages)
-        : section === 'themes' ? pageThemes(reglages) : pageAide(),
+        : section === 'themes' ? pageThemes(reglages) : section === 'editeur' ? pageEditeur(reglages) : pageAide(),
     );
   }
 
@@ -4567,6 +4722,7 @@ const { choisir } = __m('js/dialogues.js');
 const { texteErreur, T } = __m('js/textes.js');
 const { nomDe } = __m('js/disque.js');
 const { detecterLangue, colorer, LIMITE_COLORATION } = __m('js/coloration.js');
+const { ouvrirMenu } = __m('js/menu.js');
 const { analyser, debutsDeLignes, LANGUES_ANALYSEES } = __m('js/diagnostics.js');
 const { htmlDeCoupe } = __m('js/rendu.js');
 const { decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree } = __m('js/texte.js');
@@ -4605,7 +4761,8 @@ function remplacer(ta, r) {
 /**
  * @param {HTMLElement} racine  où installer l'éditeur (la zone de contenu de la fenêtre)
  * @param {Disque} disque
- * @param {object} options { auChangement() : appelé quand l'état « modifié » change }
+ * @param {object} options { auChangement() : appelé quand l'état « modifié » change ; auDiagnostics() ;
+ *   soulignement() / marge() : indicateurs de problèmes dans le code ; enregistrementAuto() : mode d'enregistrement }
  */
 function creerEditeur(racine, disque, options = {}) {
   const onglets = []; // { chemin, nom, ... } dans l'ordre d'affichage
@@ -4630,6 +4787,12 @@ function creerEditeur(racine, disque, options = {}) {
   const statut = el('div', 'editeur-statut');
   const statutGauche = el('span', 'statut-gauche');
   const statutDroite = el('span', 'statut-droite');
+  const statutInfos = el('span', 'statut-infos');
+  const boutonLangue = el('button', 'statut-langue');
+  boutonLangue.type = 'button';
+  boutonLangue.setAttribute('aria-haspopup', 'menu');
+  boutonLangue.setAttribute('aria-expanded', 'false');
+  statutDroite.append(statutInfos, boutonLangue);
   const message = el('span', 'statut-message');
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
@@ -4712,7 +4875,7 @@ function creerEditeur(racine, disque, options = {}) {
     const texte = o.textarea.value;
     o.coloree = o.langue !== null && texte.length <= LIMITE_COLORATION;
     o.zone.classList.toggle('colore', o.coloree);
-    if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; return; }
+    if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; o.pre.textContent = ''; o.rendue = null; return; }
     const r = colorer(texte, o.langue);
     o.tokens = r.tokens;
     o.balises = r.balises;
@@ -4746,7 +4909,8 @@ function creerEditeur(racine, disque, options = {}) {
     const n = o.lignes;
     const marques = new Map();
     // Seules les erreurs sont signalées dans l'éditeur ; les avertissements restent dans le panneau Diagnostics.
-    for (const p of o.diags) if (p.severite === 'erreur') marques.set(p.ligne, 'erreur');
+    // L'icône dans la marge est un indicateur réglable.
+    if (options.marge?.() !== false) for (const p of o.diags) if (p.severite === 'erreur') marques.set(p.ligne, 'erreur');
     let sortie = '';
     for (let i = 1; i <= n; i++) {
       const g = marques.get(i);
@@ -4838,7 +5002,7 @@ function creerEditeur(racine, disque, options = {}) {
     };
     /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
     o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
-    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); prevenir(); });
+    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); prevenir(); });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
     o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
@@ -4847,7 +5011,7 @@ function creerEditeur(racine, disque, options = {}) {
     // Saisie par méthode de saisie : le texte en cours de composition doit rester visible (le champ a un texte
     // transparent quand la couche colorée est affichée) : on montre le champ et on cache la couche pendant la composition.
     ta.addEventListener('compositionstart', () => zone.classList.add('composition'));
-    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); });
+    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); });
     o.observateur = new ResizeObserver(() => { majDefilement(); rendre(o, { force: true }); });
     o.observateur.observe(zone);
     o.lignes = 0;
@@ -4857,6 +5021,14 @@ function creerEditeur(racine, disque, options = {}) {
     rendre(o, { force: true });
     analyserOnglet(o);
     return zone;
+  }
+
+  // --- Enregistrement automatique (réglage global : manuel par défaut) -------------------------------
+  const DELAI_AUTO = 1000;
+  function programmerAuto(o) {
+    clearTimeout(o.minuterieAuto);
+    if (!options.enregistrementAuto?.() || o.supprime || !o.textarea) return;
+    o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime) enregistrer(o); }, DELAI_AUTO);
   }
 
   function touche(e, o) {
@@ -4887,17 +5059,44 @@ function creerEditeur(racine, disque, options = {}) {
 
   // --- Barre d'état ---------------------------------------------------------------------------
   function majStatut() {
-    if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutDroite.textContent = ''; return; }
+    if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutInfos.textContent = ''; boutonLangue.hidden = true; return; }
+    boutonLangue.hidden = false;
+    const nomLangue = E.langues[actif.langue ?? 'brut'];
+    boutonLangue.textContent = actif.langueManuelle !== undefined ? nomLangue : E.langueAuto(nomLangue);
+    boutonLangue.title = E.changerLangue;
+    boutonLangue.setAttribute('aria-label', `${E.changerLangue} : ${nomLangue}`);
     const ta = actif.textarea;
     const { ligne, colonne } = positionCurseur(ta.value, ta.selectionEnd);
     const n = Math.abs(ta.selectionEnd - ta.selectionStart);
     statutGauche.textContent = E.ligneColonne(ligne, colonne) + (n > 0 ? `  ·  ${E.selection(n)}` : '');
+    statutInfos.textContent = '';
     const indent = actif.indent === '\t' ? E.indentationTab : E.indentationEspaces(actif.indent.length);
     const morceaux = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'];
     const erreurs = actif.diags.filter((p) => p.severite === 'erreur').length;
     if (erreurs > 0) morceaux.unshift(T.diagnostics.resume(erreurs, 0));
-    statutDroite.textContent = morceaux.join('  ·  ');
+    statutInfos.textContent = morceaux.join('  ·  ');
   }
+
+  // --- Langue du fichier : détectée d'après le nom, changeable à la main ------------------------------
+  const CHOIX_LANGUES = ['brut', 'html', 'css', 'js', 'json', 'md'];
+  function definirLangue(o, choix) {
+    // choix : undefined = automatique ; null = texte brut ; sinon l'identifiant du langage
+    if (choix === undefined) delete o.langueManuelle; else o.langueManuelle = choix;
+    o.langue = choix === undefined ? detecterLangue(o.nom) : choix;
+    o.mettreAJour();
+    analyserOnglet(o);
+  }
+  boutonLangue.addEventListener('click', () => {
+    if (!actif?.textarea) return;
+    const o = actif;
+    const auto = o.langueManuelle === undefined;
+    ouvrirMenu(boutonLangue, [
+      { texte: E.langueAuto(E.langues[detecterLangue(o.nom) ?? 'brut']), coche: auto, action: () => definirLangue(o, undefined) },
+      ...CHOIX_LANGUES.map((id) => ({
+        texte: E.langues[id], coche: !auto && (o.langue ?? 'brut') === id, action: () => definirLangue(o, id === 'brut' ? null : id),
+      })),
+    ]);
+  });
 
   function majBandeau() {
     let texte = '';
@@ -4949,6 +5148,9 @@ function creerEditeur(racine, disque, options = {}) {
   }
 
   async function fermerOnglet(o) {
+    if (modifie(o) && options.enregistrementAuto?.() && !o.supprime) {
+      if (!(await enregistrer(o))) return false; // mode automatique : on enregistre sans poser la question
+    }
     if (modifie(o)) {
       const choix = await choisir({
         titre: E.fermeture.titre,
@@ -4972,6 +5174,7 @@ function creerEditeur(racine, disque, options = {}) {
     const i = onglets.indexOf(o);
     onglets.splice(i, 1);
     clearTimeout(o.minuterieAnalyse);
+    clearTimeout(o.minuterieAuto);
     o.observateur?.disconnect();
     o.element.remove();
     o.zone?.remove();
@@ -5013,7 +5216,7 @@ function creerEditeur(racine, disque, options = {}) {
         o.chemin = nouveau + o.chemin.slice(ancien.length);
         o.nom = nomDe(o.chemin);
         o.element.dataset.chemin = o.chemin;
-        const langue = detecterLangue(o.nom);
+        const langue = o.langueManuelle !== undefined ? o.langue : detecterLangue(o.nom);
         if (langue !== o.langue && o.textarea) { o.langue = langue; o.mettreAJour(); analyserOnglet(o); } else o.langue = langue;
         dessinerOnglet(o);
       }
@@ -5046,7 +5249,7 @@ function creerEditeur(racine, disque, options = {}) {
     afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) actif.afficher(); },
     detruire: () => {
       clearTimeout(minuterie);
-      for (const o of onglets) { clearTimeout(o.minuterieAnalyse); o.observateur?.disconnect(); }
+      for (const o of onglets) { clearTimeout(o.minuterieAnalyse); clearTimeout(o.minuterieAuto); o.observateur?.disconnect(); }
       document.removeEventListener('selectionchange', surSelection);
       conteneur.remove();
     },
@@ -5061,6 +5264,10 @@ function creerEditeur(racine, disque, options = {}) {
     },
     /** Les réglages d'affichage des problèmes ont changé : on redessine marques et soulignements. */
     rafraichirDiagnostics: () => { for (const o of onglets) if (o.textarea) analyserOnglet(o); },
+    /** Le mode d'enregistrement a changé : en automatique, les modifications en attente sont enregistrées sous peu. */
+    appliquerEnregistrement: () => { for (const o of onglets) { if (modifie(o)) programmerAuto(o); else clearTimeout(o.minuterieAuto); } },
+    /** La langue d'un onglet (pour les tests et l'état). */
+    langue: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? { id: o.langue, manuelle: o.langueManuelle !== undefined } : null; },
     /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
     aller(chemin, d, f) {
       const o = onglets.find((x) => x.chemin === chemin);
@@ -5123,6 +5330,7 @@ function creerPanneauDiagnostics(racine, api) {
     panneau.replaceChildren();
     panneau.dataset.mode = etat?.mode ?? 'aucun';
     if (!etat || etat.mode === 'aucun') { panneau.append(el('p', 'diagnostics-vide', D.ouvreUnFichier)); return; }
+    if (etat.mode === 'desactivee') { panneau.append(el('p', 'diagnostics-vide', D.listeDesactivee)); return; }
     if (etat.mode === 'non-texte') { panneau.append(el('p', 'diagnostics-vide', D.nonTexte)); return; }
     if (etat.mode === 'non-analyse') { panneau.append(el('p', 'diagnostics-vide', D.nonAnalyse)); return; }
     const erreurs = etat.diags.filter((p) => p.severite === 'erreur');
@@ -5256,7 +5464,7 @@ __defs['js/main.js'] = () => {
 // (accueil et espace de travail), les fenêtres, les réglages, puis charge le disque et affiche la page
 // demandée par l'adresse (« #projet/nom » = un projet ; sinon l'accueil).
 
-const { charger, enregistrer, definirProjet, oublierProjet, renommerProjetReglages } = __m('js/store.js');
+const { charger, enregistrer, definirProjet, oublierProjet, renommerProjetReglages, diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet } = __m('js/store.js');
 const { appliquerTheme, trouverTheme } = __m('js/themes.js');
 const { FENETRES, etatDeDisposition } = __m('js/layouts.js');
 const { creerFenetres } = __m('js/fenetres.js');
@@ -5380,7 +5588,36 @@ const dialogueReglages = creerReglages({
     fenetres.definirBordures(valeur);
     sauver();
   },
+  projetCourant: () => projetCourant,
+  diagnosticsDuProjet: () => ({
+    valeurs: diagnosticsDe(reglages, projetCourant),
+    personnalise: projetCourant !== null && aDiagnosticsProjet(reglages, projetCourant),
+  }),
+  choisirEnregistrement(mode) {
+    reglages.editeur.enregistrement = mode;
+    for (const e of editeurs.values()) e.appliquerEnregistrement();
+    sauver();
+  },
+  definirIndicateur: definirIndicateur,
+  personnaliserProjet(oui) {
+    if (projetCourant === null) return;
+    // On part des réglages de l'application ; en retirant la personnalisation, le projet revient à ceux-ci.
+    definirDiagnosticsProjet(reglages, projetCourant, oui ? reglages.diagnostics : null);
+    indicateursChanges();
+  },
 });
+
+/** Écrit un indicateur là où il s'applique : pour le projet s'il a ses propres réglages, sinon pour l'application. */
+function definirIndicateur(cle, valeur) {
+  if (projetCourant !== null && aDiagnosticsProjet(reglages, projetCourant)) reglages.projets[projetCourant].diagnostics[cle] = valeur;
+  else reglages.diagnostics[cle] = valeur;
+  indicateursChanges();
+}
+function indicateursChanges() {
+  sauver();
+  editeurs.get(projetCourant)?.rafraichirDiagnostics();
+  majPanneau();
+}
 
 function changerLangue(code) {
   if (code === langue) return;
@@ -5442,21 +5679,27 @@ const editeurs = new Map();
 /** La fenêtre Diagnostics montre les problèmes du fichier actif du projet ouvert. */
 const panneauDiagnostics = creerPanneauDiagnostics(fenetres.contenu('diagnostics'), {
   aller: (chemin, d, f) => editeurs.get(projetCourant)?.aller(chemin, d, f),
-  avertissementsAffiches: () => reglages.diagnostics.avertissements,
-  basculerAvertissements() {
-    reglages.diagnostics.avertissements = !reglages.diagnostics.avertissements;
-    sauver();
-    majPanneau();
-  },
+  avertissementsAffiches: () => diagnosticsDe(reglages, projetCourant).avertissements,
+  basculerAvertissements: () => definirIndicateur('avertissements', !diagnosticsDe(reglages, projetCourant).avertissements),
 });
 function majPanneau() {
-  panneauDiagnostics.afficher(projetCourant !== null ? (editeurs.get(projetCourant)?.etatDiagnostics() ?? null) : null);
+  const liste = projetCourant === null || diagnosticsDe(reglages, projetCourant).liste;
+  panneauDiagnostics.afficher(
+    !liste ? { mode: 'desactivee' } : projetCourant !== null ? (editeurs.get(projetCourant)?.etatDiagnostics() ?? null) : null,
+  );
 }
 
 function editeurDe(nom) {
   let e = editeurs.get(nom);
   if (!e) {
-    e = creerEditeur(contenuEditeur, disque, { auDiagnostics: majPanneau, soulignement: () => reglages.diagnostics.soulignement });
+    // Les réglages d'indicateurs sont ceux du projet de CET éditeur (le nom suit un éventuel renommage).
+    const nomProjet = () => [...editeurs].find(([, x]) => x === e)?.[0] ?? null;
+    e = creerEditeur(contenuEditeur, disque, {
+      auDiagnostics: majPanneau,
+      soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
+      marge: () => diagnosticsDe(reglages, nomProjet()).marge,
+      enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
+    });
     e.afficher(false);
     editeurs.set(nom, e);
   }

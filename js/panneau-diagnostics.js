@@ -35,6 +35,7 @@ export function creerPanneauDiagnostics(racine, api) {
     panneau.replaceChildren();
     panneau.dataset.mode = etat?.mode ?? 'aucun';
     if (!etat || etat.mode === 'aucun') { panneau.append(el('p', 'diagnostics-vide', D.ouvreUnFichier)); return; }
+    if (etat.mode === 'desactivee') { panneau.append(el('p', 'diagnostics-vide', D.listeDesactivee)); return; }
     if (etat.mode === 'non-texte') { panneau.append(el('p', 'diagnostics-vide', D.nonTexte)); return; }
     if (etat.mode === 'non-analyse') { panneau.append(el('p', 'diagnostics-vide', D.nonAnalyse)); return; }
     const erreurs = etat.diags.filter((p) => p.severite === 'erreur');

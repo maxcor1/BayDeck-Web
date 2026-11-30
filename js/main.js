@@ -2,7 +2,9 @@
 // (accueil et espace de travail), les fenêtres, les réglages, puis charge le disque et affiche la page
 // demandée par l'adresse (« #projet/nom » = un projet ; sinon l'accueil).
 
-import { charger, enregistrer, definirProjet, oublierProjet, renommerProjetReglages } from './store.js';
+import {
+  charger, enregistrer, definirProjet, oublierProjet, renommerProjetReglages, diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet,
+} from './store.js';
 import { appliquerTheme, trouverTheme } from './themes.js';
 import { FENETRES, etatDeDisposition } from './layouts.js';
 import { creerFenetres } from './fenetres.js';
@@ -126,7 +128,36 @@ const dialogueReglages = creerReglages({
     fenetres.definirBordures(valeur);
     sauver();
   },
+  projetCourant: () => projetCourant,
+  diagnosticsDuProjet: () => ({
+    valeurs: diagnosticsDe(reglages, projetCourant),
+    personnalise: projetCourant !== null && aDiagnosticsProjet(reglages, projetCourant),
+  }),
+  choisirEnregistrement(mode) {
+    reglages.editeur.enregistrement = mode;
+    for (const e of editeurs.values()) e.appliquerEnregistrement();
+    sauver();
+  },
+  definirIndicateur: definirIndicateur,
+  personnaliserProjet(oui) {
+    if (projetCourant === null) return;
+    // On part des réglages de l'application ; en retirant la personnalisation, le projet revient à ceux-ci.
+    definirDiagnosticsProjet(reglages, projetCourant, oui ? reglages.diagnostics : null);
+    indicateursChanges();
+  },
 });
+
+/** Écrit un indicateur là où il s'applique : pour le projet s'il a ses propres réglages, sinon pour l'application. */
+function definirIndicateur(cle, valeur) {
+  if (projetCourant !== null && aDiagnosticsProjet(reglages, projetCourant)) reglages.projets[projetCourant].diagnostics[cle] = valeur;
+  else reglages.diagnostics[cle] = valeur;
+  indicateursChanges();
+}
+function indicateursChanges() {
+  sauver();
+  editeurs.get(projetCourant)?.rafraichirDiagnostics();
+  majPanneau();
+}
 
 function changerLangue(code) {
   if (code === langue) return;
@@ -188,21 +219,27 @@ const editeurs = new Map();
 /** La fenêtre Diagnostics montre les problèmes du fichier actif du projet ouvert. */
 const panneauDiagnostics = creerPanneauDiagnostics(fenetres.contenu('diagnostics'), {
   aller: (chemin, d, f) => editeurs.get(projetCourant)?.aller(chemin, d, f),
-  avertissementsAffiches: () => reglages.diagnostics.avertissements,
-  basculerAvertissements() {
-    reglages.diagnostics.avertissements = !reglages.diagnostics.avertissements;
-    sauver();
-    majPanneau();
-  },
+  avertissementsAffiches: () => diagnosticsDe(reglages, projetCourant).avertissements,
+  basculerAvertissements: () => definirIndicateur('avertissements', !diagnosticsDe(reglages, projetCourant).avertissements),
 });
 function majPanneau() {
-  panneauDiagnostics.afficher(projetCourant !== null ? (editeurs.get(projetCourant)?.etatDiagnostics() ?? null) : null);
+  const liste = projetCourant === null || diagnosticsDe(reglages, projetCourant).liste;
+  panneauDiagnostics.afficher(
+    !liste ? { mode: 'desactivee' } : projetCourant !== null ? (editeurs.get(projetCourant)?.etatDiagnostics() ?? null) : null,
+  );
 }
 
 function editeurDe(nom) {
   let e = editeurs.get(nom);
   if (!e) {
-    e = creerEditeur(contenuEditeur, disque, { auDiagnostics: majPanneau, soulignement: () => reglages.diagnostics.soulignement });
+    // Les réglages d'indicateurs sont ceux du projet de CET éditeur (le nom suit un éventuel renommage).
+    const nomProjet = () => [...editeurs].find(([, x]) => x === e)?.[0] ?? null;
+    e = creerEditeur(contenuEditeur, disque, {
+      auDiagnostics: majPanneau,
+      soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
+      marge: () => diagnosticsDe(reglages, nomProjet()).marge,
+      enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
+    });
     e.afficher(false);
     editeurs.set(nom, e);
   }

@@ -12,6 +12,7 @@ import { choisir } from './dialogues.js';
 import { texteErreur, T } from './textes.js';
 import { nomDe } from './disque.js';
 import { detecterLangue, colorer, LIMITE_COLORATION } from './coloration.js';
+import { ouvrirMenu } from './menu.js';
 import { analyser, debutsDeLignes, LANGUES_ANALYSEES } from './diagnostics.js';
 import { htmlDeCoupe } from './rendu.js';
 import {
@@ -52,7 +53,8 @@ function remplacer(ta, r) {
 /**
  * @param {HTMLElement} racine  où installer l'éditeur (la zone de contenu de la fenêtre)
  * @param {Disque} disque
- * @param {object} options { auChangement() : appelé quand l'état « modifié » change }
+ * @param {object} options { auChangement() : appelé quand l'état « modifié » change ; auDiagnostics() ;
+ *   soulignement() / marge() : indicateurs de problèmes dans le code ; enregistrementAuto() : mode d'enregistrement }
  */
 export function creerEditeur(racine, disque, options = {}) {
   const onglets = []; // { chemin, nom, ... } dans l'ordre d'affichage
@@ -77,6 +79,12 @@ export function creerEditeur(racine, disque, options = {}) {
   const statut = el('div', 'editeur-statut');
   const statutGauche = el('span', 'statut-gauche');
   const statutDroite = el('span', 'statut-droite');
+  const statutInfos = el('span', 'statut-infos');
+  const boutonLangue = el('button', 'statut-langue');
+  boutonLangue.type = 'button';
+  boutonLangue.setAttribute('aria-haspopup', 'menu');
+  boutonLangue.setAttribute('aria-expanded', 'false');
+  statutDroite.append(statutInfos, boutonLangue);
   const message = el('span', 'statut-message');
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
@@ -159,7 +167,7 @@ export function creerEditeur(racine, disque, options = {}) {
     const texte = o.textarea.value;
     o.coloree = o.langue !== null && texte.length <= LIMITE_COLORATION;
     o.zone.classList.toggle('colore', o.coloree);
-    if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; return; }
+    if (!o.coloree) { o.tokens = []; o.balises = []; o.couche.hidden = true; o.pre.textContent = ''; o.rendue = null; return; }
     const r = colorer(texte, o.langue);
     o.tokens = r.tokens;
     o.balises = r.balises;
@@ -193,7 +201,8 @@ export function creerEditeur(racine, disque, options = {}) {
     const n = o.lignes;
     const marques = new Map();
     // Seules les erreurs sont signalées dans l'éditeur ; les avertissements restent dans le panneau Diagnostics.
-    for (const p of o.diags) if (p.severite === 'erreur') marques.set(p.ligne, 'erreur');
+    // L'icône dans la marge est un indicateur réglable.
+    if (options.marge?.() !== false) for (const p of o.diags) if (p.severite === 'erreur') marques.set(p.ligne, 'erreur');
     let sortie = '';
     for (let i = 1; i <= n; i++) {
       const g = marques.get(i);
@@ -285,7 +294,7 @@ export function creerEditeur(racine, disque, options = {}) {
     };
     /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
     o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
-    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); prevenir(); });
+    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); prevenir(); });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
     o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
@@ -294,7 +303,7 @@ export function creerEditeur(racine, disque, options = {}) {
     // Saisie par méthode de saisie : le texte en cours de composition doit rester visible (le champ a un texte
     // transparent quand la couche colorée est affichée) : on montre le champ et on cache la couche pendant la composition.
     ta.addEventListener('compositionstart', () => zone.classList.add('composition'));
-    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); });
+    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); });
     o.observateur = new ResizeObserver(() => { majDefilement(); rendre(o, { force: true }); });
     o.observateur.observe(zone);
     o.lignes = 0;
@@ -304,6 +313,14 @@ export function creerEditeur(racine, disque, options = {}) {
     rendre(o, { force: true });
     analyserOnglet(o);
     return zone;
+  }
+
+  // --- Enregistrement automatique (réglage global : manuel par défaut) -------------------------------
+  const DELAI_AUTO = 1000;
+  function programmerAuto(o) {
+    clearTimeout(o.minuterieAuto);
+    if (!options.enregistrementAuto?.() || o.supprime || !o.textarea) return;
+    o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime) enregistrer(o); }, DELAI_AUTO);
   }
 
   function touche(e, o) {
@@ -334,17 +351,44 @@ export function creerEditeur(racine, disque, options = {}) {
 
   // --- Barre d'état ---------------------------------------------------------------------------
   function majStatut() {
-    if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutDroite.textContent = ''; return; }
+    if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutInfos.textContent = ''; boutonLangue.hidden = true; return; }
+    boutonLangue.hidden = false;
+    const nomLangue = E.langues[actif.langue ?? 'brut'];
+    boutonLangue.textContent = actif.langueManuelle !== undefined ? nomLangue : E.langueAuto(nomLangue);
+    boutonLangue.title = E.changerLangue;
+    boutonLangue.setAttribute('aria-label', `${E.changerLangue} : ${nomLangue}`);
     const ta = actif.textarea;
     const { ligne, colonne } = positionCurseur(ta.value, ta.selectionEnd);
     const n = Math.abs(ta.selectionEnd - ta.selectionStart);
     statutGauche.textContent = E.ligneColonne(ligne, colonne) + (n > 0 ? `  ·  ${E.selection(n)}` : '');
+    statutInfos.textContent = '';
     const indent = actif.indent === '\t' ? E.indentationTab : E.indentationEspaces(actif.indent.length);
     const morceaux = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'];
     const erreurs = actif.diags.filter((p) => p.severite === 'erreur').length;
     if (erreurs > 0) morceaux.unshift(T.diagnostics.resume(erreurs, 0));
-    statutDroite.textContent = morceaux.join('  ·  ');
+    statutInfos.textContent = morceaux.join('  ·  ');
   }
+
+  // --- Langue du fichier : détectée d'après le nom, changeable à la main ------------------------------
+  const CHOIX_LANGUES = ['brut', 'html', 'css', 'js', 'json', 'md'];
+  function definirLangue(o, choix) {
+    // choix : undefined = automatique ; null = texte brut ; sinon l'identifiant du langage
+    if (choix === undefined) delete o.langueManuelle; else o.langueManuelle = choix;
+    o.langue = choix === undefined ? detecterLangue(o.nom) : choix;
+    o.mettreAJour();
+    analyserOnglet(o);
+  }
+  boutonLangue.addEventListener('click', () => {
+    if (!actif?.textarea) return;
+    const o = actif;
+    const auto = o.langueManuelle === undefined;
+    ouvrirMenu(boutonLangue, [
+      { texte: E.langueAuto(E.langues[detecterLangue(o.nom) ?? 'brut']), coche: auto, action: () => definirLangue(o, undefined) },
+      ...CHOIX_LANGUES.map((id) => ({
+        texte: E.langues[id], coche: !auto && (o.langue ?? 'brut') === id, action: () => definirLangue(o, id === 'brut' ? null : id),
+      })),
+    ]);
+  });
 
   function majBandeau() {
     let texte = '';
@@ -396,6 +440,9 @@ export function creerEditeur(racine, disque, options = {}) {
   }
 
   async function fermerOnglet(o) {
+    if (modifie(o) && options.enregistrementAuto?.() && !o.supprime) {
+      if (!(await enregistrer(o))) return false; // mode automatique : on enregistre sans poser la question
+    }
     if (modifie(o)) {
       const choix = await choisir({
         titre: E.fermeture.titre,
@@ -419,6 +466,7 @@ export function creerEditeur(racine, disque, options = {}) {
     const i = onglets.indexOf(o);
     onglets.splice(i, 1);
     clearTimeout(o.minuterieAnalyse);
+    clearTimeout(o.minuterieAuto);
     o.observateur?.disconnect();
     o.element.remove();
     o.zone?.remove();
@@ -460,7 +508,7 @@ export function creerEditeur(racine, disque, options = {}) {
         o.chemin = nouveau + o.chemin.slice(ancien.length);
         o.nom = nomDe(o.chemin);
         o.element.dataset.chemin = o.chemin;
-        const langue = detecterLangue(o.nom);
+        const langue = o.langueManuelle !== undefined ? o.langue : detecterLangue(o.nom);
         if (langue !== o.langue && o.textarea) { o.langue = langue; o.mettreAJour(); analyserOnglet(o); } else o.langue = langue;
         dessinerOnglet(o);
       }
@@ -493,7 +541,7 @@ export function creerEditeur(racine, disque, options = {}) {
     afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) actif.afficher(); },
     detruire: () => {
       clearTimeout(minuterie);
-      for (const o of onglets) { clearTimeout(o.minuterieAnalyse); o.observateur?.disconnect(); }
+      for (const o of onglets) { clearTimeout(o.minuterieAnalyse); clearTimeout(o.minuterieAuto); o.observateur?.disconnect(); }
       document.removeEventListener('selectionchange', surSelection);
       conteneur.remove();
     },
@@ -508,6 +556,10 @@ export function creerEditeur(racine, disque, options = {}) {
     },
     /** Les réglages d'affichage des problèmes ont changé : on redessine marques et soulignements. */
     rafraichirDiagnostics: () => { for (const o of onglets) if (o.textarea) analyserOnglet(o); },
+    /** Le mode d'enregistrement a changé : en automatique, les modifications en attente sont enregistrées sous peu. */
+    appliquerEnregistrement: () => { for (const o of onglets) { if (modifie(o)) programmerAuto(o); else clearTimeout(o.minuterieAuto); } },
+    /** La langue d'un onglet (pour les tests et l'état). */
+    langue: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? { id: o.langue, manuelle: o.langueManuelle !== undefined } : null; },
     /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
     aller(chemin, d, f) {
       const o = onglets.find((x) => x.chemin === chemin);

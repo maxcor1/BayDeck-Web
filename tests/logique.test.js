@@ -164,3 +164,53 @@ test('les couleurs de la coloration syntaxique restent lisibles sur le fond de l
     }
   }
 });
+
+// ---------------------------------------------------------------------------- réglages de l'éditeur
+import {
+  diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet, definirProjet, renommerProjetReglages,
+} from '../js/store.js';
+
+test('réglages de l’éditeur : manuel par défaut ; indicateurs : soulignement coupé, marge et liste allumées', () => {
+  const r = reglagesParDefaut();
+  assert.equal(r.editeur.enregistrement, 'manuel');
+  assert.deepEqual(r.diagnostics, { soulignement: false, marge: true, liste: true, avertissements: true });
+});
+
+test('assainir : enregistrement et indicateurs invalides sont écartés', () => {
+  assert.equal(assainir({ editeur: { enregistrement: 'auto' } }).editeur.enregistrement, 'auto');
+  assert.equal(assainir({ editeur: { enregistrement: 'tout-le-temps' } }).editeur.enregistrement, 'manuel');
+  assert.equal(assainir({ editeur: 'auto' }).editeur.enregistrement, 'manuel');
+  const d = assainir({ diagnostics: { marge: false, liste: 'oui', soulignement: true, inconnu: true } }).diagnostics;
+  assert.deepEqual(d, { soulignement: true, marge: false, liste: true, avertissements: true });
+});
+
+test('indicateurs par projet : le projet a les siens ou suit ceux de l’application', () => {
+  const r = reglagesParDefaut();
+  definirProjet(r, 'a', 10);
+  assert.equal(aDiagnosticsProjet(r, 'a'), false);
+  assert.equal(diagnosticsDe(r, 'a'), r.diagnostics);
+  definirDiagnosticsProjet(r, 'a', { ...r.diagnostics, soulignement: true });
+  assert.equal(aDiagnosticsProjet(r, 'a'), true);
+  assert.equal(diagnosticsDe(r, 'a').soulignement, true);
+  assert.equal(r.diagnostics.soulignement, false, 'l’application n’est pas touchée');
+  assert.equal(diagnosticsDe(r, 'inconnu'), r.diagnostics);
+  assert.equal(diagnosticsDe(r, null), r.diagnostics);
+  definirProjet(r, 'a', 99); // rouvrir le projet change la date, pas ses réglages
+  assert.equal(r.projets.a.ouvert, 99);
+  assert.equal(diagnosticsDe(r, 'a').soulignement, true);
+  renommerProjetReglages(r, 'a', 'b');
+  assert.equal(diagnosticsDe(r, 'b').soulignement, true);
+  assert.equal(Object.hasOwn(r.projets, 'a'), false);
+  definirDiagnosticsProjet(r, 'b', null);
+  assert.equal(aDiagnosticsProjet(r, 'b'), false);
+});
+
+test('indicateurs par projet : survivent à l’enregistrement et au chargement, même pour __proto__', () => {
+  const r = reglagesParDefaut();
+  definirProjet(r, '__proto__', 5);
+  definirDiagnosticsProjet(r, '__proto__', { ...r.diagnostics, marge: false });
+  const relu = assainir(JSON.parse(JSON.stringify(r)));
+  assert.equal(diagnosticsDe(relu, '__proto__').marge, false);
+  assert.equal(Object.getPrototypeOf(relu.projets) === Object.prototype, true);
+  assert.equal(relu.diagnostics.marge, true);
+});

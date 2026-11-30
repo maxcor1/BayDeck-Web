@@ -6,7 +6,7 @@ import { THEMES, css } from './themes.js';
 import { ICONES } from './icones.js';
 import { T } from './textes.js';
 
-const SECTIONS = ['disposition', 'themes', 'aide'];
+const SECTIONS = ['disposition', 'themes', 'editeur', 'aide'];
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -33,7 +33,10 @@ function miniature(disposition) {
 }
 
 /**
- * @param {object} api { lireReglages(), choisirDisposition(id), choisirTheme(id), definirBordures(b) }
+ * @param {object} api { lireReglages(), choisirDisposition(id), choisirTheme(id), definirBordures(b),
+ *   projetCourant() : nom du projet ouvert ou null, diagnosticsDuProjet() : les réglages d'indicateurs qui s'appliquent
+ *   (et `personnalise` : le projet a les siens), choisirEnregistrement(mode), definirIndicateur(cle, valeur),
+ *   personnaliserProjet(oui) }
  */
 export function creerReglages(api) {
   const dialogue = el('dialog', 'reglages');
@@ -119,6 +122,55 @@ export function creerReglages(api) {
     return frag;
   }
 
+  /** Un interrupteur : titre, aide, case à cocher. */
+  function interrupteur(titre, aide, coche, auChangement, id) {
+    const label = el('label', 'interrupteur');
+    const boite = el('input');
+    boite.type = 'checkbox';
+    boite.setAttribute('role', 'switch');
+    boite.checked = coche;
+    if (id) boite.dataset.reglage = id;
+    boite.addEventListener('change', () => auChangement(boite.checked));
+    const texte = el('span', 'interrupteur-texte');
+    texte.append(el('strong', '', titre), el('small', '', aide));
+    label.append(boite, texte);
+    return label;
+  }
+
+  function pageEditeur(reglages) {
+    const R = T.reglagesEditeur;
+    const frag = document.createDocumentFragment();
+    frag.append(el('h3', '', R.titre), el('p', 'intro', R.intro), el('h4', 'etiquette', R.enregistrement));
+    const groupe = el('div', 'choix-groupe');
+    groupe.setAttribute('role', 'radiogroup');
+    groupe.setAttribute('aria-label', R.enregistrement);
+    for (const [mode, titre, aide] of [['manuel', R.manuel, R.manuelAide], ['auto', R.auto, R.autoAide]]) {
+      const label = el('label', 'interrupteur');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'enregistrement';
+      radio.value = mode;
+      radio.checked = reglages.editeur.enregistrement === mode;
+      radio.addEventListener('change', () => { if (radio.checked) api.choisirEnregistrement(mode); });
+      const texte = el('span', 'interrupteur-texte');
+      texte.append(el('strong', '', titre), el('small', '', aide));
+      label.append(radio, texte);
+      groupe.append(label);
+    }
+    frag.append(groupe, el('p', 'note', R.enregistrementPortee), el('h4', 'etiquette', R.problemes));
+    const projet = api.projetCourant();
+    const etat = api.diagnosticsDuProjet();
+    if (projet !== null) {
+      frag.append(interrupteur(R.personnaliser(projet), R.personnaliserAide, etat.personnalise, (oui) => { api.personnaliserProjet(oui); dessiner(); }, 'personnaliser'));
+    } else {
+      frag.append(el('p', 'note', R.porteeApplication));
+    }
+    for (const cle of ['soulignement', 'marge', 'liste', 'avertissements']) {
+      frag.append(interrupteur(R[cle], R[`${cle}Aide`], etat.valeurs[cle], (v) => api.definirIndicateur(cle, v), cle));
+    }
+    return frag;
+  }
+
   function pageAide() {
     const frag = document.createDocumentFragment();
     frag.append(el('h3', '', T.aide.titre));
@@ -135,7 +187,7 @@ export function creerReglages(api) {
     const reglages = api.lireReglages();
     page.replaceChildren(
       section === 'disposition' ? pageDisposition(reglages)
-        : section === 'themes' ? pageThemes(reglages) : pageAide(),
+        : section === 'themes' ? pageThemes(reglages) : section === 'editeur' ? pageEditeur(reglages) : pageAide(),
     );
   }
 

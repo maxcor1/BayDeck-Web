@@ -1004,6 +1004,149 @@ try {
     await pause(100);
   });
 
+  // ------------------------------------------------------------------------------- éditeur : réglages et langue
+  const lireTexte = (nom) => evaluer(`window.devstationWeb.disque.lireTexte("/mon-site/${nom}")`);
+  const ouvrirReglages = async (section) => { await cliquer('#barre .bouton-reglages'); await cliquer(`.reglages-onglet[data-section="${section}"]`); };
+  const editeurMs = 'window.devstationWeb.editeurs.get("mon-site")';
+
+  await essai('langue du fichier : détectée, changeable à la main (texte brut → JavaScript → automatique)', async () => {
+    await ecrire('manuel.txt', 'const a = 1;\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/manuel.txt")`);
+    await pause(200);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'Texte brut (auto)');
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .t-motcle')`), false, 'texte brut : pas de couleur');
+    await cliquer('.editeur:not([hidden]) .statut-langue');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".menu .menu-element")].map((b) => b.textContent)'), ['Texte brut (auto)', 'Texte brut', 'HTML', 'CSS', 'JavaScript', 'JSON', 'Markdown']);
+    await cliquer('.menu .menu-element:nth-child(5)');
+    await pause(150);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'JavaScript');
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .t-motcle')`), true, 'maintenant coloré');
+    assert.deepEqual(await evaluer(`${editeurMs}.langue("/mon-site/manuel.txt")`), { id: 'js', manuelle: true });
+    await capture('langue-manuelle');
+    await cliquer('.editeur:not([hidden]) .statut-langue');
+    await cliquer('.menu .menu-element:nth-child(1)');
+    await pause(150);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'Texte brut (auto)');
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .t-motcle')`), false);
+    await evaluer(`${editeurMs}.fermer("/mon-site/manuel.txt")`);
+    await pause(100);
+  });
+
+  await essai('réglages de l’éditeur : section « Éditeur », enregistrement manuel par défaut', async () => {
+    await ouvrirReglages('editeur');
+    assert.equal(await evaluer('document.querySelector("input[name=enregistrement][value=manuel]").checked'), true);
+    assert.equal(await evaluer('document.querySelector("input[name=enregistrement][value=auto]").checked'), false);
+    assert.equal(await evaluer('document.querySelector("[data-reglage=soulignement]").checked'), false, 'soulignement désactivé par défaut');
+    assert.equal(await evaluer('document.querySelector("[data-reglage=marge]").checked'), true);
+    assert.equal(await evaluer('document.querySelector("[data-reglage=liste]").checked'), true);
+    await capture('reglages-editeur');
+    await echap();
+  });
+
+  await essai('enregistrement manuel : rien n’est enregistré tout seul', async () => {
+    await ecrire('auto.txt', 'un\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.txt")`);
+    await pause(150);
+    await taper('x');
+    await pause(1500);
+    assert.equal(await lireTexte('auto.txt'), 'un\n');
+    assert.equal(await evaluer(`${editeurMs}.modifies().length`), 1);
+  });
+
+  await essai('enregistrement automatique : une seconde après la dernière frappe ; réglage gardé ; global', async () => {
+    await ouvrirReglages('editeur');
+    await cliquer('input[name=enregistrement][value=auto]');
+    await echap();
+    await pause(1500); // la modification en attente est enregistrée
+    assert.equal(await lireTexte('auto.txt'), 'xun\n');
+    assert.equal(await evaluer(`${editeurMs}.modifies().length`), 0);
+    assert.equal((await reglages()).editeur.enregistrement, 'auto');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.txt")`);
+    await taper('y');
+    await pause(400);
+    assert.equal(await lireTexte('auto.txt'), 'xun\n', 'pas avant le délai');
+    await taper('z');
+    await pause(1500);
+    assert.equal(await lireTexte('auto.txt'), 'xyzun\n');
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-message'), /enregistré/);
+  });
+
+  await essai('enregistrement automatique : fermer un onglet modifié enregistre sans poser de question', async () => {
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.txt")`);
+    await taper('w');
+    await evaluer(`${editeurMs}.fermer("/mon-site/auto.txt")`);
+    await pause(300);
+    assert.equal(await evaluer('!!document.querySelector("dialog[open]")'), false, 'aucune question');
+    assert.equal(await evaluer(`${editeurMs}.ouverts().includes("/mon-site/auto.txt")`), false);
+    assert.equal((await lireTexte('auto.txt')).includes('w'), true);
+  });
+
+  await essai('retour au mode manuel : plus d’enregistrement tout seul', async () => {
+    await ouvrirReglages('editeur');
+    await cliquer('input[name=enregistrement][value=manuel]');
+    await echap();
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.txt")`);
+    const avant = await lireTexte('auto.txt');
+    await taper('q');
+    await pause(1500);
+    assert.equal(await lireTexte('auto.txt'), avant);
+    await touche('s', 'KeyS', 83, 2);
+    await pause(200);
+    assert.equal((await lireTexte('auto.txt')).includes('q'), true, 'Ctrl+S reste disponible');
+    await evaluer(`${editeurMs}.fermer("/mon-site/auto.txt")`);
+    await pause(100);
+  });
+
+  await essai('indicateurs : icône dans la marge, soulignement et liste se règlent séparément (application)', async () => {
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/e.css")`);
+    await pause(550);
+    const marques = 'document.querySelectorAll(".editeur:not([hidden]) .editeur-zone:not([hidden]) .g-erreur").length';
+    const soulignes = `document.querySelectorAll('${COUCHE} .diag-erreur').length`;
+    assert.equal(await evaluer(marques) > 0, true, 'marge par défaut');
+    assert.equal(await evaluer(soulignes), 0, 'pas de soulignement par défaut');
+    await ouvrirReglages('editeur');
+    await cliquer('[data-reglage=marge]');
+    await pause(150);
+    assert.equal(await evaluer(marques), 0, 'marge retirée');
+    assert.match(await texteDe('.diagnostics'), /ouvert-non-ferme|Erreurs|accolade|Ligne/i, 'la liste reste');
+    await cliquer('[data-reglage=soulignement]');
+    await pause(150);
+    assert.equal(await evaluer(soulignes) > 0, true, 'soulignement activé');
+    await cliquer('[data-reglage=liste]');
+    await pause(150);
+    assert.match(await texteDe('.diagnostics'), /désactivée/);
+    assert.equal(await evaluer('document.querySelectorAll(".diagnostic").length'), 0);
+    await capture('indicateurs-coupes');
+    const r = await reglages();
+    assert.deepEqual(r.diagnostics, { soulignement: true, marge: false, liste: false, avertissements: true });
+    // On remet les valeurs de départ.
+    await cliquer('[data-reglage=marge]'); await cliquer('[data-reglage=soulignement]'); await cliquer('[data-reglage=liste]');
+    await pause(150);
+    assert.equal(await evaluer(marques) > 0, true);
+    assert.equal(await evaluer(soulignes), 0);
+    assert.equal(await evaluer('document.querySelectorAll(".diagnostic").length') > 0, true);
+    await echap();
+  });
+
+  await essai('indicateurs par projet : personnaliser pour « mon-site » sans toucher à l’application, puis revenir', async () => {
+    await ouvrirReglages('editeur');
+    assert.match(await texteDe('.reglages-page'), /Personnaliser pour le projet « mon-site »/);
+    await cliquer('[data-reglage=personnaliser]');
+    await cliquer('[data-reglage=soulignement]');
+    await pause(300);
+    const r = await reglages();
+    assert.equal(r.projets['mon-site'].diagnostics.soulignement, true, 'le projet a son réglage');
+    assert.equal(r.diagnostics.soulignement, false, 'l’application non');
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .diag-erreur').length`) > 0, true);
+    await cliquer('[data-reglage=personnaliser]'); // on retire la personnalisation
+    await pause(300);
+    assert.equal((await reglages()).projets['mon-site'].diagnostics, undefined);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .diag-erreur').length`), 0, 'retour aux réglages de l’application');
+    await echap();
+    await evaluer(`${editeurMs}.fermer("/mon-site/e.css")`);
+    await pause(100);
+  });
+
   // ------------------------------------------------------------------------------- retour à l'accueil
   await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');
@@ -1166,7 +1309,7 @@ try {
     assert.match(await evaluer('document.getElementById("bouton-aimant").title'), /Window magnet/);
     assert.equal(await evaluer('document.getElementById("titre").title'), 'Back to the home page');
     await cliquer('#barre .bouton-reglages');
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".reglages-onglet")].map((b) => b.textContent)'), ['Layout', 'Themes', 'Help']);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".reglages-onglet")].map((b) => b.textContent)'), ['Layout', 'Themes', 'Editor', 'Help']);
     await cliquer('.reglages-onglet[data-section="themes"]');
     assert.deepEqual(await evaluer('[...document.querySelectorAll(".carte-theme strong")].map((b) => b.textContent)'), ['Mint', 'Midnight', 'Light']);
     await capture('themes-english');
