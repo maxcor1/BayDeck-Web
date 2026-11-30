@@ -64,7 +64,12 @@ const cdp = (method, params = {}) => new Promise((ok, ko) => {
   ws.send(JSON.stringify({ id: n, method, params }));
 });
 const evaluer = async (expression) => {
-  const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  // Une expression qui attend pour toujours (par exemple une question posée à l'écran) fait échouer la vérification au lieu de la bloquer.
+  let minuterie;
+  const r = await Promise.race([
+    cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }),
+    new Promise((ok, ko) => { minuterie = setTimeout(() => ko(new Error('évaluation : pas de réponse en 20 s : ' + expression.slice(0, 100))), 20000); }),
+  ]).finally(() => clearTimeout(minuterie));
   if (r.exceptionDetails) throw new Error('évaluation : ' + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text));
   return r.result.value;
 };
@@ -99,6 +104,8 @@ async function glisser(de, vers, pas = 6) {
   await pause(60);
 }
 async function cliquer(selecteur) {
+  // Un élément hors de la zone visible (page de réglages longue, liste défilante) est amené à l'écran avant le clic.
+  await evaluer(`document.querySelector(${JSON.stringify(selecteur)})?.scrollIntoView({ block: 'nearest' })`);
   const c = await centre(selecteur);
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y });
   await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: c.x, y: c.y, button: 'left', clickCount: 1 });
@@ -128,7 +135,9 @@ const texteDe = (sel) => evaluer(`document.querySelector(${JSON.stringify(sel)})
 const dossierTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-fichiers-'));
 
 let reussis = 0;
+const FILTRE = process.env.ESSAIS ? new RegExp(process.env.ESSAIS) : null; // ESSAIS='regex' : ne joue que ces vérifications (mise au point)
 async function essai(nom, f) {
+  if (FILTRE && !FILTRE.test(nom)) return;
   try { await f(); reussis++; console.log(`  ok   ${nom}`); }
   catch (e) { console.log(`  ÉCHEC ${nom}\n        ${e.message}`); process.exitCode = 1; }
 }
@@ -1356,6 +1365,133 @@ try {
     assert.equal(await evaluer('location.hash'), '#projet/mon-site');
     await evaluer('window.devstationWeb.disque.supprimer("/rech-test")');
     await pause(100);
+  });
+
+  // ------------------------------------------------------------------------------- éditeur : suggestions de code
+  await essai('suggestions : la liste apparaît sous le curseur pendant la saisie ; flèches, Entrée et Tab', async () => {
+    await ecrire('sugg.js', 'const a = 1;\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/sugg.js")`);
+    await pause(200);
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    const liste = () => evaluer(`[...document.querySelectorAll('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestion-texte')].map((e) => e.textContent)`);
+    const ouverte = () => evaluer(`!document.querySelector('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestions').hidden`);
+    await taper('con');
+    assert.equal(await ouverte(), true);
+    assert.deepEqual((await liste()).slice(0, 3), ['const', 'continue', 'console']);
+    assert.equal(await champ('t.getAttribute("aria-expanded")'), 'true');
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .suggestion[aria-selected=true]').textContent.startsWith('const')`), true);
+    // Position : juste sous la ligne du curseur (ligne 2, interligne 20 px, remplissage 8 px).
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestions').style.top`), '48px');
+    await capture('suggestions');
+    await touche('ArrowDown', 'ArrowDown', 40);
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .suggestion[aria-selected=true]').textContent.startsWith('continue')`), true);
+    await entree();
+    assert.equal(await champ('t.value'), 'const a = 1;\ncontinue', 'Entrée accepte (pas de nouvelle ligne)');
+    assert.equal(await ouverte(), false);
+    await pause(100);
+    assert.equal(await ouverte(), false, 'pas de nouvelle liste pour le mot complété');
+    assert.equal(await champ('t.selectionStart === t.value.length'), true);
+    // Annuler : une seule étape.
+    await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
+    assert.equal(await champ('t.value'), 'const a = 1;\ncon');
+    // Tab accepte aussi ; Échap ferme sans changer le texte et sans libérer Tab.
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('s');
+    assert.equal(await ouverte(), true);
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), 'const a = 1;\nconst');
+    await taper(' x;\ncon');
+    assert.equal(await ouverte(), true);
+    await echap();
+    assert.equal(await ouverte(), false);
+    assert.equal(await champ('t.value.endsWith("\\ncon")'), true);
+    assert.doesNotMatch(await texteDe('.editeur:not([hidden]) .statut-message'), /Tab déplace/);
+    // Mots du fichier, membres après un point.
+    await taper('s');
+    await taper('ole.');
+    await taper('lo');
+    assert.deepEqual(await liste(), ['log']);
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value.endsWith("console.log")'), true);
+    // Un clic sur une proposition l'accepte.
+    await taper('; ret');
+    assert.deepEqual(await liste(), ['return']);
+    await cliquer('.editeur:not([hidden]) .suggestion');
+    assert.equal(await champ('t.value.endsWith("; return")'), true);
+    assert.equal(await champ('document.activeElement === t'), true, 'le focus reste dans le champ');
+  });
+
+  await essai('suggestions : jamais dans une chaîne ni un commentaire, ni en texte brut ; le curseur qui bouge ferme la liste', async () => {
+    const ouverte = () => evaluer(`!document.querySelector('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestions').hidden`);
+    await taper(" '");
+    await taper('ret');
+    assert.equal(await ouverte(), false, 'dans une chaîne');
+    await taper("' // ret");
+    assert.equal(await ouverte(), false, 'dans un commentaire');
+    await taper('\ncon');
+    assert.equal(await ouverte(), true);
+    await touche('ArrowLeft', 'ArrowLeft', 37);
+    assert.equal(await ouverte(), false, 'le curseur a bougé');
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/sugg.js"))`);
+    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/brut.txt", "texte\\n")');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/brut.txt")`);
+    await pause(150);
+    await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('return const');
+    assert.equal(await ouverte(), false, 'texte brut');
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/brut.txt"))`);
+    await pause(150);
+  });
+
+  await essai('suggestions : HTML (balise, attribut, balise à fermer, JavaScript dans <script>) et CSS (propriété, valeur)', async () => {
+    const liste = () => evaluer(`[...document.querySelectorAll('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestion-texte')].map((e) => e.textContent)`);
+    await ecrire('sugg.html', '');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/sugg.html")`);
+    await pause(150);
+    await taper('<sec');
+    assert.deepEqual(await liste(), ['section']);
+    await touche('Tab', 'Tab', 9);
+    await taper(' cla');
+    assert.deepEqual(await liste(), ['class']);
+    await touche('Tab', 'Tab', 9);
+    await taper('="a"></');
+    assert.deepEqual(await liste(), ['section']);
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), '<section class="a"></section>', 'la balise est aussi fermée par « > »');
+    await taper('\n<script>\nlet z = 1;\nret');
+    assert.deepEqual(await liste(), ['return']);
+    await echap();
+    await taper('\n</script>\n<style>\na { dis');
+    assert.deepEqual((await liste()).slice(0, 1), ['display']);
+    await touche('Tab', 'Tab', 9);
+    await taper(': fl');
+    assert.deepEqual((await liste()).slice(0, 1), ['flex']);
+    await echap();
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/sugg.html"))`);
+    await evaluer('window.devstationWeb.disque.supprimer("/mon-site/sugg.html")');
+  });
+
+  await essai('suggestions : réglage (activées par défaut, coupées par l’interrupteur, réglage gardé)', async () => {
+    assert.equal((await reglages()).editeur.suggestions !== false, true);
+    await ouvrirReglages('editeur');
+    assert.equal(await evaluer('document.querySelector("[data-reglage=suggestions]").checked'), true);
+    await cliquer('[data-reglage=suggestions]');
+    await echap();
+    await pause(300);
+    assert.equal((await reglages()).editeur.suggestions, false);
+    await ecrire('sugg2.js', '');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/sugg2.js")`);
+    await pause(150);
+    await taper('con');
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestions').hidden`), true);
+    await ouvrirReglages('editeur');
+    await cliquer('[data-reglage=suggestions]');
+    await echap();
+    await pause(300);
+    assert.equal((await reglages()).editeur.suggestions, true);
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/sugg2.js"))`);
+    await pause(150);
+    await evaluer('(async () => { const e = window.devstationWeb.editeurs.get("mon-site"); await e.enregistrerTout(); for (const f of e.ouverts()) { await e.fermer(f); } })()');
   });
 
   // ------------------------------------------------------------------------------- retour à l'accueil

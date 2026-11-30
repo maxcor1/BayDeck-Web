@@ -227,6 +227,11 @@ div.diagnostic:hover { background: transparent; }
 .recherche-extrait { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .recherche-extrait mark, .rech { background: color-mix(in srgb, var(--jaune) 38%, transparent); color: inherit; }
 .rech-courante { background: color-mix(in srgb, var(--accent) 55%, transparent); outline: 1px solid var(--accent); }
+.suggestions { position: absolute; z-index: 5; min-width: 200px; max-width: min(420px, 90%); max-height: 200px; overflow: auto; padding: 2px 0; font: 12.5px/18px var(--mono); background: var(--panneau); border: 1px solid var(--bordure); box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
+.suggestions[hidden] { display: none; }
+.suggestion { display: flex; justify-content: space-between; gap: 18px; padding: 1px 8px; cursor: pointer; }
+.suggestion[aria-selected="true"] { background: var(--survol); box-shadow: inset 2px 0 0 var(--accent); }
+.suggestion-genre { color: var(--discret); font-size: 11px; }
 .recherche-note { margin: 4px 6px; color: var(--discret); }
 .onglet { display: flex; align-items: center; flex: none; height: 32px; padding-left: 8px; border-right: 1px solid var(--bordure); color: var(--discret); cursor: pointer; }
 .onglet:hover { background: var(--survol); color: var(--texte); }

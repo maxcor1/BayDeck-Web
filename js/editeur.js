@@ -16,11 +16,13 @@ import { ouvrirMenu } from './menu.js';
 import { analyser, debutsDeLignes, LANGUES_ANALYSEES } from './diagnostics.js';
 import { htmlDeCoupe } from './rendu.js';
 import { creerRecherche } from './panneau-recherche.js';
+import { proposer } from './suggestions.js';
 import {
   decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree,
 } from './texte.js';
 
 const E = T.editeur;
+let compteurSuggestions = 0;
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -62,6 +64,7 @@ export function creerEditeur(racine, disque, options = {}) {
   let actif = null;
   let tabLibre = false; // Échap a été pressé : le prochain Tab déplace le focus au lieu d'indenter
   let minuterie = null;
+  let largeurCar = 0; // largeur d'un caractère du code, mesurée à la demande
 
   // La sélection change aussi autrement qu'au clavier et à la souris (méthode de saisie, poignées tactiles) :
   // on suit le document entier plutôt que quelques événements.
@@ -277,10 +280,19 @@ export function creerEditeur(racine, disque, options = {}) {
     ta.setAttribute('autocapitalize', 'off');
     ta.setAttribute('autocorrect', 'off');
     ta.setAttribute('aria-multiline', 'true');
-    saisie.append(ligneCourante, couche, ta);
+    const popup = el('div', 'suggestions');
+    popup.setAttribute('role', 'listbox');
+    popup.setAttribute('aria-label', T.suggestions.liste);
+    popup.id = `suggestions-${++compteurSuggestions}`;
+    popup.hidden = true;
+    popup.addEventListener('mousedown', (e) => e.preventDefault()); // garde le focus (et la sélection) dans le champ
+    ta.setAttribute('aria-autocomplete', 'list');
+    ta.setAttribute('aria-controls', popup.id);
+    ta.setAttribute('aria-expanded', 'false');
+    saisie.append(ligneCourante, couche, ta, popup);
     zone.append(gouttiere, saisie);
     Object.assign(o, {
-      zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, textarea: ta, lignes: 0,
+      zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, popup, sugg: null, textarea: ta, lignes: 0,
       tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], marques: [], coloree: false, rendue: null,
     });
 
@@ -292,6 +304,7 @@ export function creerEditeur(racine, disque, options = {}) {
     };
     const majDefilement = () => {
       gouttiere.scrollTop = ta.scrollTop;
+      if (o.sugg) placerSuggestions(o);
       // La barre de défilement horizontale réduit la hauteur visible : la gouttière doit pouvoir descendre autant.
       gouttiereTexte.style.paddingBottom = `${ta.offsetHeight - ta.clientHeight + 8}px`;
       majLigneCourante();
@@ -315,16 +328,23 @@ export function creerEditeur(racine, disque, options = {}) {
     };
     /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
     o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
-    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); recherche.actualiser(); prevenir(); });
+    ta.addEventListener('input', (e) => {
+      o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); recherche.actualiser(); prevenir();
+      if (o.sansSuggestion || !['insertText', 'deleteContentBackward'].includes(e.inputType)) fermerSuggestions(o); else majSuggestions(o);
+    });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
-    o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
+    o.surSelection = () => {
+      if (document.activeElement !== ta) return;
+      majLigneCourante(); if (o === actif) majStatut();
+      if (o.sugg && (ta.selectionStart !== ta.selectionEnd || ta.selectionStart !== o.sugg.a)) fermerSuggestions(o); // le curseur a bougé
+    };
     ta.addEventListener('keydown', (e) => touche(e, o));
-    ta.addEventListener('blur', () => { tabLibre = false; });
+    ta.addEventListener('blur', () => { tabLibre = false; fermerSuggestions(o); });
     // Saisie par méthode de saisie : le texte en cours de composition doit rester visible (le champ a un texte
     // transparent quand la couche colorée est affichée) : on montre le champ et on cache la couche pendant la composition.
     ta.addEventListener('compositionstart', () => zone.classList.add('composition'));
-    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); });
+    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); fermerSuggestions(o); });
     o.observateur = new ResizeObserver(() => { majDefilement(); rendre(o, { force: true }); });
     o.observateur.observe(zone);
     o.lignes = 0;
@@ -344,9 +364,104 @@ export function creerEditeur(racine, disque, options = {}) {
     o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime) enregistrer(o); }, DELAI_AUTO);
   }
 
+  // --- Suggestions de code (sans IA) ------------------------------------------------------------
+  /** Largeur d'un caractère de la police du code (police à chasse fixe). */
+  function largeurCaractere(ta) {
+    if (largeurCar > 0) return largeurCar;
+    const mesure = document.createElement('span');
+    mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
+    mesure.textContent = 'M'.repeat(50);
+    ta.parentElement.append(mesure);
+    largeurCar = mesure.getBoundingClientRect().width / 50 || 8;
+    mesure.remove();
+    return largeurCar;
+  }
+
+  function fermerSuggestions(o) {
+    if (!o.sugg) return;
+    o.sugg = null;
+    o.popup.hidden = true;
+    o.popup.replaceChildren();
+    o.textarea.setAttribute('aria-expanded', 'false');
+    o.textarea.removeAttribute('aria-activedescendant');
+  }
+
+  /** Place la liste sous le curseur (la police est à chasse fixe, l'interligne de 20 px : la position se calcule). */
+  function placerSuggestions(o) {
+    const ta = o.textarea;
+    const texte = ta.value;
+    const { ligne } = positionCurseur(texte, o.sugg.a);
+    const debut = texte.lastIndexOf('\n', o.sugg.a - 1) + 1;
+    let colonne = 0;
+    for (let i = debut; i < o.sugg.a; i++) colonne += texte[i] === '\t' ? 4 - (colonne % 4) : 1;
+    const l = largeurCaractere(ta);
+    const x = 12 + colonne * l - ta.scrollLeft;
+    const y = 8 + ligne * HAUTEUR_LIGNE - ta.scrollTop;
+    const maxX = Math.max(0, ta.clientWidth - o.popup.offsetWidth - 4);
+    const dessous = y + o.popup.offsetHeight <= ta.clientHeight;
+    o.popup.style.left = `${Math.max(0, Math.min(x - 6, maxX))}px`;
+    o.popup.style.top = `${dessous ? y : Math.max(0, y - HAUTEUR_LIGNE - o.popup.offsetHeight)}px`;
+  }
+
+  function dessinerSuggestions(o) {
+    const s = o.sugg;
+    o.popup.replaceChildren();
+    s.liste.forEach((x, i) => {
+      const ligne = el('div', 'suggestion');
+      ligne.id = `${o.popup.id}-${i}`;
+      ligne.setAttribute('role', 'option');
+      ligne.setAttribute('aria-selected', String(i === s.index));
+      ligne.append(el('span', 'suggestion-texte', x.texte), el('span', 'suggestion-genre', T.suggestions.genres[x.genre] ?? ''));
+      ligne.addEventListener('click', () => { s.index = i; accepterSuggestion(o); });
+      o.popup.append(ligne);
+    });
+    o.textarea.setAttribute('aria-activedescendant', `${o.popup.id}-${s.index}`);
+    o.popup.hidden = false;
+    o.textarea.setAttribute('aria-expanded', 'true');
+    placerSuggestions(o);
+  }
+
+  function majSuggestions(o) {
+    const ta = o.textarea;
+    if (!options.suggestions?.() || o !== actif || ta.selectionStart !== ta.selectionEnd || !o.langue || !o.coloree) { fermerSuggestions(o); return; }
+    const r = proposer(ta.value, ta.selectionStart, o.langue, o.tokens);
+    if (!r) { fermerSuggestions(o); return; }
+    o.sugg = { de: r.de, a: r.a, liste: r.liste, index: 0 };
+    dessinerSuggestions(o);
+  }
+
+  function accepterSuggestion(o) {
+    const s = o.sugg;
+    if (!s) return;
+    const ta = o.textarea;
+    const choix = s.liste[s.index];
+    let par = choix.texte;
+    // « </ » : on ferme aussi la balise avec « > »
+    if (choix.genre === 'balise' && ta.value[s.de - 1] === '/' && ta.value[s.de - 2] === '<' && ta.value[s.a] !== '>') par += '>';
+    fermerSuggestions(o);
+    o.sansSuggestion = true; // l'insertion déclenche un « input » : pas de nouvelle liste pour le mot qu'on vient de compléter
+    try { remplacer(ta, { de: s.de, a: s.a, par, debut: s.de + par.length, fin: s.de + par.length }); } finally { o.sansSuggestion = false; }
+  }
+
+  /** Touches quand la liste est ouverte. Retourne true si la touche est prise en charge. */
+  function toucheSuggestions(e, o) {
+    const s = o.sugg;
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      s.index = (s.index + (e.key === 'ArrowDown' ? 1 : -1) + s.liste.length) % s.liste.length;
+      dessinerSuggestions(o);
+      e.preventDefault();
+      return true;
+    }
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) { e.preventDefault(); accepterSuggestion(o); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); fermerSuggestions(o); return true; }
+    return false;
+  }
+
   function touche(e, o) {
     const ta = o.textarea;
     if (e.isComposing) return; // saisie par méthode de saisie en cours : on n'y touche pas
+    if (o.sugg && toucheSuggestions(e, o)) return;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(o); return; }
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); recherche.ouvrir(selectionUneLigne()); return; }

@@ -139,6 +139,10 @@ const dialogueReglages = creerReglages({
     for (const e of editeurs.values()) e.appliquerEnregistrement();
     sauver();
   },
+  definirSuggestions(oui) {
+    reglages.editeur.suggestions = oui;
+    sauver();
+  },
   definirIndicateur: definirIndicateur,
   personnaliserProjet(oui) {
     if (projetCourant === null) return;
@@ -241,6 +245,7 @@ function editeurDe(nom) {
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
       enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
       racine: () => `/${nomProjet()}`,
+      suggestions: () => reglages.editeur.suggestions,
     });
     e.afficher(false);
     editeurs.set(nom, e);

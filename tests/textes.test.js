@@ -36,7 +36,7 @@ test('même type pour chaque clé (texte ou fonction), même nombre de paramètr
 test('aucun texte vide ; l’anglais n’est pas une copie du français (sauf noms propres et techniques)', () => {
   const identiquesAutorises = new Set([
     'app.nom', 'app.badge', 'fenetres.terminal', 'fenetres.diagnostics', 'disposition.liste.web.nom',
-    'langue.code', 'dialogues.valider', 'editeur.encodage', 'editeur.ligneColonne', 'diagnostics.titre', 'editeur.langues.html', 'editeur.langues.css', 'editeur.langues.json', 'editeur.langues.md', 'editeur.langues.js', 'recherche.casseCourt', // termes techniques ou identiques
+    'langue.code', 'dialogues.valider', 'editeur.encodage', 'editeur.ligneColonne', 'diagnostics.titre', 'editeur.langues.html', 'editeur.langues.css', 'editeur.langues.json', 'editeur.langues.md', 'editeur.langues.js', 'recherche.casseCourt', 'suggestions.genres.global', // termes techniques ou identiques
   ]);
   for (const c of cles(fr)) {
     const a = lire(fr, c);

@@ -137,6 +137,13 @@ export const en = {
     quitter: 'Some files have unsaved changes.',
     taille: { octets: (n) => `${n} B`, ko: (n) => `${n} KB`, mo: (n) => `${n} MB` },
   },
+  suggestions: {
+    liste: 'Code suggestions',
+    genres: {
+      motcle: 'keyword', global: 'global', membre: 'member', mot: 'in file', propriete: 'property',
+      valeur: 'value', pseudo: 'pseudo-class', regle: 'rule', balise: 'tag', attribut: 'attribute',
+    },
+  },
   recherche: {
     titre: 'Search',
     champ: 'Find',
@@ -323,6 +330,9 @@ export const en = {
     manuelAide: 'Ctrl + S saves the file; nothing is saved on its own (default).',
     auto: 'Automatic',
     autoAide: 'The file is saved one second after the last keystroke; Ctrl + S still works.',
+    saisie: 'TYPING',
+    suggestions: 'Code suggestions',
+    suggestionsAide: 'Offers keywords, tags, properties and words from the file while you type (no artificial intelligence).',
     enregistrementPortee: 'This setting applies to the whole application, with no per-project variant.',
     problemes: 'REPORTING PROBLEMS',
     personnaliser: (nom) => `Customize for the project “${nom}”`,

@@ -35,7 +35,7 @@ function miniature(disposition) {
 /**
  * @param {object} api { lireReglages(), choisirDisposition(id), choisirTheme(id), definirBordures(b),
  *   projetCourant() : nom du projet ouvert ou null, diagnosticsDuProjet() : les réglages d'indicateurs qui s'appliquent
- *   (et `personnalise` : le projet a les siens), choisirEnregistrement(mode), definirIndicateur(cle, valeur),
+ *   (et `personnalise` : le projet a les siens), choisirEnregistrement(mode), definirSuggestions(oui), definirIndicateur(cle, valeur),
  *   personnaliserProjet(oui) }
  */
 export function creerReglages(api) {
@@ -157,7 +157,10 @@ export function creerReglages(api) {
       label.append(radio, texte);
       groupe.append(label);
     }
-    frag.append(groupe, el('p', 'note', R.enregistrementPortee), el('h4', 'etiquette', R.problemes));
+    frag.append(groupe, el('p', 'note', R.enregistrementPortee));
+    frag.append(el('h4', 'etiquette', R.saisie));
+    frag.append(interrupteur(R.suggestions, R.suggestionsAide, reglages.editeur.suggestions, (v) => api.definirSuggestions(v), 'suggestions'));
+    frag.append(el('h4', 'etiquette', R.problemes));
     const projet = api.projetCourant();
     const etat = api.diagnosticsDuProjet();
     if (projet !== null) {

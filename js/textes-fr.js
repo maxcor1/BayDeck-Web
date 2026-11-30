@@ -138,6 +138,13 @@ export const fr = {
     quitter: 'Des fichiers ont des modifications non enregistrées.',
     taille: { octets: (n) => `${n} o`, ko: (n) => `${n} Ko`, mo: (n) => `${n} Mo` },
   },
+  suggestions: {
+    liste: 'Suggestions de code',
+    genres: {
+      motcle: 'mot-clé', global: 'global', membre: 'membre', mot: 'dans le fichier', propriete: 'propriété',
+      valeur: 'valeur', pseudo: 'pseudo-classe', regle: 'règle', balise: 'balise', attribut: 'attribut',
+    },
+  },
   recherche: {
     titre: 'Recherche',
     champ: 'Rechercher',
@@ -325,6 +332,9 @@ export const fr = {
     manuelAide: 'Ctrl + S enregistre le fichier ; rien n’est enregistré tout seul (réglage par défaut).',
     auto: 'Automatique',
     autoAide: 'Le fichier est enregistré une seconde après la dernière frappe ; Ctrl + S reste disponible.',
+    saisie: 'SAISIE',
+    suggestions: 'Suggestions de code',
+    suggestionsAide: 'Propose des mots-clés, balises, propriétés et mots du fichier pendant la saisie (sans intelligence artificielle).',
     enregistrementPortee: 'Ce réglage vaut pour toute l’application, sans variante par projet.',
     problemes: 'SIGNALEMENT DES PROBLÈMES',
     personnaliser: (nom) => `Personnaliser pour le projet « ${nom} »`,

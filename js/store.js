@@ -51,7 +51,7 @@ export function reglagesParDefaut() {
     /** Signalement des problèmes (décisions du cahier des charges) : soulignement dans le code désactivé par défaut ; catégorie des avertissements affichée par défaut. */
     diagnostics: diagnosticsParDefaut(),
     /** Enregistrement : « manuel » (par défaut) ou « auto » (une seconde après la dernière frappe). Global, sans variante par projet. */
-    editeur: { enregistrement: 'manuel' },
+    editeur: { enregistrement: 'manuel', suggestions: true },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
 }
@@ -101,6 +101,7 @@ export function assainir(brut) {
   if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto'].includes(brut.editeur.enregistrement)) {
     base.editeur.enregistrement = brut.editeur.enregistrement;
   }
+  if (typeof brut.editeur === 'object' && brut.editeur !== null && typeof brut.editeur.suggestions === 'boolean') base.editeur.suggestions = brut.editeur.suggestions;
   if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
     for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
       if (p && nombreOk(p.ouvert) && p.ouvert >= 0) {

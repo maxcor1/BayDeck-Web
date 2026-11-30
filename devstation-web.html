@@ -237,6 +237,11 @@ div.diagnostic:hover { background: transparent; }
 .recherche-extrait { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .recherche-extrait mark, .rech { background: color-mix(in srgb, var(--jaune) 38%, transparent); color: inherit; }
 .rech-courante { background: color-mix(in srgb, var(--accent) 55%, transparent); outline: 1px solid var(--accent); }
+.suggestions { position: absolute; z-index: 5; min-width: 200px; max-width: min(420px, 90%); max-height: 200px; overflow: auto; padding: 2px 0; font: 12.5px/18px var(--mono); background: var(--panneau); border: 1px solid var(--bordure); box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
+.suggestions[hidden] { display: none; }
+.suggestion { display: flex; justify-content: space-between; gap: 18px; padding: 1px 8px; cursor: pointer; }
+.suggestion[aria-selected="true"] { background: var(--survol); box-shadow: inset 2px 0 0 var(--accent); }
+.suggestion-genre { color: var(--discret); font-size: 11px; }
 .recherche-note { margin: 4px 6px; color: var(--discret); }
 .onglet { display: flex; align-items: center; flex: none; height: 32px; padding-left: 8px; border-right: 1px solid var(--bordure); color: var(--discret); cursor: pointer; }
 .onglet:hover { background: var(--survol); color: var(--texte); }
@@ -638,7 +643,7 @@ function reglagesParDefaut() {
     /** Signalement des problèmes (décisions du cahier des charges) : soulignement dans le code désactivé par défaut ; catégorie des avertissements affichée par défaut. */
     diagnostics: diagnosticsParDefaut(),
     /** Enregistrement : « manuel » (par défaut) ou « auto » (une seconde après la dernière frappe). Global, sans variante par projet. */
-    editeur: { enregistrement: 'manuel' },
+    editeur: { enregistrement: 'manuel', suggestions: true },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
 }
@@ -688,6 +693,7 @@ function assainir(brut) {
   if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto'].includes(brut.editeur.enregistrement)) {
     base.editeur.enregistrement = brut.editeur.enregistrement;
   }
+  if (typeof brut.editeur === 'object' && brut.editeur !== null && typeof brut.editeur.suggestions === 'boolean') base.editeur.suggestions = brut.editeur.suggestions;
   if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
     for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
       if (p && nombreOk(p.ouvert) && p.ouvert >= 0) {
@@ -905,6 +911,13 @@ const fr = {
     quitter: 'Des fichiers ont des modifications non enregistrées.',
     taille: { octets: (n) => `${n} o`, ko: (n) => `${n} Ko`, mo: (n) => `${n} Mo` },
   },
+  suggestions: {
+    liste: 'Suggestions de code',
+    genres: {
+      motcle: 'mot-clé', global: 'global', membre: 'membre', mot: 'dans le fichier', propriete: 'propriété',
+      valeur: 'valeur', pseudo: 'pseudo-classe', regle: 'règle', balise: 'balise', attribut: 'attribut',
+    },
+  },
   recherche: {
     titre: 'Recherche',
     champ: 'Rechercher',
@@ -1092,6 +1105,9 @@ const fr = {
     manuelAide: 'Ctrl + S enregistre le fichier ; rien n’est enregistré tout seul (réglage par défaut).',
     auto: 'Automatique',
     autoAide: 'Le fichier est enregistré une seconde après la dernière frappe ; Ctrl + S reste disponible.',
+    saisie: 'SAISIE',
+    suggestions: 'Suggestions de code',
+    suggestionsAide: 'Propose des mots-clés, balises, propriétés et mots du fichier pendant la saisie (sans intelligence artificielle).',
     enregistrementPortee: 'Ce réglage vaut pour toute l’application, sans variante par projet.',
     problemes: 'SIGNALEMENT DES PROBLÈMES',
     personnaliser: (nom) => `Personnaliser pour le projet « ${nom} »`,
@@ -1287,6 +1303,13 @@ const en = {
     quitter: 'Some files have unsaved changes.',
     taille: { octets: (n) => `${n} B`, ko: (n) => `${n} KB`, mo: (n) => `${n} MB` },
   },
+  suggestions: {
+    liste: 'Code suggestions',
+    genres: {
+      motcle: 'keyword', global: 'global', membre: 'member', mot: 'in file', propriete: 'property',
+      valeur: 'value', pseudo: 'pseudo-class', regle: 'rule', balise: 'tag', attribut: 'attribute',
+    },
+  },
   recherche: {
     titre: 'Search',
     champ: 'Find',
@@ -1473,6 +1496,9 @@ const en = {
     manuelAide: 'Ctrl + S saves the file; nothing is saved on its own (default).',
     auto: 'Automatic',
     autoAide: 'The file is saved one second after the last keystroke; Ctrl + S still works.',
+    saisie: 'TYPING',
+    suggestions: 'Code suggestions',
+    suggestionsAide: 'Offers keywords, tags, properties and words from the file while you type (no artificial intelligence).',
     enregistrementPortee: 'This setting applies to the whole application, with no per-project variant.',
     problemes: 'REPORTING PROBLEMS',
     personnaliser: (nom) => `Customize for the project “${nom}”`,
@@ -1893,7 +1919,7 @@ function miniature(disposition) {
 /**
  * @param {object} api { lireReglages(), choisirDisposition(id), choisirTheme(id), definirBordures(b),
  *   projetCourant() : nom du projet ouvert ou null, diagnosticsDuProjet() : les réglages d'indicateurs qui s'appliquent
- *   (et `personnalise` : le projet a les siens), choisirEnregistrement(mode), definirIndicateur(cle, valeur),
+ *   (et `personnalise` : le projet a les siens), choisirEnregistrement(mode), definirSuggestions(oui), definirIndicateur(cle, valeur),
  *   personnaliserProjet(oui) }
  */
 function creerReglages(api) {
@@ -2015,7 +2041,10 @@ function creerReglages(api) {
       label.append(radio, texte);
       groupe.append(label);
     }
-    frag.append(groupe, el('p', 'note', R.enregistrementPortee), el('h4', 'etiquette', R.problemes));
+    frag.append(groupe, el('p', 'note', R.enregistrementPortee));
+    frag.append(el('h4', 'etiquette', R.saisie));
+    frag.append(interrupteur(R.suggestions, R.suggestionsAide, reglages.editeur.suggestions, (v) => api.definirSuggestions(v), 'suggestions'));
+    frag.append(el('h4', 'etiquette', R.problemes));
     const projet = api.projetCourant();
     const etat = api.diagnosticsDuProjet();
     if (projet !== null) {
@@ -5334,6 +5363,313 @@ function creerRecherche(api) {
 }
 return { creerRecherche };
 };
+__defs['js/suggestions.js'] = () => {
+// Les suggestions de code pendant la saisie, SANS intelligence artificielle : de simples listes (mots-clés,
+// balises, propriétés…) et les mots déjà présents dans le fichier. Fonctions pures, testées avec `node --test`.
+//
+// `proposer(texte, position, langue, jetons)` retourne null (rien à proposer) ou
+//   { de, a, liste: [{ texte, genre }] } : `texte` remplace texte[de, a) (le début du mot déjà tapé).
+
+const MAX_SUGGESTIONS = 8;
+const MIN_LETTRES = 2;
+
+const mots = (s) => s.split(/\s+/).filter(Boolean);
+
+// ----------------------------------------------------------------------------------------- JavaScript
+const JS_MOTS_CLES = mots(`async await break case catch class const continue debugger default delete do else export extends
+  finally for from function if import in instanceof let new of return static super switch this throw try typeof var void
+  while with yield true false null undefined`);
+const JS_GLOBAUX = mots(`console document window Math JSON Object Array String Number Boolean Date RegExp Map Set WeakMap WeakSet
+  Promise Symbol BigInt Error TypeError RangeError Intl URL URLSearchParams FormData Blob File FileReader fetch setTimeout
+  setInterval clearTimeout clearInterval requestAnimationFrame cancelAnimationFrame localStorage sessionStorage navigator
+  location history alert confirm prompt parseInt parseFloat isNaN isFinite encodeURIComponent decodeURIComponent structuredClone
+  queueMicrotask globalThis addEventListener removeEventListener indexedDB crypto performance`);
+const MEMBRES = {
+  console: mots('log error warn info debug table dir time timeEnd assert count group groupEnd trace clear'),
+  Math: mots('abs ceil floor round trunc max min pow sqrt cbrt random sign sin cos tan atan atan2 log log2 log10 exp hypot PI E'),
+  JSON: mots('parse stringify'),
+  Object: mots('keys values entries assign freeze isFrozen create defineProperty getPrototypeOf fromEntries hasOwn is'),
+  Array: mots('isArray from of'),
+  Number: mots('isInteger isFinite isNaN isSafeInteger parseFloat parseInt MAX_SAFE_INTEGER MIN_SAFE_INTEGER EPSILON'),
+  Promise: mots('all allSettled any race resolve reject'),
+  Date: mots('now parse UTC'),
+  String: mots('fromCharCode fromCodePoint raw'),
+  document: mots(`getElementById getElementsByClassName getElementsByTagName querySelector querySelectorAll createElement
+    createTextNode createDocumentFragment addEventListener removeEventListener body head title documentElement activeElement
+    readyState cookie referrer`),
+  window: mots('addEventListener removeEventListener setTimeout setInterval innerWidth innerHeight location history localStorage open close alert'),
+  localStorage: mots('getItem setItem removeItem clear key length'),
+  sessionStorage: mots('getItem setItem removeItem clear key length'),
+  location: mots('href hash search pathname origin host reload assign replace'),
+};
+const JS_MEMBRES_COMMUNS = mots(`map filter forEach reduce find findIndex some every includes indexOf lastIndexOf push pop shift unshift
+  slice splice concat join sort reverse flat flatMap fill keys values entries length split trim trimStart trimEnd replace replaceAll
+  match startsWith endsWith padStart padEnd toLowerCase toUpperCase toString charAt charCodeAt substring at repeat then catch
+  finally add delete has get set clear size append remove classList style textContent innerHTML dataset getAttribute setAttribute
+  addEventListener querySelector querySelectorAll appendChild children parentElement value focus click`);
+
+// ------------------------------------------------------------------------------------------------- CSS
+const CSS_PROPRIETES = mots(`align-content align-items align-self animation animation-delay animation-direction animation-duration
+  animation-fill-mode animation-iteration-count animation-name animation-timing-function aspect-ratio backdrop-filter
+  background background-attachment background-clip background-color background-image background-position background-repeat
+  background-size border border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius border-bottom-style
+  border-bottom-width border-collapse border-color border-left border-radius border-right border-spacing border-style border-top
+  border-top-left-radius border-top-right-radius border-width bottom box-shadow box-sizing caret-color clip-path color column-gap
+  columns content cursor display filter flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap float font
+  font-family font-size font-style font-variant font-weight gap grid grid-area grid-auto-flow grid-column grid-row
+  grid-template-areas grid-template-columns grid-template-rows height inset isolation justify-content justify-items justify-self
+  left letter-spacing line-height list-style list-style-type margin margin-bottom margin-left margin-right margin-top max-height
+  max-width min-height min-width mix-blend-mode object-fit object-position opacity order outline outline-offset overflow overflow-x
+  overflow-y overflow-wrap padding padding-bottom padding-left padding-right padding-top place-content place-items pointer-events
+  position resize right row-gap scroll-behavior scroll-snap-type tab-size table-layout text-align text-decoration
+  text-decoration-color text-indent text-overflow text-shadow text-transform top touch-action transform transform-origin transition
+  transition-delay transition-duration transition-property transition-timing-function user-select vertical-align visibility
+  white-space width will-change word-break word-spacing z-index`);
+const CSS_GLOBAUX = mots('inherit initial unset revert none auto');
+const CSS_VALEURS = {
+  display: mots('block inline inline-block flex inline-flex grid inline-grid contents table none'),
+  position: mots('static relative absolute fixed sticky'),
+  'flex-direction': mots('row row-reverse column column-reverse'),
+  'flex-wrap': mots('nowrap wrap wrap-reverse'),
+  'justify-content': mots('flex-start flex-end center space-between space-around space-evenly start end stretch'),
+  'align-items': mots('flex-start flex-end center baseline stretch start end'),
+  'align-self': mots('flex-start flex-end center baseline stretch start end'),
+  'text-align': mots('left right center justify start end'),
+  overflow: mots('visible hidden scroll auto clip'),
+  'overflow-x': mots('visible hidden scroll auto clip'),
+  'overflow-y': mots('visible hidden scroll auto clip'),
+  cursor: mots('pointer default text move grab grabbing not-allowed wait help crosshair zoom-in zoom-out'),
+  'font-weight': mots('normal bold bolder lighter'),
+  'font-style': mots('normal italic oblique'),
+  'text-decoration': mots('none underline overline line-through'),
+  'text-transform': mots('none uppercase lowercase capitalize'),
+  'border-style': mots('none solid dashed dotted double groove ridge'),
+  border: mots('none solid dashed dotted'),
+  'box-sizing': mots('border-box content-box'),
+  visibility: mots('visible hidden collapse'),
+  'white-space': mots('normal nowrap pre pre-wrap pre-line break-spaces'),
+  'object-fit': mots('fill contain cover none scale-down'),
+  'pointer-events': mots('auto none'),
+  'user-select': mots('auto none text all'),
+  float: mots('left right none'),
+  'list-style-type': mots('none disc circle square decimal'),
+  'background-repeat': mots('repeat no-repeat repeat-x repeat-y'),
+  'background-size': mots('cover contain auto'),
+  'vertical-align': mots('baseline top middle bottom text-top text-bottom'),
+  'word-break': mots('normal break-all keep-all break-word'),
+  'overflow-wrap': mots('normal break-word anywhere'),
+  'scroll-behavior': mots('auto smooth'),
+  resize: mots('none both horizontal vertical'),
+};
+const CSS_VALEURS_COMMUNES = mots('transparent currentColor inherit initial unset 0 100% auto none');
+const CSS_PSEUDO = mots(`hover focus focus-visible focus-within active visited disabled checked first-child last-child nth-child
+  nth-of-type not is where has root empty before after first-line first-letter placeholder selection`);
+const CSS_AT = mots('media import keyframes font-face supports layer container charset');
+
+// ------------------------------------------------------------------------------------------------ HTML
+const HTML_BALISES = mots(`a abbr address article aside audio b blockquote body br button canvas caption cite code col colgroup
+  data datalist dd details dialog div dl dt em fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hr html i
+  iframe img input label legend li link main mark meta nav noscript ol optgroup option output p picture pre progress script
+  section select slot small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead time
+  title tr track u ul video wbr`);
+const HTML_ATTRIBUTS = mots(`accesskey action alt aria-label aria-hidden aria-describedby aria-labelledby async autocomplete
+  autofocus charset checked class cols colspan content contenteditable controls data-id defer dir disabled download draggable for
+  form height hidden href hreflang id integrity lang list loading max maxlength media method min minlength multiple name novalidate
+  onchange onclick oninput onload onsubmit open pattern placeholder poster readonly rel required reversed role rows rowspan
+  sandbox selected size src srcset step style tabindex target title type value width wrap`);
+
+// -------------------------------------------------------------------------------------------- Outils
+const estMot = (c) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c > 127;
+
+/** Le type de jeton qui contient la position (le caractère juste avant le curseur), ou null. */
+function jetonAvant(jetons, position) {
+  const p = position - 1;
+  let a = 0; let b = jetons.length;
+  while (a < b) { const m = (a + b) >> 1; if (jetons[m].f > p) b = m; else a = m + 1; }
+  const j = jetons[a];
+  return j && j.d <= p ? j : null;
+}
+
+/** Les mots du texte (3 lettres ou plus), sauf celui qui se trouve à [exclureD, exclureF). */
+function motsDuTexte(texte, exclureD, exclureF, avecTiret) {
+  const re = avecTiret ? /-{0,2}[A-Za-z_][\w-]{2,}/g : /[A-Za-z_$][\w$]{2,}/g;
+  const trouves = new Set();
+  for (let m = re.exec(texte); m !== null && trouves.size < 5000; m = re.exec(texte)) {
+    if (m.index === exclureD && m.index + m[0].length === exclureF) continue;
+    if (m.index <= exclureD && m.index + m[0].length >= exclureF && exclureF > exclureD) {
+      // le mot en cours de frappe : on ne se propose pas soi-même
+      if (m[0].length === exclureF - exclureD) continue;
+    }
+    trouves.add(m[0]);
+  }
+  return trouves;
+}
+
+/** Filtre et classe : d'abord les mots qui commencent par `prefixe` avec la même casse, puis sans tenir compte de la casse. */
+function filtrer(candidats, prefixe) {
+  const bas = prefixe.toLowerCase();
+  const exact = []; const approx = [];
+  const vus = new Set();
+  for (const { texte, genre } of candidats) {
+    if (vus.has(texte) || texte === prefixe) continue;
+    if (texte.startsWith(prefixe)) { vus.add(texte); exact.push({ texte, genre }); }
+    else if (texte.toLowerCase().startsWith(bas)) { vus.add(texte); approx.push({ texte, genre }); }
+  }
+  return [...exact, ...approx];
+}
+const liste = (tableau, genre) => tableau.map((texte) => ({ texte, genre }));
+
+// ------------------------------------------------------------------------------------------ Contextes
+function propositionsJs(texte, de, a, jetons) {
+  const prefixe = texte.slice(de, a);
+  const avant = de > 0 ? texte.charCodeAt(de - 1) : 0;
+  let candidats;
+  if (avant === 46 /* . */ && (de < 2 || texte.charCodeAt(de - 2) !== 46)) {
+    // après un point : les membres de l'objet connu, sinon les noms courants
+    let fin = de - 1; let debut = fin;
+    while (debut > 0 && estMot(texte.charCodeAt(debut - 1))) debut--;
+    const objet = texte.slice(debut, fin);
+    candidats = liste(Object.hasOwn(MEMBRES, objet) ? MEMBRES[objet] : JS_MEMBRES_COMMUNS, 'membre');
+    if (!Object.hasOwn(MEMBRES, objet)) candidats.push(...[...motsDuTexte(texte, de, a, false)].map((t) => ({ texte: t, genre: 'mot' })));
+  } else {
+    candidats = [
+      ...liste(JS_MOTS_CLES, 'motcle'), ...liste(JS_GLOBAUX, 'global'),
+      ...[...motsDuTexte(texte, de, a, false)].map((t) => ({ texte: t, genre: 'mot' })),
+    ];
+  }
+  return filtrer(candidats, prefixe);
+}
+
+/** Dans un bloc CSS ? et à quelle position (propriété, valeur) — d'après les signes qui précèdent. */
+function contexteCss(texte, de) {
+  let profondeur = 0;
+  let dernier = '';
+  let valeurDe = -1;
+  for (let i = de - 1; i >= 0; i--) {
+    const c = texte[i];
+    if (c === '}') profondeur++;
+    else if (c === '{') { if (profondeur === 0) { if (dernier === '') dernier = '{'; return { dansBloc: true, dernier, valeurDe }; } profondeur--; }
+    else if (profondeur === 0 && dernier === '' && (c === ';' || c === ':')) { dernier = c; if (c === ':') valeurDe = i; }
+  }
+  return { dansBloc: false, dernier, valeurDe };
+}
+
+function propositionsCss(texte, de, a) {
+  const prefixe = texte.slice(de, a);
+  const c = contexteCss(texte, de);
+  const lesMots = [...motsDuTexte(texte, de, a, true)].map((t) => ({ texte: t, genre: 'mot' }));
+  let candidats;
+  const avant = de > 0 ? texte[de - 1] : '';
+  if (avant === '@') candidats = liste(CSS_AT, 'regle');
+  else if (!c.dansBloc) {
+    candidats = avant === ':' ? liste(CSS_PSEUDO, 'pseudo') : [...liste(HTML_BALISES, 'balise'), ...lesMots];
+  } else if (c.dernier === ':') {
+    // valeur : celles de la propriété si on la connaît
+    let fin = c.valeurDe; while (fin > 0 && /\s/.test(texte[fin - 1])) fin--;
+    let debut = fin; while (debut > 0 && /[\w-]/.test(texte[debut - 1])) debut--;
+    const propriete = texte.slice(debut, fin).toLowerCase();
+    const propres = Object.hasOwn(CSS_VALEURS, propriete) ? CSS_VALEURS[propriete] : CSS_VALEURS_COMMUNES;
+    candidats = [...liste(propres, 'valeur'), ...liste(CSS_GLOBAUX, 'valeur'), ...lesMots.filter((m) => m.texte.startsWith('--'))];
+  } else {
+    candidats = [...liste(CSS_PROPRIETES, 'propriete'), ...lesMots.filter((m) => m.texte.startsWith('--'))];
+  }
+  return filtrer(candidats, prefixe);
+}
+
+/** Dans une balise ouvrante (après « <nom »), hors guillemets ? */
+function dansBalise(texte, de) {
+  const ouvre = texte.lastIndexOf('<', de - 1);
+  if (ouvre < 0) return null;
+  const ferme = texte.lastIndexOf('>', de - 1);
+  if (ferme > ouvre) return null;
+  const morceau = texte.slice(ouvre, de);
+  if (/^<[A-Za-z][\w:.-]*\s/.test(morceau)) {
+    const guillemets = (morceau.match(/"/g) ?? []).length; const apos = (morceau.match(/'/g) ?? []).length;
+    if (guillemets % 2 === 1 || apos % 2 === 1) return null; // dans une valeur d'attribut
+    return { type: 'attribut', ouvre };
+  }
+  return null;
+}
+
+/** Le nom de la balise ouverte la plus proche qui n'est pas fermée (pour « </ »). */
+function balisePasFermee(texte, de) {
+  const VIDES = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+  const re = /<(\/?)([A-Za-z][\w:.-]*)[^<>]*?(\/?)>/g;
+  const pile = [];
+  const morceau = texte.slice(Math.max(0, de - 100000), de);
+  for (let m = re.exec(morceau); m !== null; m = re.exec(morceau)) {
+    const nom = m[2].toLowerCase();
+    if (m[1] === '/') { const i = pile.lastIndexOf(nom); if (i >= 0) pile.length = i; } else if (m[3] !== '/' && !VIDES.has(nom)) pile.push(nom);
+  }
+  return pile.at(-1) ?? null;
+}
+
+/** Quelle partie d'un fichier HTML : « html », « script » ou « style » ? */
+function zoneHtml(texte, position) {
+  const avant = texte.slice(Math.max(0, position - 200000), position).toLowerCase();
+  const s = Math.max(avant.lastIndexOf('<script'), -1); const fs = avant.lastIndexOf('<\/script');
+  const st = avant.lastIndexOf('<style'); const fst = avant.lastIndexOf('</style');
+  if (s > fs && avant.indexOf('>', s) >= 0) return 'script';
+  if (st > fst && avant.indexOf('>', st) >= 0) return 'style';
+  return 'html';
+}
+
+function propositionsHtml(texte, de, a) {
+  const prefixe = texte.slice(de, a);
+  const avant = de > 0 ? texte[de - 1] : '';
+  if (avant === '<') return filtrer(liste(HTML_BALISES, 'balise'), prefixe);
+  if (avant === '/' && texte[de - 2] === '<') {
+    const nom = balisePasFermee(texte, de - 2);
+    return nom ? filtrer([{ texte: nom, genre: 'balise' }], prefixe) : [];
+  }
+  const dedans = dansBalise(texte, de);
+  if (dedans) return filtrer(liste(HTML_ATTRIBUTS, 'attribut'), prefixe);
+  return [];
+}
+
+// ---------------------------------------------------------------------------------------------- API
+/**
+ * @returns null, ou { de, a, liste } — `a` est la position du curseur.
+ */
+function proposer(texte, position, langue, jetons = []) {
+  if (!['js', 'css', 'html', 'json'].includes(langue)) return null;
+  if (position < 0 || position > texte.length) return null;
+  let de = position;
+  while (de > 0 && (estMot(texte.charCodeAt(de - 1)) || (texte.charCodeAt(de - 1) === 36 && langue !== 'css') || (texte.charCodeAt(de - 1) === 45 && (langue === 'css' || langue === 'html')))) de--;
+  // le tiret au début ne fait pas partie du mot, sauf « -- » (variables CSS)
+  if (langue !== 'css') while (de < position && texte.charCodeAt(de) === 45) de++;
+  const longueur = position - de;
+  // Un mot qui continue après le curseur : on ne propose rien (on est au milieu d'un mot)
+  if (position < texte.length && estMot(texte.charCodeAt(position))) return null;
+  const j = jetonAvant(jetons, position);
+  if (j && ['commentaire', 'chaine', 'regex', 'code', 'nombre'].includes(j.t)) return null;
+  let resultat;
+  if (langue === 'js') {
+    if (longueur < MIN_LETTRES) return null;
+    resultat = propositionsJs(texte, de, position, jetons);
+  } else if (langue === 'css') {
+    const apres = de > 0 ? texte[de - 1] : '';
+    if (longueur < MIN_LETTRES && apres !== '@' && !(apres === ':' && longueur >= 1)) return null;
+    resultat = propositionsCss(texte, de, position);
+  } else if (langue === 'json') {
+    if (longueur < 1) return null;
+    resultat = filtrer(liste(['true', 'false', 'null'], 'motcle'), texte.slice(de, position));
+  } else {
+    const zone = zoneHtml(texte, position);
+    if (zone === 'script') { if (longueur < MIN_LETTRES) return null; resultat = propositionsJs(texte, de, position, jetons); }
+    else if (zone === 'style') { if (longueur < MIN_LETTRES) return null; resultat = propositionsCss(texte, de, position); }
+    else {
+      const avant = de > 0 ? texte[de - 1] : '';
+      // Au moins une lettre, sauf juste après « </ » où l'on propose la balise à fermer.
+      if (longueur < 1 && !(avant === '/' && texte[de - 2] === '<')) return null;
+      resultat = propositionsHtml(texte, de, position);
+    }
+  }
+  if (resultat.length === 0) return null;
+  return { de, a: position, liste: resultat.slice(0, MAX_SUGGESTIONS) };
+}
+return { MAX_SUGGESTIONS, MIN_LETTRES, proposer };
+};
 __defs['js/editeur.js'] = () => {
 // L'éditeur de texte : des onglets, un champ de saisie par fichier, des numéros de ligne, la ligne
 // courante, l'indentation, les fins de ligne, l'enregistrement.
@@ -5353,9 +5689,11 @@ const { ouvrirMenu } = __m('js/menu.js');
 const { analyser, debutsDeLignes, LANGUES_ANALYSEES } = __m('js/diagnostics.js');
 const { htmlDeCoupe } = __m('js/rendu.js');
 const { creerRecherche } = __m('js/panneau-recherche.js');
+const { proposer } = __m('js/suggestions.js');
 const { decoder, encoder, positionCurseur, nombreDeLignes, detecterIndentation, indenter, desindenter, entree } = __m('js/texte.js');
 
 const E = T.editeur;
+let compteurSuggestions = 0;
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -5397,6 +5735,7 @@ function creerEditeur(racine, disque, options = {}) {
   let actif = null;
   let tabLibre = false; // Échap a été pressé : le prochain Tab déplace le focus au lieu d'indenter
   let minuterie = null;
+  let largeurCar = 0; // largeur d'un caractère du code, mesurée à la demande
 
   // La sélection change aussi autrement qu'au clavier et à la souris (méthode de saisie, poignées tactiles) :
   // on suit le document entier plutôt que quelques événements.
@@ -5612,10 +5951,19 @@ function creerEditeur(racine, disque, options = {}) {
     ta.setAttribute('autocapitalize', 'off');
     ta.setAttribute('autocorrect', 'off');
     ta.setAttribute('aria-multiline', 'true');
-    saisie.append(ligneCourante, couche, ta);
+    const popup = el('div', 'suggestions');
+    popup.setAttribute('role', 'listbox');
+    popup.setAttribute('aria-label', T.suggestions.liste);
+    popup.id = `suggestions-${++compteurSuggestions}`;
+    popup.hidden = true;
+    popup.addEventListener('mousedown', (e) => e.preventDefault()); // garde le focus (et la sélection) dans le champ
+    ta.setAttribute('aria-autocomplete', 'list');
+    ta.setAttribute('aria-controls', popup.id);
+    ta.setAttribute('aria-expanded', 'false');
+    saisie.append(ligneCourante, couche, ta, popup);
     zone.append(gouttiere, saisie);
     Object.assign(o, {
-      zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, textarea: ta, lignes: 0,
+      zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, popup, sugg: null, textarea: ta, lignes: 0,
       tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], marques: [], coloree: false, rendue: null,
     });
 
@@ -5627,6 +5975,7 @@ function creerEditeur(racine, disque, options = {}) {
     };
     const majDefilement = () => {
       gouttiere.scrollTop = ta.scrollTop;
+      if (o.sugg) placerSuggestions(o);
       // La barre de défilement horizontale réduit la hauteur visible : la gouttière doit pouvoir descendre autant.
       gouttiereTexte.style.paddingBottom = `${ta.offsetHeight - ta.clientHeight + 8}px`;
       majLigneCourante();
@@ -5650,16 +5999,23 @@ function creerEditeur(racine, disque, options = {}) {
     };
     /** Quand l'onglet redevient visible : sans recolorer (le texte n'a pas changé). */
     o.afficher = () => { majDefilement(); majLigneCourante(); rendre(o, { force: true }); };
-    ta.addEventListener('input', () => { o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); recherche.actualiser(); prevenir(); });
+    ta.addEventListener('input', (e) => {
+      o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); recherche.actualiser(); prevenir();
+      if (o.sansSuggestion || !['insertText', 'deleteContentBackward'].includes(e.inputType)) fermerSuggestions(o); else majSuggestions(o);
+    });
     ta.addEventListener('scroll', majDefilement);
     for (const evenement of ['keyup', 'mouseup', 'focus', 'select']) ta.addEventListener(evenement, () => { majLigneCourante(); if (o === actif) majStatut(); });
-    o.surSelection = () => { if (document.activeElement === ta) { majLigneCourante(); if (o === actif) majStatut(); } };
+    o.surSelection = () => {
+      if (document.activeElement !== ta) return;
+      majLigneCourante(); if (o === actif) majStatut();
+      if (o.sugg && (ta.selectionStart !== ta.selectionEnd || ta.selectionStart !== o.sugg.a)) fermerSuggestions(o); // le curseur a bougé
+    };
     ta.addEventListener('keydown', (e) => touche(e, o));
-    ta.addEventListener('blur', () => { tabLibre = false; });
+    ta.addEventListener('blur', () => { tabLibre = false; fermerSuggestions(o); });
     // Saisie par méthode de saisie : le texte en cours de composition doit rester visible (le champ a un texte
     // transparent quand la couche colorée est affichée) : on montre le champ et on cache la couche pendant la composition.
     ta.addEventListener('compositionstart', () => zone.classList.add('composition'));
-    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); });
+    ta.addEventListener('compositionend', () => { zone.classList.remove('composition'); o.mettreAJour(); planifierAnalyse(o); programmerAuto(o); fermerSuggestions(o); });
     o.observateur = new ResizeObserver(() => { majDefilement(); rendre(o, { force: true }); });
     o.observateur.observe(zone);
     o.lignes = 0;
@@ -5679,9 +6035,104 @@ function creerEditeur(racine, disque, options = {}) {
     o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime) enregistrer(o); }, DELAI_AUTO);
   }
 
+  // --- Suggestions de code (sans IA) ------------------------------------------------------------
+  /** Largeur d'un caractère de la police du code (police à chasse fixe). */
+  function largeurCaractere(ta) {
+    if (largeurCar > 0) return largeurCar;
+    const mesure = document.createElement('span');
+    mesure.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px var(--mono)';
+    mesure.textContent = 'M'.repeat(50);
+    ta.parentElement.append(mesure);
+    largeurCar = mesure.getBoundingClientRect().width / 50 || 8;
+    mesure.remove();
+    return largeurCar;
+  }
+
+  function fermerSuggestions(o) {
+    if (!o.sugg) return;
+    o.sugg = null;
+    o.popup.hidden = true;
+    o.popup.replaceChildren();
+    o.textarea.setAttribute('aria-expanded', 'false');
+    o.textarea.removeAttribute('aria-activedescendant');
+  }
+
+  /** Place la liste sous le curseur (la police est à chasse fixe, l'interligne de 20 px : la position se calcule). */
+  function placerSuggestions(o) {
+    const ta = o.textarea;
+    const texte = ta.value;
+    const { ligne } = positionCurseur(texte, o.sugg.a);
+    const debut = texte.lastIndexOf('\n', o.sugg.a - 1) + 1;
+    let colonne = 0;
+    for (let i = debut; i < o.sugg.a; i++) colonne += texte[i] === '\t' ? 4 - (colonne % 4) : 1;
+    const l = largeurCaractere(ta);
+    const x = 12 + colonne * l - ta.scrollLeft;
+    const y = 8 + ligne * HAUTEUR_LIGNE - ta.scrollTop;
+    const maxX = Math.max(0, ta.clientWidth - o.popup.offsetWidth - 4);
+    const dessous = y + o.popup.offsetHeight <= ta.clientHeight;
+    o.popup.style.left = `${Math.max(0, Math.min(x - 6, maxX))}px`;
+    o.popup.style.top = `${dessous ? y : Math.max(0, y - HAUTEUR_LIGNE - o.popup.offsetHeight)}px`;
+  }
+
+  function dessinerSuggestions(o) {
+    const s = o.sugg;
+    o.popup.replaceChildren();
+    s.liste.forEach((x, i) => {
+      const ligne = el('div', 'suggestion');
+      ligne.id = `${o.popup.id}-${i}`;
+      ligne.setAttribute('role', 'option');
+      ligne.setAttribute('aria-selected', String(i === s.index));
+      ligne.append(el('span', 'suggestion-texte', x.texte), el('span', 'suggestion-genre', T.suggestions.genres[x.genre] ?? ''));
+      ligne.addEventListener('click', () => { s.index = i; accepterSuggestion(o); });
+      o.popup.append(ligne);
+    });
+    o.textarea.setAttribute('aria-activedescendant', `${o.popup.id}-${s.index}`);
+    o.popup.hidden = false;
+    o.textarea.setAttribute('aria-expanded', 'true');
+    placerSuggestions(o);
+  }
+
+  function majSuggestions(o) {
+    const ta = o.textarea;
+    if (!options.suggestions?.() || o !== actif || ta.selectionStart !== ta.selectionEnd || !o.langue || !o.coloree) { fermerSuggestions(o); return; }
+    const r = proposer(ta.value, ta.selectionStart, o.langue, o.tokens);
+    if (!r) { fermerSuggestions(o); return; }
+    o.sugg = { de: r.de, a: r.a, liste: r.liste, index: 0 };
+    dessinerSuggestions(o);
+  }
+
+  function accepterSuggestion(o) {
+    const s = o.sugg;
+    if (!s) return;
+    const ta = o.textarea;
+    const choix = s.liste[s.index];
+    let par = choix.texte;
+    // « </ » : on ferme aussi la balise avec « > »
+    if (choix.genre === 'balise' && ta.value[s.de - 1] === '/' && ta.value[s.de - 2] === '<' && ta.value[s.a] !== '>') par += '>';
+    fermerSuggestions(o);
+    o.sansSuggestion = true; // l'insertion déclenche un « input » : pas de nouvelle liste pour le mot qu'on vient de compléter
+    try { remplacer(ta, { de: s.de, a: s.a, par, debut: s.de + par.length, fin: s.de + par.length }); } finally { o.sansSuggestion = false; }
+  }
+
+  /** Touches quand la liste est ouverte. Retourne true si la touche est prise en charge. */
+  function toucheSuggestions(e, o) {
+    const s = o.sugg;
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      s.index = (s.index + (e.key === 'ArrowDown' ? 1 : -1) + s.liste.length) % s.liste.length;
+      dessinerSuggestions(o);
+      e.preventDefault();
+      return true;
+    }
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) { e.preventDefault(); accepterSuggestion(o); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); fermerSuggestions(o); return true; }
+    return false;
+  }
+
   function touche(e, o) {
     const ta = o.textarea;
     if (e.isComposing) return; // saisie par méthode de saisie en cours : on n'y touche pas
+    if (o.sugg && toucheSuggestions(e, o)) return;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(o); return; }
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); recherche.ouvrir(selectionUneLigne()); return; }
@@ -6283,6 +6734,10 @@ const dialogueReglages = creerReglages({
     for (const e of editeurs.values()) e.appliquerEnregistrement();
     sauver();
   },
+  definirSuggestions(oui) {
+    reglages.editeur.suggestions = oui;
+    sauver();
+  },
   definirIndicateur: definirIndicateur,
   personnaliserProjet(oui) {
     if (projetCourant === null) return;
@@ -6385,6 +6840,7 @@ function editeurDe(nom) {
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
       enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
       racine: () => `/${nomProjet()}`,
+      suggestions: () => reglages.editeur.suggestions,
     });
     e.afficher(false);
     editeurs.set(nom, e);
