@@ -1,0 +1,647 @@
+// Analyses propres à chaque langage (au-delà des règles par motif de diag-regles.js) : indentation de Python,
+// blocs de Ruby / Lua / Shell, YAML, TOML, INI, XML, Dockerfile, Makefile, SQL, CSS, HTML, Markdown, Go.
+// Fonctions pures, testées avec `node --test`. Elles travaillent sur le texte masqué (sans commentaires ni
+// contenu des chaînes) et retournent leurs problèmes dans `problemes`.
+
+import { creer, lignes, chaqueCorrespondance } from './diag-base.js';
+
+const E = 'erreur';
+const A = 'avertissement';
+
+// ------------------------------------------------------------------------------------------- Python
+const OUVREURS_PY = /^(if|elif|else|for|while|try|except|finally|with|def|class|async\s+def|async\s+for|async\s+with)\b/;
+
+/** Découpe un texte masqué en lignes logiques (parenthèses et antislash de fin de ligne regroupent plusieurs lignes). */
+function lignesLogiques(m) {
+  const sortie = [];
+  let courante = null;
+  let prof = 0;
+  for (const l of lignes(m)) {
+    if (courante === null) courante = { d: l.d, texte: '', premiere: l.texte, fin: l.d + l.texte.length };
+    courante.texte += (courante.texte === '' ? '' : ' ') + l.texte;
+    courante.fin = l.d + l.texte.length;
+    for (const x of l.texte) { if ('([{'.includes(x)) prof++; else if (')]}'.includes(x)) prof = Math.max(0, prof - 1); }
+    const continue_ = prof > 0 || l.texte.trimEnd().endsWith('\\');
+    if (!continue_) { sortie.push(courante); courante = null; prof = 0; }
+  }
+  if (courante) sortie.push(courante);
+  return sortie;
+}
+
+/** Largeur d'une indentation (une tabulation = jusqu'au prochain multiple de 8, comme Python). */
+function largeur(s) {
+  let w = 0;
+  for (const c of s) w = c === '\t' ? w + 8 - (w % 8) : w + 1;
+  return w;
+}
+
+export function analyserPython(t, m, problemes) {
+  const logiques = lignesLogiques(m);
+  const pile = [{ w: 0, type: 'module' }];
+  let precedente = null; // dernière ligne logique non vide : { texte, w, ouvreur }
+  let decorateurStatique = false;
+  for (const l of logiques) {
+    const texte = l.texte;
+    if (texte.trim() === '') continue;
+    const lead = /^[ \t]*/.exec(l.premiere)[0];
+    const w = largeur(lead);
+    const debutCode = l.d + lead.length;
+    if (lead.includes(' ') && lead.includes('\t')) problemes.push(creer('py-indentation-melangee', E, l.d, debutCode));
+    const corps = texte.trim();
+    const sansComm = corps.replace(/\s+$/, '');
+    // Indentation
+    if (precedente?.ouvreur && w <= precedente.w) {
+      problemes.push(creer('py-indentation-manquante', E, debutCode, debutCode + Math.max(1, corps.split(/\s/)[0].length)));
+    } else if (w > pile.at(-1).w) {
+      if (!precedente?.ouvreur) problemes.push(creer('py-indentation-inattendue', E, l.d, Math.max(debutCode, l.d + 1)));
+      pile.push({ w, type: precedente?.type ?? 'autre' });
+    } else if (w < pile.at(-1).w) {
+      while (pile.length > 1 && pile.at(-1).w > w) pile.pop();
+      if (pile.at(-1).w !== w) { problemes.push(creer('py-indentation-incoherente', E, l.d, Math.max(debutCode, l.d + 1))); pile.push({ w, type: 'autre' }); }
+    }
+    // Ligne qui ouvre un bloc : se termine par « : »
+    let ouvreur = false;
+    let type = 'autre';
+    const mot = OUVREURS_PY.exec(corps);
+    if (mot) {
+      ouvreur = true;
+      type = /^(async\s+)?def\b/.test(corps) ? 'def' : /^class\b/.test(corps) ? 'class' : 'autre';
+      // Un « : » au niveau 0 de parenthèses ?
+      let prof = 0; let deuxPoints = -1;
+      for (let i = 0; i < corps.length; i++) {
+        const x = corps[i];
+        if ('([{'.includes(x)) prof++; else if (')]}'.includes(x)) prof--;
+        else if (x === ':' && prof === 0 && corps[i + 1] !== '=') { deuxPoints = i; break; }
+      }
+      if (deuxPoints < 0) {
+        const fin = l.fin;
+        problemes.push(creer('py-deux-points-manquants', E, Math.max(l.d, fin - 1), Math.max(fin, l.d + 1)));
+        ouvreur = false;
+      } else if (deuxPoints < sansComm.length - 1 && corps.slice(deuxPoints + 1).trim() !== '') ouvreur = false; // « if x: return » sur une ligne
+      // Affectation à la place d'une comparaison (if / elif / while)
+      if (/^(if|elif|while)\b/.test(corps)) {
+        let p = 0;
+        for (let i = 0; i < (deuxPoints < 0 ? corps.length : deuxPoints); i++) {
+          const x = corps[i];
+          if ('([{'.includes(x)) p++; else if (')]}'.includes(x)) p--;
+          else if (p === 0 && x === '=' && !'=!<>:+-*/%&|^@'.includes(corps[i - 1]) && corps[i + 1] !== '=') {
+            const pos = debutCode + i; // approximation : la ligne logique commence à debutCode
+            problemes.push(creer('py-affectation-condition', E, pos, pos + 1));
+            break;
+          }
+        }
+      }
+      // « self » absent d'une méthode
+      if (type === 'def' && pile.at(-1).type === 'class' && !decorateurStatique) {
+        const p = /^(?:async\s+)?def\s+(\w+)\s*\(\s*([^),=]*)/.exec(corps);
+        if (p && !/^(self|cls|mcs|metacls)\b/.test(p[2].replace(/^\*+/, '').trim()) ) {
+          const nom = p[1];
+          const d = debutCode + corps.indexOf(nom, 3);
+          problemes.push(creer('py-self-manquant', A, d, d + nom.length, { nom }));
+        }
+      }
+    }
+    // Python 2 : print sans parenthèses
+    if (/^print\s+[^\s(=]/.test(corps) && !/^print\s*[=,.)]/.test(corps)) problemes.push(creer('py-print-python2', E, debutCode, debutCode + 5));
+    decorateurStatique = /^@(staticmethod|classmethod)\b/.test(corps) || (corps.startsWith('@') && decorateurStatique);
+    precedente = { texte, w, ouvreur, type };
+  }
+  // Imports jamais utilisés
+  const importes = [];
+  chaqueCorrespondance(/^[ \t]*(?:from\s+([\w.]+)\s+import\s+([^\n(]+)|import\s+([^\n]+))$/gmd, m, (r) => {
+    if (r[1] === '__future__') return;
+    if (r[2] !== undefined) {
+      if (r[2].trim() === '*') return;
+      const base = r.indices[2][0];
+      let pos = 0;
+      for (const morceau of r[2].split(',')) {
+        const x = /^\s*([\w.]+)(?:\s+as\s+(\w+))?\s*$/.exec(morceau);
+        if (x) importes.push({ nom: x[2] ?? x[1], d: base + pos + morceau.indexOf(x[1]), long: (x[2] ?? x[1]).length, ligne: r.index });
+        pos += morceau.length + 1;
+      }
+    } else {
+      const base = r.indices[3][0];
+      let pos = 0;
+      for (const morceau of r[3].split(',')) {
+        const x = /^\s*([\w.]+)(?:\s+as\s+(\w+))?\s*$/.exec(morceau);
+        if (x) importes.push({ nom: x[2] ?? x[1].split('.')[0], d: base + pos + morceau.indexOf(x[1]), long: x[1].length, ligne: r.index });
+        pos += morceau.length + 1;
+      }
+    }
+  });
+  for (const imp of importes) {
+    const re = new RegExp(`(?<![\\w.])${imp.nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`, 'g');
+    let n = 0;
+    chaqueCorrespondance(re, m, () => { n++; });
+    if (n <= 1 && !/__all__/.test(m)) problemes.push(creer('py-import-inutilise', A, imp.d, imp.d + imp.long, { nom: imp.nom }));
+  }
+}
+
+// -------------------------------------------------------------------------------------------------- Go
+const GO_STD_NOMS = (chemin) => chemin.split('/').at(-1);
+
+export function analyserGo(t, m, problemes) {
+  if (!/(^|\n)\s*package\s+\w+/.test(m)) problemes.push(creer('go-package-manquant', E, 0, Math.min(1, t.length || 1)));
+  // Imports de la bibliothèque standard jamais utilisés (Go refuse de compiler)
+  const imports = [];
+  chaqueCorrespondance(/\bimport\s*\(([\s\S]*?)\)/gd, m, (r) => {
+    const base = r.indices[1][0];
+    const bloc = r[1];
+    chaqueCorrespondance(/^[ \t]*(?:([\w.]+)[ \t]+)?"([^"\n]*)"/gmd, bloc, (x) => {
+      const chemin = t.slice(base + x.indices[2][0], base + x.indices[2][1]);
+      imports.push({ alias: x[1], chemin, d: base + x.indices[2][0] - 1, f: base + x.indices[2][1] + 1 });
+    });
+  });
+  chaqueCorrespondance(/\bimport\s+(?:([\w.]+)\s+)?"([^"\n]*)"/gd, m, (r) => {
+    imports.push({ alias: r[1], chemin: t.slice(r.indices[2][0], r.indices[2][1]), d: r.indices[2][0] - 1, f: r.indices[2][1] + 1 });
+  });
+  for (const imp of imports) {
+    if (imp.alias === '_' || imp.alias === '.') continue;
+    const premier = imp.chemin.split('/')[0];
+    if (premier.includes('.')) continue; // hors bibliothèque standard : le nom du paquet peut différer du chemin
+    const nom = imp.alias ?? GO_STD_NOMS(imp.chemin);
+    const re = new RegExp(`(?<![\\w.])${nom}\\s*\\.`, 'g');
+    let n = 0;
+    chaqueCorrespondance(re, m, () => { n++; });
+    if (n === 0) problemes.push(creer('go-import-inutilise', E, imp.d, imp.f, { chemin: imp.chemin }));
+  }
+}
+
+// ----------------------------------------------------------------------- blocs fermés par « end », « fi »…
+/** Ruby : def / class / module / if / unless / while / until / case / for / begin / do … end. */
+export function analyserRuby(m, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    const re = /(?<![\w.:@$])(def|class|module|if|unless|while|until|case|for|begin|do|end)(?![\w?!:])/g;
+    const debutLigne = /^\s*/.exec(texte)[0].length;
+    const premier = /^\s*(\w+)/.exec(texte)?.[1];
+    chaqueCorrespondance(re, texte, (r) => {
+      const mot = r[1];
+      const pos = l.d + r.index;
+      if (mot === 'end') {
+        if (pile.length === 0) problemes.push(creer('rb-end-en-trop', E, pos, pos + 3));
+        else pile.pop();
+        return;
+      }
+      if (mot === 'do') {
+        if (['while', 'until', 'for'].includes(premier) && pile.at(-1)?.ligne === l.d) return; // « while x do » : un seul end
+        pile.push({ mot, d: pos, ligne: l.d }); return;
+      }
+      if (['if', 'unless', 'while', 'until'].includes(mot)) {
+        // modificateur (« x if y ») : ne ferme pas de bloc ; bloc seulement en début de ligne ou après « = »
+        const avant = texte.slice(0, r.index).trim();
+        if (!(avant === '' || /[=(,]$/.test(avant) || /^(return|puts|print)$/.test(avant))) return;
+        if (r.index !== debutLigne && !/[=]\s*$/.test(texte.slice(0, r.index))) return;
+      }
+      pile.push({ mot, d: pos, ligne: l.d });
+    });
+    // « def f; end » ou « def f() = expr » : bloc ouvert et fermé sur la même ligne géré par le compte des « end »
+  }
+  for (const b of pile) problemes.push(creer('rb-end-manquant', E, b.d, b.d + b.mot.length, { mot: b.mot }));
+}
+
+/** Lua : function / if / for / while / do … end ; repeat … until. */
+export function analyserLua(m, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    chaqueCorrespondance(/(?<![\w.])(function|if|for|while|do|repeat|end|until|then|elseif)(?!\w)/g, texte, (r) => {
+      const mot = r[1];
+      const pos = l.d + r.index;
+      if (mot === 'function' || mot === 'if' || mot === 'repeat') pile.push({ mot, d: pos, ligne: l.d });
+      else if (mot === 'for' || mot === 'while') pile.push({ mot, d: pos, ligne: l.d, enAttenteDo: true });
+      else if (mot === 'do') {
+        const haut = pile.at(-1);
+        if (haut?.enAttenteDo) haut.enAttenteDo = false; // le « do » du for / while
+        else pile.push({ mot, d: pos, ligne: l.d });
+      } else if (mot === 'end') {
+        if (pile.length === 0 || pile.at(-1).mot === 'repeat') problemes.push(creer('lua-end-en-trop', E, pos, pos + 3));
+        else pile.pop();
+      } else if (mot === 'until') {
+        if (pile.at(-1)?.mot === 'repeat') pile.pop(); else problemes.push(creer('lua-end-en-trop', E, pos, pos + 5));
+      }
+    });
+  }
+  for (const b of pile) problemes.push(creer('lua-end-manquant', E, b.d, b.d + b.mot.length, { mot: b.mot }));
+}
+
+/** Shell : if … fi ; for / while / until … done ; case … esac. */
+export function analyserShell(m, problemes) {
+  const pile = [];
+  const FERME = { fi: 'if', done: 'do', esac: 'case' };
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    // On ne regarde que les mots en début de commande : début de ligne ou après ; & | ( { then do else
+    const re = /(?:^|[;&|({]|\bthen\b|\bdo\b|\belse\b|\bin\b)\s*(if|fi|for|while|until|select|do|done|case|esac)(?![\w-])/g;
+    chaqueCorrespondance(re, texte, (r) => {
+      const mot = r[1];
+      const pos = l.d + r.index + r[0].lastIndexOf(mot);
+      if (mot === 'if' || mot === 'case') pile.push({ mot, d: pos });
+      else if (['for', 'while', 'until', 'select'].includes(mot)) pile.push({ mot: 'boucle', nom: mot, d: pos, attendDo: true });
+      else if (mot === 'do') { const h = pile.at(-1); if (h?.attendDo) h.attendDo = false; }
+      else {
+        const attendu = FERME[mot];
+        const haut = pile.at(-1);
+        const ok = haut && ((attendu === 'if' && haut.mot === 'if') || (attendu === 'case' && haut.mot === 'case') || (attendu === 'do' && haut.mot === 'boucle'));
+        if (ok) pile.pop(); else problemes.push(creer('sh-fermeture-inattendue', E, pos, pos + mot.length, { mot }));
+      }
+    });
+  }
+  for (const b of pile) {
+    const ferme = b.mot === 'if' ? 'fi' : b.mot === 'case' ? 'esac' : 'done';
+    problemes.push(creer('sh-bloc-non-ferme', E, b.d, b.d + (b.nom ?? b.mot).length, { mot: b.nom ?? b.mot, ferme }));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ SQL
+export function analyserSql(m, problemes) {
+  let d = 0;
+  for (const morceau of m.split(';')) {
+    const debut = d + (/^\s*/.exec(morceau)[0].length);
+    const texte = morceau.trim();
+    d += morceau.length + 1;
+    if (/^delete\s+from\b/i.test(texte) && !/\bwhere\b/i.test(texte)) problemes.push(creer('sql-delete-sans-where', A, debut, debut + 6));
+    else if (/^update\b/i.test(texte) && !/\bwhere\b/i.test(texte)) problemes.push(creer('sql-update-sans-where', A, debut, debut + 6));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ YAML
+export function analyserYaml(t, m, problemes) {
+  const scopes = [];
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    if (texte.trim() === '') continue;
+    const lead = /^[ \t]*/.exec(texte)[0];
+    if (lead.includes('\t')) problemes.push(creer('yaml-tabulation', E, l.d, l.d + lead.length));
+    const tiret = /^(\s*(?:-\s+)+)/.exec(texte);
+    const apresTirets = tiret ? tiret[1].length : lead.length;
+    const cle = /^("[^"\n]*"|'[^'\n]*'|[^\s#'"\-?:,[\]{}&*!|>%@`][^:#]*?|-[^\s:#][^:#]*?)\s*:(?=\s|$)/.exec(texte.slice(apresTirets));
+    if (!cle) {
+      const mauvais = /^\s*([\w.\-"']+):([^\s/:\\])/.exec(texte);
+      if (mauvais && !/^\s*-/.test(texte)) {
+        const pos = l.d + texte.indexOf(':', mauvais.index) + 1;
+        problemes.push(creer('yaml-espace-apres-deux-points', A, pos - 1, pos + 1));
+      }
+      continue;
+    }
+    const col = apresTirets;
+    const nom = cle[1].replace(/^["']|["']$/g, '');
+    while (scopes.length > 0 && scopes.at(-1).col > col) scopes.pop();
+    if (tiret) {
+      // nouvel élément d'une liste : nouvelle « fiche » de clés
+      if (scopes.length > 0 && scopes.at(-1).col === col) scopes.pop();
+      scopes.push({ col, cles: new Set() });
+    } else if (scopes.length === 0 || scopes.at(-1).col < col) scopes.push({ col, cles: new Set() });
+    const s = scopes.at(-1);
+    if (s.cles.has(nom)) problemes.push(creer('yaml-cle-en-double', E, l.d + col, l.d + col + cle[1].length, { cle: nom }));
+    else s.cles.add(nom);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ TOML
+export function analyserToml(t, m, problemes) {
+  let profondeur = 0;
+  let tables = new Set();
+  let cles = new Set();
+  let table = '';
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    if (profondeur > 0) {
+      for (const x of texte) { if (x === '[' || x === '{') profondeur++; else if (x === ']' || x === '}') profondeur = Math.max(0, profondeur - 1); }
+      continue;
+    }
+    const sp = /^\s*/.exec(texte)[0].length;
+    const corps = texte.slice(sp).replace(/\s+$/, '');
+    if (corps === '') continue;
+    const d = l.d + sp;
+    const entete = /^\[(\[?)\s*([^\]]+?)\s*\]\]?\s*$/.exec(corps);
+    if (entete) {
+      table = entete[2].replace(/\s+/g, '');
+      cles = new Set();
+      if (!entete[1]) {
+        if (tables.has(table)) problemes.push(creer('toml-table-en-double', E, d, d + corps.length, { nom: table }));
+        tables.add(table);
+      } else tables = new Set([...tables].filter((x) => !x.startsWith(`${table}.`)));
+      continue;
+    }
+    const eq = corps.indexOf('=');
+    if (eq < 0) { problemes.push(creer('toml-ligne-invalide', E, d, d + corps.length)); continue; }
+    const cle = corps.slice(0, eq).trim().replace(/^["']|["']$/g, '');
+    if (cles.has(cle)) problemes.push(creer('toml-cle-en-double', E, d, d + cle.length, { cle }));
+    cles.add(cle);
+    const valeur = corps.slice(eq + 1).trim();
+    if (valeur === '') { problemes.push(creer('toml-valeur-manquante', E, d + eq, d + eq + 1)); continue; }
+    const c = valeur[0];
+    const ok = c === '"' || c === "'" || /[\d+-]/.test(c) || c === '[' || c === '{' || /^(true|false|inf|nan)\b/.test(valeur);
+    if (!ok) problemes.push(creer('toml-valeur-invalide', E, d + corps.indexOf(valeur, eq + 1), d + corps.indexOf(valeur, eq + 1) + Math.min(valeur.length, 20), { valeur: valeur.slice(0, 20) }));
+    for (const x of valeur) { if (x === '[' || x === '{') profondeur++; else if (x === ']' || x === '}') profondeur = Math.max(0, profondeur - 1); }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------- INI
+export function analyserIni(t, tokens, problemes) {
+  for (const j of tokens) if (j.t === 'type' && j.x === 'non-termine') problemes.push(creer('ini-section-non-fermee', E, j.d, Math.min(j.d + 1, j.f)));
+  let section = '';
+  let cles = new Set();
+  for (const l of lignes(t)) {
+    const corps = l.texte.trim();
+    if (corps === '' || corps[0] === ';' || corps[0] === '#') continue;
+    if (corps[0] === '[') { section = corps; cles = new Set(); continue; }
+    const m = /^(?:export\s+)?([^=:\s][^=:]*?)\s*[=:]/.exec(corps);
+    if (!m) continue;
+    const cle = m[1];
+    if (cles.has(cle)) problemes.push(creer('ini-cle-en-double', A, l.d + l.texte.indexOf(cle), l.d + l.texte.indexOf(cle) + cle.length, { cle, section }));
+    cles.add(cle);
+  }
+}
+
+// ------------------------------------------------------------------------------------------- Dockerfile
+const INSTRUCTIONS_DOCKER = new Set(['FROM', 'RUN', 'CMD', 'LABEL', 'MAINTAINER', 'EXPOSE', 'ENV', 'ADD', 'COPY', 'ENTRYPOINT', 'VOLUME', 'USER', 'WORKDIR', 'ARG', 'ONBUILD', 'STOPSIGNAL', 'HEALTHCHECK', 'SHELL']);
+
+export function analyserDockerfile(m, problemes) {
+  const logiques = [];
+  let courante = null;
+  for (const l of lignes(m)) {
+    const corps = l.texte.trimEnd();
+    if (courante === null) { if (corps.trim() === '') continue; courante = { d: l.d, texte: '' }; }
+    courante.texte += corps.replace(/\\$/, ' ');
+    if (!corps.endsWith('\\')) { logiques.push(courante); courante = null; }
+  }
+  if (courante) logiques.push(courante);
+  let premiere = true;
+  let cmds = 0;
+  for (const l of logiques) {
+    const mot = /^\s*(\S+)/.exec(l.texte);
+    if (!mot) continue;
+    const nom = mot[1].toUpperCase();
+    const d = l.d + l.texte.indexOf(mot[1]);
+    if (!INSTRUCTIONS_DOCKER.has(nom)) { problemes.push(creer('docker-instruction-inconnue', E, d, d + mot[1].length, { mot: mot[1] })); continue; }
+    if (premiere && nom !== 'FROM' && nom !== 'ARG') problemes.push(creer('docker-from-manquant', E, d, d + mot[1].length));
+    premiere = false;
+    const reste = l.texte.slice(l.texte.indexOf(mot[1]) + mot[1].length).trim();
+    if (nom === 'FROM') {
+      cmds = 0;
+      const image = reste.replace(/^--\S+\s+/, '').split(/\s+/)[0];
+      if (image && image !== 'scratch' && !image.includes('$') && !image.includes('@') && (!image.includes(':') || image.endsWith(':latest'))) {
+        const pos = l.d + l.texte.indexOf(image, l.texte.indexOf(mot[1]) + 4);
+        problemes.push(creer('docker-latest', A, pos, pos + image.length, { image }));
+      }
+    } else if (nom === 'ADD' && !/^(--\S+\s+)*(https?:|\S+\.(tar|tgz|gz|bz2|xz|zip)\b)/i.test(reste)) {
+      problemes.push(creer('docker-add', A, d, d + 3));
+    } else if (nom === 'CMD') {
+      cmds++;
+      if (cmds > 1) problemes.push(creer('docker-cmd-multiple', A, d, d + 3));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- Makefile
+export function analyserMakefile(m, problemes) {
+  let regle = false;
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    if (texte.trim() === '') continue;
+    if (texte[0] === '\t') { continue; }
+    const debutEspaces = /^ +/.exec(texte);
+    if (debutEspaces && regle && !/^\s+(ifn?eq|ifn?def|else|endif|include|define|endef|-?include)\b/.test(texte) && !/^\s+[\w.]+\s*[:+?!]?=/.test(texte)) {
+      problemes.push(creer('make-tabulation-manquante', E, l.d, l.d + debutEspaces[0].length));
+      continue;
+    }
+    regle = /^[^\s#=:][^=]*:(?!=)/.test(texte) && !/^(ifn?eq|ifn?def|else|endif|include|define|endef|export|override|vpath)\b/.test(texte);
+    // $( ou ${ jamais fermé sur la ligne
+    const pile = [];
+    for (let i = 0; i < texte.length; i++) {
+      if (texte[i] === '$' && (texte[i + 1] === '(' || texte[i + 1] === '{')) { pile.push({ c: texte[i + 1] === '(' ? ')' : '}', d: l.d + i }); i++; }
+      else if (pile.length > 0 && texte[i] === pile.at(-1).c) pile.pop();
+    }
+    for (const p of pile) problemes.push(creer('make-variable-non-fermee', E, p.d, p.d + 2));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------- XML
+export function analyserXml(t, m, balises, problemes) {
+  if (/<\?xml/.test(t) && t.indexOf('<?xml') !== 0) {
+    const d = t.indexOf('<?xml');
+    if (d > 0) problemes.push(creer('xml-declaration-tardive', E, d, d + 5)); // même un simple espace avant est interdit
+  }
+  const pile = [];
+  let racines = 0;
+  for (const b of balises) {
+    if (b.type === 'ouvre') {
+      if (pile.length === 0) { racines++; if (racines === 2) problemes.push(creer('xml-plusieurs-racines', E, b.d, b.f)); }
+      const vus = new Set();
+      for (const a of b.attrs) {
+        if (vus.has(a.nom)) problemes.push(creer('attribut-en-double', A, a.d, a.f, { nom: a.nom }));
+        vus.add(a.nom);
+        if (a.sansGuillemets) problemes.push(creer('xml-attribut-sans-guillemets', E, a.d, a.f, { nom: a.nom }));
+      }
+      if (!b.auto && b.ferme) pile.push(b);
+    } else {
+      const k = pile.map((p) => p.nom).lastIndexOf(b.nom);
+      if (k < 0) { problemes.push(creer('balise-fermante-orpheline', E, b.d, b.f, { nom: b.nom })); continue; }
+      if (k < pile.length - 1) {
+        const intrus = pile[pile.length - 1];
+        problemes.push(creer('balise-mal-fermee', E, b.d, b.f, { attendu: intrus.nom, trouve: b.nom, ouvre: intrus.d }));
+      }
+      pile.length = k;
+    }
+  }
+  for (const p of pile) problemes.push(creer('balise-non-fermee', E, p.d, p.f, { nom: p.nom }));
+  chaqueCorrespondance(/&(?!(?:#\d+|#x[0-9a-fA-F]+|[A-Za-z_][\w.-]*);)/g, m, (r) => problemes.push(creer('xml-entite-invalide', E, r.index, r.index + 1)));
+}
+
+// ------------------------------------------------------------------------------------------------- CSS
+const PROPRIETES_CSS = new Set(`align-content align-items align-self all animation animation-composition animation-delay animation-direction animation-duration
+  animation-fill-mode animation-iteration-count animation-name animation-play-state animation-timeline animation-timing-function appearance aspect-ratio backdrop-filter backface-visibility
+  background background-attachment background-blend-mode background-clip background-color background-image background-origin background-position background-position-x background-position-y background-repeat background-size
+  block-size border border-block border-block-color border-block-end border-block-start border-block-style border-block-width border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius border-bottom-style border-bottom-width
+  border-collapse border-color border-end-end-radius border-end-start-radius border-image border-image-outset border-image-repeat border-image-slice border-image-source border-image-width border-inline border-inline-color border-inline-end border-inline-start border-inline-style border-inline-width
+  border-left border-left-color border-left-style border-left-width border-radius border-right border-right-color border-right-style border-right-width border-spacing border-start-end-radius border-start-start-radius border-style border-top border-top-color
+  border-top-left-radius border-top-right-radius border-top-style border-top-width border-width bottom box-decoration-break box-shadow box-sizing break-after break-before break-inside caption-side caret-color clear clip clip-path color color-scheme column-count column-fill column-gap column-rule column-rule-color column-rule-style column-rule-width column-span column-width columns
+  contain contain-intrinsic-size container container-name container-type content content-visibility counter-increment counter-reset counter-set cursor direction display empty-cells fill fill-opacity fill-rule filter flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap float
+  font font-display font-family font-feature-settings font-kerning font-language-override font-optical-sizing font-size font-size-adjust font-stretch font-style font-synthesis font-variant font-variant-caps font-variant-east-asian font-variant-ligatures font-variant-numeric font-variant-position font-variation-settings font-weight
+  gap grid grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column grid-column-end grid-column-gap grid-column-start grid-gap grid-row grid-row-end grid-row-gap grid-row-start grid-template grid-template-areas grid-template-columns grid-template-rows
+  hanging-punctuation height hyphens image-rendering inline-size inset inset-block inset-block-end inset-block-start inset-inline inset-inline-end inset-inline-start isolation justify-content justify-items justify-self left letter-spacing line-break line-height list-style list-style-image list-style-position list-style-type
+  margin margin-block margin-block-end margin-block-start margin-bottom margin-inline margin-inline-end margin-inline-start margin-left margin-right margin-top mask mask-clip mask-composite mask-image mask-mode mask-origin mask-position mask-repeat mask-size mask-type
+  max-block-size max-height max-inline-size max-width min-block-size min-height min-inline-size min-width mix-blend-mode object-fit object-position offset opacity order orphans outline outline-color outline-offset outline-style outline-width overflow overflow-anchor overflow-wrap overflow-x overflow-y overscroll-behavior overscroll-behavior-x overscroll-behavior-y
+  padding padding-block padding-block-end padding-block-start padding-bottom padding-inline padding-inline-end padding-inline-start padding-left padding-right padding-top page-break-after page-break-before page-break-inside paint-order perspective perspective-origin place-content place-items place-self pointer-events position quotes resize right rotate row-gap
+  ruby-position scale scroll-behavior scroll-margin scroll-margin-block scroll-margin-bottom scroll-margin-inline scroll-margin-left scroll-margin-right scroll-margin-top scroll-padding scroll-padding-block scroll-padding-bottom scroll-padding-inline scroll-padding-left scroll-padding-right scroll-padding-top scroll-snap-align scroll-snap-stop scroll-snap-type scrollbar-color scrollbar-gutter scrollbar-width
+  shape-image-threshold shape-margin shape-outside stroke stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit stroke-opacity stroke-width tab-size table-layout text-align text-align-last text-combine-upright text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness text-emphasis text-indent text-justify text-orientation text-overflow text-shadow text-transform text-underline-offset text-underline-position text-wrap
+  top touch-action transform transform-box transform-origin transform-style transition transition-behavior transition-delay transition-duration transition-property transition-timing-function translate unicode-bidi user-select vertical-align view-transition-name visibility white-space widows width will-change word-break word-spacing word-wrap writing-mode z-index zoom
+  src font-named-instance unicode-range descent-override ascent-override line-gap-override size-adjust syntax inherits initial-value speak-as system symbols additive-symbols fallback negative pad prefix range suffix margin-trim math-style interpolate-size field-sizing anchor-name position-anchor position-area inset-area`.split(/\s+/).filter(Boolean));
+const AT_REGLES_CSS = new Set(['media', 'import', 'charset', 'font-face', 'keyframes', 'supports', 'layer', 'container', 'namespace', 'page', 'property', 'counter-style', 'font-feature-values', 'viewport', 'document', 'scope', 'starting-style', 'position-try', 'view-transition', 'tailwind', 'apply', 'theme', 'utility', 'variant', 'custom-variant', 'config', 'plugin', 'source', 'reference']);
+const PROPRIETES_LONGUEUR = new Set(['width', 'height', 'min-width', 'min-height', 'max-width', 'max-height', 'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'top', 'right', 'bottom', 'left', 'gap', 'row-gap', 'column-gap', 'font-size', 'border-width', 'border-radius', 'letter-spacing']);
+
+export function analyserCss(t, m, problemes) {
+  // url(…) non guillemetée : son contenu peut contenir « ; » et « : »
+  const sans = m.replace(/url\(([^)"'\n]*)\)/gi, (x, c) => x.replace(c, ' '.repeat(c.length)));
+  const pile = []; // chaque bloc : { prelude, at, declarations: Map, nb, d }
+  let debut = 0;
+  const analyserDeclaration = (a, b) => {
+    const texte = sans.slice(a, b);
+    const bloc = pile.at(-1);
+    if (!bloc) return;
+    const c = texte.indexOf(':');
+    if (c < 0) return;
+    const nomBrut = texte.slice(0, c).trim();
+    if (nomBrut === '' || /[\s&>+~[\]()*,.#]/.test(nomBrut)) return; // un sélecteur, pas une déclaration
+    const nom = nomBrut.toLowerCase();
+    const posNom = a + texte.indexOf(nomBrut);
+    bloc.nb++;
+    const valeur = texte.slice(c + 1);
+    const vBrut = valeur.trim();
+    const decl = !nom.startsWith('--');
+    if (decl && !nom.startsWith('-') && !nom.startsWith('$') && !nom.startsWith('@') && !PROPRIETES_CSS.has(nom) && !bloc.at) problemes.push(creer('css-propriete-inconnue', A, posNom, posNom + nomBrut.length, { nom: nomBrut }));
+    if (vBrut === '') { problemes.push(creer('css-valeur-manquante', E, posNom, posNom + nomBrut.length + 1, { nom: nomBrut })); return; }
+    // Point-virgule oublié : une autre déclaration commence sur la ligne suivante
+    const suite = /\n[ \t]*([a-zA-Z-]+)[ \t]*:/.exec(valeur);
+    if (suite && PROPRIETES_CSS.has(suite[1].toLowerCase()) && !/[;{}]/.test(valeur.slice(0, suite.index))) {
+      const pos = a + c + 1 + valeur.slice(0, suite.index).trimEnd().length;
+      problemes.push(creer('css-point-virgule-manquant', E, pos - 1, pos));
+    }
+    // Couleurs # mal formées
+    chaqueCorrespondance(/#([0-9A-Za-z_-]+)/g, valeur, (r) => {
+      const hex = r[1];
+      if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{4}$|^[0-9a-fA-F]{6}$|^[0-9a-fA-F]{8}$/.test(hex)) {
+        const p = a + c + 1 + r.index;
+        problemes.push(creer('css-couleur-invalide', E, p, p + r[0].length, { couleur: r[0] }));
+      }
+    });
+    // Nombre sans unité
+    if (PROPRIETES_LONGUEUR.has(nom) && /^[-+]?\d*\.?\d+(\s+[-+]?\d*\.?\d+)*\s*(!important)?$/.test(vBrut) && /[1-9]/.test(vBrut.replace(/!important/, ''))) {
+      problemes.push(creer('css-unite-manquante', A, a + c + 1 + valeur.indexOf(vBrut), a + c + 1 + valeur.indexOf(vBrut) + vBrut.length, { nom }));
+    }
+    const cle = `${nom}:${vBrut.replace(/\s+/g, ' ')}`;
+    if (bloc.vues.has(cle)) problemes.push(creer('css-declaration-en-double', A, posNom, posNom + nomBrut.length, { nom: nomBrut }));
+    bloc.vues.add(cle);
+  };
+  for (let i = 0; i < sans.length; i++) {
+    const c = sans[i];
+    if (c === '{') {
+      const prelude = sans.slice(debut, i).trim();
+      const at = prelude.startsWith('@');
+      if (at) {
+        const nom = /^@([\w-]+)/.exec(prelude)?.[1]?.toLowerCase();
+        if (nom && !AT_REGLES_CSS.has(nom) && !nom.startsWith('-')) { const p = debut + sans.slice(debut, i).indexOf('@'); problemes.push(creer('css-regle-inconnue', A, p, p + nom.length + 1, { nom })); }
+      }
+      // Les blocs d'un @media, @supports, @layer… contiennent des règles ; ceux de @font-face, @page, @property des déclarations.
+      pile.push({ at: at && /^@(media|supports|layer|container|document|scope|starting-style)\b/i.test(prelude), prelude, nb: 0, vues: new Set(), d: debut + Math.max(0, sans.slice(debut, i).search(/\S/)), f: i });
+      debut = i + 1;
+    } else if (c === '}') {
+      analyserDeclaration(debut, i);
+      const b = pile.pop();
+      if (b && b.nb === 0 && !b.at && !b.hasEnfants && b.prelude !== '' && !b.prelude.startsWith('@')) problemes.push(creer('css-regle-vide', A, b.d, b.f + 1, { selecteur: b.prelude.slice(0, 40) }));
+      if (pile.length > 0) pile.at(-1).hasEnfants = true;
+      debut = i + 1;
+    } else if (c === ';') {
+      if (pile.length > 0) analyserDeclaration(debut, i);
+      debut = i + 1;
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ HTML
+const BALISES_HTML = new Set(`a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup table tbody td template textarea tfoot th thead time title tr track u ul var video wbr
+  svg path circle rect g defs use line polyline polygon ellipse text tspan lineargradient radialgradient stop clippath mask pattern filter symbol marker image foreignobject desc metadata switch animate animatetransform animatemotion set textpath view style script a
+  fegaussianblur feoffset feblend fecolormatrix fecomposite feflood femerge femergenode feturbulence fedisplacementmap fedropshadow femorphology fetile feimage fediffuselighting fespecularlighting fepointlight fespotlight fedistantlight fecomponenttransfer fefunca fefuncb fefuncg fefuncr feconvolvematrix
+  math mi mo mn mrow msup msub mfrac msqrt mroot mtext mspace mtable mtr mtd semantics annotation`.split(/\s+/).filter(Boolean));
+const BALISES_OBSOLETES = new Set(['acronym', 'applet', 'basefont', 'big', 'blink', 'center', 'dir', 'font', 'frame', 'frameset', 'isindex', 'keygen', 'listing', 'marquee', 'menuitem', 'nobr', 'noembed', 'noframes', 'plaintext', 'rb', 'rtc', 'strike', 'tt', 'xmp', 'bgsound', 'spacer']);
+const TYPES_INPUT = new Set(['button', 'checkbox', 'color', 'date', 'datetime-local', 'email', 'file', 'hidden', 'image', 'month', 'number', 'password', 'radio', 'range', 'reset', 'search', 'submit', 'tel', 'text', 'time', 'url', 'week']);
+
+export function analyserHtmlPlus(t, balises, problemes) {
+  const ids = new Set();
+  const attendus = [];
+  let niveau = 0;
+  let nbH1 = 0;
+  let aHead = null;
+  let aTitre = false;
+  let aCharset = false;
+  for (const b of balises) {
+    if (b.type !== 'ouvre') continue;
+    const attr = (nom) => b.attrs.find((a) => a.nom === nom);
+    if (BALISES_OBSOLETES.has(b.nom)) problemes.push(creer('html-balise-obsolete', A, b.d, b.d + 1 + b.nom.length, { nom: b.nom }));
+    else if (!BALISES_HTML.has(b.nom) && !b.nom.includes('-') && !b.nom.includes(':') && !b.nom.includes('.')) problemes.push(creer('html-balise-inconnue', A, b.d, b.d + 1 + b.nom.length, { nom: b.nom }));
+    if (b.nom === 'img') {
+      if (!attr('alt')) problemes.push(creer('html-img-sans-alt', A, b.d, b.f));
+    }
+    if (b.nom === 'html' && !attr('lang')) problemes.push(creer('html-lang-manquant', A, b.d, b.d + 5));
+    if (b.nom === 'head') aHead = b;
+    if (b.nom === 'title') aTitre = true;
+    if (b.nom === 'meta' && (attr('charset') || (attr('http-equiv')?.valeur ?? '').toLowerCase() === 'content-type')) aCharset = true;
+    if (b.nom === 'a') {
+      const cible = attr('target');
+      if (cible?.valeur === '_blank') {
+        const rel = (attr('rel')?.valeur ?? '').toLowerCase();
+        if (!/noopener|noreferrer/.test(rel)) problemes.push(creer('html-target-blank', A, cible.d, cible.f));
+      }
+      const href = attr('href');
+      if (href?.valeur && href.valeur.length > 1 && href.valeur[0] === '#') attendus.push({ id: href.valeur.slice(1), d: href.d, f: href.f, genre: 'ancre' });
+    }
+    if (b.nom === 'label') { const pour = attr('for'); if (pour?.valeur) attendus.push({ id: pour.valeur, d: pour.d, f: pour.f, genre: 'label' }); }
+    if (b.nom === 'input') {
+      const type = attr('type');
+      if (type?.valeur && !TYPES_INPUT.has(type.valeur.toLowerCase())) problemes.push(creer('html-input-type-invalide', A, type.d, type.f, { type: type.valeur }));
+    }
+    const ti = attr('tabindex');
+    if (ti?.valeur && /^\d+$/.test(ti.valeur) && Number(ti.valeur) > 0) problemes.push(creer('html-tabindex-positif', A, ti.d, ti.f));
+    const id = attr('id');
+    if (id?.valeur !== undefined && id.valeur !== null) {
+      if (/\s/.test(id.valeur)) problemes.push(creer('html-id-espace', A, id.d, id.f));
+      else ids.add(id.valeur);
+    }
+    const h = /^h([1-6])$/.exec(b.nom);
+    if (h) {
+      const n = Number(h[1]);
+      if (n === 1) { nbH1++; if (nbH1 === 2) problemes.push(creer('html-plusieurs-h1', A, b.d, b.d + 3)); }
+      if (niveau > 0 && n > niveau + 1) problemes.push(creer('html-titre-saute', A, b.d, b.d + 3, { de: niveau, vers: n }));
+      niveau = n;
+    }
+  }
+  for (const a of attendus) {
+    if (!ids.has(a.id) && a.id !== 'top') problemes.push(creer(a.genre === 'ancre' ? 'html-ancre-inconnue' : 'html-label-cible-inconnue', A, a.d, a.f, { id: a.id }));
+  }
+  if (aHead) {
+    if (!aTitre) problemes.push(creer('html-title-manquant', A, aHead.d, aHead.d + 5));
+    if (!aCharset) problemes.push(creer('html-charset-manquant', A, aHead.d, aHead.d + 5));
+  }
+}
+
+// -------------------------------------------------------------------------------------------- Markdown
+export function analyserMarkdownPlus(t, m, problemes) {
+  let niveau = 0;
+  const titres = new Map();
+  const definitions = new Set();
+  const lignesMd = lignes(m);
+  for (const l of lignesMd) {
+    const x = /^ {0,3}\[([^\]]+)\]:/.exec(l.texte);
+    if (x) definitions.add(x[1].toLowerCase());
+  }
+  let tableau = null;
+  for (const l of lignesMd) {
+    const texte = l.texte;
+    const titre = /^ {0,3}(#{1,6})([^#\s].*)?$/.exec(texte);
+    if (titre && titre[2] !== undefined) problemes.push(creer('md-titre-sans-espace', A, l.d, l.d + titre[1].length));
+    const bon = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(texte);
+    if (bon) {
+      const n = bon[1].length;
+      if (niveau > 0 && n > niveau + 1) problemes.push(creer('md-titre-saute', A, l.d, l.d + n, { de: niveau, vers: n }));
+      niveau = n;
+      const nom = bon[2].toLowerCase();
+      if (titres.has(nom)) problemes.push(creer('md-titre-en-double', A, l.d + texte.indexOf(bon[2]), l.d + texte.indexOf(bon[2]) + bon[2].length, { titre: bon[2] }));
+      else titres.set(nom, l.d);
+    }
+    // Liens : [texte](adresse non fermée), [texte] (adresse), image sans texte, lien vide
+    chaqueCorrespondance(/\[[^\]\n]*\]\([^)\n]*$/g, texte, (r) => problemes.push(creer('md-lien-non-ferme', E, l.d + r.index, l.d + r.index + r[0].length)));
+    chaqueCorrespondance(/\]( +)\(/g, texte, (r) => { if (/\[[^\]]+\]\s+\([^)\s]+\)/.test(texte)) problemes.push(creer('md-lien-espace', A, l.d + r.index + 1, l.d + r.index + 1 + r[1].length)); });
+    chaqueCorrespondance(/!\[\]\(/g, texte, (r) => problemes.push(creer('md-image-sans-texte', A, l.d + r.index, l.d + r.index + 3)));
+    chaqueCorrespondance(/\[[^\]\n]+\]\(\s*\)/g, texte, (r) => problemes.push(creer('md-lien-vide', A, l.d + r.index, l.d + r.index + r[0].length)));
+    chaqueCorrespondance(/\[[^\]\n]+\]\[([^\]\n]+)\]/g, texte, (r) => { if (!definitions.has(r[1].toLowerCase())) problemes.push(creer('md-reference-inconnue', A, l.d + r.index, l.d + r.index + r[0].length, { nom: r[1] })); });
+    // Tableaux : même nombre de colonnes sur toutes les lignes
+    if (/^\s*\|.*\|\s*$/.test(texte)) {
+      const n = texte.trim().replace(/^\||\|$/g, '').split('|').length;
+      if (tableau === null) tableau = n;
+      else if (n !== tableau) problemes.push(creer('md-tableau-colonnes', A, l.d, l.d + texte.length, { attendu: tableau, trouve: n }));
+    } else tableau = null;
+  }
+}

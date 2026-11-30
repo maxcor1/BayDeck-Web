@@ -17,7 +17,7 @@ test('detecterLangue : par extension, sans tenir compte de la casse', () => {
   assert.equal(detecterLangue('page.htm'), 'html');
   assert.equal(detecterLangue('README.md'), 'md');
   assert.equal(detecterLangue('notes.txt'), null);
-  assert.equal(detecterLangue('Makefile'), null);
+  assert.equal(detecterLangue('Makefile'), 'make');
   assert.equal(detecterLangue('.gitignore'), null);
   assert.equal(detecterLangue('x.constructor'), null, 'pas de piège avec les noms spéciaux');
   assert.equal(detecterLangue('x.__proto__'), null);

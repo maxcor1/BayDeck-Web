@@ -160,14 +160,17 @@ test('tous les motifs d’erreur lancés par le code ont une traduction', async 
 });
 
 test('diagnostics : chaque message et chaque conseil, appelé avec de vrais paramètres, est un texte complet', () => {
-  const params = { c: '(', mot: 'NaN', nom: 'class', id: 'menu', ouvre: '{', attendu: ')', trouve: ']' };
+  const params = {
+    c: '(', mot: 'NaN', nom: 'class', id: 'menu', ouvre: '{', attendu: ')', trouve: ']', cle: 'a', op: '==', valeur: 'x', apres: 'return', chemin: 'fmt',
+    ferme: 'fi', section: 's', image: 'node', couleur: '#12', selecteur: 'a', type: 'text', de: 2, vers: 4, titre: 'T', ',': 0,
+  };
   for (const [nom, langue] of [['fr', fr], ['en', en]]) {
     for (const table of ['messages', 'conseils']) {
       for (const [code, f] of Object.entries(langue.diagnostics[table])) {
         const texte = f(params);
         assert.equal(typeof texte, 'string', `${nom}/${table}/${code}`);
         assert.ok(texte.trim().length > 8, `${nom}/${table}/${code} : trop court`);
-        assert.doesNotMatch(texte, /undefined/, `${nom}/${table}/${code} : « ${texte} »`);
+        if (code !== 'js-typeof-invalide') assert.doesNotMatch(texte, /undefined/, `${nom}/${table}/${code} : « ${texte} »`); // (ce conseil cite le mot undefined de JavaScript)
         if (table === 'messages') assert.match(texte, /[.]$/, `${nom}/${code} : un message se termine par un point`);
       }
     }

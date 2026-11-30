@@ -336,7 +336,7 @@ div.diagnostic:hover { background: transparent; }
 #accueil .sans-js { margin: 0 auto; }
 
 /* Menu contextuel */
-.menu { position: fixed; z-index: 1000; min-width: 190px; padding: 4px; background: var(--panneau); border: 1px solid var(--bordure); box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
+.menu { position: fixed; z-index: 1000; max-height: calc(100vh - 16px); overflow-y: auto; min-width: 190px; padding: 4px; background: var(--panneau); border: 1px solid var(--bordure); box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
 .menu-element { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; text-align: left; background: transparent; border: 0; cursor: pointer; }
 .menu-element:hover, .menu-element:focus-visible { background: var(--survol); outline: none; }
 .menu-element.danger { color: var(--danger); }
@@ -778,7 +778,238 @@ const ICONES = {
 };
 return { ICONES };
 };
+__defs['js/textes-diag-fr.js'] = () => {
+// Messages et conseils (en français) des diagnostics ajoutés pour les nombreux langages. Même clés que textes-diag-en.js.
+// Style : on explique ce qui ne va pas et on propose une piste (« il manque peut-être… »), sans jamais corriger à la place de l'utilisateur.
+
+const messagesPlus = {
+  'json-cle-en-double': (p) => `La clé « ${p.cle} » apparaît deux fois dans le même objet.`,
+  'js-egalite-faible': (p) => `« ${p.op} » compare en convertissant les types.`,
+  'js-var': () => '« var » est l’ancienne façon de déclarer une variable.',
+  'js-console': () => 'Un « console.log » est resté dans le code.',
+  'js-debugger': () => 'Une instruction « debugger » est restée dans le code.',
+  'js-eval': () => '« eval » exécute du texte comme du code.',
+  'js-comparaison-nan': () => 'Rien n’est jamais égal à NaN, pas même NaN.',
+  'js-const-sans-valeur': (p) => `« const ${p.nom} » n’a pas de valeur de départ.`,
+  'js-instruction-vide': () => 'Un point-virgule juste après la condition : l’instruction est vide.',
+  'js-typeof-invalide': (p) => `« ${p.valeur} » n’est pas un résultat possible de typeof.`,
+  'js-declaration-en-double': (p) => `« ${p.nom} » est déjà déclaré dans ce bloc.`,
+  'js-code-inatteignable': (p) => `Ce code ne s’exécutera jamais : il suit un « ${p.apres} ».`,
+  'catch-vide': () => 'Ce bloc « catch » est vide : l’erreur est avalée en silence.',
+  'affectation-condition': () => 'Une affectation « = » dans une condition : une comparaison « == » était peut-être voulue.',
+  'commentaire-a-faire': (p) => `Un commentaire « ${p.mot} » reste à traiter.`,
+  'rs-unwrap': () => '« unwrap() » fait planter le programme si la valeur est absente ou en erreur.',
+  'rs-dbg': () => 'Une macro « dbg! » est restée dans le code.',
+  'rs-todo-macro': (p) => `« ${p.nom} » fait planter le programme quand il est atteint.`,
+  'c-fonction-dangereuse': (p) => `« ${p.nom} » ne vérifie pas la taille du tampon.`,
+  'java-egalite-chaine': () => '« == » compare les références, pas le contenu des chaînes.',
+  'java-printstacktrace': () => '« printStackTrace() » écrit l’erreur sur la sortie standard au lieu de la traiter.',
+  'cs-async-void': () => '« async void » : les erreurs de cette méthode ne peuvent pas être attrapées.',
+  'kt-double-bang': () => '« !! » fait planter le programme si la valeur est nulle.',
+  'swift-force': () => 'Le « ! » force le déballage : plantage si la valeur est absente.',
+  'php-egalite-faible': () => '« == » et « != » convertissent les types avant de comparer.',
+  'php-debug': (p) => `« ${p.nom} » est une fonction de débogage laissée dans le code.`,
+  'php-eval': () => '« eval » exécute du texte comme du code PHP.',
+  'php-mysql-obsolete': (p) => `« ${p.nom} » appartient à une extension supprimée de PHP.`,
+  'sql-select-etoile': () => '« SELECT * » lit toutes les colonnes, même celles dont on n’a pas besoin.',
+  'sql-egal-null': (p) => `« ${p.op} NULL » n’est jamais vrai : NULL ne se compare pas avec un signe.`,
+  'sql-delete-sans-where': () => '« DELETE » sans « WHERE » supprime toutes les lignes de la table.',
+  'sql-update-sans-where': () => '« UPDATE » sans « WHERE » modifie toutes les lignes de la table.',
+  'lua-different-invalide': () => 'Le signe « != » n’existe pas en Lua.',
+  'lua-operateur-invalide': (p) => `Lua n’a pas d’opérateur « ${p.op} ».`,
+  'lua-end-en-trop': () => 'Ce « end » (ou « until ») ne ferme aucun bloc.',
+  'lua-end-manquant': (p) => `Le bloc « ${p.mot} » n’est jamais fermé.`,
+  'sh-affectation-espaces': (p) => `« ${p.nom} = … » : le shell cherche une commande nommée « ${p.nom} ».`,
+  'sh-fermeture-inattendue': (p) => `« ${p.mot} » ne ferme aucun bloc ouvert.`,
+  'sh-bloc-non-ferme': (p) => `Le bloc « ${p.mot} » n’est jamais fermé par « ${p.ferme} ».`,
+  'go-else-ligne': () => '« else » doit être sur la même ligne que l’accolade fermante.',
+  'go-package-manquant': () => 'Un fichier Go commence par une ligne « package nom ».',
+  'go-import-inutilise': (p) => `Le paquet « ${p.chemin} » est importé mais jamais utilisé.`,
+  'py-comparaison-none': (p) => `« ${p.op} None » : on compare avec None par identité.`,
+  'py-except-nu': () => '« except: » attrape aussi les arrêts du programme.',
+  'py-import-etoile': () => '« import * » mélange tous les noms d’un module dans celui-ci.',
+  'py-defaut-mutable': () => 'Une valeur par défaut modifiable est partagée entre tous les appels.',
+  'py-indentation-melangee': () => 'Tabulations et espaces sont mélangés dans l’indentation.',
+  'py-indentation-manquante': () => 'Un bloc indenté est attendu après la ligne qui se termine par « : ».',
+  'py-indentation-inattendue': () => 'Cette ligne est indentée alors qu’aucun bloc n’a été ouvert.',
+  'py-indentation-incoherente': () => 'Cette indentation ne correspond à aucun niveau précédent.',
+  'py-deux-points-manquants': () => 'Il manque « : » à la fin de cette ligne.',
+  'py-affectation-condition': () => 'Une affectation « = » dans une condition : « == » était peut-être voulu.',
+  'py-self-manquant': (p) => `La méthode « ${p.nom} » n’a pas de premier paramètre « self ».`,
+  'py-print-python2': () => '« print » sans parenthèses est de la syntaxe Python 2.',
+  'py-import-inutilise': (p) => `« ${p.nom} » est importé mais jamais utilisé.`,
+  'rb-end-en-trop': () => 'Ce « end » ne ferme aucun bloc.',
+  'rb-end-manquant': (p) => `Le bloc « ${p.mot} » n’est jamais fermé par un « end ».`,
+  'yaml-tabulation': () => 'Le YAML interdit les tabulations dans l’indentation.',
+  'yaml-espace-apres-deux-points': () => 'Il manque une espace après « : » : « clé:valeur » est un seul texte.',
+  'yaml-cle-en-double': (p) => `La clé « ${p.cle} » apparaît deux fois au même niveau.`,
+  'toml-table-en-double': (p) => `La table « [${p.nom}] » est définie deux fois.`,
+  'toml-ligne-invalide': () => 'Cette ligne n’est ni une table « [nom] », ni une clé « nom = valeur ».',
+  'toml-cle-en-double': (p) => `La clé « ${p.cle} » est définie deux fois dans cette table.`,
+  'toml-valeur-manquante': () => 'Il manque la valeur après « = ».',
+  'toml-valeur-invalide': (p) => `« ${p.valeur} » n’est pas une valeur TOML valable.`,
+  'ini-section-non-fermee': () => 'Il manque le crochet « ] » qui ferme le nom de la section.',
+  'ini-cle-en-double': (p) => `La clé « ${p.cle} » est répétée dans la même section.`,
+  'docker-instruction-inconnue': (p) => `« ${p.mot} » n’est pas une instruction Dockerfile.`,
+  'docker-from-manquant': () => 'Un Dockerfile commence par « FROM » (ou « ARG » avant lui).',
+  'docker-latest': (p) => `L’image « ${p.image} » n’a pas de version précise.`,
+  'docker-add': () => '« ADD » fait plus que copier ; « COPY » suffit pour de simples fichiers.',
+  'docker-cmd-multiple': () => 'Seule la dernière instruction « CMD » compte.',
+  'make-tabulation-manquante': () => 'Une commande de règle doit commencer par une tabulation, pas par des espaces.',
+  'make-variable-non-fermee': () => 'La référence « $( » ou « ${ » n’est jamais fermée sur cette ligne.',
+  'xml-declaration-tardive': () => 'La déclaration « <?xml … ?> » doit être tout au début du fichier.',
+  'xml-plusieurs-racines': () => 'Un document XML n’a qu’un seul élément racine.',
+  'xml-attribut-sans-guillemets': (p) => `La valeur de l’attribut « ${p.nom} » n’est pas entre guillemets.`,
+  'xml-entite-invalide': () => 'Un « & » doit introduire une entité (&amp;, &lt;…) ; ici il est tout seul.',
+  'css-propriete-inconnue': (p) => `« ${p.nom} » n’est pas une propriété CSS connue.`,
+  'css-valeur-manquante': (p) => `La propriété « ${p.nom} » n’a pas de valeur.`,
+  'css-point-virgule-manquant': () => 'Il manque un point-virgule à la fin de cette déclaration.',
+  'css-couleur-invalide': (p) => `« ${p.couleur} » n’est pas une couleur valable.`,
+  'css-unite-manquante': (p) => `La valeur de « ${p.nom} » est un nombre sans unité.`,
+  'css-declaration-en-double': (p) => `« ${p.nom} » est répétée avec la même valeur dans ce bloc.`,
+  'css-regle-inconnue': (p) => `« @${p.nom} » n’est pas une règle CSS connue.`,
+  'css-regle-vide': (p) => `La règle « ${p.selecteur} » est vide.`,
+  'html-balise-obsolete': (p) => `La balise « <${p.nom}> » est obsolète.`,
+  'html-balise-inconnue': (p) => `« <${p.nom}> » n’est pas une balise HTML connue.`,
+  'html-img-sans-alt': () => 'Cette image n’a pas de texte alternatif (attribut « alt »).',
+  'html-lang-manquant': () => 'La balise « <html> » n’indique pas la langue de la page.',
+  'html-target-blank': () => 'Un lien qui s’ouvre dans un nouvel onglet devrait avoir rel="noopener".',
+  'html-input-type-invalide': (p) => `« ${p.type} » n’est pas un type de champ « input » valable.`,
+  'html-tabindex-positif': () => 'Un « tabindex » positif bouleverse l’ordre naturel du clavier.',
+  'html-id-espace': () => 'Un identifiant ne peut pas contenir d’espace.',
+  'html-plusieurs-h1': () => 'Il y a plusieurs titres « <h1> » dans la page.',
+  'html-titre-saute': (p) => `On passe d’un titre de niveau ${p.de} à un titre de niveau ${p.vers}.`,
+  'html-ancre-inconnue': (p) => `Aucun élément n’a l’identifiant « ${p.id} » : le lien ne mène nulle part.`,
+  'html-label-cible-inconnue': (p) => `Aucun champ n’a l’identifiant « ${p.id} » : ce « for » ne relie rien.`,
+  'html-title-manquant': () => 'Le « <head> » n’a pas de « <title> ».',
+  'html-charset-manquant': () => 'Le « <head> » ne déclare pas l’encodage (meta charset).',
+  'md-titre-sans-espace': () => 'Il manque une espace après les « # » du titre.',
+  'md-titre-saute': (p) => `On passe d’un titre de niveau ${p.de} à un titre de niveau ${p.vers}.`,
+  'md-titre-en-double': (p) => `Le titre « ${p.titre} » existe déjà dans ce document.`,
+  'md-lien-non-ferme': () => 'L’adresse de ce lien n’est pas fermée par « ) ».',
+  'md-lien-espace': () => 'Une espace entre « ] » et « ( » casse le lien.',
+  'md-image-sans-texte': () => 'Cette image n’a pas de texte alternatif.',
+  'md-lien-vide': () => 'Ce lien n’a pas d’adresse.',
+  'md-reference-inconnue': (p) => `La référence « ${p.nom} » n’est définie nulle part.`,
+  'md-tableau-colonnes': (p) => `Cette ligne de tableau a ${p.trouve} colonne(s) au lieu de ${p.attendu}.`,
+};
+
+const conseilsPlus = {
+  'json-cle-en-double': () => 'Seule la dernière valeur sera gardée : supprime ou renomme l’une des deux clés.',
+  'js-egalite-faible': () => 'Utilise « === » ou « !== », qui comparent aussi le type et évitent des surprises (« 0 == "" » est vrai).',
+  'js-var': () => 'Préfère « let » (valeur qui change) ou « const » (valeur fixe) : leur portée est celle du bloc.',
+  'js-console': () => 'Retire-le avant de publier, ou garde-le seulement si la trace est voulue.',
+  'js-debugger': () => 'Il arrête le programme quand les outils du navigateur sont ouverts : retire-le avant de publier.',
+  'js-eval': () => 'Exécuter du texte est risqué et lent : cherche une autre approche (JSON.parse, une fonction…).',
+  'js-comparaison-nan': () => 'Utilise Number.isNaN(valeur) pour savoir si une valeur est NaN.',
+  'js-const-sans-valeur': () => 'Une constante doit recevoir sa valeur à la déclaration : « const x = 1; », ou utilise « let ».',
+  'js-instruction-vide': () => 'Supprime le point-virgule, ou mets le corps entre accolades.',
+  'js-typeof-invalide': () => 'typeof répond : undefined, object, boolean, number, bigint, string, symbol ou function (peut-être une faute de frappe).',
+  'js-declaration-en-double': () => 'Renomme l’une des deux variables, ou supprime le mot « let » / « const » de la seconde pour réutiliser la première.',
+  'js-code-inatteignable': () => 'Supprime ce code, ou déplace-le avant l’instruction qui sort de la fonction.',
+  'catch-vide': () => 'Traite l’erreur, ou écris au moins un commentaire qui explique pourquoi on peut l’ignorer.',
+  'affectation-condition': () => 'Pour comparer, écris « == » (ou « === » en JavaScript). Si l’affectation est voulue, mets-la entre parenthèses supplémentaires.',
+  'commentaire-a-faire': () => 'Pense à traiter ce point avant de livrer le projet.',
+  'rs-unwrap': () => 'Utilise « ? », « match » ou « unwrap_or… » pour traiter le cas d’erreur.',
+  'rs-dbg': () => 'Retire-la avant de publier : elle écrit sur la sortie d’erreur.',
+  'rs-todo-macro': () => 'Remplace-la par le vrai code avant de publier.',
+  'c-fonction-dangereuse': () => 'Préfère une version à taille limitée : fgets, strncpy, strncat, snprintf.',
+  'java-egalite-chaine': () => 'Écris « a.equals(b) » pour comparer le contenu de deux chaînes.',
+  'java-printstacktrace': () => 'Utilise un journal (logger) ou traite l’exception.',
+  'cs-async-void': () => 'Retourne « Task » au lieu de « void » (sauf pour un gestionnaire d’événement).',
+  'kt-double-bang': () => 'Préfère « ?. », « ?: » ou un test « if (x != null) ».',
+  'swift-force': () => 'Utilise « if let », « guard let » ou « ?? » pour traiter l’absence de valeur.',
+  'php-egalite-faible': () => 'Utilise « === » et « !== » : « "abc" == 0 » peut être vrai selon la version.',
+  'php-debug': () => 'Retire-la avant de publier : elle affiche des données dans la page.',
+  'php-eval': () => 'Exécuter du texte est dangereux : cherche une autre approche.',
+  'php-mysql-obsolete': () => 'Utilise PDO ou mysqli.',
+  'sql-select-etoile': () => 'Liste les colonnes utiles : c’est plus clair et souvent plus rapide.',
+  'sql-egal-null': () => 'Écris « IS NULL » ou « IS NOT NULL ».',
+  'sql-delete-sans-where': () => 'Ajoute « WHERE condition » (ou « TRUNCATE » si vider la table est voulu).',
+  'sql-update-sans-where': () => 'Ajoute « WHERE condition » pour ne modifier que les lignes voulues.',
+  'lua-different-invalide': () => 'En Lua, « différent de » s’écrit « ~= ».',
+  'lua-operateur-invalide': () => 'Écris l’opération en entier : « x = x + 1 ».',
+  'lua-end-en-trop': () => 'Il y a peut-être un « end » de trop, ou un bloc ouvert qui manque plus haut.',
+  'lua-end-manquant': () => 'Il manque peut-être un « end » (ou « until » pour « repeat ») plus bas.',
+  'sh-affectation-espaces': () => 'Écris la variable collée au signe égal : « nom=valeur ».',
+  'sh-fermeture-inattendue': () => 'Il y a peut-être un « if », « for », « while » ou « case » qui manque plus haut.',
+  'sh-bloc-non-ferme': () => 'Il manque peut-être le mot qui ferme le bloc plus bas.',
+  'go-else-ligne': () => 'Écris « } else { » sur une seule ligne.',
+  'go-package-manquant': () => 'Ajoute en première ligne : « package main » (ou le nom de ton paquet).',
+  'go-import-inutilise': () => 'Go refuse de compiler un import inutilisé : retire-le, ou utilise-le.',
+  'py-comparaison-none': () => 'Écris « is None » ou « is not None ».',
+  'py-except-nu': () => 'Écris « except Exception: » (ou une erreur plus précise).',
+  'py-import-etoile': () => 'Importe seulement les noms utiles : « from module import a, b ».',
+  'py-defaut-mutable': () => 'Écris « = None » puis crée la liste ou le dictionnaire dans la fonction.',
+  'py-indentation-melangee': () => 'Choisis une seule façon d’indenter (4 espaces est l’usage) et garde-la partout.',
+  'py-indentation-manquante': () => 'Indente la ligne suivante, ou écris « pass » si le bloc doit rester vide.',
+  'py-indentation-inattendue': () => 'Retire l’indentation en trop, ou vérifie la ligne précédente (il manque peut-être « : »).',
+  'py-indentation-incoherente': () => 'Aligne cette ligne sur l’un des niveaux d’indentation déjà utilisés au-dessus.',
+  'py-deux-points-manquants': () => 'Les lignes « if », « for », « def », « class »… se terminent par « : ».',
+  'py-affectation-condition': () => 'Pour comparer, écris « == ». Pour affecter dans la condition, écris « := ».',
+  'py-self-manquant': () => 'Une méthode reçoit l’objet en premier paramètre : « def nom(self, …) » (ou « @staticmethod »).',
+  'py-print-python2': () => 'En Python 3, écris « print(…) ».',
+  'py-import-inutilise': () => 'Retire l’import, ou utilise-le (un import inutile ralentit un peu le démarrage).',
+  'rb-end-en-trop': () => 'Il y a peut-être un « end » de trop, ou un bloc ouvert qui manque plus haut.',
+  'rb-end-manquant': () => 'Il manque peut-être un « end » plus bas.',
+  'yaml-tabulation': () => 'Remplace les tabulations par des espaces.',
+  'yaml-espace-apres-deux-points': () => 'Écris « clé: valeur » avec une espace après les deux-points.',
+  'yaml-cle-en-double': () => 'Renomme l’une des clés ou fusionne-les : le résultat dépend de l’outil qui lit le fichier.',
+  'toml-table-en-double': () => 'Fusionne les deux tables en une seule.',
+  'toml-ligne-invalide': () => 'Écris « clé = valeur », ou « [table] » pour ouvrir une section.',
+  'toml-cle-en-double': () => 'Supprime ou renomme l’une des deux clés.',
+  'toml-valeur-manquante': () => 'Écris la valeur : un texte entre guillemets, un nombre, true ou false.',
+  'toml-valeur-invalide': () => 'Un texte s’écrit entre guillemets : nom = "valeur".',
+  'ini-section-non-fermee': () => 'Écris le nom de la section entre crochets : [nom].',
+  'ini-cle-en-double': () => 'Supprime l’une des deux clés : selon le programme, seule la première ou la dernière compte.',
+  'docker-instruction-inconnue': () => 'Il y a peut-être une faute de frappe, ou une ligne de continuation sans « \\ » à la fin de la ligne précédente.',
+  'docker-from-manquant': () => 'Ajoute « FROM image:version » en première ligne.',
+  'docker-latest': () => 'Précise une version (ex. « node:20-alpine ») pour que la construction soit reproductible.',
+  'docker-add': () => 'Utilise « COPY », sauf pour décompresser une archive ou télécharger une adresse.',
+  'docker-cmd-multiple': () => 'Garde un seul « CMD » (ou combine les commandes).',
+  'make-tabulation-manquante': () => 'Remplace les espaces du début de ligne par une tabulation (c’est le fameux « missing separator »).',
+  'make-variable-non-fermee': () => 'Il manque la parenthèse « ) » ou l’accolade « } » fermante.',
+  'xml-declaration-tardive': () => 'Place la déclaration avant tout autre contenu, sans espace ni ligne vide avant.',
+  'xml-plusieurs-racines': () => 'Entoure tout le contenu d’un seul élément parent.',
+  'xml-attribut-sans-guillemets': () => 'Écris l’attribut avec des guillemets : nom="valeur".',
+  'xml-entite-invalide': () => 'Écris « &amp; » pour afficher un « & ».',
+  'css-propriete-inconnue': () => 'Il y a peut-être une faute de frappe (ex. « colour » au lieu de « color »), ou la propriété est très récente.',
+  'css-valeur-manquante': () => 'Écris la valeur après les deux-points, ou supprime la déclaration.',
+  'css-point-virgule-manquant': () => 'Termine chaque déclaration par un point-virgule.',
+  'css-couleur-invalide': () => 'Une couleur hexadécimale a 3, 4, 6 ou 8 chiffres (0-9, a-f), par exemple #1a2b3c.',
+  'css-unite-manquante': () => 'Ajoute une unité : « 10px », « 1.5rem », « 50% »… (seul 0 s’écrit sans unité).',
+  'css-declaration-en-double': () => 'Supprime la ligne répétée.',
+  'css-regle-inconnue': () => 'Il y a peut-être une faute de frappe, ou la règle vient d’un outil (Sass, Tailwind…).',
+  'css-regle-vide': () => 'Ajoute des déclarations, ou supprime la règle.',
+  'html-balise-obsolete': () => 'Remplace-la par du CSS ou par une balise actuelle.',
+  'html-balise-inconnue': () => 'Il y a peut-être une faute de frappe ; un composant personnalisé doit avoir un tiret dans son nom (<mon-bouton>).',
+  'html-img-sans-alt': () => 'Décris l’image dans alt="…", ou écris alt="" si elle est purement décorative.',
+  'html-lang-manquant': () => 'Écris <html lang="fr"> : les lecteurs d’écran et les moteurs de recherche s’en servent.',
+  'html-target-blank': () => 'Ajoute rel="noopener noreferrer" au lien.',
+  'html-input-type-invalide': () => 'Types possibles : text, email, password, number, checkbox, radio, date, file, submit…',
+  'html-tabindex-positif': () => 'Utilise tabindex="0" ou tabindex="-1", et laisse l’ordre du document décider du reste.',
+  'html-id-espace': () => 'Utilise un tiret ou un souligné : id="mon-element".',
+  'html-plusieurs-h1': () => 'Garde un seul « <h1> » par page et utilise « <h2> » pour les parties.',
+  'html-titre-saute': () => 'Ne saute pas de niveau : après un <h2>, le suivant est un <h2> ou un <h3>.',
+  'html-ancre-inconnue': () => 'Ajoute id="…" à l’élément visé, ou corrige le nom après le « # ».',
+  'html-label-cible-inconnue': () => 'Donne au champ le même identifiant (id="…") que la valeur de « for ».',
+  'html-title-manquant': () => 'Ajoute <title>…</title> : c’est le nom de l’onglet.',
+  'html-charset-manquant': () => 'Ajoute <meta charset="utf-8"> au début du « <head> ».',
+  'md-titre-sans-espace': () => 'Écris « # Titre » avec une espace après les dièses.',
+  'md-titre-saute': () => 'Ne saute pas de niveau : après un « ## », le suivant est un « ## » ou un « ### ».',
+  'md-titre-en-double': () => 'Deux titres identiques donnent le même lien d’ancre : change l’un d’eux.',
+  'md-lien-non-ferme': () => 'Ajoute la parenthèse fermante : [texte](adresse).',
+  'md-lien-espace': () => 'Colle les deux parties : [texte](adresse).',
+  'md-image-sans-texte': () => 'Décris l’image entre les crochets : ![description](image.png).',
+  'md-lien-vide': () => 'Écris l’adresse entre les parenthèses.',
+  'md-reference-inconnue': () => 'Ajoute une ligne « [nom]: adresse » quelque part dans le document.',
+  'md-tableau-colonnes': () => 'Toutes les lignes d’un tableau ont le même nombre de colonnes (séparées par « | »).',
+};
+return { messagesPlus, conseilsPlus };
+};
 __defs['js/textes-fr.js'] = () => {
+const { messagesPlus, conseilsPlus } = __m('js/textes-diag-fr.js');
+
 // Tous les textes de l'interface en français (la langue de référence). Les textes anglais sont dans
 // textes-en.js, avec EXACTEMENT les mêmes clés (un test le vérifie).
 const fr = {
@@ -886,7 +1117,7 @@ const fr = {
     indentationEspaces: (n) => `${n} espaces`,
     encodage: 'UTF-8',
     enregistre: (nom) => `« ${nom} » enregistré.`,
-    langues: { brut: 'Texte brut', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
+    langues: { brut: 'Texte brut' }, // les autres noms (noms propres) sont dans lexiques.js
     langueAuto: (nom) => `${nom} (auto)`,
     changerLangue: 'Changer le langage du fichier',
     rechercher: 'Rechercher et remplacer (Ctrl + F)',
@@ -973,7 +1204,7 @@ const fr = {
     afficherAvertissements: 'Afficher les avertissements',
     ouvreUnFichier: 'Ouvre un fichier pour afficher ses problèmes.',
     listeDesactivee: 'La liste des problèmes est désactivée (Réglages, Éditeur).',
-    nonAnalyse: 'Ce type de fichier n’est pas analysé (HTML, CSS, JavaScript, JSON et Markdown le sont).',
+    nonAnalyse: 'Ce type de fichier n’est pas analysé (JSX, TSX et le texte brut ne le sont pas ; changer le langage en bas à droite peut aider).',
     nonTexte: 'Ce fichier n’est pas un texte modifiable : il n’y a rien à analyser.',
     resume: (e, a) => [e > 0 ? `${e} erreur${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} avertissement${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
     erreur: 'Erreur',
@@ -985,6 +1216,7 @@ const fr = {
     liste: 'Problèmes du fichier',
     problemes: (n) => (n === 0 ? 'aucun problème' : n === 1 ? '1 problème' : `${n} problèmes`),
     messages: {
+      ...messagesPlus,
       'json-vide': () => 'Le fichier JSON est vide.',
       'json-fin-inattendue': (p) => (p.ouvre ? `Le fichier se termine avant la fermeture de « ${p.ouvre} ».` : 'Le fichier se termine trop tôt : une valeur est attendue.'),
       'json-caractere-inattendu': (p) => `Caractère inattendu « ${p.c} ».`,
@@ -1022,6 +1254,7 @@ const fr = {
       'bloc-code-non-ferme': () => 'Bloc de code jamais fermé.',
     },
     conseils: {
+      ...conseilsPlus,
       'json-vide': () => 'Un fichier JSON contient au moins une valeur : {} pour un objet vide, [] pour une liste vide.',
       'json-fin-inattendue': () => 'Il manque peut-être une valeur, une accolade « } » ou un crochet « ] » à la fin.',
       'json-caractere-inattendu': () => 'Ce signe n’a pas sa place ici : il est peut-être de trop, ou il vient d’un autre langage.',
@@ -1176,8 +1409,239 @@ const fr = {
 };
 return { fr };
 };
+__defs['js/textes-diag-en.js'] = () => {
+// Messages and advice (in English) for the diagnostics added for the many languages. Same keys as textes-diag-fr.js.
+// Style: say what is wrong and suggest a lead ("maybe…"), never fix things for the user.
+
+const messagesPlus = {
+  'json-cle-en-double': (p) => `The key “${p.cle}” appears twice in the same object.`,
+  'js-egalite-faible': (p) => `“${p.op}” converts types before comparing.`,
+  'js-var': () => '“var” is the old way to declare a variable.',
+  'js-console': () => 'A “console.log” was left in the code.',
+  'js-debugger': () => 'A “debugger” statement was left in the code.',
+  'js-eval': () => '“eval” runs text as code.',
+  'js-comparaison-nan': () => 'Nothing is ever equal to NaN, not even NaN.',
+  'js-const-sans-valeur': (p) => `“const ${p.nom}” has no starting value.`,
+  'js-instruction-vide': () => 'A semicolon right after the condition: the statement is empty.',
+  'js-typeof-invalide': (p) => `“${p.valeur}” is not a possible result of typeof.`,
+  'js-declaration-en-double': (p) => `“${p.nom}” is already declared in this block.`,
+  'js-code-inatteignable': (p) => `This code never runs: it follows a “${p.apres}”.`,
+  'catch-vide': () => 'This “catch” block is empty: the error is silently swallowed.',
+  'affectation-condition': () => 'An assignment “=” inside a condition: a comparison “==” may have been meant.',
+  'commentaire-a-faire': (p) => `A “${p.mot}” comment is still to be dealt with.`,
+  'rs-unwrap': () => '“unwrap()” crashes the program if the value is missing or an error.',
+  'rs-dbg': () => 'A “dbg!” macro was left in the code.',
+  'rs-todo-macro': (p) => `“${p.nom}” crashes the program when it is reached.`,
+  'c-fonction-dangereuse': (p) => `“${p.nom}” does not check the buffer size.`,
+  'java-egalite-chaine': () => '“==” compares references, not the contents of strings.',
+  'java-printstacktrace': () => '“printStackTrace()” prints the error to standard output instead of handling it.',
+  'cs-async-void': () => '“async void”: errors in this method cannot be caught.',
+  'kt-double-bang': () => '“!!” crashes the program if the value is null.',
+  'swift-force': () => 'The “!” forces unwrapping: a crash if the value is missing.',
+  'php-egalite-faible': () => '“==” and “!=” convert types before comparing.',
+  'php-debug': (p) => `“${p.nom}” is a debugging function left in the code.`,
+  'php-eval': () => '“eval” runs text as PHP code.',
+  'php-mysql-obsolete': (p) => `“${p.nom}” belongs to an extension removed from PHP.`,
+  'sql-select-etoile': () => '“SELECT *” reads every column, even the ones you do not need.',
+  'sql-egal-null': (p) => `“${p.op} NULL” is never true: NULL cannot be compared with a sign.`,
+  'sql-delete-sans-where': () => '“DELETE” without “WHERE” removes every row of the table.',
+  'sql-update-sans-where': () => '“UPDATE” without “WHERE” changes every row of the table.',
+  'lua-different-invalide': () => 'The sign “!=” does not exist in Lua.',
+  'lua-operateur-invalide': (p) => `Lua has no “${p.op}” operator.`,
+  'lua-end-en-trop': () => 'This “end” (or “until”) closes no block.',
+  'lua-end-manquant': (p) => `The “${p.mot}” block is never closed.`,
+  'sh-affectation-espaces': (p) => `“${p.nom} = …”: the shell looks for a command named “${p.nom}”.`,
+  'sh-fermeture-inattendue': (p) => `“${p.mot}” closes no open block.`,
+  'sh-bloc-non-ferme': (p) => `The “${p.mot}” block is never closed by “${p.ferme}”.`,
+  'go-else-ligne': () => '“else” must be on the same line as the closing brace.',
+  'go-package-manquant': () => 'A Go file starts with a “package name” line.',
+  'go-import-inutilise': (p) => `The package “${p.chemin}” is imported but never used.`,
+  'py-comparaison-none': (p) => `“${p.op} None”: compare with None by identity.`,
+  'py-except-nu': () => '“except:” also catches program exits.',
+  'py-import-etoile': () => '“import *” mixes every name of a module into this one.',
+  'py-defaut-mutable': () => 'A mutable default value is shared between all calls.',
+  'py-indentation-melangee': () => 'Tabs and spaces are mixed in the indentation.',
+  'py-indentation-manquante': () => 'An indented block is expected after the line that ends with “:”.',
+  'py-indentation-inattendue': () => 'This line is indented although no block was opened.',
+  'py-indentation-incoherente': () => 'This indentation matches no previous level.',
+  'py-deux-points-manquants': () => 'This line is missing a “:” at the end.',
+  'py-affectation-condition': () => 'An assignment “=” inside a condition: “==” may have been meant.',
+  'py-self-manquant': (p) => `The method “${p.nom}” has no “self” first parameter.`,
+  'py-print-python2': () => '“print” without parentheses is Python 2 syntax.',
+  'py-import-inutilise': (p) => `“${p.nom}” is imported but never used.`,
+  'rb-end-en-trop': () => 'This “end” closes no block.',
+  'rb-end-manquant': (p) => `The “${p.mot}” block is never closed by an “end”.`,
+  'yaml-tabulation': () => 'YAML forbids tabs in the indentation.',
+  'yaml-espace-apres-deux-points': () => 'A space is missing after “:”: “key:value” is a single text.',
+  'yaml-cle-en-double': (p) => `The key “${p.cle}” appears twice at the same level.`,
+  'toml-table-en-double': (p) => `The table “[${p.nom}]” is defined twice.`,
+  'toml-ligne-invalide': () => 'This line is neither a “[name]” table nor a “name = value” key.',
+  'toml-cle-en-double': (p) => `The key “${p.cle}” is defined twice in this table.`,
+  'toml-valeur-manquante': () => 'The value after “=” is missing.',
+  'toml-valeur-invalide': (p) => `“${p.valeur}” is not a valid TOML value.`,
+  'ini-section-non-fermee': () => 'The “]” that closes the section name is missing.',
+  'ini-cle-en-double': (p) => `The key “${p.cle}” is repeated in the same section.`,
+  'docker-instruction-inconnue': (p) => `“${p.mot}” is not a Dockerfile instruction.`,
+  'docker-from-manquant': () => 'A Dockerfile starts with “FROM” (or “ARG” before it).',
+  'docker-latest': (p) => `The image “${p.image}” has no precise version.`,
+  'docker-add': () => '“ADD” does more than copy; “COPY” is enough for plain files.',
+  'docker-cmd-multiple': () => 'Only the last “CMD” instruction counts.',
+  'make-tabulation-manquante': () => 'A recipe command must start with a tab, not spaces.',
+  'make-variable-non-fermee': () => 'The “$(” or “${” reference is never closed on this line.',
+  'xml-declaration-tardive': () => 'The “<?xml … ?>” declaration must be at the very start of the file.',
+  'xml-plusieurs-racines': () => 'An XML document has a single root element.',
+  'xml-attribut-sans-guillemets': (p) => `The value of the attribute “${p.nom}” is not in quotes.`,
+  'xml-entite-invalide': () => 'An “&” must start an entity (&amp;, &lt;…); here it stands alone.',
+  'css-propriete-inconnue': (p) => `“${p.nom}” is not a known CSS property.`,
+  'css-valeur-manquante': (p) => `The property “${p.nom}” has no value.`,
+  'css-point-virgule-manquant': () => 'A semicolon is missing at the end of this declaration.',
+  'css-couleur-invalide': (p) => `“${p.couleur}” is not a valid color.`,
+  'css-unite-manquante': (p) => `The value of “${p.nom}” is a number without a unit.`,
+  'css-declaration-en-double': (p) => `“${p.nom}” is repeated with the same value in this block.`,
+  'css-regle-inconnue': (p) => `“@${p.nom}” is not a known CSS rule.`,
+  'css-regle-vide': (p) => `The rule “${p.selecteur}” is empty.`,
+  'html-balise-obsolete': (p) => `The “<${p.nom}>” tag is obsolete.`,
+  'html-balise-inconnue': (p) => `“<${p.nom}>” is not a known HTML tag.`,
+  'html-img-sans-alt': () => 'This image has no alternative text (“alt” attribute).',
+  'html-lang-manquant': () => 'The “<html>” tag does not give the page language.',
+  'html-target-blank': () => 'A link that opens in a new tab should have rel="noopener".',
+  'html-input-type-invalide': (p) => `“${p.type}” is not a valid “input” type.`,
+  'html-tabindex-positif': () => 'A positive “tabindex” upsets the natural keyboard order.',
+  'html-id-espace': () => 'An identifier cannot contain a space.',
+  'html-plusieurs-h1': () => 'There are several “<h1>” headings in the page.',
+  'html-titre-saute': (p) => `A level ${p.de} heading is followed by a level ${p.vers} heading.`,
+  'html-ancre-inconnue': (p) => `No element has the identifier “${p.id}”: the link leads nowhere.`,
+  'html-label-cible-inconnue': (p) => `No field has the identifier “${p.id}”: this “for” links nothing.`,
+  'html-title-manquant': () => 'The “<head>” has no “<title>”.',
+  'html-charset-manquant': () => 'The “<head>” does not declare the encoding (meta charset).',
+  'md-titre-sans-espace': () => 'A space is missing after the “#” of the heading.',
+  'md-titre-saute': (p) => `A level ${p.de} heading is followed by a level ${p.vers} heading.`,
+  'md-titre-en-double': (p) => `The heading “${p.titre}” already exists in this document.`,
+  'md-lien-non-ferme': () => 'The address of this link is not closed by “)”.',
+  'md-lien-espace': () => 'A space between “]” and “(” breaks the link.',
+  'md-image-sans-texte': () => 'This image has no alternative text.',
+  'md-lien-vide': () => 'This link has no address.',
+  'md-reference-inconnue': (p) => `The reference “${p.nom}” is defined nowhere.`,
+  'md-tableau-colonnes': (p) => `This table row has ${p.trouve} column(s) instead of ${p.attendu}.`,
+};
+
+const conseilsPlus = {
+  'json-cle-en-double': () => 'Only the last value will be kept: remove or rename one of the two keys.',
+  'js-egalite-faible': () => 'Use “===” or “!==”, which also compare the type and avoid surprises (“0 == ""” is true).',
+  'js-var': () => 'Prefer “let” (a value that changes) or “const” (a fixed value): their scope is the block.',
+  'js-console': () => 'Remove it before publishing, or keep it only if the trace is wanted.',
+  'js-debugger': () => 'It stops the program when the browser tools are open: remove it before publishing.',
+  'js-eval': () => 'Running text is risky and slow: look for another approach (JSON.parse, a function…).',
+  'js-comparaison-nan': () => 'Use Number.isNaN(value) to know whether a value is NaN.',
+  'js-const-sans-valeur': () => 'A constant must get its value when declared: “const x = 1;”, or use “let”.',
+  'js-instruction-vide': () => 'Remove the semicolon, or put the body between braces.',
+  'js-typeof-invalide': () => 'typeof answers: undefined, object, boolean, number, bigint, string, symbol or function (maybe a typo).',
+  'js-declaration-en-double': () => 'Rename one of the two variables, or drop the “let” / “const” of the second one to reuse the first.',
+  'js-code-inatteignable': () => 'Remove this code, or move it before the statement that leaves the function.',
+  'catch-vide': () => 'Handle the error, or at least write a comment explaining why it can be ignored.',
+  'affectation-condition': () => 'To compare, write “==” (or “===” in JavaScript). If the assignment is intended, wrap it in extra parentheses.',
+  'commentaire-a-faire': () => 'Remember to deal with this before delivering the project.',
+  'rs-unwrap': () => 'Use “?”, “match” or “unwrap_or…” to handle the error case.',
+  'rs-dbg': () => 'Remove it before publishing: it writes to the error output.',
+  'rs-todo-macro': () => 'Replace it with the real code before publishing.',
+  'c-fonction-dangereuse': () => 'Prefer a size-limited version: fgets, strncpy, strncat, snprintf.',
+  'java-egalite-chaine': () => 'Write “a.equals(b)” to compare the contents of two strings.',
+  'java-printstacktrace': () => 'Use a logger or handle the exception.',
+  'cs-async-void': () => 'Return “Task” instead of “void” (except for an event handler).',
+  'kt-double-bang': () => 'Prefer “?.”, “?:” or an “if (x != null)” test.',
+  'swift-force': () => 'Use “if let”, “guard let” or “??” to handle a missing value.',
+  'php-egalite-faible': () => 'Use “===” and “!==”: “"abc" == 0” can be true depending on the version.',
+  'php-debug': () => 'Remove it before publishing: it prints data in the page.',
+  'php-eval': () => 'Running text is dangerous: look for another approach.',
+  'php-mysql-obsolete': () => 'Use PDO or mysqli.',
+  'sql-select-etoile': () => 'List the useful columns: it is clearer and often faster.',
+  'sql-egal-null': () => 'Write “IS NULL” or “IS NOT NULL”.',
+  'sql-delete-sans-where': () => 'Add “WHERE condition” (or “TRUNCATE” if emptying the table is intended).',
+  'sql-update-sans-where': () => 'Add “WHERE condition” to change only the intended rows.',
+  'lua-different-invalide': () => 'In Lua, “not equal” is written “~=”.',
+  'lua-operateur-invalide': () => 'Write the whole operation: “x = x + 1”.',
+  'lua-end-en-trop': () => 'There may be one “end” too many, or a block opening missing above.',
+  'lua-end-manquant': () => 'An “end” (or “until” for “repeat”) may be missing below.',
+  'sh-affectation-espaces': () => 'Write the variable right against the equals sign: “name=value”.',
+  'sh-fermeture-inattendue': () => 'An “if”, “for”, “while” or “case” may be missing above.',
+  'sh-bloc-non-ferme': () => 'The word that closes the block may be missing below.',
+  'go-else-ligne': () => 'Write “} else {” on one line.',
+  'go-package-manquant': () => 'Add as the first line: “package main” (or the name of your package).',
+  'go-import-inutilise': () => 'Go refuses to compile an unused import: remove it, or use it.',
+  'py-comparaison-none': () => 'Write “is None” or “is not None”.',
+  'py-except-nu': () => 'Write “except Exception:” (or a more precise error).',
+  'py-import-etoile': () => 'Import only the useful names: “from module import a, b”.',
+  'py-defaut-mutable': () => 'Write “= None” then create the list or dictionary inside the function.',
+  'py-indentation-melangee': () => 'Pick a single way to indent (4 spaces is the usual one) and keep it everywhere.',
+  'py-indentation-manquante': () => 'Indent the next line, or write “pass” if the block must stay empty.',
+  'py-indentation-inattendue': () => 'Remove the extra indentation, or check the previous line (a “:” may be missing).',
+  'py-indentation-incoherente': () => 'Align this line with one of the indentation levels already used above.',
+  'py-deux-points-manquants': () => 'The “if”, “for”, “def”, “class”… lines end with “:”.',
+  'py-affectation-condition': () => 'To compare, write “==”. To assign inside the condition, write “:=”.',
+  'py-self-manquant': () => 'A method receives the object as first parameter: “def name(self, …)” (or “@staticmethod”).',
+  'py-print-python2': () => 'In Python 3, write “print(…)”.',
+  'py-import-inutilise': () => 'Remove the import, or use it (an unneeded import slows startup a little).',
+  'rb-end-en-trop': () => 'There may be one “end” too many, or a block opening missing above.',
+  'rb-end-manquant': () => 'An “end” may be missing below.',
+  'yaml-tabulation': () => 'Replace the tabs with spaces.',
+  'yaml-espace-apres-deux-points': () => 'Write “key: value” with a space after the colon.',
+  'yaml-cle-en-double': () => 'Rename one of the keys or merge them: the result depends on the tool that reads the file.',
+  'toml-table-en-double': () => 'Merge the two tables into one.',
+  'toml-ligne-invalide': () => 'Write “key = value”, or “[table]” to open a section.',
+  'toml-cle-en-double': () => 'Remove or rename one of the two keys.',
+  'toml-valeur-manquante': () => 'Write the value: a text in quotes, a number, true or false.',
+  'toml-valeur-invalide': () => 'A text is written in quotes: name = "value".',
+  'ini-section-non-fermee': () => 'Write the section name between brackets: [name].',
+  'ini-cle-en-double': () => 'Remove one of the two keys: depending on the program, only the first or the last counts.',
+  'docker-instruction-inconnue': () => 'There may be a typo, or a continuation line without a “\\” at the end of the previous line.',
+  'docker-from-manquant': () => 'Add “FROM image:version” as the first line.',
+  'docker-latest': () => 'Give a version (e.g. “node:20-alpine”) so that the build is reproducible.',
+  'docker-add': () => 'Use “COPY”, except to unpack an archive or download an address.',
+  'docker-cmd-multiple': () => 'Keep a single “CMD” (or combine the commands).',
+  'make-tabulation-manquante': () => 'Replace the spaces at the start of the line with a tab (the famous “missing separator”).',
+  'make-variable-non-fermee': () => 'The closing parenthesis “)” or brace “}” is missing.',
+  'xml-declaration-tardive': () => 'Put the declaration before any other content, with no space or blank line before it.',
+  'xml-plusieurs-racines': () => 'Wrap all the content in a single parent element.',
+  'xml-attribut-sans-guillemets': () => 'Write the attribute with quotes: name="value".',
+  'xml-entite-invalide': () => 'Write “&amp;” to display an “&”.',
+  'css-propriete-inconnue': () => 'There may be a typo (e.g. “colour” instead of “color”), or the property is very recent.',
+  'css-valeur-manquante': () => 'Write the value after the colon, or remove the declaration.',
+  'css-point-virgule-manquant': () => 'End every declaration with a semicolon.',
+  'css-couleur-invalide': () => 'A hexadecimal color has 3, 4, 6 or 8 digits (0-9, a-f), for example #1a2b3c.',
+  'css-unite-manquante': () => 'Add a unit: “10px”, “1.5rem”, “50%”… (only 0 is written without a unit).',
+  'css-declaration-en-double': () => 'Remove the repeated line.',
+  'css-regle-inconnue': () => 'There may be a typo, or the rule comes from a tool (Sass, Tailwind…).',
+  'css-regle-vide': () => 'Add declarations, or remove the rule.',
+  'html-balise-obsolete': () => 'Replace it with CSS or with a current tag.',
+  'html-balise-inconnue': () => 'There may be a typo; a custom component must have a hyphen in its name (<my-button>).',
+  'html-img-sans-alt': () => 'Describe the image in alt="…", or write alt="" if it is purely decorative.',
+  'html-lang-manquant': () => 'Write <html lang="en">: screen readers and search engines use it.',
+  'html-target-blank': () => 'Add rel="noopener noreferrer" to the link.',
+  'html-input-type-invalide': () => 'Possible types: text, email, password, number, checkbox, radio, date, file, submit…',
+  'html-tabindex-positif': () => 'Use tabindex="0" or tabindex="-1", and let the document order decide the rest.',
+  'html-id-espace': () => 'Use a hyphen or an underscore: id="my-element".',
+  'html-plusieurs-h1': () => 'Keep a single “<h1>” per page and use “<h2>” for the sections.',
+  'html-titre-saute': () => 'Do not skip a level: after an <h2>, the next one is an <h2> or an <h3>.',
+  'html-ancre-inconnue': () => 'Add id="…" to the target element, or fix the name after the “#”.',
+  'html-label-cible-inconnue': () => 'Give the field the same identifier (id="…") as the value of “for”.',
+  'html-title-manquant': () => 'Add <title>…</title>: it is the name of the tab.',
+  'html-charset-manquant': () => 'Add <meta charset="utf-8"> at the start of the “<head>”.',
+  'md-titre-sans-espace': () => 'Write “# Title” with a space after the hashes.',
+  'md-titre-saute': () => 'Do not skip a level: after a “##”, the next one is a “##” or a “###”.',
+  'md-titre-en-double': () => 'Two identical headings give the same anchor link: change one of them.',
+  'md-lien-non-ferme': () => 'Add the closing parenthesis: [text](address).',
+  'md-lien-espace': () => 'Join the two parts: [text](address).',
+  'md-image-sans-texte': () => 'Describe the image between the brackets: ![description](image.png).',
+  'md-lien-vide': () => 'Write the address between the parentheses.',
+  'md-reference-inconnue': () => 'Add a line “[name]: address” somewhere in the document.',
+  'md-tableau-colonnes': () => 'All rows of a table have the same number of columns (separated by “|”).',
+};
+return { messagesPlus, conseilsPlus };
+};
 __defs['js/textes-en.js'] = () => {
 // All interface texts in English. Same keys as textes-fr.js (a test checks it).
+const { messagesPlus, conseilsPlus } = __m('js/textes-diag-en.js');
+
 const en = {
   langue: { code: 'en', nom: 'English', changer: 'Change language', choisir: 'Language' },
   app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Back to the home page' },
@@ -1283,7 +1747,7 @@ const en = {
     indentationEspaces: (n) => `${n} spaces`,
     encodage: 'UTF-8',
     enregistre: (nom) => `“${nom}” saved.`,
-    langues: { brut: 'Plain text', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
+    langues: { brut: 'Plain text' }, // the other names (proper nouns) are in lexiques.js
     langueAuto: (nom) => `${nom} (auto)`,
     changerLangue: 'Change the file’s language',
     rechercher: 'Find and replace (Ctrl + F)',
@@ -1370,7 +1834,7 @@ const en = {
     afficherAvertissements: 'Show warnings',
     ouvreUnFichier: 'Open a file to see its problems.',
     listeDesactivee: 'The problem list is turned off (Settings, Editor).',
-    nonAnalyse: 'This kind of file is not analyzed (HTML, CSS, JavaScript, JSON and Markdown are).',
+    nonAnalyse: 'This kind of file is not analyzed (JSX, TSX and plain text are not; changing the language at the bottom right may help).',
     nonTexte: 'This file is not editable text: there is nothing to analyze.',
     resume: (e, a) => [e > 0 ? `${e} error${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} warning${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
     erreur: 'Error',
@@ -1382,6 +1846,7 @@ const en = {
     liste: 'File problems',
     problemes: (n) => (n === 0 ? 'no problems' : n === 1 ? '1 problem' : `${n} problems`),
     messages: {
+      ...messagesPlus,
       'json-vide': () => 'The JSON file is empty.',
       'json-fin-inattendue': (p) => (p.ouvre ? `The file ends before “${p.ouvre}” is closed.` : 'The file ends too early: a value is expected.'),
       'json-caractere-inattendu': (p) => `Unexpected character “${p.c}”.`,
@@ -1419,6 +1884,7 @@ const en = {
       'bloc-code-non-ferme': () => 'The code block is never closed.',
     },
     conseils: {
+      ...conseilsPlus,
       'json-vide': () => 'A JSON file holds at least one value: {} for an empty object, [] for an empty list.',
       'json-fin-inattendue': () => 'A value, a closing brace “}” or a bracket “]” may be missing at the end.',
       'json-caractere-inattendu': () => 'This sign does not belong here: it may be extra, or come from another language.',
@@ -3688,6 +4154,544 @@ function creerAccueil(racine, api) {
 }
 return { creerAccueil };
 };
+__defs['js/lexiques.js'] = () => {
+// Les « lexiques » des langages pris en charge par le découpeur générique (coloration) : commentaires,
+// chaînes, mots-clés, types. Servent aussi aux suggestions. Données pures.
+
+const mots = (s) => new Set(s.split(/\s+/).filter(Boolean));
+
+/** Noms affichés des langages (noms propres : identiques en français et en anglais). */
+const NOMS_LANGUES = {
+  js: 'JavaScript', jsx: 'JSX', ts: 'TypeScript', tsx: 'TSX', json: 'JSON', css: 'CSS', scss: 'SCSS', less: 'Less',
+  html: 'HTML', xml: 'XML', md: 'Markdown', py: 'Python', rs: 'Rust', go: 'Go', c: 'C', cpp: 'C++', cs: 'C#',
+  java: 'Java', kt: 'Kotlin', swift: 'Swift', dart: 'Dart', php: 'PHP', rb: 'Ruby', lua: 'Lua', sh: 'Shell',
+  sql: 'SQL', yaml: 'YAML', toml: 'TOML', ini: 'INI', dockerfile: 'Dockerfile', make: 'Makefile',
+};
+
+/** Extensions de fichier → langage. */
+const EXTENSIONS = {
+  js: 'js', mjs: 'js', cjs: 'js', jsx: 'jsx', ts: 'ts', mts: 'ts', cts: 'ts', tsx: 'tsx',
+  json: 'json', webmanifest: 'json', css: 'css', scss: 'scss', less: 'less', html: 'html', htm: 'html',
+  xml: 'xml', svg: 'xml', xsl: 'xml', xsd: 'xml', rss: 'xml', atom: 'xml', plist: 'xml', md: 'md', markdown: 'md',
+  py: 'py', pyw: 'py', rs: 'rs', go: 'go', c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', hh: 'cpp', hxx: 'cpp',
+  cs: 'cs', java: 'java', kt: 'kt', kts: 'kt', swift: 'swift', dart: 'dart', php: 'php', rb: 'rb', rake: 'rb', gemspec: 'rb',
+  lua: 'lua', sh: 'sh', bash: 'sh', zsh: 'sh', sql: 'sql', yaml: 'yaml', yml: 'yaml', toml: 'toml',
+  ini: 'ini', cfg: 'ini', conf: 'ini', dockerfile: 'dockerfile', mk: 'make',
+};
+
+/** Fichiers reconnus par leur nom entier (sans extension). */
+const NOMS_DE_FICHIERS = {
+  dockerfile: 'dockerfile', makefile: 'make', gnumakefile: 'make', '.env': 'ini', '.editorconfig': 'ini', '.gitconfig': 'ini',
+  gemfile: 'rb', rakefile: 'rb', '.bashrc': 'sh', '.zshrc': 'sh', '.profile': 'sh',
+};
+
+const C_MOTS = 'if else for while do switch case default break continue return goto sizeof typedef struct union enum static extern const volatile register inline auto';
+const C_TYPES = 'int char short long float double void signed unsigned size_t bool FILE uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t';
+
+/**
+ * Chaque définition : lignes (commentaires de ligne), blocs ([ouvre, ferme, imbriqué?]), chaines ({ q, multi?, esc?, dbl? }),
+ * triples (chaînes sur plusieurs lignes), motsCles, constantes, types, majusculeType, decorateur, directive, variables,
+ * insensible (mots-clés sans tenir compte de la casse), signes (vérifier parenthèses, crochets, accolades).
+ */
+const DEFINITIONS = {
+  py: {
+    lignes: ['#'], triples: ['"""', "'''"], chaines: [{ q: '"' }, { q: "'" }], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case'),
+    constantes: mots('True False None self cls __name__ __main__'),
+    types: mots('int str float bool list dict set tuple bytes object type complex frozenset bytearray range'),
+  },
+  rs: {
+    lignes: ['//'], blocs: [['/*', '*/', true]], chaines: [{ q: '"', multi: true }], signes: true, majusculeType: true, rust: true,
+    motsCles: mots('as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return static struct super trait type unsafe use where while'),
+    constantes: mots('true false self Self None Some Ok Err'),
+    types: mots('i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char str String Vec Option Result Box Rc Arc'),
+  },
+  go: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }, { q: '`', multi: true, esc: false }], signes: true,
+    motsCles: mots('break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var'),
+    constantes: mots('true false nil iota'),
+    types: mots('int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 uintptr float32 float64 complex64 complex128 string bool byte rune error any'),
+  },
+  c: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], directive: '#', signes: true, acces: '->',
+    motsCles: mots(C_MOTS), constantes: mots('NULL true false EOF'), types: mots(C_TYPES),
+  },
+  cpp: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], directive: '#', signes: true, majusculeType: false, acces: '->',
+    motsCles: mots(`${C_MOTS} class namespace template typename using new delete this public private protected virtual override final explicit friend operator try catch throw noexcept constexpr nullptr static_cast dynamic_cast reinterpret_cast const_cast mutable decltype concept requires co_await co_return co_yield`),
+    constantes: mots('NULL true false nullptr'), types: mots(`${C_TYPES} string vector map set unordered_map wchar_t char8_t char16_t char32_t`),
+  },
+  cs: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], directive: '#', signes: true, majusculeType: true,
+    motsCles: mots('abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref return sealed sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using virtual volatile while var record init get set yield when where'),
+    constantes: mots('true false null'), types: mots('int uint long ulong short ushort byte sbyte float double decimal char bool string object void dynamic'),
+  },
+  java: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], triples: ['"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract assert break case catch class const continue default do else enum extends final finally for goto if implements import instanceof interface native new package private protected public return static strictfp super switch synchronized this throw throws transient try var volatile while record sealed permits yield'),
+    constantes: mots('true false null'), types: mots('int long short byte float double char boolean void String Object Integer Long Double Boolean List Map Set'),
+  },
+  kt: {
+    lignes: ['//'], blocs: [['/*', '*/', true]], chaines: [{ q: '"' }, { q: "'" }], triples: ['"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('as break class continue do else for fun if in interface is object package return super this throw try typealias typeof val var when while by catch constructor delegate dynamic field file finally get import init param property receiver set setparam value where abstract actual annotation companion const crossinline data enum expect external final infix inline inner internal lateinit noinline open operator out override private protected public reified sealed suspend tailrec vararg'),
+    constantes: mots('true false null'), types: mots('Int Long Short Byte Float Double Char Boolean String Unit Any Nothing List Map Set Array'),
+  },
+  swift: {
+    lignes: ['//'], blocs: [['/*', '*/', true]], chaines: [{ q: '"' }], triples: ['"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('associatedtype class deinit enum extension fileprivate func import init inout internal let open operator private precedencegroup protocol public rethrows static struct subscript typealias var break case catch continue default defer do else fallthrough for guard if in repeat return throw switch where while Any as await catch is nil rethrows super self throws try async actor some'),
+    constantes: mots('true false nil self Self'), types: mots('Int Int8 Int16 Int32 Int64 UInt Float Double Bool String Character Array Dictionary Set Optional Void'),
+  },
+  dart: {
+    lignes: ['//'], blocs: [['/*', '*/', true]], chaines: [{ q: '"' }, { q: "'" }], triples: ['"""', "'''"], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract as assert async await break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory final finally for Function get hide if implements import in interface is late library mixin new on operator part required rethrow return set show static super switch sync this throw try typedef var void while with yield'),
+    constantes: mots('true false null this super'), types: mots('int double num bool String List Map Set Future Stream dynamic Object void Iterable'),
+  },
+  php: {
+    lignes: ['//', '#'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], variables: '$', php: true, acces: '->', signes: true, majusculeType: true,
+    motsCles: mots('abstract and array as break callable case catch class clone const continue declare default do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield'),
+    constantes: mots('true false null TRUE FALSE NULL __FILE__ __LINE__ __DIR__ __CLASS__ __FUNCTION__ __METHOD__'), types: mots('int float string bool array object iterable mixed void never callable self parent'),
+  },
+  rb: {
+    lignes: ['#'], chaines: [{ q: '"' }, { q: "'" }, { q: '`' }], variables: '$', ruby: true, signes: false, majusculeType: true,
+    motsCles: mots('alias and begin BEGIN break case class def defined? do else elsif end END ensure for if in module next not or redo rescue retry return super then undef unless until when while yield require require_relative include extend attr_accessor attr_reader attr_writer private public protected puts print raise lambda proc loop'),
+    constantes: mots('true false nil self __FILE__ __LINE__'), types: mots('String Integer Float Array Hash Symbol Object Class Module Proc Range'),
+  },
+  lua: {
+    lignes: ['--'], chaines: [{ q: '"' }, { q: "'" }], lua: true, signes: true,
+    motsCles: mots('and break do else elseif end for function goto if in local not or repeat return then until while'),
+    constantes: mots('true false nil self _G _VERSION'), types: mots('string number boolean table thread userdata'),
+  },
+  sh: {
+    lignes: ['#'], chaines: [{ q: '"' }, { q: "'", esc: false }, { q: '`' }], variables: '$', shell: true, signes: false,
+    motsCles: mots('if then else elif fi for while until do done case esac in function select time return exit break continue local export readonly declare unset source alias eval exec set shift trap wait cd echo printf read test'),
+    constantes: mots('true false'), types: new Set(),
+  },
+  sql: {
+    lignes: ['--'], blocs: [['/*', '*/']], chaines: [{ q: "'", dbl: true, esc: false }, { q: '"', dbl: true, esc: false, ident: true }, { q: '`', ident: true }], insensible: true, signes: true,
+    motsCles: mots('select from where and or not in is null like between exists distinct insert into values update set delete create alter drop table index view database schema primary key foreign references unique default check constraint join inner left right full outer cross on group by having order asc desc limit offset union all intersect except as case when then else end begin commit rollback transaction grant revoke with recursive over partition returning truncate if cascade add column rename to using natural explain analyze'),
+    constantes: mots('true false null'), types: mots('int integer bigint smallint tinyint serial varchar char text boolean bool date time timestamp datetime decimal numeric float double real blob json uuid'),
+  },
+  dockerfile: {
+    lignes: ['#'], chaines: [{ q: '"' }, { q: "'", esc: false }], variables: '$', insensible: true, signes: false,
+    motsCles: mots('from run cmd label maintainer expose env add copy entrypoint volume user workdir arg onbuild stopsignal healthcheck shell as'),
+    constantes: new Set(), types: new Set(),
+  },
+  make: {
+    lignes: ['#'], chaines: [{ q: '"' }, { q: "'", esc: false }], variables: '$', signes: false,
+    motsCles: mots('ifeq ifneq ifdef ifndef else endif include sinclude define endef export unexport override vpath .PHONY .DEFAULT .SUFFIXES .PRECIOUS'),
+    constantes: new Set(), types: new Set(),
+  },
+};
+
+/** Les mots-clés TypeScript en plus de ceux de JavaScript. */
+const MOTS_CLES_TS = mots('abstract as asserts declare enum implements infer interface is keyof module namespace override private protected public readonly satisfies type unique');
+const TYPES_TS = mots('any unknown never string number boolean object symbol bigint void');
+
+/** Langages dont la coloration passe par le découpeur générique ou un découpeur dédié (tous sauf texte brut). */
+const LANGUES_COLOREES = new Set(Object.keys(NOMS_LANGUES));
+return { NOMS_LANGUES, EXTENSIONS, NOMS_DE_FICHIERS, DEFINITIONS, MOTS_CLES_TS, TYPES_TS, LANGUES_COLOREES };
+};
+__defs['js/coloration-generique.js'] = () => {
+// Découpeur « générique » : colorie les langages à commentaires, chaînes et mots-clés (Python, Rust, Go, C, Java,
+// PHP, Ruby, Lua, Shell, SQL…) d'après leur lexique (voir lexiques.js), plus trois découpeurs dédiés : YAML, TOML, INI.
+// Fonctions pures. Même format de jetons que coloration.js : { d, f, t, x? } (x: 'non-termine' pour ce qui n'est pas fermé).
+
+const { DEFINITIONS } = __m('js/lexiques.js');
+
+const estChiffre = (c) => c >= 48 && c <= 57;
+const estIdentDebut = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c > 127;
+const estIdent = (c) => estIdentDebut(c) || estChiffre(c);
+const estEspace = (c) => c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 11;
+
+function ajouter(sortie, d, f, t, x) {
+  if (f > d) sortie.push(x ? { d, f, t, x } : { d, f, t });
+}
+
+/** Fin d'une chaîne simple commençant en i : { fin, ferme }. `dbl` : le guillemet doublé est un guillemet littéral (SQL). */
+function lireChaine(t, i, f0, q, { multi = false, esc = true, dbl = false } = {}) {
+  const guillemet = t[i];
+  let j = i + 1;
+  while (j < f0) {
+    const c = t[j];
+    if (esc && c === '\\') { j += 2; continue; }
+    if (c === guillemet) {
+      if (dbl && t[j + 1] === guillemet) { j += 2; continue; }
+      return { fin: j + 1, ferme: true };
+    }
+    if (c === '\n' && !multi) return { fin: j, ferme: false };
+    j++;
+  }
+  return { fin: Math.min(j, f0), ferme: false };
+}
+
+/** Découpe un texte d'après une définition de lexique. */
+function colorerGenerique(t, def, d0 = 0, f0 = t.length, sortie = []) {
+  if (def.php) return colorerPhp(t, def, d0, f0, sortie);
+  return lexer(t, def, d0, f0, sortie);
+}
+
+function lexer(t, def, d0, f0, sortie) {
+  let i = d0;
+  let debutLigne = true; // seuls des espaces avant, sur cette ligne
+  let avantPoint = false; // le dernier signe significatif est un « . » (membre)
+  const motCle = (m) => (def.insensible ? def.motsCles.has(m.toLowerCase()) : def.motsCles.has(m));
+  const constante = (m) => def.constantes.has(m);
+  const lignes = def.lignes ?? [];
+  const blocs = def.blocs ?? [];
+
+  while (i < f0) {
+    const c = t.charCodeAt(i);
+    if (c === 10) { debutLigne = true; i++; continue; }
+    if (estEspace(c)) { i++; continue; }
+    const wasDebut = debutLigne;
+    debutLigne = false;
+
+    // Ruby : =begin … =end ; Lua : --[[ … ]] et [[ … ]]
+    if (def.ruby && wasDebut && t.startsWith('=begin', i)) {
+      let k = t.indexOf('\n=end', i); k = k < 0 || k >= f0 ? -1 : k;
+      let fin = k < 0 ? f0 : t.indexOf('\n', k + 1);
+      if (fin < 0 || fin > f0) fin = f0;
+      ajouter(sortie, i, fin, 'commentaire', k < 0 ? 'non-termine' : undefined);
+      i = Math.max(fin, i + 1); continue;
+    }
+    if (def.lua) {
+      const m = /^(--)?\[(=*)\[/.exec(t.slice(i, i + 12));
+      if (m) {
+        const fermeture = `]${m[2]}]`;
+        let k = t.indexOf(fermeture, i + m[0].length);
+        const ok = k >= 0 && k + fermeture.length <= f0;
+        const fin = ok ? k + fermeture.length : f0;
+        ajouter(sortie, i, fin, m[1] ? 'commentaire' : 'chaine', ok ? undefined : 'non-termine');
+        i = Math.max(fin, i + 1); continue;
+      }
+    }
+    // Commentaires
+    let consomme = false;
+    for (const l of lignes) {
+      if (!t.startsWith(l, i)) continue;
+      if (def.shell && l === '#' && i > d0 && !estEspace(t.charCodeAt(i - 1)) && t[i - 1] !== ';') continue; // « # » au milieu d'un mot
+      if (def.shell && l === '#' && (t[i - 1] === '$')) continue;
+      let k = t.indexOf('\n', i); if (k < 0 || k > f0) k = f0;
+      if (def.php) { const fp = t.indexOf('?>', i); if (fp >= 0 && fp < k) k = fp; }
+      ajouter(sortie, i, k, 'commentaire');
+      i = Math.max(k, i + 1); consomme = true; break;
+    }
+    if (consomme) continue;
+    for (const [ouv, fer, imbrique] of blocs) {
+      if (!t.startsWith(ouv, i)) continue;
+      let profondeur = 1; let j = i + ouv.length;
+      while (j < f0 && profondeur > 0) {
+        if (imbrique && t.startsWith(ouv, j)) { profondeur++; j += ouv.length; }
+        else if (t.startsWith(fer, j)) { profondeur--; j += fer.length; }
+        else j++;
+      }
+      const ok = profondeur === 0 && j <= f0;
+      ajouter(sortie, i, Math.min(j, f0), 'commentaire', ok ? undefined : 'non-termine');
+      i = Math.max(Math.min(j, f0), i + 1); consomme = true; break;
+    }
+    if (consomme) continue;
+
+    // Directives du préprocesseur (C, C++, C#) : « #include <x> », « #define … »
+    if (def.directive && wasDebut && t[i] === def.directive) {
+      let j = i + 1; while (j < f0 && (t[j] === ' ' || t[j] === '\t')) j++;
+      let m = j; while (m < f0 && estIdent(t.charCodeAt(m))) m++;
+      ajouter(sortie, i, m, 'motcle');
+      const mot = t.slice(j, m);
+      if (mot === 'include' || mot === 'import') {
+        let k = m; while (k < f0 && (t[k] === ' ' || t[k] === '\t')) k++;
+        if (t[k] === '<') { const e = t.indexOf('>', k); const f = e >= 0 && e < f0 && t.indexOf('\n', k) > e ? e + 1 : -1; if (f > 0) { ajouter(sortie, k, f, 'chaine'); m = f; } }
+      }
+      i = Math.max(m, i + 1); continue;
+    }
+    // Rust : attributs #[…] et #![…]
+    if (def.rust && t[i] === '#' && (t[i + 1] === '[' || (t[i + 1] === '!' && t[i + 2] === '['))) {
+      let j = t.indexOf('[', i); let prof = 0; let k = j;
+      while (k < f0) { if (t[k] === '[') prof++; else if (t[k] === ']') { prof--; if (prof === 0) { k++; break; } } else if (t[k] === '\n') break; k++; }
+      ajouter(sortie, i, Math.min(k, f0), 'attribut');
+      i = Math.max(Math.min(k, f0), i + 1); continue;
+    }
+    // Chaînes entre triples guillemets
+    let triple = null;
+    for (const tr of def.triples ?? []) if (t.startsWith(tr, i)) { triple = tr; break; }
+    if (triple) {
+      let k = i + 3;
+      for (;;) {
+        k = t.indexOf(triple, k);
+        if (k < 0 || k + 3 > f0) { k = -1; break; }
+        if (t[k - 1] === '\\' && t[k - 2] !== '\\') { k++; continue; }
+        break;
+      }
+      const ok = k >= 0;
+      const fin = ok ? k + 3 : f0;
+      ajouter(sortie, i, fin, 'chaine', ok ? undefined : 'non-termine');
+      avantPoint = false; i = Math.max(fin, i + 1); continue;
+    }
+    // Rust : « ' » = caractère ou durée de vie
+    if (def.rust && t[i] === "'") {
+      if (t[i + 1] === '\\') {
+        const k = t.indexOf("'", i + 3);
+        const fin = k >= 0 && k < f0 && k - i <= 12 ? k + 1 : i + 2;
+        ajouter(sortie, i, fin, 'chaine'); i = fin; continue;
+      }
+      if (t[i + 2] === "'") { ajouter(sortie, i, i + 3, 'chaine'); i += 3; continue; }
+      let j = i + 1; while (j < f0 && estIdent(t.charCodeAt(j))) j++;
+      ajouter(sortie, i, j, 'type'); i = Math.max(j, i + 1); continue; // durée de vie : 'a
+    }
+    // Chaînes
+    const ch = (def.chaines ?? []).find((x) => t[i] === x.q);
+    if (ch) {
+      // Ruby : « ? » et symboles ne passent pas ici ; Rust/Go : chaînes brutes simples
+      const { fin, ferme } = lireChaine(t, i, f0, ch.q, ch);
+      ajouter(sortie, i, fin, ch.ident ? 'propriete' : 'chaine', ferme ? undefined : 'non-termine');
+      avantPoint = false; i = Math.max(fin, i + 1); continue;
+    }
+    // Nombres
+    if (estChiffre(c) || (c === 46 && estChiffre(t.charCodeAt(i + 1)))) {
+      let j = i + 1;
+      while (j < f0) {
+        const x = t.charCodeAt(j);
+        if (estIdent(x)) { if ((x === 101 || x === 69 || x === 112 || x === 80) && (t[j + 1] === '+' || t[j + 1] === '-') && estChiffre(t.charCodeAt(j + 2)) && !/^0[xX]/.test(t.slice(i, j))) { j += 2; continue; } j++; continue; }
+        if (x === 46 && estChiffre(t.charCodeAt(j + 1))) { j++; continue; }
+        break;
+      }
+      ajouter(sortie, i, j, 'nombre'); avantPoint = false; i = j; continue;
+    }
+    // Variables : $nom, ${…}, $1, @nom (Ruby)
+    if (def.variables && t[i] === def.variables) {
+      let j = i + 1;
+      if (t[j] === '{') { const k = t.indexOf('}', j); j = k >= 0 && k < f0 && t.indexOf('\n', j) > k ? k + 1 : j + 1; }
+      else if (t[j] === '(' ) { j = i + 1; ajouter(sortie, i, i + 1, 'propriete'); i = j; continue; }
+      else if (t[j] === '$' && def.variables) { j++; }
+      else if (estIdentDebut(t.charCodeAt(j))) { while (j < f0 && estIdent(t.charCodeAt(j))) j++; }
+      else if (estChiffre(t.charCodeAt(j)) || '@*#?!-'.includes(t[j] ?? '')) j++;
+      if (j > i + 1) { ajouter(sortie, i, j, 'propriete'); i = j; continue; }
+    }
+    if (def.ruby && t[i] === '@') {
+      let j = i + 1; if (t[j] === '@') j++;
+      while (j < f0 && estIdent(t.charCodeAt(j))) j++;
+      if (j > i + 1) { ajouter(sortie, i, j, 'propriete'); i = j; continue; }
+    }
+    if (def.ruby && t[i] === ':' && estIdentDebut(t.charCodeAt(i + 1)) && (i === d0 || ' \t\n([{,=|'.includes(t[i - 1]))) {
+      let j = i + 1; while (j < f0 && estIdent(t.charCodeAt(j))) j++;
+      ajouter(sortie, i, j, 'constante'); i = j; continue;
+    }
+    // Décorateurs et annotations : @nom
+    if (def.decorateur && t[i] === def.decorateur && estIdentDebut(t.charCodeAt(i + 1))) {
+      let j = i + 1; while (j < f0 && (estIdent(t.charCodeAt(j)) || t[j] === '.')) j++;
+      ajouter(sortie, i, j, 'attribut'); i = j; continue;
+    }
+    // Identifiants
+    if (estIdentDebut(c)) {
+      let j = i + 1;
+      while (j < f0 && estIdent(t.charCodeAt(j))) j++;
+      if (def.ruby && (t[j] === '?' || t[j] === '!') && t[j + 1] !== '=') j++;
+      let mot = t.slice(i, j);
+      let k = j; while (k < f0 && (t[k] === ' ' || t[k] === '\t')) k++;
+      const suiteParenthese = t[k] === '(';
+      let type = null;
+      if (avantPoint) type = suiteParenthese ? 'fonction' : 'propriete';
+      else if (constante(mot)) type = 'constante';
+      else if (motCle(mot)) type = 'motcle';
+      else if (def.types.has(mot)) type = 'type';
+      else if (def.rust && t[j] === '!' && t[j + 1] !== '=') { type = 'fonction'; j++; mot = t.slice(i, j); }
+      else if (suiteParenthese) type = 'fonction';
+      else if (def.majusculeType && /^[A-Z]/.test(mot) && /[a-z]/.test(mot)) type = 'type';
+      if (type !== null) ajouter(sortie, i, j, type);
+      avantPoint = false; i = j; continue;
+    }
+    const fleche = t[i] === '-' && t[i + 1] === '>';
+    avantPoint = t[i] === '.' || (t[i] === ':' && t[i + 1] === ':' && !def.shell && !def.ruby && !def.sql) || (fleche && (def.acces === '->'));
+    if (t[i] === ':' && t[i + 1] === ':') { i += 2; continue; }
+    if (t[i] === '-' && t[i + 1] === '>') { i += 2; continue; }
+    i++;
+  }
+  return sortie;
+}
+
+/** PHP : seul ce qui est entre « <?php » et « ?> » est du code ; le reste est du texte (souvent du HTML). */
+function colorerPhp(t, def, d0, f0, sortie) {
+  let i = d0;
+  while (i < f0) {
+    const debut = t.indexOf('<?', i);
+    if (debut < 0 || debut >= f0) break;
+    let finTag = debut + 2;
+    if (t.startsWith('php', finTag)) finTag += 3; else if (t[finTag] === '=') finTag += 1;
+    ajouter(sortie, debut, finTag, 'motcle');
+    let fin = t.indexOf('?>', finTag);
+    if (fin < 0 || fin > f0) fin = f0;
+    lexer(t, def, finTag, fin, sortie);
+    if (fin < f0) { ajouter(sortie, fin, fin + 2, 'motcle'); i = fin + 2; } else i = f0;
+  }
+  return sortie;
+}
+
+// ----------------------------------------------------------------------------------------- YAML
+const RE_CLE_YAML = /^(\s*(?:-\s+)*)("(?:[^"\\]|\\.)*"|'[^']*'|[^\s#'"\-?:,[\]{}&*!|>%@`][^#]*?|-[^\s#:][^#]*?)(\s*):(?=\s|$)/;
+
+/** YAML : commentaires, clés, chaînes, nombres, booléens, ancres, étiquettes, blocs « | » et « > ». */
+function colorerYaml(t, d0 = 0, f0 = t.length, sortie = []) {
+  let ls = d0;
+  let blocIndent = -1; // indentation de l'en-tête d'un bloc « | » ou « > » en cours
+  while (ls < f0) {
+    let le = t.indexOf('\n', ls); if (le < 0 || le > f0) le = f0;
+    const ligne = t.slice(ls, le);
+    const indent = ligne.length - ligne.trimStart().length;
+    const vide = ligne.trim() === '';
+    if (blocIndent >= 0) {
+      if (vide || indent > blocIndent) { if (!vide) ajouter(sortie, ls + indent, le, 'chaine'); ls = le + 1; continue; }
+      blocIndent = -1;
+    }
+    if (vide) { ls = le + 1; continue; }
+    if (ligne[indent] === '#') { ajouter(sortie, ls + indent, le, 'commentaire'); ls = le + 1; continue; }
+    if (indent === 0 && (ligne.startsWith('---') || ligne.startsWith('...')) && (ligne.length === 3 || /\s/.test(ligne[3]))) {
+      ajouter(sortie, ls, ls + 3, 'motcle'); valeursYaml(t, ls + 3, le, sortie); ls = le + 1; continue;
+    }
+    let pos = ls;
+    const m = RE_CLE_YAML.exec(ligne);
+    if (m) {
+      const prefixe = m[1]; const cle = m[2];
+      ajouter(sortie, pos + prefixe.length, pos + prefixe.length + cle.length, 'propriete');
+      pos = ls + prefixe.length + cle.length + m[3].length + 1; // après « : »
+    } else {
+      const tiret = /^(\s*(?:-\s+)+)/.exec(ligne);
+      if (tiret) pos = ls + tiret[1].length;
+      else pos = ls + indent;
+    }
+    const reste = valeursYaml(t, pos, le, sortie);
+    if (reste === 'bloc') blocIndent = indent;
+    ls = le + 1;
+  }
+  return sortie;
+}
+
+/** Les valeurs d'une ligne YAML [a, b). Retourne « bloc » si la ligne ouvre un bloc « | » ou « > ». */
+function valeursYaml(t, a, b, sortie) {
+  let i = a;
+  let derniere = 'rien';
+  while (i < b) {
+    const c = t[i];
+    if (c === ' ' || c === '\t') { i++; continue; }
+    if (c === '#' && (i === a || /\s/.test(t[i - 1]))) { ajouter(sortie, i, b, 'commentaire'); return derniere; }
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < b) { if (c === '"' && t[j] === '\\') { j += 2; continue; } if (t[j] === c) { if (c === "'" && t[j + 1] === "'") { j += 2; continue; } break; } j++; }
+      ajouter(sortie, i, Math.min(j + 1, b), 'chaine');
+      // une clé entre guillemets dans un mapping de flux : « "a": 1 »
+      i = Math.min(j + 1, b); derniere = 'valeur'; continue;
+    }
+    if ((c === '|' || c === '>') && /^[|>][+-]?\d?\s*(#.*)?$/.test(t.slice(i, b))) { ajouter(sortie, i, i + 1, 'operateur'); return 'bloc'; }
+    if (c === '&' || c === '*') { let j = i + 1; while (j < b && !/[\s,\]}]/.test(t[j])) j++; ajouter(sortie, i, j, 'constante'); i = j; continue; }
+    if (c === '!') { let j = i + 1; while (j < b && !/\s/.test(t[j])) j++; ajouter(sortie, i, j, 'attribut'); i = j; continue; }
+    if ('[]{},:'.includes(c)) { i++; continue; }
+    let j = i;
+    while (j < b && !/[,\]}]/.test(t[j]) && !(t[j] === '#' && /\s/.test(t[j - 1] ?? ' ')) && !(t[j] === ':' && (j + 1 >= b || /\s/.test(t[j + 1])))) j++;
+    if (j === i) { i++; continue; }
+    const mot = t.slice(i, j).trim();
+    if (/^(true|false|yes|no|on|off|null|~)$/i.test(mot)) ajouter(sortie, i, i + t.slice(i, j).trimEnd().length, 'constante');
+    else if (/^[-+]?(\d[\d_]*)(\.\d+)?([eE][-+]?\d+)?$|^0x[0-9a-fA-F]+$|^0o[0-7]+$|^[-+]?\.(inf|nan)$/i.test(mot)) ajouter(sortie, i, i + t.slice(i, j).trimEnd().length, 'nombre');
+    i = Math.max(j, i + 1);
+    derniere = 'valeur';
+  }
+  return derniere;
+}
+
+// ----------------------------------------------------------------------------------------- TOML
+/** TOML : commentaires, tables, clés, chaînes (dont celles sur plusieurs lignes), nombres, booléens, dates. */
+function colorerToml(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+  const fin = f0;
+  function valeur(a, b) {
+    let j = a;
+    while (j < b) {
+      const c = t[j];
+      if (c === ' ' || c === '\t' || c === ',' || c === '[' || c === ']' || c === '{' || c === '}' || c === '=') { j++; continue; }
+      if (c === '#') { ajouter(sortie, j, b, 'commentaire'); return b; }
+      if (c === '"' || c === "'") {
+        const tr = c.repeat(3);
+        if (t.startsWith(tr, j)) {
+          let k = t.indexOf(tr, j + 3);
+          while (k >= 0 && c === '"' && t[k - 1] === '\\') k = t.indexOf(tr, k + 1);
+          const ok = k >= 0 && k < fin;
+          const e = ok ? k + 3 + (t[k + 3] === c ? (t[k + 4] === c ? 2 : 1) : 0) : fin;
+          ajouter(sortie, j, e, 'chaine', ok ? undefined : 'non-termine');
+          return { suite: e };
+        }
+        let k = j + 1;
+        while (k < b) { if (c === '"' && t[k] === '\\') { k += 2; continue; } if (t[k] === c) break; k++; }
+        const ok = k < b;
+        ajouter(sortie, j, Math.min(k + 1, b), 'chaine', ok ? undefined : 'non-termine');
+        j = Math.min(k + 1, b); continue;
+      }
+      let k = j; while (k < b && !/[\s,\]}#]/.test(t[k])) k++;
+      const mot = t.slice(j, k);
+      if (/^(true|false)$/.test(mot)) ajouter(sortie, j, k, 'constante');
+      else if (/^[-+]?(inf|nan)$/.test(mot) || /^[-+]?\d/.test(mot) || /^\d{4}-\d\d-\d\d/.test(mot)) ajouter(sortie, j, k, 'nombre');
+      j = Math.max(k, j + 1);
+    }
+    return b;
+  }
+  while (i < fin) {
+    let le = t.indexOf('\n', i); if (le < 0 || le > fin) le = fin;
+    const ligne = t.slice(i, le);
+    const sp = ligne.length - ligne.trimStart().length;
+    const premier = ligne[sp];
+    if (premier === undefined) { i = le + 1; continue; }
+    if (premier === '#') { ajouter(sortie, i + sp, le, 'commentaire'); i = le + 1; continue; }
+    if (premier === '[') {
+      const m = /^(\s*)(\[\[?[^\]#]*\]\]?)/.exec(ligne);
+      if (m) { ajouter(sortie, i + m[1].length, i + m[0].length, 'type'); const reste = i + m[0].length; const suite = /^\s*#.*/.exec(t.slice(reste, le)); if (suite) ajouter(sortie, reste + suite[0].length - suite[0].trimStart().length, le, 'commentaire'); i = le + 1; continue; }
+    }
+    const eq = (() => { let q = null; for (let k = sp; k < ligne.length; k++) { const c = ligne[k]; if (q) { if (c === q) q = null; } else if (c === '"' || c === "'") q = c; else if (c === '=') return k; else if (c === '#') return -1; } return -1; })();
+    if (eq >= 0) {
+      const cle = ligne.slice(sp, eq).trimEnd();
+      ajouter(sortie, i + sp, i + sp + cle.length, 'propriete');
+      const r = valeur(i + eq + 1, le);
+      if (typeof r === 'object') { const nl = t.indexOf('\n', r.suite); i = nl < 0 || nl > fin ? fin : nl + 1; continue; }
+    }
+    i = le + 1;
+  }
+  return sortie;
+}
+
+// ------------------------------------------------------------------------------------------ INI
+/** INI, .env, .conf : commentaires « ; » et « # », sections, clés, valeurs. */
+function colorerIni(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+  while (i < f0) {
+    let le = t.indexOf('\n', i); if (le < 0 || le > f0) le = f0;
+    const ligne = t.slice(i, le);
+    const sp = ligne.length - ligne.trimStart().length;
+    const premier = ligne[sp];
+    if (premier === undefined) { i = le + 1; continue; }
+    if (premier === ';' || premier === '#') { ajouter(sortie, i + sp, le, 'commentaire'); i = le + 1; continue; }
+    if (premier === '[') {
+      const k = ligne.indexOf(']');
+      const ok = k >= 0;
+      ajouter(sortie, i + sp, i + (ok ? k + 1 : ligne.trimEnd().length), 'type', ok ? undefined : 'non-termine');
+      i = le + 1; continue;
+    }
+    const m = /^(\s*(?:export\s+)?)([^=:#;\s][^=:]*?)(\s*)([=:])/.exec(ligne);
+    if (m) {
+      const debutCle = i + m[1].length;
+      ajouter(sortie, debutCle, debutCle + m[2].length, 'propriete');
+      let j = i + m[0].length;
+      while (j < le && (t[j] === ' ' || t[j] === '\t')) j++;
+      if (t[j] === '"' || t[j] === "'") {
+        const q = t[j]; const k = t.indexOf(q, j + 1);
+        const ok = k >= 0 && k < le;
+        ajouter(sortie, j, ok ? k + 1 : le, 'chaine', ok ? undefined : 'non-termine');
+      } else {
+        const mot = t.slice(j, le).trim();
+        if (/^(true|false|yes|no|on|off)$/i.test(mot)) ajouter(sortie, j, j + mot.length, 'constante');
+        else if (/^[-+]?\d+(\.\d+)?$/.test(mot)) ajouter(sortie, j, j + mot.length, 'nombre');
+      }
+    }
+    i = le + 1;
+  }
+  return sortie;
+}
+return { colorerGenerique, colorerYaml, colorerToml, colorerIni };
+};
 __defs['js/coloration.js'] = () => {
 // La coloration syntaxique : découpe un texte en « jetons » (début, fin, type) pour JavaScript, JSON,
 // CSS, HTML (avec le CSS et le JavaScript qu'il contient) et Markdown. Fonctions pures, testées avec
@@ -3698,21 +4702,20 @@ __defs['js/coloration.js'] = () => {
 // une chaîne, un commentaire ou une expression régulière qui n'est pas fermé. Les jetons sont triés, ne se
 // chevauchent pas, et ce qui n'est dans aucun jeton est du texte ordinaire.
 
-const LIMITE_COLORATION = 300_000;
+const { EXTENSIONS, NOMS_DE_FICHIERS, DEFINITIONS, MOTS_CLES_TS, TYPES_TS } = __m('js/lexiques.js');
+const { colorerGenerique, colorerYaml, colorerToml, colorerIni } = __m('js/coloration-generique.js');
 
-const EXTENSIONS = {
-  js: 'js', mjs: 'js', cjs: 'js',
-  json: 'json', webmanifest: 'json',
-  css: 'css',
-  html: 'html', htm: 'html',
-  md: 'md', markdown: 'md',
-};
+const LIMITE_COLORATION = 300_000;
 
 /** Le langage d'après le nom du fichier, ou null (texte brut). */
 function detecterLangue(nom) {
+  const bas = nom.toLowerCase();
+  if (Object.hasOwn(NOMS_DE_FICHIERS, bas)) return NOMS_DE_FICHIERS[bas];
+  if (bas.startsWith('.env')) return 'ini';
+  if (bas.startsWith('dockerfile.')) return 'dockerfile';
   const point = nom.lastIndexOf('.');
   if (point < 0) return null;
-  const extension = nom.slice(point + 1).toLowerCase();
+  const extension = bas.slice(point + 1);
   return Object.hasOwn(EXTENSIONS, extension) ? EXTENSIONS[extension] : null;
 }
 
@@ -3751,8 +4754,9 @@ function finChaine(t, i, f0) {
   return { fin: Math.min(j, f0), ferme: false };
 }
 
-function colorerJs(t, d0 = 0, f0 = t.length, sortie = []) {
+function colorerJs(t, d0 = 0, f0 = t.length, sortie = [], opts = {}) {
   let i = d0;
+  const ts = opts.ts === true;
   const pile = []; // profondeur d'accolades à chaque « ${ » de gabarit ouvert
   let accolades = 0;
   let dernier = null; // dernier jeton significatif : { t, mot, c }
@@ -3843,19 +4847,21 @@ function colorerJs(t, d0 = 0, f0 = t.length, sortie = []) {
       let type = null;
       if (dernier?.t === 'op' && (dernier.mot === '.' || dernier.mot === '?.')) type = suiteParenthese ? 'fonction' : 'propriete';
       else if (CONSTANTES.has(mot)) type = 'constante';
-      else if (MOTS_CLES.has(mot) && !(dernier?.t === 'op' && dernier.mot === '?.')) type = 'motcle';
-      else if (dernier?.t === 'mot' && (dernier.mot === 'class' || dernier.mot === 'extends' || dernier.mot === 'new')) type = 'type';
+      else if ((MOTS_CLES.has(mot) || (ts && MOTS_CLES_TS.has(mot))) && !(dernier?.t === 'op' && dernier.mot === '?.')) type = 'motcle';
+      else if (ts && TYPES_TS.has(mot)) type = 'type';
+      else if (dernier?.t === 'mot' && ['class', 'extends', 'new', 'interface', 'implements', 'type', 'enum', 'namespace'].includes(dernier.mot)) type = 'type';
       else if (suiteParenthese) type = 'fonction';
       else if (/^[A-Z]/.test(mot) && /[a-z]/.test(mot)) type = 'type';
       if (type !== null) ajouter(sortie, i, j, type);
-      retenir(MOTS_CLES.has(mot) || CONSTANTES.has(mot) ? 'mot' : 'ident', mot);
+      retenir(MOTS_CLES.has(mot) || CONSTANTES.has(mot) || (ts && MOTS_CLES_TS.has(mot)) ? 'mot' : 'ident', mot);
       i = j;
       continue;
     }
     if (c === 47) { // division ou expression régulière
       const avant = dernier;
       // Après un opérateur, « ( , [ { ; } » ou un mot comme « return » : expression régulière. Après un nom, un nombre, « ) » ou « ] » : division.
-      const regexPossible = avant === null || avant.t === 'op' || (avant.t === 'ponct' && '({[,;}'.includes(avant.mot)) || (avant.t === 'mot' && AVANT_REGEX.has(avant.mot));
+      // En JSX (« </div> », « /> »), un « / » après « < » n'ouvre pas une expression régulière.
+      const regexPossible = !(opts.jsx && avant?.t === 'op' && avant.mot.endsWith('<')) && (avant === null || avant.t === 'op' || (avant.t === 'ponct' && '({[,;}'.includes(avant.mot)) || (avant.t === 'mot' && AVANT_REGEX.has(avant.mot)));
       if (regexPossible) {
         let j = i + 1; let classe = false; let ferme = false;
         while (j < f0) {
@@ -3934,7 +4940,7 @@ function colorerJson(t, d0 = 0, f0 = t.length, sortie = []) {
 // ------------------------------------------------------------------------------------------- CSS
 const AT_CONTENEUR = new Set(['media', 'supports', 'layer', 'container', 'document', 'scope', 'starting-style', 'keyframes', '-webkit-keyframes', 'font-feature-values']);
 
-function colorerCss(t, d0 = 0, f0 = t.length, sortie = []) {
+function colorerCss(t, d0 = 0, f0 = t.length, sortie = [], opts = {}) {
   const pile = [];
   let i = d0;
   const estNomCss = (c) => estIdent(c) || c === 45;
@@ -3942,6 +4948,11 @@ function colorerCss(t, d0 = 0, f0 = t.length, sortie = []) {
   /** Passe commentaires et chaînes à partir de i (retourne la position après, ou -1 s'il n'y en a pas). */
   function commentaireOuChaine(j) {
     const c = t.charCodeAt(j);
+    if (opts.scss && c === 47 && t.charCodeAt(j + 1) === 47) { // SCSS et Less : commentaire de ligne
+      let k = t.indexOf('\n', j); if (k < 0 || k > f0) k = f0;
+      ajouter(sortie, j, k, 'commentaire');
+      return Math.max(k, j + 1);
+    }
     if (c === 47 && t.charCodeAt(j + 1) === 42) {
       let k = t.indexOf('*/', j + 2);
       const ferme = k >= 0 && k + 2 <= f0;
@@ -4083,8 +5094,9 @@ const RACINE_BRUTE = new Set(['script', 'style', 'textarea', 'title']);
  * Colore le HTML et collecte les balises (pour les diagnostics) : { nom, d, f, type: 'ouvre' | 'ferme',
  * auto, attrs: [{ nom, d, f }] }.
  */
-function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
+function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [], opts = {}) {
   let i = d0;
+  const xml = opts.xml === true; // XML : casse respectée, pas de contenu brut, sections CDATA
   const estNomBalise = (c) => estIdent(c) || c === 45 || c === 58 || c === 46;
 
   function entites(a, b) {
@@ -4111,6 +5123,14 @@ function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
       i = Math.max(k, i + 1);
       continue;
     }
+    if (xml && t.startsWith('<![CDATA[', i)) {
+      let k = t.indexOf(']]>', i + 9);
+      const ferme = k >= 0 && k + 3 <= f0;
+      k = ferme ? k + 3 : f0;
+      ajouter(sortie, i, k, 'chaine', ferme ? undefined : 'non-termine');
+      i = Math.max(k, i + 1);
+      continue;
+    }
     if (suivant === 33 || suivant === 63) { // <!doctype …> ou <? … ?>
       let k = t.indexOf('>', i); if (k < 0 || k >= f0) k = f0; else k++;
       ajouter(sortie, i, k, suivant === 33 ? 'motcle' : 'commentaire');
@@ -4121,7 +5141,7 @@ function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
     const debutNom = i + (ferme ? 2 : 1);
     if (!(estIdentDebut(t.charCodeAt(debutNom)) && t.charCodeAt(debutNom) !== 36)) { i++; continue; } // « < » ordinaire
     let m = debutNom; while (m < f0 && estNomBalise(t.charCodeAt(m))) m++;
-    const nom = t.slice(debutNom, m).toLowerCase();
+    const nom = xml ? t.slice(debutNom, m) : t.slice(debutNom, m).toLowerCase();
     if (ferme) {
       let k = m; while (k < f0 && t.charCodeAt(k) !== 62 && t.charCodeAt(k) !== 60) k++;
       const ok = t.charCodeAt(k) === 62 && k < f0;
@@ -4145,7 +5165,7 @@ function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
       let n = k; while (n < f0 && !estEspace(t.charCodeAt(n)) && t.charCodeAt(n) !== 61 && t.charCodeAt(n) !== 62 && t.charCodeAt(n) !== 47 && t.charCodeAt(n) !== 60) n++;
       if (n === k) { k++; continue; }
       ajouter(sortie, k, n, 'attribut');
-      attrs.push({ nom: t.slice(k, n).toLowerCase(), d: k, f: n, valeur: null });
+      attrs.push({ nom: xml ? t.slice(k, n) : t.slice(k, n).toLowerCase(), d: k, f: n, valeur: null });
       k = n;
       while (k < f0 && estEspace(t.charCodeAt(k))) k++;
       if (t.charCodeAt(k) === 61) {
@@ -4163,6 +5183,7 @@ function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
           let fin = k; while (fin < f0 && !estEspace(t.charCodeAt(fin)) && t.charCodeAt(fin) !== 62) fin++;
           ajouter(sortie, k, fin, 'chaine');
           attrs.at(-1).valeur = t.slice(k, fin);
+          attrs.at(-1).sansGuillemets = true;
           k = Math.max(fin, k + 1);
         }
       }
@@ -4170,7 +5191,7 @@ function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
     if (!termine) jetonNom.x = 'non-termine'; // balise ouverte jamais fermée par « > »
     balises.push({ nom, d: i, f: k, type: 'ouvre', auto, attrs, ferme: termine });
     i = Math.max(k, i + 1);
-    if (termine && !auto && RACINE_BRUTE.has(nom)) { // contenu brut : script, style…
+    if (termine && !auto && !xml && RACINE_BRUTE.has(nom)) { // contenu brut : script, style…
       const re = new RegExp(`</${nom}(?=[\\s/>])`, 'gi');
       re.lastIndex = i;
       const trouve = re.exec(t);
@@ -4310,15 +5331,932 @@ function colorer(texte, langue) {
   const balises = [];
   switch (langue) {
     case 'js': colorerJs(texte, 0, texte.length, brut); break;
+    case 'jsx': colorerJs(texte, 0, texte.length, brut, { jsx: true }); break;
+    case 'ts': colorerJs(texte, 0, texte.length, brut, { ts: true }); break;
+    case 'tsx': colorerJs(texte, 0, texte.length, brut, { ts: true, jsx: true }); break;
     case 'json': colorerJson(texte, 0, texte.length, brut); break;
     case 'css': colorerCss(texte, 0, texte.length, brut); break;
+    case 'scss': case 'less': colorerCss(texte, 0, texte.length, brut, { scss: true }); break;
     case 'html': colorerHtml(texte, 0, texte.length, brut, balises); break;
+    case 'xml': colorerHtml(texte, 0, texte.length, brut, balises, { xml: true }); break;
     case 'md': colorerMd(texte, 0, texte.length, brut); break;
-    default: break;
+    case 'yaml': colorerYaml(texte, 0, texte.length, brut); break;
+    case 'toml': colorerToml(texte, 0, texte.length, brut); break;
+    case 'ini': colorerIni(texte, 0, texte.length, brut); break;
+    default:
+      if (Object.hasOwn(DEFINITIONS, langue)) colorerGenerique(texte, DEFINITIONS[langue], 0, texte.length, brut);
+      break;
   }
   return { tokens: assainir(brut, texte.length), balises };
 }
 return { LIMITE_COLORATION, detecterLangue, colorerJs, colorerJson, colorerCss, colorerHtml, colorerMd, colorer };
+};
+__defs['js/diag-base.js'] = () => {
+// Outils communs des analyses : fabrication d'un problème, texte « masqué » (sans commentaires ni contenu des
+// chaînes) pour pouvoir chercher des motifs sans se tromper. Fonctions pures.
+
+/** Un problème : { code, severite: 'erreur' | 'avertissement', d, f, params }. */
+function creer(code, severite, d, f, params = {}) {
+  return { code, severite, d, f, params };
+}
+
+/**
+ * Le texte avec les commentaires et l'intérieur des chaînes remplacés par des espaces (les fins de ligne et les
+ * positions restent les mêmes : un décalage du texte masqué est un décalage du texte d'origine). Les guillemets
+ * sont gardés pour les chaînes courtes (on voit qu'il y avait une chaîne) ; les chaînes à triples guillemets
+ * disparaissent entièrement.
+ */
+function masquer(t, tokens) {
+  const vider = (s) => s.replace(/[^\n]/g, ' ');
+  let sortie = '';
+  let pos = 0;
+  for (const j of tokens) {
+    if (j.d < pos || j.f > t.length) continue;
+    if (j.t === 'commentaire') {
+      sortie += t.slice(pos, j.d) + vider(t.slice(j.d, j.f));
+    } else if (j.t === 'chaine' || j.t === 'regex' || j.t === 'code' || (j.t === 'propriete' && (t[j.d] === '"' || t[j.d] === "'" || t[j.d] === '`') && j.f - j.d > 1)) {
+      const texte = t.slice(j.d, j.f);
+      const triple = texte.length >= 6 && /^("""|''')/.test(texte);
+      if (triple || j.t === 'code') sortie += t.slice(pos, j.d) + vider(texte);
+      else if (texte.length >= 2) sortie += t.slice(pos, j.d) + texte[0] + vider(texte.slice(1, -1)) + texte.at(-1);
+      else sortie += t.slice(pos, j.d) + texte;
+    } else continue;
+    pos = j.f;
+  }
+  return sortie + t.slice(pos);
+}
+
+/** Début de chaque ligne (positions). */
+function debuts(t) {
+  const d = [0];
+  for (let i = t.indexOf('\n'); i >= 0; i = t.indexOf('\n', i + 1)) d.push(i + 1);
+  return d;
+}
+
+/** Les lignes d'un texte avec leur décalage de début : [{ texte, d }]. */
+function lignes(t) {
+  const sortie = [];
+  let d = 0;
+  for (;;) {
+    const fin = t.indexOf('\n', d);
+    if (fin < 0) { sortie.push({ texte: t.slice(d), d }); break; }
+    sortie.push({ texte: t.slice(d, fin), d });
+    d = fin + 1;
+  }
+  return sortie;
+}
+
+/** Applique une expression régulière globale et appelle `f(match)` pour chaque correspondance (protégé contre les boucles vides). */
+function chaqueCorrespondance(re, texte, f) {
+  re.lastIndex = 0;
+  for (let m = re.exec(texte); m !== null; m = re.exec(texte)) {
+    if (m[0] === '') { re.lastIndex++; continue; }
+    f(m);
+  }
+}
+return { creer, masquer, debuts, lignes, chaqueCorrespondance };
+};
+__defs['js/diag-regles.js'] = () => {
+// Règles d'analyse « par motif » appliquées au texte masqué (sans commentaires ni contenu des chaînes) :
+// les erreurs et avertissements classiques de chaque langage. Fonctions pures, testées avec `node --test`.
+// JAMAIS de correction automatique : chaque règle produit un code, l'interface écrit message et conseil.
+
+const { creer, chaqueCorrespondance } = __m('js/diag-base.js');
+
+const E = 'erreur';
+const A = 'avertissement';
+
+// Un « point » devant empêche d'y voir un mot-clé : `x.var`, `a.eval(` …
+const SANS_POINT = '(?<![.\\w$])';
+
+/** Règles à motif : { code, severite, re (drapeaux g et d), groupe, params?(m), filtre?(m, masque) }. */
+const JS = [
+  { code: 'js-egalite-faible', severite: A, re: /(?<![=!<>+\-*/%&|^])([=!]=)(?![=>])/gd, groupe: 1,
+    params: (m) => ({ op: m[1] }),
+    filtre: (m, t) => !/^\s*null\b/.test(t.slice(m.index + 2, m.index + 20)) && !/\bnull\s*$/.test(t.slice(Math.max(0, m.index - 20), m.index)) },
+  { code: 'js-var', severite: A, re: new RegExp(`${SANS_POINT}(var)\\s+[A-Za-z_$[{]`, 'gd'), groupe: 1 },
+  { code: 'js-console', severite: A, re: new RegExp(`${SANS_POINT}(console\\s*\\.\\s*(?:log|debug|info))\\s*\\(`, 'gd'), groupe: 1 },
+  { code: 'js-debugger', severite: A, re: new RegExp(`${SANS_POINT}(debugger)\\b`, 'gd'), groupe: 1 },
+  { code: 'js-eval', severite: A, re: new RegExp(`${SANS_POINT}(eval)\\s*\\(`, 'gd'), groupe: 1 },
+  { code: 'js-comparaison-nan', severite: A, re: /(?:[=!]==?\s*NaN\b|\bNaN\s*[=!]==?)/gd, groupe: 0 },
+  { code: 'js-const-sans-valeur', severite: E, re: new RegExp(`${SANS_POINT}const\\s+([A-Za-z_$][\\w$]*)\\s*;`, 'gd'), groupe: 1, params: (m) => ({ nom: m[1] }) },
+  { code: 'js-instruction-vide', severite: A, re: new RegExp(`${SANS_POINT}(?:if|while|for)\\s*\\([^()]*\\)\\s*(;)`, 'gd'), groupe: 1,
+    filtre: (m, t) => t.slice(0, m.index).trimEnd().slice(-1) !== '}' },
+];
+const CATCH_VIDE = { code: 'catch-vide', severite: A, re: /\bcatch\b\s*(?:\([^)]*\))?\s*\{\s*\}/gd, groupe: 0 };
+
+const REGLES = {
+  js: [...JS, CATCH_VIDE],
+  ts: [...JS, CATCH_VIDE],
+  rs: [
+    { code: 'rs-unwrap', severite: A, re: /\.(unwrap)\s*\(\s*\)/gd, groupe: 1 },
+    { code: 'rs-dbg', severite: A, re: /(?<![\w])(dbg!)\s*[([{]/gd, groupe: 1 },
+    { code: 'rs-todo-macro', severite: A, re: /(?<![\w])((?:todo|unimplemented)!)\s*[([{]/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  c: [
+    { code: 'c-fonction-dangereuse', severite: A, re: /(?<![.\w>])(gets|strcpy|strcat|sprintf|vsprintf)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  cpp: [
+    { code: 'c-fonction-dangereuse', severite: A, re: /(?<![.\w>])(gets|strcpy|strcat|sprintf|vsprintf)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    CATCH_VIDE,
+  ],
+  java: [
+    { code: 'java-egalite-chaine', severite: A, re: /(?:[=!]=\s*"|"\s*[=!]=)/gd, groupe: 0 },
+    { code: 'java-printstacktrace', severite: A, re: /\.(printStackTrace)\s*\(\s*\)/gd, groupe: 1 },
+    CATCH_VIDE,
+  ],
+  cs: [{ code: 'cs-async-void', severite: A, re: /\b(async\s+void)\b/gd, groupe: 1 }, CATCH_VIDE],
+  kt: [{ code: 'kt-double-bang', severite: A, re: /(?<![!=])(!!)(?!=)/gd, groupe: 1 }, CATCH_VIDE],
+  swift: [{ code: 'swift-force', severite: A, re: /\b(?:try|as)(!)/gd, groupe: 1 }, CATCH_VIDE],
+  dart: [CATCH_VIDE],
+  php: [
+    { code: 'php-egalite-faible', severite: A, re: /(?<![=!<>])([=!]=)(?!=)/gd, groupe: 1 },
+    { code: 'php-debug', severite: A, re: /(?<![\w$>:])(var_dump|print_r|var_export)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'php-eval', severite: A, re: /(?<![\w$>:])(eval)\s*\(/gd, groupe: 1 },
+    { code: 'php-mysql-obsolete', severite: A, re: /(?<![\w$>:])(mysql_[a-z_]+)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    CATCH_VIDE,
+  ],
+  sql: [
+    { code: 'sql-select-etoile', severite: A, re: /\bselect\s+(?:distinct\s+)?(\*)/gid, groupe: 1 },
+    { code: 'sql-egal-null', severite: A, re: /(=|<>|!=)\s*null\b/gid, groupe: 0, params: (m) => ({ op: m[1] }) },
+  ],
+  lua: [
+    { code: 'lua-different-invalide', severite: E, re: /(!=)/gd, groupe: 1 },
+    { code: 'lua-operateur-invalide', severite: E, re: /(?<![=~<>])([+\-*/%]=)(?!=)/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+  ],
+  sh: [
+    { code: 'sh-affectation-espaces', severite: E, re: /^[ \t]*([A-Za-z_]\w*)[ \t]+=[ \t]*\S/gmd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  go: [
+    { code: 'go-else-ligne', severite: E, re: /\}[ \t]*\n[ \t]*(else)\b/gd, groupe: 1 },
+  ],
+  py: [
+    { code: 'py-comparaison-none', severite: A, re: /([=!]=)\s*None\b/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'py-except-nu', severite: A, re: /^[ \t]*(except)\s*:/gmd, groupe: 1 },
+    { code: 'py-import-etoile', severite: A, re: /^[ \t]*from\s+[\w.]+\s+import\s+(\*)/gmd, groupe: 1 },
+    { code: 'py-defaut-mutable', severite: A, re: /\bdef\s+\w+\s*\([^)]*?=\s*(\[\s*\]|\{\s*\}|set\(\s*\))/gd, groupe: 1 },
+  ],
+};
+
+/** Appelle les règles d'une langue sur le texte masqué. */
+function appliquerRegles(langue, masque, problemes) {
+  for (const r of REGLES[langue] ?? []) {
+    chaqueCorrespondance(r.re, masque, (m) => {
+      if (r.filtre && !r.filtre(m, masque)) return;
+      const [d, f] = m.indices[r.groupe ?? 0];
+      problemes.push(creer(r.code, r.severite, d, Math.max(f, d + 1), r.params ? r.params(m) : {}));
+    });
+  }
+}
+
+/** Les langues qui ont des règles par motif (pour les tests). */
+const LANGUES_AVEC_REGLES = Object.keys(REGLES);
+
+// ------------------------------------------------------------------------------ affectation dans une condition
+const AVEC_PARENTHESES = new Set(['js', 'ts', 'c', 'cpp', 'cs', 'java', 'php', 'kt', 'dart']);
+
+/** `if (a = b)` : une affectation à la place d'une comparaison (un seul « = » au premier niveau de la parenthèse). */
+function affectationCondition(langue, m, problemes) {
+  if (!AVEC_PARENTHESES.has(langue)) return;
+  const re = /(?<![.\w$])(?:if|while)\s*\(/g;
+  chaqueCorrespondance(re, m, (c) => {
+    let prof = 1;
+    let i = c.index + c[0].length;
+    const debut = i;
+    while (i < m.length && prof > 0) {
+      const x = m[i];
+      if (x === '(' || x === '[' || x === '{') prof++;
+      else if (x === ')' || x === ']' || x === '}') prof--;
+      else if (prof === 1 && x === '=') {
+        const avant = m[i - 1]; const apres = m[i + 1];
+        if (!'=!<>+-*/%&|^?:'.includes(avant) && apres !== '=' && apres !== '>' && i > debut) {
+          problemes.push(creer('affectation-condition', A, i, i + 1));
+          return;
+        }
+        if (apres === '=') i++; // « == » ou « === » : on saute la suite
+      }
+      if (i - debut > 2000) return;
+      i++;
+    }
+  });
+}
+
+// ----------------------------------------------------------------------------------- commentaires à faire
+function commentairesAFaire(t, tokens, problemes) {
+  for (const j of tokens) {
+    if (j.t !== 'commentaire') continue;
+    const texte = t.slice(j.d, j.f);
+    const re = /\b(TODO|FIXME|HACK|XXX)\b/g;
+    for (let r = re.exec(texte); r !== null; r = re.exec(texte)) {
+      problemes.push(creer('commentaire-a-faire', A, j.d + r.index, j.d + r.index + r[1].length, { mot: r[1] }));
+      break; // un signalement par commentaire
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------ JavaScript
+const TYPEOF_VALIDES = new Set(['undefined', 'object', 'boolean', 'number', 'bigint', 'string', 'symbol', 'function']);
+
+/** Analyses de JavaScript / TypeScript qui demandent un peu de contexte : typeof, déclarations en double, code après return. */
+function analyserJsPlus(t, m, problemes) {
+  // typeof x === "strng"
+  chaqueCorrespondance(/typeof\s+[\w$.]+\s*[=!]==?\s*(["'`])/g, m, (r) => {
+    const q = r.index + r[0].length - 1;
+    const fin = m.indexOf(m[q], q + 1);
+    if (fin < 0) return;
+    const valeur = t.slice(q + 1, fin);
+    if (!TYPEOF_VALIDES.has(valeur)) problemes.push(creer('js-typeof-invalide', A, q, fin + 1, { valeur }));
+  });
+  // typeof "x" === ... dans l'autre sens
+  chaqueCorrespondance(/(["'`])[^"'`\n]*\1\s*[=!]==?\s*typeof\b/g, m, (r) => {
+    const fin = r.index + r[0].indexOf(r[1], 1);
+    const valeur = t.slice(r.index + 1, fin);
+    if (/^[a-z]+$/.test(valeur) && !TYPEOF_VALIDES.has(valeur)) problemes.push(creer('js-typeof-invalide', A, r.index, fin + 1, { valeur }));
+  });
+
+  // let / const / class déclarés deux fois dans le même bloc
+  const re = /[{}()]|(?<![.\w$])(?:let|const|class)\s+([A-Za-z_$][\w$]*)/g;
+  const portees = [new Set()];
+  let paren = 0;
+  chaqueCorrespondance(re, m, (r) => {
+    const x = r[0];
+    if (x === '{') portees.push(new Set());
+    else if (x === '}') { if (portees.length > 1) portees.pop(); }
+    else if (x === '(') paren++;
+    else if (x === ')') paren = Math.max(0, paren - 1);
+    else if (paren === 0) {
+      const nom = r[1];
+      const dessus = portees.at(-1);
+      if (dessus.has(nom)) {
+        const d = r.index + r[0].lastIndexOf(nom);
+        problemes.push(creer('js-declaration-en-double', 'erreur', d, d + nom.length, { nom }));
+      } else dessus.add(nom);
+    }
+  });
+
+  // Code après return / throw / break / continue dans le même bloc
+  chaqueCorrespondance(new RegExp(`${'(?<![.\\w$])'}(return|throw|break|continue)\\b([^;{}]*);\\s*([^\\s}])`, 'gd'), m, (r) => {
+    const avant = m.slice(0, r.index).trimEnd();
+    const dernier = avant.slice(-1);
+    if (dernier === ')' || dernier === ':' || /(?:\belse|\bdo)$/.test(avant) || (dernier !== '' && !'{};'.includes(dernier))) return; // corps d'un if/else/for sans accolades
+    const suite = m.slice(r.indices[3][0], r.indices[3][0] + 12);
+    if (/^(?:case\b|default\b|function\b|\}|else\b|catch\b|finally\b)/.test(suite)) return;
+    const d = r.indices[3][0];
+    const mot = /^[\w$]+|^./.exec(m.slice(d))[0];
+    problemes.push(creer('js-code-inatteignable', A, d, d + mot.length, { apres: r[1] }));
+  });
+}
+return { appliquerRegles, LANGUES_AVEC_REGLES, affectationCondition, commentairesAFaire, analyserJsPlus };
+};
+__defs['js/diag-langages.js'] = () => {
+// Analyses propres à chaque langage (au-delà des règles par motif de diag-regles.js) : indentation de Python,
+// blocs de Ruby / Lua / Shell, YAML, TOML, INI, XML, Dockerfile, Makefile, SQL, CSS, HTML, Markdown, Go.
+// Fonctions pures, testées avec `node --test`. Elles travaillent sur le texte masqué (sans commentaires ni
+// contenu des chaînes) et retournent leurs problèmes dans `problemes`.
+
+const { creer, lignes, chaqueCorrespondance } = __m('js/diag-base.js');
+
+const E = 'erreur';
+const A = 'avertissement';
+
+// ------------------------------------------------------------------------------------------- Python
+const OUVREURS_PY = /^(if|elif|else|for|while|try|except|finally|with|def|class|async\s+def|async\s+for|async\s+with)\b/;
+
+/** Découpe un texte masqué en lignes logiques (parenthèses et antislash de fin de ligne regroupent plusieurs lignes). */
+function lignesLogiques(m) {
+  const sortie = [];
+  let courante = null;
+  let prof = 0;
+  for (const l of lignes(m)) {
+    if (courante === null) courante = { d: l.d, texte: '', premiere: l.texte, fin: l.d + l.texte.length };
+    courante.texte += (courante.texte === '' ? '' : ' ') + l.texte;
+    courante.fin = l.d + l.texte.length;
+    for (const x of l.texte) { if ('([{'.includes(x)) prof++; else if (')]}'.includes(x)) prof = Math.max(0, prof - 1); }
+    const continue_ = prof > 0 || l.texte.trimEnd().endsWith('\\');
+    if (!continue_) { sortie.push(courante); courante = null; prof = 0; }
+  }
+  if (courante) sortie.push(courante);
+  return sortie;
+}
+
+/** Largeur d'une indentation (une tabulation = jusqu'au prochain multiple de 8, comme Python). */
+function largeur(s) {
+  let w = 0;
+  for (const c of s) w = c === '\t' ? w + 8 - (w % 8) : w + 1;
+  return w;
+}
+
+function analyserPython(t, m, problemes) {
+  const logiques = lignesLogiques(m);
+  const pile = [{ w: 0, type: 'module' }];
+  let precedente = null; // dernière ligne logique non vide : { texte, w, ouvreur }
+  let decorateurStatique = false;
+  for (const l of logiques) {
+    const texte = l.texte;
+    if (texte.trim() === '') continue;
+    const lead = /^[ \t]*/.exec(l.premiere)[0];
+    const w = largeur(lead);
+    const debutCode = l.d + lead.length;
+    if (lead.includes(' ') && lead.includes('\t')) problemes.push(creer('py-indentation-melangee', E, l.d, debutCode));
+    const corps = texte.trim();
+    const sansComm = corps.replace(/\s+$/, '');
+    // Indentation
+    if (precedente?.ouvreur && w <= precedente.w) {
+      problemes.push(creer('py-indentation-manquante', E, debutCode, debutCode + Math.max(1, corps.split(/\s/)[0].length)));
+    } else if (w > pile.at(-1).w) {
+      if (!precedente?.ouvreur) problemes.push(creer('py-indentation-inattendue', E, l.d, Math.max(debutCode, l.d + 1)));
+      pile.push({ w, type: precedente?.type ?? 'autre' });
+    } else if (w < pile.at(-1).w) {
+      while (pile.length > 1 && pile.at(-1).w > w) pile.pop();
+      if (pile.at(-1).w !== w) { problemes.push(creer('py-indentation-incoherente', E, l.d, Math.max(debutCode, l.d + 1))); pile.push({ w, type: 'autre' }); }
+    }
+    // Ligne qui ouvre un bloc : se termine par « : »
+    let ouvreur = false;
+    let type = 'autre';
+    const mot = OUVREURS_PY.exec(corps);
+    if (mot) {
+      ouvreur = true;
+      type = /^(async\s+)?def\b/.test(corps) ? 'def' : /^class\b/.test(corps) ? 'class' : 'autre';
+      // Un « : » au niveau 0 de parenthèses ?
+      let prof = 0; let deuxPoints = -1;
+      for (let i = 0; i < corps.length; i++) {
+        const x = corps[i];
+        if ('([{'.includes(x)) prof++; else if (')]}'.includes(x)) prof--;
+        else if (x === ':' && prof === 0 && corps[i + 1] !== '=') { deuxPoints = i; break; }
+      }
+      if (deuxPoints < 0) {
+        const fin = l.fin;
+        problemes.push(creer('py-deux-points-manquants', E, Math.max(l.d, fin - 1), Math.max(fin, l.d + 1)));
+        ouvreur = false;
+      } else if (deuxPoints < sansComm.length - 1 && corps.slice(deuxPoints + 1).trim() !== '') ouvreur = false; // « if x: return » sur une ligne
+      // Affectation à la place d'une comparaison (if / elif / while)
+      if (/^(if|elif|while)\b/.test(corps)) {
+        let p = 0;
+        for (let i = 0; i < (deuxPoints < 0 ? corps.length : deuxPoints); i++) {
+          const x = corps[i];
+          if ('([{'.includes(x)) p++; else if (')]}'.includes(x)) p--;
+          else if (p === 0 && x === '=' && !'=!<>:+-*/%&|^@'.includes(corps[i - 1]) && corps[i + 1] !== '=') {
+            const pos = debutCode + i; // approximation : la ligne logique commence à debutCode
+            problemes.push(creer('py-affectation-condition', E, pos, pos + 1));
+            break;
+          }
+        }
+      }
+      // « self » absent d'une méthode
+      if (type === 'def' && pile.at(-1).type === 'class' && !decorateurStatique) {
+        const p = /^(?:async\s+)?def\s+(\w+)\s*\(\s*([^),=]*)/.exec(corps);
+        if (p && !/^(self|cls|mcs|metacls)\b/.test(p[2].replace(/^\*+/, '').trim()) ) {
+          const nom = p[1];
+          const d = debutCode + corps.indexOf(nom, 3);
+          problemes.push(creer('py-self-manquant', A, d, d + nom.length, { nom }));
+        }
+      }
+    }
+    // Python 2 : print sans parenthèses
+    if (/^print\s+[^\s(=]/.test(corps) && !/^print\s*[=,.)]/.test(corps)) problemes.push(creer('py-print-python2', E, debutCode, debutCode + 5));
+    decorateurStatique = /^@(staticmethod|classmethod)\b/.test(corps) || (corps.startsWith('@') && decorateurStatique);
+    precedente = { texte, w, ouvreur, type };
+  }
+  // Imports jamais utilisés
+  const importes = [];
+  chaqueCorrespondance(/^[ \t]*(?:from\s+([\w.]+)\s+import\s+([^\n(]+)|import\s+([^\n]+))$/gmd, m, (r) => {
+    if (r[1] === '__future__') return;
+    if (r[2] !== undefined) {
+      if (r[2].trim() === '*') return;
+      const base = r.indices[2][0];
+      let pos = 0;
+      for (const morceau of r[2].split(',')) {
+        const x = /^\s*([\w.]+)(?:\s+as\s+(\w+))?\s*$/.exec(morceau);
+        if (x) importes.push({ nom: x[2] ?? x[1], d: base + pos + morceau.indexOf(x[1]), long: (x[2] ?? x[1]).length, ligne: r.index });
+        pos += morceau.length + 1;
+      }
+    } else {
+      const base = r.indices[3][0];
+      let pos = 0;
+      for (const morceau of r[3].split(',')) {
+        const x = /^\s*([\w.]+)(?:\s+as\s+(\w+))?\s*$/.exec(morceau);
+        if (x) importes.push({ nom: x[2] ?? x[1].split('.')[0], d: base + pos + morceau.indexOf(x[1]), long: x[1].length, ligne: r.index });
+        pos += morceau.length + 1;
+      }
+    }
+  });
+  for (const imp of importes) {
+    const re = new RegExp(`(?<![\\w.])${imp.nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`, 'g');
+    let n = 0;
+    chaqueCorrespondance(re, m, () => { n++; });
+    if (n <= 1 && !/__all__/.test(m)) problemes.push(creer('py-import-inutilise', A, imp.d, imp.d + imp.long, { nom: imp.nom }));
+  }
+}
+
+// -------------------------------------------------------------------------------------------------- Go
+const GO_STD_NOMS = (chemin) => chemin.split('/').at(-1);
+
+function analyserGo(t, m, problemes) {
+  if (!/(^|\n)\s*package\s+\w+/.test(m)) problemes.push(creer('go-package-manquant', E, 0, Math.min(1, t.length || 1)));
+  // Imports de la bibliothèque standard jamais utilisés (Go refuse de compiler)
+  const imports = [];
+  chaqueCorrespondance(/\bimport\s*\(([\s\S]*?)\)/gd, m, (r) => {
+    const base = r.indices[1][0];
+    const bloc = r[1];
+    chaqueCorrespondance(/^[ \t]*(?:([\w.]+)[ \t]+)?"([^"\n]*)"/gmd, bloc, (x) => {
+      const chemin = t.slice(base + x.indices[2][0], base + x.indices[2][1]);
+      imports.push({ alias: x[1], chemin, d: base + x.indices[2][0] - 1, f: base + x.indices[2][1] + 1 });
+    });
+  });
+  chaqueCorrespondance(/\bimport\s+(?:([\w.]+)\s+)?"([^"\n]*)"/gd, m, (r) => {
+    imports.push({ alias: r[1], chemin: t.slice(r.indices[2][0], r.indices[2][1]), d: r.indices[2][0] - 1, f: r.indices[2][1] + 1 });
+  });
+  for (const imp of imports) {
+    if (imp.alias === '_' || imp.alias === '.') continue;
+    const premier = imp.chemin.split('/')[0];
+    if (premier.includes('.')) continue; // hors bibliothèque standard : le nom du paquet peut différer du chemin
+    const nom = imp.alias ?? GO_STD_NOMS(imp.chemin);
+    const re = new RegExp(`(?<![\\w.])${nom}\\s*\\.`, 'g');
+    let n = 0;
+    chaqueCorrespondance(re, m, () => { n++; });
+    if (n === 0) problemes.push(creer('go-import-inutilise', E, imp.d, imp.f, { chemin: imp.chemin }));
+  }
+}
+
+// ----------------------------------------------------------------------- blocs fermés par « end », « fi »…
+/** Ruby : def / class / module / if / unless / while / until / case / for / begin / do … end. */
+function analyserRuby(m, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    const re = /(?<![\w.:@$])(def|class|module|if|unless|while|until|case|for|begin|do|end)(?![\w?!:])/g;
+    const debutLigne = /^\s*/.exec(texte)[0].length;
+    const premier = /^\s*(\w+)/.exec(texte)?.[1];
+    chaqueCorrespondance(re, texte, (r) => {
+      const mot = r[1];
+      const pos = l.d + r.index;
+      if (mot === 'end') {
+        if (pile.length === 0) problemes.push(creer('rb-end-en-trop', E, pos, pos + 3));
+        else pile.pop();
+        return;
+      }
+      if (mot === 'do') {
+        if (['while', 'until', 'for'].includes(premier) && pile.at(-1)?.ligne === l.d) return; // « while x do » : un seul end
+        pile.push({ mot, d: pos, ligne: l.d }); return;
+      }
+      if (['if', 'unless', 'while', 'until'].includes(mot)) {
+        // modificateur (« x if y ») : ne ferme pas de bloc ; bloc seulement en début de ligne ou après « = »
+        const avant = texte.slice(0, r.index).trim();
+        if (!(avant === '' || /[=(,]$/.test(avant) || /^(return|puts|print)$/.test(avant))) return;
+        if (r.index !== debutLigne && !/[=]\s*$/.test(texte.slice(0, r.index))) return;
+      }
+      pile.push({ mot, d: pos, ligne: l.d });
+    });
+    // « def f; end » ou « def f() = expr » : bloc ouvert et fermé sur la même ligne géré par le compte des « end »
+  }
+  for (const b of pile) problemes.push(creer('rb-end-manquant', E, b.d, b.d + b.mot.length, { mot: b.mot }));
+}
+
+/** Lua : function / if / for / while / do … end ; repeat … until. */
+function analyserLua(m, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    chaqueCorrespondance(/(?<![\w.])(function|if|for|while|do|repeat|end|until|then|elseif)(?!\w)/g, texte, (r) => {
+      const mot = r[1];
+      const pos = l.d + r.index;
+      if (mot === 'function' || mot === 'if' || mot === 'repeat') pile.push({ mot, d: pos, ligne: l.d });
+      else if (mot === 'for' || mot === 'while') pile.push({ mot, d: pos, ligne: l.d, enAttenteDo: true });
+      else if (mot === 'do') {
+        const haut = pile.at(-1);
+        if (haut?.enAttenteDo) haut.enAttenteDo = false; // le « do » du for / while
+        else pile.push({ mot, d: pos, ligne: l.d });
+      } else if (mot === 'end') {
+        if (pile.length === 0 || pile.at(-1).mot === 'repeat') problemes.push(creer('lua-end-en-trop', E, pos, pos + 3));
+        else pile.pop();
+      } else if (mot === 'until') {
+        if (pile.at(-1)?.mot === 'repeat') pile.pop(); else problemes.push(creer('lua-end-en-trop', E, pos, pos + 5));
+      }
+    });
+  }
+  for (const b of pile) problemes.push(creer('lua-end-manquant', E, b.d, b.d + b.mot.length, { mot: b.mot }));
+}
+
+/** Shell : if … fi ; for / while / until … done ; case … esac. */
+function analyserShell(m, problemes) {
+  const pile = [];
+  const FERME = { fi: 'if', done: 'do', esac: 'case' };
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    // On ne regarde que les mots en début de commande : début de ligne ou après ; & | ( { then do else
+    const re = /(?:^|[;&|({]|\bthen\b|\bdo\b|\belse\b|\bin\b)\s*(if|fi|for|while|until|select|do|done|case|esac)(?![\w-])/g;
+    chaqueCorrespondance(re, texte, (r) => {
+      const mot = r[1];
+      const pos = l.d + r.index + r[0].lastIndexOf(mot);
+      if (mot === 'if' || mot === 'case') pile.push({ mot, d: pos });
+      else if (['for', 'while', 'until', 'select'].includes(mot)) pile.push({ mot: 'boucle', nom: mot, d: pos, attendDo: true });
+      else if (mot === 'do') { const h = pile.at(-1); if (h?.attendDo) h.attendDo = false; }
+      else {
+        const attendu = FERME[mot];
+        const haut = pile.at(-1);
+        const ok = haut && ((attendu === 'if' && haut.mot === 'if') || (attendu === 'case' && haut.mot === 'case') || (attendu === 'do' && haut.mot === 'boucle'));
+        if (ok) pile.pop(); else problemes.push(creer('sh-fermeture-inattendue', E, pos, pos + mot.length, { mot }));
+      }
+    });
+  }
+  for (const b of pile) {
+    const ferme = b.mot === 'if' ? 'fi' : b.mot === 'case' ? 'esac' : 'done';
+    problemes.push(creer('sh-bloc-non-ferme', E, b.d, b.d + (b.nom ?? b.mot).length, { mot: b.nom ?? b.mot, ferme }));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ SQL
+function analyserSql(m, problemes) {
+  let d = 0;
+  for (const morceau of m.split(';')) {
+    const debut = d + (/^\s*/.exec(morceau)[0].length);
+    const texte = morceau.trim();
+    d += morceau.length + 1;
+    if (/^delete\s+from\b/i.test(texte) && !/\bwhere\b/i.test(texte)) problemes.push(creer('sql-delete-sans-where', A, debut, debut + 6));
+    else if (/^update\b/i.test(texte) && !/\bwhere\b/i.test(texte)) problemes.push(creer('sql-update-sans-where', A, debut, debut + 6));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ YAML
+function analyserYaml(t, m, problemes) {
+  const scopes = [];
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    if (texte.trim() === '') continue;
+    const lead = /^[ \t]*/.exec(texte)[0];
+    if (lead.includes('\t')) problemes.push(creer('yaml-tabulation', E, l.d, l.d + lead.length));
+    const tiret = /^(\s*(?:-\s+)+)/.exec(texte);
+    const apresTirets = tiret ? tiret[1].length : lead.length;
+    const cle = /^("[^"\n]*"|'[^'\n]*'|[^\s#'"\-?:,[\]{}&*!|>%@`][^:#]*?|-[^\s:#][^:#]*?)\s*:(?=\s|$)/.exec(texte.slice(apresTirets));
+    if (!cle) {
+      const mauvais = /^\s*([\w.\-"']+):([^\s/:\\])/.exec(texte);
+      if (mauvais && !/^\s*-/.test(texte)) {
+        const pos = l.d + texte.indexOf(':', mauvais.index) + 1;
+        problemes.push(creer('yaml-espace-apres-deux-points', A, pos - 1, pos + 1));
+      }
+      continue;
+    }
+    const col = apresTirets;
+    const nom = cle[1].replace(/^["']|["']$/g, '');
+    while (scopes.length > 0 && scopes.at(-1).col > col) scopes.pop();
+    if (tiret) {
+      // nouvel élément d'une liste : nouvelle « fiche » de clés
+      if (scopes.length > 0 && scopes.at(-1).col === col) scopes.pop();
+      scopes.push({ col, cles: new Set() });
+    } else if (scopes.length === 0 || scopes.at(-1).col < col) scopes.push({ col, cles: new Set() });
+    const s = scopes.at(-1);
+    if (s.cles.has(nom)) problemes.push(creer('yaml-cle-en-double', E, l.d + col, l.d + col + cle[1].length, { cle: nom }));
+    else s.cles.add(nom);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ TOML
+function analyserToml(t, m, problemes) {
+  let profondeur = 0;
+  let tables = new Set();
+  let cles = new Set();
+  let table = '';
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    if (profondeur > 0) {
+      for (const x of texte) { if (x === '[' || x === '{') profondeur++; else if (x === ']' || x === '}') profondeur = Math.max(0, profondeur - 1); }
+      continue;
+    }
+    const sp = /^\s*/.exec(texte)[0].length;
+    const corps = texte.slice(sp).replace(/\s+$/, '');
+    if (corps === '') continue;
+    const d = l.d + sp;
+    const entete = /^\[(\[?)\s*([^\]]+?)\s*\]\]?\s*$/.exec(corps);
+    if (entete) {
+      table = entete[2].replace(/\s+/g, '');
+      cles = new Set();
+      if (!entete[1]) {
+        if (tables.has(table)) problemes.push(creer('toml-table-en-double', E, d, d + corps.length, { nom: table }));
+        tables.add(table);
+      } else tables = new Set([...tables].filter((x) => !x.startsWith(`${table}.`)));
+      continue;
+    }
+    const eq = corps.indexOf('=');
+    if (eq < 0) { problemes.push(creer('toml-ligne-invalide', E, d, d + corps.length)); continue; }
+    const cle = corps.slice(0, eq).trim().replace(/^["']|["']$/g, '');
+    if (cles.has(cle)) problemes.push(creer('toml-cle-en-double', E, d, d + cle.length, { cle }));
+    cles.add(cle);
+    const valeur = corps.slice(eq + 1).trim();
+    if (valeur === '') { problemes.push(creer('toml-valeur-manquante', E, d + eq, d + eq + 1)); continue; }
+    const c = valeur[0];
+    const ok = c === '"' || c === "'" || /[\d+-]/.test(c) || c === '[' || c === '{' || /^(true|false|inf|nan)\b/.test(valeur);
+    if (!ok) problemes.push(creer('toml-valeur-invalide', E, d + corps.indexOf(valeur, eq + 1), d + corps.indexOf(valeur, eq + 1) + Math.min(valeur.length, 20), { valeur: valeur.slice(0, 20) }));
+    for (const x of valeur) { if (x === '[' || x === '{') profondeur++; else if (x === ']' || x === '}') profondeur = Math.max(0, profondeur - 1); }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------- INI
+function analyserIni(t, tokens, problemes) {
+  for (const j of tokens) if (j.t === 'type' && j.x === 'non-termine') problemes.push(creer('ini-section-non-fermee', E, j.d, Math.min(j.d + 1, j.f)));
+  let section = '';
+  let cles = new Set();
+  for (const l of lignes(t)) {
+    const corps = l.texte.trim();
+    if (corps === '' || corps[0] === ';' || corps[0] === '#') continue;
+    if (corps[0] === '[') { section = corps; cles = new Set(); continue; }
+    const m = /^(?:export\s+)?([^=:\s][^=:]*?)\s*[=:]/.exec(corps);
+    if (!m) continue;
+    const cle = m[1];
+    if (cles.has(cle)) problemes.push(creer('ini-cle-en-double', A, l.d + l.texte.indexOf(cle), l.d + l.texte.indexOf(cle) + cle.length, { cle, section }));
+    cles.add(cle);
+  }
+}
+
+// ------------------------------------------------------------------------------------------- Dockerfile
+const INSTRUCTIONS_DOCKER = new Set(['FROM', 'RUN', 'CMD', 'LABEL', 'MAINTAINER', 'EXPOSE', 'ENV', 'ADD', 'COPY', 'ENTRYPOINT', 'VOLUME', 'USER', 'WORKDIR', 'ARG', 'ONBUILD', 'STOPSIGNAL', 'HEALTHCHECK', 'SHELL']);
+
+function analyserDockerfile(m, problemes) {
+  const logiques = [];
+  let courante = null;
+  for (const l of lignes(m)) {
+    const corps = l.texte.trimEnd();
+    if (courante === null) { if (corps.trim() === '') continue; courante = { d: l.d, texte: '' }; }
+    courante.texte += corps.replace(/\\$/, ' ');
+    if (!corps.endsWith('\\')) { logiques.push(courante); courante = null; }
+  }
+  if (courante) logiques.push(courante);
+  let premiere = true;
+  let cmds = 0;
+  for (const l of logiques) {
+    const mot = /^\s*(\S+)/.exec(l.texte);
+    if (!mot) continue;
+    const nom = mot[1].toUpperCase();
+    const d = l.d + l.texte.indexOf(mot[1]);
+    if (!INSTRUCTIONS_DOCKER.has(nom)) { problemes.push(creer('docker-instruction-inconnue', E, d, d + mot[1].length, { mot: mot[1] })); continue; }
+    if (premiere && nom !== 'FROM' && nom !== 'ARG') problemes.push(creer('docker-from-manquant', E, d, d + mot[1].length));
+    premiere = false;
+    const reste = l.texte.slice(l.texte.indexOf(mot[1]) + mot[1].length).trim();
+    if (nom === 'FROM') {
+      cmds = 0;
+      const image = reste.replace(/^--\S+\s+/, '').split(/\s+/)[0];
+      if (image && image !== 'scratch' && !image.includes('$') && !image.includes('@') && (!image.includes(':') || image.endsWith(':latest'))) {
+        const pos = l.d + l.texte.indexOf(image, l.texte.indexOf(mot[1]) + 4);
+        problemes.push(creer('docker-latest', A, pos, pos + image.length, { image }));
+      }
+    } else if (nom === 'ADD' && !/^(--\S+\s+)*(https?:|\S+\.(tar|tgz|gz|bz2|xz|zip)\b)/i.test(reste)) {
+      problemes.push(creer('docker-add', A, d, d + 3));
+    } else if (nom === 'CMD') {
+      cmds++;
+      if (cmds > 1) problemes.push(creer('docker-cmd-multiple', A, d, d + 3));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- Makefile
+function analyserMakefile(m, problemes) {
+  let regle = false;
+  for (const l of lignes(m)) {
+    const texte = l.texte;
+    if (texte.trim() === '') continue;
+    if (texte[0] === '\t') { continue; }
+    const debutEspaces = /^ +/.exec(texte);
+    if (debutEspaces && regle && !/^\s+(ifn?eq|ifn?def|else|endif|include|define|endef|-?include)\b/.test(texte) && !/^\s+[\w.]+\s*[:+?!]?=/.test(texte)) {
+      problemes.push(creer('make-tabulation-manquante', E, l.d, l.d + debutEspaces[0].length));
+      continue;
+    }
+    regle = /^[^\s#=:][^=]*:(?!=)/.test(texte) && !/^(ifn?eq|ifn?def|else|endif|include|define|endef|export|override|vpath)\b/.test(texte);
+    // $( ou ${ jamais fermé sur la ligne
+    const pile = [];
+    for (let i = 0; i < texte.length; i++) {
+      if (texte[i] === '$' && (texte[i + 1] === '(' || texte[i + 1] === '{')) { pile.push({ c: texte[i + 1] === '(' ? ')' : '}', d: l.d + i }); i++; }
+      else if (pile.length > 0 && texte[i] === pile.at(-1).c) pile.pop();
+    }
+    for (const p of pile) problemes.push(creer('make-variable-non-fermee', E, p.d, p.d + 2));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------- XML
+function analyserXml(t, m, balises, problemes) {
+  if (/<\?xml/.test(t) && t.indexOf('<?xml') !== 0) {
+    const d = t.indexOf('<?xml');
+    if (d > 0) problemes.push(creer('xml-declaration-tardive', E, d, d + 5)); // même un simple espace avant est interdit
+  }
+  const pile = [];
+  let racines = 0;
+  for (const b of balises) {
+    if (b.type === 'ouvre') {
+      if (pile.length === 0) { racines++; if (racines === 2) problemes.push(creer('xml-plusieurs-racines', E, b.d, b.f)); }
+      const vus = new Set();
+      for (const a of b.attrs) {
+        if (vus.has(a.nom)) problemes.push(creer('attribut-en-double', A, a.d, a.f, { nom: a.nom }));
+        vus.add(a.nom);
+        if (a.sansGuillemets) problemes.push(creer('xml-attribut-sans-guillemets', E, a.d, a.f, { nom: a.nom }));
+      }
+      if (!b.auto && b.ferme) pile.push(b);
+    } else {
+      const k = pile.map((p) => p.nom).lastIndexOf(b.nom);
+      if (k < 0) { problemes.push(creer('balise-fermante-orpheline', E, b.d, b.f, { nom: b.nom })); continue; }
+      if (k < pile.length - 1) {
+        const intrus = pile[pile.length - 1];
+        problemes.push(creer('balise-mal-fermee', E, b.d, b.f, { attendu: intrus.nom, trouve: b.nom, ouvre: intrus.d }));
+      }
+      pile.length = k;
+    }
+  }
+  for (const p of pile) problemes.push(creer('balise-non-fermee', E, p.d, p.f, { nom: p.nom }));
+  chaqueCorrespondance(/&(?!(?:#\d+|#x[0-9a-fA-F]+|[A-Za-z_][\w.-]*);)/g, m, (r) => problemes.push(creer('xml-entite-invalide', E, r.index, r.index + 1)));
+}
+
+// ------------------------------------------------------------------------------------------------- CSS
+const PROPRIETES_CSS = new Set(`align-content align-items align-self all animation animation-composition animation-delay animation-direction animation-duration
+  animation-fill-mode animation-iteration-count animation-name animation-play-state animation-timeline animation-timing-function appearance aspect-ratio backdrop-filter backface-visibility
+  background background-attachment background-blend-mode background-clip background-color background-image background-origin background-position background-position-x background-position-y background-repeat background-size
+  block-size border border-block border-block-color border-block-end border-block-start border-block-style border-block-width border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius border-bottom-style border-bottom-width
+  border-collapse border-color border-end-end-radius border-end-start-radius border-image border-image-outset border-image-repeat border-image-slice border-image-source border-image-width border-inline border-inline-color border-inline-end border-inline-start border-inline-style border-inline-width
+  border-left border-left-color border-left-style border-left-width border-radius border-right border-right-color border-right-style border-right-width border-spacing border-start-end-radius border-start-start-radius border-style border-top border-top-color
+  border-top-left-radius border-top-right-radius border-top-style border-top-width border-width bottom box-decoration-break box-shadow box-sizing break-after break-before break-inside caption-side caret-color clear clip clip-path color color-scheme column-count column-fill column-gap column-rule column-rule-color column-rule-style column-rule-width column-span column-width columns
+  contain contain-intrinsic-size container container-name container-type content content-visibility counter-increment counter-reset counter-set cursor direction display empty-cells fill fill-opacity fill-rule filter flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap float
+  font font-display font-family font-feature-settings font-kerning font-language-override font-optical-sizing font-size font-size-adjust font-stretch font-style font-synthesis font-variant font-variant-caps font-variant-east-asian font-variant-ligatures font-variant-numeric font-variant-position font-variation-settings font-weight
+  gap grid grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column grid-column-end grid-column-gap grid-column-start grid-gap grid-row grid-row-end grid-row-gap grid-row-start grid-template grid-template-areas grid-template-columns grid-template-rows
+  hanging-punctuation height hyphens image-rendering inline-size inset inset-block inset-block-end inset-block-start inset-inline inset-inline-end inset-inline-start isolation justify-content justify-items justify-self left letter-spacing line-break line-height list-style list-style-image list-style-position list-style-type
+  margin margin-block margin-block-end margin-block-start margin-bottom margin-inline margin-inline-end margin-inline-start margin-left margin-right margin-top mask mask-clip mask-composite mask-image mask-mode mask-origin mask-position mask-repeat mask-size mask-type
+  max-block-size max-height max-inline-size max-width min-block-size min-height min-inline-size min-width mix-blend-mode object-fit object-position offset opacity order orphans outline outline-color outline-offset outline-style outline-width overflow overflow-anchor overflow-wrap overflow-x overflow-y overscroll-behavior overscroll-behavior-x overscroll-behavior-y
+  padding padding-block padding-block-end padding-block-start padding-bottom padding-inline padding-inline-end padding-inline-start padding-left padding-right padding-top page-break-after page-break-before page-break-inside paint-order perspective perspective-origin place-content place-items place-self pointer-events position quotes resize right rotate row-gap
+  ruby-position scale scroll-behavior scroll-margin scroll-margin-block scroll-margin-bottom scroll-margin-inline scroll-margin-left scroll-margin-right scroll-margin-top scroll-padding scroll-padding-block scroll-padding-bottom scroll-padding-inline scroll-padding-left scroll-padding-right scroll-padding-top scroll-snap-align scroll-snap-stop scroll-snap-type scrollbar-color scrollbar-gutter scrollbar-width
+  shape-image-threshold shape-margin shape-outside stroke stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit stroke-opacity stroke-width tab-size table-layout text-align text-align-last text-combine-upright text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness text-emphasis text-indent text-justify text-orientation text-overflow text-shadow text-transform text-underline-offset text-underline-position text-wrap
+  top touch-action transform transform-box transform-origin transform-style transition transition-behavior transition-delay transition-duration transition-property transition-timing-function translate unicode-bidi user-select vertical-align view-transition-name visibility white-space widows width will-change word-break word-spacing word-wrap writing-mode z-index zoom
+  src font-named-instance unicode-range descent-override ascent-override line-gap-override size-adjust syntax inherits initial-value speak-as system symbols additive-symbols fallback negative pad prefix range suffix margin-trim math-style interpolate-size field-sizing anchor-name position-anchor position-area inset-area`.split(/\s+/).filter(Boolean));
+const AT_REGLES_CSS = new Set(['media', 'import', 'charset', 'font-face', 'keyframes', 'supports', 'layer', 'container', 'namespace', 'page', 'property', 'counter-style', 'font-feature-values', 'viewport', 'document', 'scope', 'starting-style', 'position-try', 'view-transition', 'tailwind', 'apply', 'theme', 'utility', 'variant', 'custom-variant', 'config', 'plugin', 'source', 'reference']);
+const PROPRIETES_LONGUEUR = new Set(['width', 'height', 'min-width', 'min-height', 'max-width', 'max-height', 'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'top', 'right', 'bottom', 'left', 'gap', 'row-gap', 'column-gap', 'font-size', 'border-width', 'border-radius', 'letter-spacing']);
+
+function analyserCss(t, m, problemes) {
+  // url(…) non guillemetée : son contenu peut contenir « ; » et « : »
+  const sans = m.replace(/url\(([^)"'\n]*)\)/gi, (x, c) => x.replace(c, ' '.repeat(c.length)));
+  const pile = []; // chaque bloc : { prelude, at, declarations: Map, nb, d }
+  let debut = 0;
+  const analyserDeclaration = (a, b) => {
+    const texte = sans.slice(a, b);
+    const bloc = pile.at(-1);
+    if (!bloc) return;
+    const c = texte.indexOf(':');
+    if (c < 0) return;
+    const nomBrut = texte.slice(0, c).trim();
+    if (nomBrut === '' || /[\s&>+~[\]()*,.#]/.test(nomBrut)) return; // un sélecteur, pas une déclaration
+    const nom = nomBrut.toLowerCase();
+    const posNom = a + texte.indexOf(nomBrut);
+    bloc.nb++;
+    const valeur = texte.slice(c + 1);
+    const vBrut = valeur.trim();
+    const decl = !nom.startsWith('--');
+    if (decl && !nom.startsWith('-') && !nom.startsWith('$') && !nom.startsWith('@') && !PROPRIETES_CSS.has(nom) && !bloc.at) problemes.push(creer('css-propriete-inconnue', A, posNom, posNom + nomBrut.length, { nom: nomBrut }));
+    if (vBrut === '') { problemes.push(creer('css-valeur-manquante', E, posNom, posNom + nomBrut.length + 1, { nom: nomBrut })); return; }
+    // Point-virgule oublié : une autre déclaration commence sur la ligne suivante
+    const suite = /\n[ \t]*([a-zA-Z-]+)[ \t]*:/.exec(valeur);
+    if (suite && PROPRIETES_CSS.has(suite[1].toLowerCase()) && !/[;{}]/.test(valeur.slice(0, suite.index))) {
+      const pos = a + c + 1 + valeur.slice(0, suite.index).trimEnd().length;
+      problemes.push(creer('css-point-virgule-manquant', E, pos - 1, pos));
+    }
+    // Couleurs # mal formées
+    chaqueCorrespondance(/#([0-9A-Za-z_-]+)/g, valeur, (r) => {
+      const hex = r[1];
+      if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{4}$|^[0-9a-fA-F]{6}$|^[0-9a-fA-F]{8}$/.test(hex)) {
+        const p = a + c + 1 + r.index;
+        problemes.push(creer('css-couleur-invalide', E, p, p + r[0].length, { couleur: r[0] }));
+      }
+    });
+    // Nombre sans unité
+    if (PROPRIETES_LONGUEUR.has(nom) && /^[-+]?\d*\.?\d+(\s+[-+]?\d*\.?\d+)*\s*(!important)?$/.test(vBrut) && /[1-9]/.test(vBrut.replace(/!important/, ''))) {
+      problemes.push(creer('css-unite-manquante', A, a + c + 1 + valeur.indexOf(vBrut), a + c + 1 + valeur.indexOf(vBrut) + vBrut.length, { nom }));
+    }
+    const cle = `${nom}:${vBrut.replace(/\s+/g, ' ')}`;
+    if (bloc.vues.has(cle)) problemes.push(creer('css-declaration-en-double', A, posNom, posNom + nomBrut.length, { nom: nomBrut }));
+    bloc.vues.add(cle);
+  };
+  for (let i = 0; i < sans.length; i++) {
+    const c = sans[i];
+    if (c === '{') {
+      const prelude = sans.slice(debut, i).trim();
+      const at = prelude.startsWith('@');
+      if (at) {
+        const nom = /^@([\w-]+)/.exec(prelude)?.[1]?.toLowerCase();
+        if (nom && !AT_REGLES_CSS.has(nom) && !nom.startsWith('-')) { const p = debut + sans.slice(debut, i).indexOf('@'); problemes.push(creer('css-regle-inconnue', A, p, p + nom.length + 1, { nom })); }
+      }
+      // Les blocs d'un @media, @supports, @layer… contiennent des règles ; ceux de @font-face, @page, @property des déclarations.
+      pile.push({ at: at && /^@(media|supports|layer|container|document|scope|starting-style)\b/i.test(prelude), prelude, nb: 0, vues: new Set(), d: debut + Math.max(0, sans.slice(debut, i).search(/\S/)), f: i });
+      debut = i + 1;
+    } else if (c === '}') {
+      analyserDeclaration(debut, i);
+      const b = pile.pop();
+      if (b && b.nb === 0 && !b.at && !b.hasEnfants && b.prelude !== '' && !b.prelude.startsWith('@')) problemes.push(creer('css-regle-vide', A, b.d, b.f + 1, { selecteur: b.prelude.slice(0, 40) }));
+      if (pile.length > 0) pile.at(-1).hasEnfants = true;
+      debut = i + 1;
+    } else if (c === ';') {
+      if (pile.length > 0) analyserDeclaration(debut, i);
+      debut = i + 1;
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ HTML
+const BALISES_HTML = new Set(`a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup table tbody td template textarea tfoot th thead time title tr track u ul var video wbr
+  svg path circle rect g defs use line polyline polygon ellipse text tspan lineargradient radialgradient stop clippath mask pattern filter symbol marker image foreignobject desc metadata switch animate animatetransform animatemotion set textpath view style script a
+  fegaussianblur feoffset feblend fecolormatrix fecomposite feflood femerge femergenode feturbulence fedisplacementmap fedropshadow femorphology fetile feimage fediffuselighting fespecularlighting fepointlight fespotlight fedistantlight fecomponenttransfer fefunca fefuncb fefuncg fefuncr feconvolvematrix
+  math mi mo mn mrow msup msub mfrac msqrt mroot mtext mspace mtable mtr mtd semantics annotation`.split(/\s+/).filter(Boolean));
+const BALISES_OBSOLETES = new Set(['acronym', 'applet', 'basefont', 'big', 'blink', 'center', 'dir', 'font', 'frame', 'frameset', 'isindex', 'keygen', 'listing', 'marquee', 'menuitem', 'nobr', 'noembed', 'noframes', 'plaintext', 'rb', 'rtc', 'strike', 'tt', 'xmp', 'bgsound', 'spacer']);
+const TYPES_INPUT = new Set(['button', 'checkbox', 'color', 'date', 'datetime-local', 'email', 'file', 'hidden', 'image', 'month', 'number', 'password', 'radio', 'range', 'reset', 'search', 'submit', 'tel', 'text', 'time', 'url', 'week']);
+
+function analyserHtmlPlus(t, balises, problemes) {
+  const ids = new Set();
+  const attendus = [];
+  let niveau = 0;
+  let nbH1 = 0;
+  let aHead = null;
+  let aTitre = false;
+  let aCharset = false;
+  for (const b of balises) {
+    if (b.type !== 'ouvre') continue;
+    const attr = (nom) => b.attrs.find((a) => a.nom === nom);
+    if (BALISES_OBSOLETES.has(b.nom)) problemes.push(creer('html-balise-obsolete', A, b.d, b.d + 1 + b.nom.length, { nom: b.nom }));
+    else if (!BALISES_HTML.has(b.nom) && !b.nom.includes('-') && !b.nom.includes(':') && !b.nom.includes('.')) problemes.push(creer('html-balise-inconnue', A, b.d, b.d + 1 + b.nom.length, { nom: b.nom }));
+    if (b.nom === 'img') {
+      if (!attr('alt')) problemes.push(creer('html-img-sans-alt', A, b.d, b.f));
+    }
+    if (b.nom === 'html' && !attr('lang')) problemes.push(creer('html-lang-manquant', A, b.d, b.d + 5));
+    if (b.nom === 'head') aHead = b;
+    if (b.nom === 'title') aTitre = true;
+    if (b.nom === 'meta' && (attr('charset') || (attr('http-equiv')?.valeur ?? '').toLowerCase() === 'content-type')) aCharset = true;
+    if (b.nom === 'a') {
+      const cible = attr('target');
+      if (cible?.valeur === '_blank') {
+        const rel = (attr('rel')?.valeur ?? '').toLowerCase();
+        if (!/noopener|noreferrer/.test(rel)) problemes.push(creer('html-target-blank', A, cible.d, cible.f));
+      }
+      const href = attr('href');
+      if (href?.valeur && href.valeur.length > 1 && href.valeur[0] === '#') attendus.push({ id: href.valeur.slice(1), d: href.d, f: href.f, genre: 'ancre' });
+    }
+    if (b.nom === 'label') { const pour = attr('for'); if (pour?.valeur) attendus.push({ id: pour.valeur, d: pour.d, f: pour.f, genre: 'label' }); }
+    if (b.nom === 'input') {
+      const type = attr('type');
+      if (type?.valeur && !TYPES_INPUT.has(type.valeur.toLowerCase())) problemes.push(creer('html-input-type-invalide', A, type.d, type.f, { type: type.valeur }));
+    }
+    const ti = attr('tabindex');
+    if (ti?.valeur && /^\d+$/.test(ti.valeur) && Number(ti.valeur) > 0) problemes.push(creer('html-tabindex-positif', A, ti.d, ti.f));
+    const id = attr('id');
+    if (id?.valeur !== undefined && id.valeur !== null) {
+      if (/\s/.test(id.valeur)) problemes.push(creer('html-id-espace', A, id.d, id.f));
+      else ids.add(id.valeur);
+    }
+    const h = /^h([1-6])$/.exec(b.nom);
+    if (h) {
+      const n = Number(h[1]);
+      if (n === 1) { nbH1++; if (nbH1 === 2) problemes.push(creer('html-plusieurs-h1', A, b.d, b.d + 3)); }
+      if (niveau > 0 && n > niveau + 1) problemes.push(creer('html-titre-saute', A, b.d, b.d + 3, { de: niveau, vers: n }));
+      niveau = n;
+    }
+  }
+  for (const a of attendus) {
+    if (!ids.has(a.id) && a.id !== 'top') problemes.push(creer(a.genre === 'ancre' ? 'html-ancre-inconnue' : 'html-label-cible-inconnue', A, a.d, a.f, { id: a.id }));
+  }
+  if (aHead) {
+    if (!aTitre) problemes.push(creer('html-title-manquant', A, aHead.d, aHead.d + 5));
+    if (!aCharset) problemes.push(creer('html-charset-manquant', A, aHead.d, aHead.d + 5));
+  }
+}
+
+// -------------------------------------------------------------------------------------------- Markdown
+function analyserMarkdownPlus(t, m, problemes) {
+  let niveau = 0;
+  const titres = new Map();
+  const definitions = new Set();
+  const lignesMd = lignes(m);
+  for (const l of lignesMd) {
+    const x = /^ {0,3}\[([^\]]+)\]:/.exec(l.texte);
+    if (x) definitions.add(x[1].toLowerCase());
+  }
+  let tableau = null;
+  for (const l of lignesMd) {
+    const texte = l.texte;
+    const titre = /^ {0,3}(#{1,6})([^#\s].*)?$/.exec(texte);
+    if (titre && titre[2] !== undefined) problemes.push(creer('md-titre-sans-espace', A, l.d, l.d + titre[1].length));
+    const bon = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(texte);
+    if (bon) {
+      const n = bon[1].length;
+      if (niveau > 0 && n > niveau + 1) problemes.push(creer('md-titre-saute', A, l.d, l.d + n, { de: niveau, vers: n }));
+      niveau = n;
+      const nom = bon[2].toLowerCase();
+      if (titres.has(nom)) problemes.push(creer('md-titre-en-double', A, l.d + texte.indexOf(bon[2]), l.d + texte.indexOf(bon[2]) + bon[2].length, { titre: bon[2] }));
+      else titres.set(nom, l.d);
+    }
+    // Liens : [texte](adresse non fermée), [texte] (adresse), image sans texte, lien vide
+    chaqueCorrespondance(/\[[^\]\n]*\]\([^)\n]*$/g, texte, (r) => problemes.push(creer('md-lien-non-ferme', E, l.d + r.index, l.d + r.index + r[0].length)));
+    chaqueCorrespondance(/\]( +)\(/g, texte, (r) => { if (/\[[^\]]+\]\s+\([^)\s]+\)/.test(texte)) problemes.push(creer('md-lien-espace', A, l.d + r.index + 1, l.d + r.index + 1 + r[1].length)); });
+    chaqueCorrespondance(/!\[\]\(/g, texte, (r) => problemes.push(creer('md-image-sans-texte', A, l.d + r.index, l.d + r.index + 3)));
+    chaqueCorrespondance(/\[[^\]\n]+\]\(\s*\)/g, texte, (r) => problemes.push(creer('md-lien-vide', A, l.d + r.index, l.d + r.index + r[0].length)));
+    chaqueCorrespondance(/\[[^\]\n]+\]\[([^\]\n]+)\]/g, texte, (r) => { if (!definitions.has(r[1].toLowerCase())) problemes.push(creer('md-reference-inconnue', A, l.d + r.index, l.d + r.index + r[0].length, { nom: r[1] })); });
+    // Tableaux : même nombre de colonnes sur toutes les lignes
+    if (/^\s*\|.*\|\s*$/.test(texte)) {
+      const n = texte.trim().replace(/^\||\|$/g, '').split('|').length;
+      if (tableau === null) tableau = n;
+      else if (n !== tableau) problemes.push(creer('md-tableau-colonnes', A, l.d, l.d + texte.length, { attendu: tableau, trouve: n }));
+    } else tableau = null;
+  }
+}
+return { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus };
 };
 __defs['js/diagnostics.js'] = () => {
 // Les diagnostics de syntaxe : ce qui ne va pas dans un fichier, avec sa position. Fonctions pures,
@@ -4331,13 +6269,12 @@ __defs['js/diagnostics.js'] = () => {
 // langue choisie. JAMAIS de correction automatique : on explique, l'utilisateur corrige.
 
 const { colorer } = __m('js/coloration.js');
+const { DEFINITIONS } = __m('js/lexiques.js');
+const { creer, masquer } = __m('js/diag-base.js');
+const { appliquerRegles, affectationCondition, commentairesAFaire, analyserJsPlus } = __m('js/diag-regles.js');
+const { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus } = __m('js/diag-langages.js');
 
 const MAX_DIAGNOSTICS = 200;
-
-/** Un problème : { code, severite: 'erreur' | 'avertissement', d, f, params, ligne, colonne }. */
-function creer(code, severite, d, f, params = {}) {
-  return { code, severite, d, f, params };
-}
 
 // ------------------------------------------------------------------------------------------ JSON
 class ErreurJson {
@@ -4352,6 +6289,7 @@ function analyserJson(t) {
   let i = 0;
   const n = t.length;
   let profondeur = 0;
+  const avertir = (code, d, f, params) => { if (problemes.length < 50) problemes.push(creer(code, 'avertissement', d, f, params)); };
 
   function espaces() {
     for (;;) {
@@ -4416,13 +6354,21 @@ function analyserJson(t) {
     if (c === '{') {
       if (++profondeur > 200) fin('json-trop-profond', i);
       const ouvre = i;
+      const cles = new Set();
       i++;
       espaces();
       if (t[i] === '}') { i++; profondeur--; return; }
       for (;;) {
         espaces();
         if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' });
-        if (t[i] === '"') chaine();
+        if (t[i] === '"') {
+          const debutCle = i;
+          chaine();
+          let cle = t.slice(debutCle + 1, i - 1);
+          try { cle = JSON.parse(t.slice(debutCle, i)); } catch { /* clé gardée telle quelle */ }
+          if (cles.has(cle)) avertir('json-cle-en-double', debutCle, i, { cle });
+          cles.add(cle);
+        }
         else if (t[i] === '}') fin('json-virgule-finale', i);
         else if (t[i] === "'") fin('json-guillemets-simples', i);
         else if (/[A-Za-z_$]/.test(t[i])) fin('json-cle-sans-guillemets', i);
@@ -4525,10 +6471,10 @@ function analyserSignes(t, tokens, a, b, problemes) {
 /** Les éléments jamais fermés (chaîne, commentaire, gabarit, expression régulière, balise…). */
 function analyserNonTermines(t, tokens, brutes, langue, problemes) {
   for (const tok of tokens) {
-    if (tok.x !== 'non-termine') continue;
+    if (tok.x !== 'non-termine' || tok.t === 'type') continue; // « type » non terminé : une section INI (analyse dédiée)
     const dansBrut = brutes.some((r) => tok.d >= r.d && tok.d < r.f);
     let code;
-    if (langue === 'html' && !dansBrut) {
+    if ((langue === 'html' || langue === 'xml') && !dansBrut) {
       code = tok.t === 'balise' ? 'balise-incomplete' : tok.t === 'chaine' ? 'attribut-non-ferme' : 'commentaire-html-non-termine';
     } else if (langue === 'md') {
       code = 'bloc-code-non-ferme';
@@ -4610,7 +6556,7 @@ function ligneColonne(debuts, decalage) {
 function analyser(texte, langue, coloration = null) {
   let problemes = [];
   if (langue === 'json') problemes = analyserJson(texte);
-  else if (langue === 'js' || langue === 'css' || langue === 'html' || langue === 'md') {
+  else if (LANGUES_ANALYSEES.has(langue)) {
     const { tokens, balises } = coloration ?? colorer(texte, langue);
     // Les contenus bruts du HTML (<script>, <style>) : la zone où les signes ont un sens.
     const brutes = [];
@@ -4624,11 +6570,32 @@ function analyser(texte, langue, coloration = null) {
       }
     }
     analyserNonTermines(texte, tokens, brutes, langue, problemes);
-    if (langue === 'js' || langue === 'css') analyserSignes(texte, tokens, 0, texte.length, problemes);
+    if (VERIFIE_LES_SIGNES.has(langue)) analyserSignes(texte, tokens, 0, texte.length, problemes);
     if (langue === 'html') {
       for (const r of brutes) analyserSignes(texte, tokens, r.d, r.f, problemes);
       analyserHtml(texte, balises, problemes);
+      analyserHtmlPlus(texte, balises, problemes);
     }
+    // Analyses propres à chaque langage, sur le texte sans commentaires ni contenu des chaînes
+    const m = masquer(texte, tokens);
+    appliquerRegles(langue, m, problemes);
+    affectationCondition(langue, m, problemes);
+    commentairesAFaire(texte, tokens, problemes);
+    if (langue === 'js' || langue === 'ts') analyserJsPlus(texte, m, problemes);
+    else if (langue === 'py') analyserPython(texte, m, problemes);
+    else if (langue === 'go') analyserGo(texte, m, problemes);
+    else if (langue === 'rb') analyserRuby(m, problemes);
+    else if (langue === 'lua') analyserLua(m, problemes);
+    else if (langue === 'sh') analyserShell(m, problemes);
+    else if (langue === 'sql') analyserSql(m, problemes);
+    else if (langue === 'yaml') analyserYaml(texte, m, problemes);
+    else if (langue === 'toml') analyserToml(texte, m, problemes);
+    else if (langue === 'ini') analyserIni(texte, tokens, problemes);
+    else if (langue === 'dockerfile') analyserDockerfile(m, problemes);
+    else if (langue === 'make') analyserMakefile(m, problemes);
+    else if (langue === 'xml') analyserXml(texte, m, balises, problemes);
+    else if (langue === 'css') analyserCss(texte, m, problemes);
+    else if (langue === 'md') analyserMarkdownPlus(texte, m, problemes);
   }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
@@ -4641,8 +6608,13 @@ function analyser(texte, langue, coloration = null) {
   return problemes;
 }
 
-/** Les langues que l'on sait analyser. */
-const LANGUES_ANALYSEES = new Set(['json', 'js', 'css', 'html', 'md']);
+/** Les langues que l'on sait analyser. JSX et TSX ne le sont pas : leur texte mêle HTML et JavaScript (apostrophes, « < »…). */
+const LANGUES_ANALYSEES = new Set([
+  'json', 'js', 'ts', 'css', 'scss', 'less', 'html', 'xml', 'md', 'yaml', 'toml', 'ini', 'py', 'rs', 'go', 'c', 'cpp', 'cs', 'java', 'kt', 'swift',
+  'dart', 'php', 'rb', 'lua', 'sh', 'sql', 'dockerfile', 'make',
+]);
+/** Les langues où l'on vérifie parenthèses, crochets et accolades (là où ces signes sont toujours appariés). */
+const VERIFIE_LES_SIGNES = new Set(['js', 'ts', 'css', 'scss', 'less', ...Object.keys(DEFINITIONS).filter((k) => DEFINITIONS[k].signes)]);
 return { MAX_DIAGNOSTICS, analyserJson, debutsDeLignes, ligneColonne, analyser, LANGUES_ANALYSEES };
 };
 __defs['js/rendu.js'] = () => {
@@ -5704,6 +7676,7 @@ const { texteErreur, T } = __m('js/textes.js');
 const { nomDe } = __m('js/disque.js');
 const { detecterLangue, colorer, LIMITE_COLORATION } = __m('js/coloration.js');
 const { ouvrirMenu } = __m('js/menu.js');
+const { NOMS_LANGUES } = __m('js/lexiques.js');
 const { analyser, debutsDeLignes, LANGUES_ANALYSEES } = __m('js/diagnostics.js');
 const { htmlDeCoupe } = __m('js/rendu.js');
 const { creerRecherche } = __m('js/panneau-recherche.js');
@@ -6243,7 +8216,7 @@ function creerEditeur(racine, disque, options = {}) {
   function majStatut() {
     if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutInfos.textContent = ''; boutonLangue.hidden = true; return; }
     boutonLangue.hidden = false;
-    const nomLangue = E.langues[actif.langue ?? 'brut'];
+    const nomLangue = nomDeLangue(actif.langue);
     boutonLangue.textContent = actif.langueManuelle !== undefined ? nomLangue : E.langueAuto(nomLangue);
     boutonLangue.title = E.changerLangue;
     boutonLangue.setAttribute('aria-label', `${E.changerLangue} : ${nomLangue}`);
@@ -6260,7 +8233,8 @@ function creerEditeur(racine, disque, options = {}) {
   }
 
   // --- Langue du fichier : détectée d'après le nom, changeable à la main ------------------------------
-  const CHOIX_LANGUES = ['brut', 'html', 'css', 'js', 'json', 'md'];
+  const nomDeLangue = (id) => (id ? NOMS_LANGUES[id] ?? id : E.langues.brut);
+  const CHOIX_LANGUES = ['brut', ...Object.keys(NOMS_LANGUES).sort((x, y) => NOMS_LANGUES[x].localeCompare(NOMS_LANGUES[y], 'en'))];
   function definirLangue(o, choix) {
     // choix : undefined = automatique ; null = texte brut ; sinon l'identifiant du langage
     if (choix === undefined) delete o.langueManuelle; else o.langueManuelle = choix;
@@ -6273,9 +8247,9 @@ function creerEditeur(racine, disque, options = {}) {
     const o = actif;
     const auto = o.langueManuelle === undefined;
     ouvrirMenu(boutonLangue, [
-      { texte: E.langueAuto(E.langues[detecterLangue(o.nom) ?? 'brut']), coche: auto, action: () => definirLangue(o, undefined) },
+      { texte: E.langueAuto(nomDeLangue(detecterLangue(o.nom))), coche: auto, action: () => definirLangue(o, undefined) },
       ...CHOIX_LANGUES.map((id) => ({
-        texte: E.langues[id], coche: !auto && (o.langue ?? 'brut') === id, action: () => definirLangue(o, id === 'brut' ? null : id),
+        texte: nomDeLangue(id === 'brut' ? null : id), coche: !auto && (o.langue ?? 'brut') === id, action: () => definirLangue(o, id === 'brut' ? null : id),
       })),
     ]);
   });

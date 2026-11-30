@@ -1,3 +1,5 @@
+import { messagesPlus, conseilsPlus } from './textes-diag-fr.js';
+
 // Tous les textes de l'interface en français (la langue de référence). Les textes anglais sont dans
 // textes-en.js, avec EXACTEMENT les mêmes clés (un test le vérifie).
 export const fr = {
@@ -105,7 +107,7 @@ export const fr = {
     indentationEspaces: (n) => `${n} espaces`,
     encodage: 'UTF-8',
     enregistre: (nom) => `« ${nom} » enregistré.`,
-    langues: { brut: 'Texte brut', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
+    langues: { brut: 'Texte brut' }, // les autres noms (noms propres) sont dans lexiques.js
     langueAuto: (nom) => `${nom} (auto)`,
     changerLangue: 'Changer le langage du fichier',
     rechercher: 'Rechercher et remplacer (Ctrl + F)',
@@ -192,7 +194,7 @@ export const fr = {
     afficherAvertissements: 'Afficher les avertissements',
     ouvreUnFichier: 'Ouvre un fichier pour afficher ses problèmes.',
     listeDesactivee: 'La liste des problèmes est désactivée (Réglages, Éditeur).',
-    nonAnalyse: 'Ce type de fichier n’est pas analysé (HTML, CSS, JavaScript, JSON et Markdown le sont).',
+    nonAnalyse: 'Ce type de fichier n’est pas analysé (JSX, TSX et le texte brut ne le sont pas ; changer le langage en bas à droite peut aider).',
     nonTexte: 'Ce fichier n’est pas un texte modifiable : il n’y a rien à analyser.',
     resume: (e, a) => [e > 0 ? `${e} erreur${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} avertissement${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
     erreur: 'Erreur',
@@ -204,6 +206,7 @@ export const fr = {
     liste: 'Problèmes du fichier',
     problemes: (n) => (n === 0 ? 'aucun problème' : n === 1 ? '1 problème' : `${n} problèmes`),
     messages: {
+      ...messagesPlus,
       'json-vide': () => 'Le fichier JSON est vide.',
       'json-fin-inattendue': (p) => (p.ouvre ? `Le fichier se termine avant la fermeture de « ${p.ouvre} ».` : 'Le fichier se termine trop tôt : une valeur est attendue.'),
       'json-caractere-inattendu': (p) => `Caractère inattendu « ${p.c} ».`,
@@ -241,6 +244,7 @@ export const fr = {
       'bloc-code-non-ferme': () => 'Bloc de code jamais fermé.',
     },
     conseils: {
+      ...conseilsPlus,
       'json-vide': () => 'Un fichier JSON contient au moins une valeur : {} pour un objet vide, [] pour une liste vide.',
       'json-fin-inattendue': () => 'Il manque peut-être une valeur, une accolade « } » ou un crochet « ] » à la fin.',
       'json-caractere-inattendu': () => 'Ce signe n’a pas sa place ici : il est peut-être de trop, ou il vient d’un autre langage.',

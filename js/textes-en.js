@@ -1,4 +1,6 @@
 // All interface texts in English. Same keys as textes-fr.js (a test checks it).
+import { messagesPlus, conseilsPlus } from './textes-diag-en.js';
+
 export const en = {
   langue: { code: 'en', nom: 'English', changer: 'Change language', choisir: 'Language' },
   app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Back to the home page' },
@@ -104,7 +106,7 @@ export const en = {
     indentationEspaces: (n) => `${n} spaces`,
     encodage: 'UTF-8',
     enregistre: (nom) => `“${nom}” saved.`,
-    langues: { brut: 'Plain text', html: 'HTML', css: 'CSS', js: 'JavaScript', json: 'JSON', md: 'Markdown' },
+    langues: { brut: 'Plain text' }, // the other names (proper nouns) are in lexiques.js
     langueAuto: (nom) => `${nom} (auto)`,
     changerLangue: 'Change the file’s language',
     rechercher: 'Find and replace (Ctrl + F)',
@@ -191,7 +193,7 @@ export const en = {
     afficherAvertissements: 'Show warnings',
     ouvreUnFichier: 'Open a file to see its problems.',
     listeDesactivee: 'The problem list is turned off (Settings, Editor).',
-    nonAnalyse: 'This kind of file is not analyzed (HTML, CSS, JavaScript, JSON and Markdown are).',
+    nonAnalyse: 'This kind of file is not analyzed (JSX, TSX and plain text are not; changing the language at the bottom right may help).',
     nonTexte: 'This file is not editable text: there is nothing to analyze.',
     resume: (e, a) => [e > 0 ? `${e} error${e > 1 ? 's' : ''}` : '', a > 0 ? `${a} warning${a > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
     erreur: 'Error',
@@ -203,6 +205,7 @@ export const en = {
     liste: 'File problems',
     problemes: (n) => (n === 0 ? 'no problems' : n === 1 ? '1 problem' : `${n} problems`),
     messages: {
+      ...messagesPlus,
       'json-vide': () => 'The JSON file is empty.',
       'json-fin-inattendue': (p) => (p.ouvre ? `The file ends before “${p.ouvre}” is closed.` : 'The file ends too early: a value is expected.'),
       'json-caractere-inattendu': (p) => `Unexpected character “${p.c}”.`,
@@ -240,6 +243,7 @@ export const en = {
       'bloc-code-non-ferme': () => 'The code block is never closed.',
     },
     conseils: {
+      ...conseilsPlus,
       'json-vide': () => 'A JSON file holds at least one value: {} for an empty object, [] for an empty list.',
       'json-fin-inattendue': () => 'A value, a closing brace “}” or a bracket “]” may be missing at the end.',
       'json-caractere-inattendu': () => 'This sign does not belong here: it may be extra, or come from another language.',

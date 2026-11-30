@@ -7,21 +7,20 @@
 // une chaîne, un commentaire ou une expression régulière qui n'est pas fermé. Les jetons sont triés, ne se
 // chevauchent pas, et ce qui n'est dans aucun jeton est du texte ordinaire.
 
-export const LIMITE_COLORATION = 300_000;
+import { EXTENSIONS, NOMS_DE_FICHIERS, DEFINITIONS, MOTS_CLES_TS, TYPES_TS } from './lexiques.js';
+import { colorerGenerique, colorerYaml, colorerToml, colorerIni } from './coloration-generique.js';
 
-const EXTENSIONS = {
-  js: 'js', mjs: 'js', cjs: 'js',
-  json: 'json', webmanifest: 'json',
-  css: 'css',
-  html: 'html', htm: 'html',
-  md: 'md', markdown: 'md',
-};
+export const LIMITE_COLORATION = 300_000;
 
 /** Le langage d'après le nom du fichier, ou null (texte brut). */
 export function detecterLangue(nom) {
+  const bas = nom.toLowerCase();
+  if (Object.hasOwn(NOMS_DE_FICHIERS, bas)) return NOMS_DE_FICHIERS[bas];
+  if (bas.startsWith('.env')) return 'ini';
+  if (bas.startsWith('dockerfile.')) return 'dockerfile';
   const point = nom.lastIndexOf('.');
   if (point < 0) return null;
-  const extension = nom.slice(point + 1).toLowerCase();
+  const extension = bas.slice(point + 1);
   return Object.hasOwn(EXTENSIONS, extension) ? EXTENSIONS[extension] : null;
 }
 
@@ -60,8 +59,9 @@ function finChaine(t, i, f0) {
   return { fin: Math.min(j, f0), ferme: false };
 }
 
-export function colorerJs(t, d0 = 0, f0 = t.length, sortie = []) {
+export function colorerJs(t, d0 = 0, f0 = t.length, sortie = [], opts = {}) {
   let i = d0;
+  const ts = opts.ts === true;
   const pile = []; // profondeur d'accolades à chaque « ${ » de gabarit ouvert
   let accolades = 0;
   let dernier = null; // dernier jeton significatif : { t, mot, c }
@@ -152,19 +152,21 @@ export function colorerJs(t, d0 = 0, f0 = t.length, sortie = []) {
       let type = null;
       if (dernier?.t === 'op' && (dernier.mot === '.' || dernier.mot === '?.')) type = suiteParenthese ? 'fonction' : 'propriete';
       else if (CONSTANTES.has(mot)) type = 'constante';
-      else if (MOTS_CLES.has(mot) && !(dernier?.t === 'op' && dernier.mot === '?.')) type = 'motcle';
-      else if (dernier?.t === 'mot' && (dernier.mot === 'class' || dernier.mot === 'extends' || dernier.mot === 'new')) type = 'type';
+      else if ((MOTS_CLES.has(mot) || (ts && MOTS_CLES_TS.has(mot))) && !(dernier?.t === 'op' && dernier.mot === '?.')) type = 'motcle';
+      else if (ts && TYPES_TS.has(mot)) type = 'type';
+      else if (dernier?.t === 'mot' && ['class', 'extends', 'new', 'interface', 'implements', 'type', 'enum', 'namespace'].includes(dernier.mot)) type = 'type';
       else if (suiteParenthese) type = 'fonction';
       else if (/^[A-Z]/.test(mot) && /[a-z]/.test(mot)) type = 'type';
       if (type !== null) ajouter(sortie, i, j, type);
-      retenir(MOTS_CLES.has(mot) || CONSTANTES.has(mot) ? 'mot' : 'ident', mot);
+      retenir(MOTS_CLES.has(mot) || CONSTANTES.has(mot) || (ts && MOTS_CLES_TS.has(mot)) ? 'mot' : 'ident', mot);
       i = j;
       continue;
     }
     if (c === 47) { // division ou expression régulière
       const avant = dernier;
       // Après un opérateur, « ( , [ { ; } » ou un mot comme « return » : expression régulière. Après un nom, un nombre, « ) » ou « ] » : division.
-      const regexPossible = avant === null || avant.t === 'op' || (avant.t === 'ponct' && '({[,;}'.includes(avant.mot)) || (avant.t === 'mot' && AVANT_REGEX.has(avant.mot));
+      // En JSX (« </div> », « /> »), un « / » après « < » n'ouvre pas une expression régulière.
+      const regexPossible = !(opts.jsx && avant?.t === 'op' && avant.mot.endsWith('<')) && (avant === null || avant.t === 'op' || (avant.t === 'ponct' && '({[,;}'.includes(avant.mot)) || (avant.t === 'mot' && AVANT_REGEX.has(avant.mot)));
       if (regexPossible) {
         let j = i + 1; let classe = false; let ferme = false;
         while (j < f0) {
@@ -243,7 +245,7 @@ export function colorerJson(t, d0 = 0, f0 = t.length, sortie = []) {
 // ------------------------------------------------------------------------------------------- CSS
 const AT_CONTENEUR = new Set(['media', 'supports', 'layer', 'container', 'document', 'scope', 'starting-style', 'keyframes', '-webkit-keyframes', 'font-feature-values']);
 
-export function colorerCss(t, d0 = 0, f0 = t.length, sortie = []) {
+export function colorerCss(t, d0 = 0, f0 = t.length, sortie = [], opts = {}) {
   const pile = [];
   let i = d0;
   const estNomCss = (c) => estIdent(c) || c === 45;
@@ -251,6 +253,11 @@ export function colorerCss(t, d0 = 0, f0 = t.length, sortie = []) {
   /** Passe commentaires et chaînes à partir de i (retourne la position après, ou -1 s'il n'y en a pas). */
   function commentaireOuChaine(j) {
     const c = t.charCodeAt(j);
+    if (opts.scss && c === 47 && t.charCodeAt(j + 1) === 47) { // SCSS et Less : commentaire de ligne
+      let k = t.indexOf('\n', j); if (k < 0 || k > f0) k = f0;
+      ajouter(sortie, j, k, 'commentaire');
+      return Math.max(k, j + 1);
+    }
     if (c === 47 && t.charCodeAt(j + 1) === 42) {
       let k = t.indexOf('*/', j + 2);
       const ferme = k >= 0 && k + 2 <= f0;
@@ -392,8 +399,9 @@ const RACINE_BRUTE = new Set(['script', 'style', 'textarea', 'title']);
  * Colore le HTML et collecte les balises (pour les diagnostics) : { nom, d, f, type: 'ouvre' | 'ferme',
  * auto, attrs: [{ nom, d, f }] }.
  */
-export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = []) {
+export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [], opts = {}) {
   let i = d0;
+  const xml = opts.xml === true; // XML : casse respectée, pas de contenu brut, sections CDATA
   const estNomBalise = (c) => estIdent(c) || c === 45 || c === 58 || c === 46;
 
   function entites(a, b) {
@@ -420,6 +428,14 @@ export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [])
       i = Math.max(k, i + 1);
       continue;
     }
+    if (xml && t.startsWith('<![CDATA[', i)) {
+      let k = t.indexOf(']]>', i + 9);
+      const ferme = k >= 0 && k + 3 <= f0;
+      k = ferme ? k + 3 : f0;
+      ajouter(sortie, i, k, 'chaine', ferme ? undefined : 'non-termine');
+      i = Math.max(k, i + 1);
+      continue;
+    }
     if (suivant === 33 || suivant === 63) { // <!doctype …> ou <? … ?>
       let k = t.indexOf('>', i); if (k < 0 || k >= f0) k = f0; else k++;
       ajouter(sortie, i, k, suivant === 33 ? 'motcle' : 'commentaire');
@@ -430,7 +446,7 @@ export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [])
     const debutNom = i + (ferme ? 2 : 1);
     if (!(estIdentDebut(t.charCodeAt(debutNom)) && t.charCodeAt(debutNom) !== 36)) { i++; continue; } // « < » ordinaire
     let m = debutNom; while (m < f0 && estNomBalise(t.charCodeAt(m))) m++;
-    const nom = t.slice(debutNom, m).toLowerCase();
+    const nom = xml ? t.slice(debutNom, m) : t.slice(debutNom, m).toLowerCase();
     if (ferme) {
       let k = m; while (k < f0 && t.charCodeAt(k) !== 62 && t.charCodeAt(k) !== 60) k++;
       const ok = t.charCodeAt(k) === 62 && k < f0;
@@ -454,7 +470,7 @@ export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [])
       let n = k; while (n < f0 && !estEspace(t.charCodeAt(n)) && t.charCodeAt(n) !== 61 && t.charCodeAt(n) !== 62 && t.charCodeAt(n) !== 47 && t.charCodeAt(n) !== 60) n++;
       if (n === k) { k++; continue; }
       ajouter(sortie, k, n, 'attribut');
-      attrs.push({ nom: t.slice(k, n).toLowerCase(), d: k, f: n, valeur: null });
+      attrs.push({ nom: xml ? t.slice(k, n) : t.slice(k, n).toLowerCase(), d: k, f: n, valeur: null });
       k = n;
       while (k < f0 && estEspace(t.charCodeAt(k))) k++;
       if (t.charCodeAt(k) === 61) {
@@ -472,6 +488,7 @@ export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [])
           let fin = k; while (fin < f0 && !estEspace(t.charCodeAt(fin)) && t.charCodeAt(fin) !== 62) fin++;
           ajouter(sortie, k, fin, 'chaine');
           attrs.at(-1).valeur = t.slice(k, fin);
+          attrs.at(-1).sansGuillemets = true;
           k = Math.max(fin, k + 1);
         }
       }
@@ -479,7 +496,7 @@ export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [])
     if (!termine) jetonNom.x = 'non-termine'; // balise ouverte jamais fermée par « > »
     balises.push({ nom, d: i, f: k, type: 'ouvre', auto, attrs, ferme: termine });
     i = Math.max(k, i + 1);
-    if (termine && !auto && RACINE_BRUTE.has(nom)) { // contenu brut : script, style…
+    if (termine && !auto && !xml && RACINE_BRUTE.has(nom)) { // contenu brut : script, style…
       const re = new RegExp(`</${nom}(?=[\\s/>])`, 'gi');
       re.lastIndex = i;
       const trouve = re.exec(t);
@@ -619,11 +636,21 @@ export function colorer(texte, langue) {
   const balises = [];
   switch (langue) {
     case 'js': colorerJs(texte, 0, texte.length, brut); break;
+    case 'jsx': colorerJs(texte, 0, texte.length, brut, { jsx: true }); break;
+    case 'ts': colorerJs(texte, 0, texte.length, brut, { ts: true }); break;
+    case 'tsx': colorerJs(texte, 0, texte.length, brut, { ts: true, jsx: true }); break;
     case 'json': colorerJson(texte, 0, texte.length, brut); break;
     case 'css': colorerCss(texte, 0, texte.length, brut); break;
+    case 'scss': case 'less': colorerCss(texte, 0, texte.length, brut, { scss: true }); break;
     case 'html': colorerHtml(texte, 0, texte.length, brut, balises); break;
+    case 'xml': colorerHtml(texte, 0, texte.length, brut, balises, { xml: true }); break;
     case 'md': colorerMd(texte, 0, texte.length, brut); break;
-    default: break;
+    case 'yaml': colorerYaml(texte, 0, texte.length, brut); break;
+    case 'toml': colorerToml(texte, 0, texte.length, brut); break;
+    case 'ini': colorerIni(texte, 0, texte.length, brut); break;
+    default:
+      if (Object.hasOwn(DEFINITIONS, langue)) colorerGenerique(texte, DEFINITIONS[langue], 0, texte.length, brut);
+      break;
   }
   return { tokens: assainir(brut, texte.length), balises };
 }

@@ -8,13 +8,15 @@
 // langue choisie. JAMAIS de correction automatique : on explique, l'utilisateur corrige.
 
 import { colorer } from './coloration.js';
+import { DEFINITIONS } from './lexiques.js';
+import { creer, masquer } from './diag-base.js';
+import { appliquerRegles, affectationCondition, commentairesAFaire, analyserJsPlus } from './diag-regles.js';
+import {
+  analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni,
+  analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus,
+} from './diag-langages.js';
 
 export const MAX_DIAGNOSTICS = 200;
-
-/** Un problème : { code, severite: 'erreur' | 'avertissement', d, f, params, ligne, colonne }. */
-function creer(code, severite, d, f, params = {}) {
-  return { code, severite, d, f, params };
-}
 
 // ------------------------------------------------------------------------------------------ JSON
 class ErreurJson {
@@ -29,6 +31,7 @@ export function analyserJson(t) {
   let i = 0;
   const n = t.length;
   let profondeur = 0;
+  const avertir = (code, d, f, params) => { if (problemes.length < 50) problemes.push(creer(code, 'avertissement', d, f, params)); };
 
   function espaces() {
     for (;;) {
@@ -93,13 +96,21 @@ export function analyserJson(t) {
     if (c === '{') {
       if (++profondeur > 200) fin('json-trop-profond', i);
       const ouvre = i;
+      const cles = new Set();
       i++;
       espaces();
       if (t[i] === '}') { i++; profondeur--; return; }
       for (;;) {
         espaces();
         if (i >= n) throw new ErreurJson('json-fin-inattendue', ouvre, Math.min(ouvre + 1, n), { ouvre: '{' });
-        if (t[i] === '"') chaine();
+        if (t[i] === '"') {
+          const debutCle = i;
+          chaine();
+          let cle = t.slice(debutCle + 1, i - 1);
+          try { cle = JSON.parse(t.slice(debutCle, i)); } catch { /* clé gardée telle quelle */ }
+          if (cles.has(cle)) avertir('json-cle-en-double', debutCle, i, { cle });
+          cles.add(cle);
+        }
         else if (t[i] === '}') fin('json-virgule-finale', i);
         else if (t[i] === "'") fin('json-guillemets-simples', i);
         else if (/[A-Za-z_$]/.test(t[i])) fin('json-cle-sans-guillemets', i);
@@ -202,10 +213,10 @@ function analyserSignes(t, tokens, a, b, problemes) {
 /** Les éléments jamais fermés (chaîne, commentaire, gabarit, expression régulière, balise…). */
 function analyserNonTermines(t, tokens, brutes, langue, problemes) {
   for (const tok of tokens) {
-    if (tok.x !== 'non-termine') continue;
+    if (tok.x !== 'non-termine' || tok.t === 'type') continue; // « type » non terminé : une section INI (analyse dédiée)
     const dansBrut = brutes.some((r) => tok.d >= r.d && tok.d < r.f);
     let code;
-    if (langue === 'html' && !dansBrut) {
+    if ((langue === 'html' || langue === 'xml') && !dansBrut) {
       code = tok.t === 'balise' ? 'balise-incomplete' : tok.t === 'chaine' ? 'attribut-non-ferme' : 'commentaire-html-non-termine';
     } else if (langue === 'md') {
       code = 'bloc-code-non-ferme';
@@ -287,7 +298,7 @@ export function ligneColonne(debuts, decalage) {
 export function analyser(texte, langue, coloration = null) {
   let problemes = [];
   if (langue === 'json') problemes = analyserJson(texte);
-  else if (langue === 'js' || langue === 'css' || langue === 'html' || langue === 'md') {
+  else if (LANGUES_ANALYSEES.has(langue)) {
     const { tokens, balises } = coloration ?? colorer(texte, langue);
     // Les contenus bruts du HTML (<script>, <style>) : la zone où les signes ont un sens.
     const brutes = [];
@@ -301,11 +312,32 @@ export function analyser(texte, langue, coloration = null) {
       }
     }
     analyserNonTermines(texte, tokens, brutes, langue, problemes);
-    if (langue === 'js' || langue === 'css') analyserSignes(texte, tokens, 0, texte.length, problemes);
+    if (VERIFIE_LES_SIGNES.has(langue)) analyserSignes(texte, tokens, 0, texte.length, problemes);
     if (langue === 'html') {
       for (const r of brutes) analyserSignes(texte, tokens, r.d, r.f, problemes);
       analyserHtml(texte, balises, problemes);
+      analyserHtmlPlus(texte, balises, problemes);
     }
+    // Analyses propres à chaque langage, sur le texte sans commentaires ni contenu des chaînes
+    const m = masquer(texte, tokens);
+    appliquerRegles(langue, m, problemes);
+    affectationCondition(langue, m, problemes);
+    commentairesAFaire(texte, tokens, problemes);
+    if (langue === 'js' || langue === 'ts') analyserJsPlus(texte, m, problemes);
+    else if (langue === 'py') analyserPython(texte, m, problemes);
+    else if (langue === 'go') analyserGo(texte, m, problemes);
+    else if (langue === 'rb') analyserRuby(m, problemes);
+    else if (langue === 'lua') analyserLua(m, problemes);
+    else if (langue === 'sh') analyserShell(m, problemes);
+    else if (langue === 'sql') analyserSql(m, problemes);
+    else if (langue === 'yaml') analyserYaml(texte, m, problemes);
+    else if (langue === 'toml') analyserToml(texte, m, problemes);
+    else if (langue === 'ini') analyserIni(texte, tokens, problemes);
+    else if (langue === 'dockerfile') analyserDockerfile(m, problemes);
+    else if (langue === 'make') analyserMakefile(m, problemes);
+    else if (langue === 'xml') analyserXml(texte, m, balises, problemes);
+    else if (langue === 'css') analyserCss(texte, m, problemes);
+    else if (langue === 'md') analyserMarkdownPlus(texte, m, problemes);
   }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
@@ -318,5 +350,10 @@ export function analyser(texte, langue, coloration = null) {
   return problemes;
 }
 
-/** Les langues que l'on sait analyser. */
-export const LANGUES_ANALYSEES = new Set(['json', 'js', 'css', 'html', 'md']);
+/** Les langues que l'on sait analyser. JSX et TSX ne le sont pas : leur texte mêle HTML et JavaScript (apostrophes, « < »…). */
+export const LANGUES_ANALYSEES = new Set([
+  'json', 'js', 'ts', 'css', 'scss', 'less', 'html', 'xml', 'md', 'yaml', 'toml', 'ini', 'py', 'rs', 'go', 'c', 'cpp', 'cs', 'java', 'kt', 'swift',
+  'dart', 'php', 'rb', 'lua', 'sh', 'sql', 'dockerfile', 'make',
+]);
+/** Les langues où l'on vérifie parenthèses, crochets et accolades (là où ces signes sont toujours appariés). */
+const VERIFIE_LES_SIGNES = new Set(['js', 'ts', 'css', 'scss', 'less', ...Object.keys(DEFINITIONS).filter((k) => DEFINITIONS[k].signes)]);

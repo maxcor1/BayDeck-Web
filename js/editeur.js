@@ -13,6 +13,7 @@ import { texteErreur, T } from './textes.js';
 import { nomDe } from './disque.js';
 import { detecterLangue, colorer, LIMITE_COLORATION } from './coloration.js';
 import { ouvrirMenu } from './menu.js';
+import { NOMS_LANGUES } from './lexiques.js';
 import { analyser, debutsDeLignes, LANGUES_ANALYSEES } from './diagnostics.js';
 import { htmlDeCoupe } from './rendu.js';
 import { creerRecherche } from './panneau-recherche.js';
@@ -554,7 +555,7 @@ export function creerEditeur(racine, disque, options = {}) {
   function majStatut() {
     if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutInfos.textContent = ''; boutonLangue.hidden = true; return; }
     boutonLangue.hidden = false;
-    const nomLangue = E.langues[actif.langue ?? 'brut'];
+    const nomLangue = nomDeLangue(actif.langue);
     boutonLangue.textContent = actif.langueManuelle !== undefined ? nomLangue : E.langueAuto(nomLangue);
     boutonLangue.title = E.changerLangue;
     boutonLangue.setAttribute('aria-label', `${E.changerLangue} : ${nomLangue}`);
@@ -571,7 +572,8 @@ export function creerEditeur(racine, disque, options = {}) {
   }
 
   // --- Langue du fichier : détectée d'après le nom, changeable à la main ------------------------------
-  const CHOIX_LANGUES = ['brut', 'html', 'css', 'js', 'json', 'md'];
+  const nomDeLangue = (id) => (id ? NOMS_LANGUES[id] ?? id : E.langues.brut);
+  const CHOIX_LANGUES = ['brut', ...Object.keys(NOMS_LANGUES).sort((x, y) => NOMS_LANGUES[x].localeCompare(NOMS_LANGUES[y], 'en'))];
   function definirLangue(o, choix) {
     // choix : undefined = automatique ; null = texte brut ; sinon l'identifiant du langage
     if (choix === undefined) delete o.langueManuelle; else o.langueManuelle = choix;
@@ -584,9 +586,9 @@ export function creerEditeur(racine, disque, options = {}) {
     const o = actif;
     const auto = o.langueManuelle === undefined;
     ouvrirMenu(boutonLangue, [
-      { texte: E.langueAuto(E.langues[detecterLangue(o.nom) ?? 'brut']), coche: auto, action: () => definirLangue(o, undefined) },
+      { texte: E.langueAuto(nomDeLangue(detecterLangue(o.nom))), coche: auto, action: () => definirLangue(o, undefined) },
       ...CHOIX_LANGUES.map((id) => ({
-        texte: E.langues[id], coche: !auto && (o.langue ?? 'brut') === id, action: () => definirLangue(o, id === 'brut' ? null : id),
+        texte: nomDeLangue(id === 'brut' ? null : id), coche: !auto && (o.langue ?? 'brut') === id, action: () => definirLangue(o, id === 'brut' ? null : id),
       })),
     ]);
   });

@@ -28,7 +28,7 @@ test('le fichier unique est autonome : aucun fichier, module ni adresse extérie
   assert.doesNotMatch(html, /^\s*import\s.+from\s/m, 'plus aucun « import » : tout est assemblé');
   assert.doesNotMatch(html, /\bhttps?:\/\/(?!www\.w3\.org)/, 'aucune adresse web (hors espace de noms SVG)');
   assert.match(html, /^<!doctype html>/i);
-  assert.ok(Buffer.byteLength(html) < 400 * 1024, 'reste léger');
+  assert.ok(Buffer.byteLength(html) < 700 * 1024, 'reste léger');
 });
 
 test('le fichier unique est du JavaScript valide (module)', async () => {

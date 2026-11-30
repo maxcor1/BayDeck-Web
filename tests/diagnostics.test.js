@@ -115,13 +115,13 @@ test('CSS : accolades et éléments non fermés', () => {
   assert.equal(un('a { color: red; }}', 'css').code, 'ferme-sans-ouvrir');
   // La chaîne jamais fermée avale le « } » : l'accolade ouvrante reste donc ouverte, elle aussi.
   assert.deepEqual(codes('a { content: "x; }', 'css'), ['ouvert-non-ferme', 'chaine-non-terminee']);
-  assert.equal(un('/* x\na { }', 'css').code, 'commentaire-non-termine');
+  assert.equal(un('/* x\na { color: red; }', 'css').code, 'commentaire-non-termine');
   assert.deepEqual(codes('a { width: calc((1 + 2) * 3px); background: url(a.png); }', 'css'), []);
-  assert.deepEqual(codes('a[href="x"] > b:not(.c) { }', 'css'), []);
+  assert.deepEqual(codes('a[href="x"] > b:not(.c) { color: red; }', 'css'), []);
 });
 
 test('HTML : un document bien formé n’a aucun problème (balises vides, facultatives, imbriquées)', () => {
-  const ok = '<!doctype html>\n<html lang="fr">\n<head><meta charset="utf-8"><title>t</title></head>\n<body>\n<ul><li>un<li>deux</ul>\n<p>a<p>b\n<table><tr><td>1<td>2<tr><td>3</table>\n<img src="a.png"><br/>\n<div id="a" class="b"><span>x</span></div>\n</body>\n</html>\n';
+  const ok = '<!doctype html>\n<html lang="fr">\n<head><meta charset="utf-8"><title>t</title></head>\n<body>\n<ul><li>un<li>deux</ul>\n<p>a<p>b\n<table><tr><td>1<td>2<tr><td>3</table>\n<img src="a.png" alt=""><br/>\n<div id="a" class="b"><span>x</span></div>\n</body>\n</html>\n';
   assert.deepEqual(codes(ok, 'html'), []);
 });
 
@@ -155,9 +155,9 @@ test('HTML : avertissements (attribut ou identifiant en double, doctype manquant
   const ids = analyser('<p id="x"></p><p id="x"></p>', 'html');
   assert.deepEqual(ids.map((p) => p.code), ['id-en-double']);
   assert.equal(ids[0].params.id, 'x');
-  assert.deepEqual(codes('<html><body></body></html>', 'html'), ['doctype-manquant']);
+  assert.deepEqual(codes('<html lang="fr"><body></body></html>', 'html'), ['doctype-manquant']);
   assert.deepEqual(codes('<p>un fragment, sans html</p>', 'html'), [], 'un fragment n’a pas besoin de doctype');
-  assert.deepEqual(codes('<!-- c --><!DOCTYPE html><html></html>', 'html'), [], 'un commentaire avant le doctype est permis');
+  assert.deepEqual(codes('<!-- c --><!DOCTYPE html><html lang="fr"></html>', 'html'), [], 'un commentaire avant le doctype est permis');
 });
 
 test('HTML : les signes dans <script> et <style> sont vérifiés, ceux du texte ordinaire ne le sont pas', () => {
@@ -231,9 +231,11 @@ test('performance : 250 Ko analysés en moins de 500 ms', () => {
 test('tous les codes produits par le code ont un message et un conseil dans les deux langues', async () => {
   const { fr } = await import('../js/textes-fr.js');
   const { en } = await import('../js/textes-en.js');
-  const source = readFileSync(new URL('../js/diagnostics.js', import.meta.url), 'utf8');
-  const produits = new Set([...source.matchAll(/'((?:json|ferme|ouvert|mauvaise|chaine|gabarit|commentaire|regex|balise|attribut|doctype|id|bloc)-[a-z-]+)'/g)].map((m) => m[1]));
-  assert.ok(produits.size >= 30, `${produits.size} codes trouvés`);
+  const fichiers = ['diagnostics.js', 'diag-regles.js', 'diag-langages.js'].map((f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8')).join('\n');
+  // Tout texte entre apostrophes qui commence par le préfixe d'un code (langage, ou famille d'erreurs).
+  const prefixes = 'json|ferme|ouvert|mauvaise|balise|attribut|doctype|id|bloc|commentaire|regex|gabarit|chaine|catch|affectation|js|rs|c|java|cs|kt|swift|php|sql|lua|sh|go|py|rb|yaml|toml|ini|docker|make|xml|css|html|md';
+  const produits = new Set([...fichiers.matchAll(new RegExp(`'((?:${prefixes})-[a-z0-9]+(?:-[a-z0-9]+)*)'`, 'g'))].map((m) => m[1]).filter((c) => c !== 'non-termine'));
+  assert.ok(produits.size >= 120, `${produits.size} codes trouvés`);
   for (const [nom, langue] of [['fr', fr], ['en', en]]) {
     for (const code of produits) {
       assert.equal(typeof langue.diagnostics.messages[code], 'function', `${nom} : message de « ${code} »`);

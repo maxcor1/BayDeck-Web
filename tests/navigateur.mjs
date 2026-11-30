@@ -1069,8 +1069,10 @@ try {
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'Texte brut (auto)');
     assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .t-motcle')`), false, 'texte brut : pas de couleur');
     await cliquer('.editeur:not([hidden]) .statut-langue');
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".menu .menu-element")].map((b) => b.textContent)'), ['Texte brut (auto)', 'Texte brut', 'HTML', 'CSS', 'JavaScript', 'JSON', 'Markdown']);
-    await cliquer('.menu .menu-element:nth-child(5)');
+    const noms = await evaluer('[...document.querySelectorAll(".menu .menu-element")].map((b) => b.textContent)');
+    assert.deepEqual(noms.slice(0, 2), ['Texte brut (auto)', 'Texte brut']);
+    for (const l of ['HTML', 'CSS', 'JavaScript', 'JSON', 'Markdown', 'Python', 'Rust', 'TypeScript', 'YAML', 'Dockerfile']) assert.ok(noms.includes(l), l);
+    await evaluer('[...document.querySelectorAll(".menu .menu-element")].find((b) => b.textContent === "JavaScript").click()');
     await pause(150);
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'JavaScript');
     assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .t-motcle')`), true, 'maintenant coloré');
