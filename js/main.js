@@ -15,6 +15,8 @@ import { creerEditeur } from './editeur.js';
 import { creerPanneauDiagnostics } from './panneau-diagnostics.js';
 import { creerApercu } from './apercu-ui.js';
 import { creerTerminal } from './terminal-ui.js';
+import { chargerGit } from './git-lib.js';
+import { creerSystemeDeFichiers } from './git-fs.js';
 import { ouvrirMenu } from './menu.js';
 import { ICONES } from './icones.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
@@ -405,5 +407,9 @@ async function demarrerDisque() {
 }
 
 // Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
-window.devstationWeb = { reglages, fenetres, disque: null, pret: null, editeurs, apercu: () => apercu, terminal: () => terminal };
+window.devstationWeb = {
+  reglages, fenetres, disque: null, pret: null, editeurs, apercu: () => apercu, terminal: () => terminal,
+  // Pour les tests : la bibliothèque Git et son système de fichiers sur le disque virtuel.
+  gitBas: async () => ({ ...(await chargerGit()), fs: creerSystemeDeFichiers(disque) }),
+};
 window.devstationWeb.pret = demarrerDisque().then((d) => { window.devstationWeb.disque = d; return true; });

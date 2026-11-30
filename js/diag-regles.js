@@ -24,7 +24,9 @@ const JS = [
   { code: 'js-instruction-vide', severite: A, re: new RegExp(`${SANS_POINT}(?:if|while|for)\\s*\\([^()]*\\)\\s*(;)`, 'gd'), groupe: 1,
     filtre: (m, t) => t.slice(0, m.index).trimEnd().slice(-1) !== '}' },
 ];
-const CATCH_VIDE = { code: 'catch-vide', severite: A, re: /\bcatch\b\s*(?:\([^)]*\))?\s*\{\s*\}/gd, groupe: 0 };
+// Un « catch » vide est signalé, sauf si un commentaire du texte d'origine explique pourquoi (« catch (e) { /* ignoré */ } »).
+const CATCH_VIDE = { code: 'catch-vide', severite: A, re: /\bcatch\b\s{0,200}(?:\([^)]{0,200}\))?\s{0,200}\{\s{0,200}\}/gd, groupe: 0,
+  filtre: (m, masque, texte) => !/\/\*|\/\/|#/.test(texte.slice(m.index, m.index + m[0].length)) };
 
 const REGLES = {
   js: [...JS, CATCH_VIDE],
@@ -46,7 +48,7 @@ const REGLES = {
     { code: 'java-printstacktrace', severite: A, re: /\.(printStackTrace)\s*\(\s*\)/gd, groupe: 1 },
     CATCH_VIDE,
   ],
-  cs: [{ code: 'cs-async-void', severite: A, re: /\b(async\s+void)\b/gd, groupe: 1 }, CATCH_VIDE],
+  cs: [{ code: 'cs-async-void', severite: A, re: /\b(async\s+void)\b(?!\s+\w+\s*\(\s*object\b)/gd, groupe: 1 }, CATCH_VIDE], // un gestionnaire d'événement (object sender, …) est le seul cas légitime
   kt: [{ code: 'kt-double-bang', severite: A, re: /(?<![!=])(!!)(?!=)/gd, groupe: 1 }, CATCH_VIDE],
   swift: [{ code: 'swift-force', severite: A, re: /\b(?:try|as)(!)/gd, groupe: 1 }, CATCH_VIDE],
   dart: [CATCH_VIDE],
@@ -58,7 +60,7 @@ const REGLES = {
     CATCH_VIDE,
   ],
   sql: [
-    { code: 'sql-select-etoile', severite: A, re: /\bselect\s+(?:distinct\s+)?(\*)/gid, groupe: 1 },
+    { code: 'sql-select-etoile', severite: A, re: /(?<!\bexists\s*\(\s*)\bselect\s+(?:distinct\s+)?(\*)/gid, groupe: 1 }, // « EXISTS (SELECT * …) » est idiomatique
     { code: 'sql-egal-null', severite: A, re: /(=|<>|!=)\s*null\b/gid, groupe: 0, params: (m) => ({ op: m[1] }) },
   ],
   lua: [
@@ -80,10 +82,10 @@ const REGLES = {
 };
 
 /** Appelle les règles d'une langue sur le texte masqué. */
-export function appliquerRegles(langue, masque, problemes) {
+export function appliquerRegles(langue, masque, problemes, texte = masque) {
   for (const r of REGLES[langue] ?? []) {
     chaqueCorrespondance(r.re, masque, (m) => {
-      if (r.filtre && !r.filtre(m, masque)) return;
+      if (r.filtre && !r.filtre(m, masque, texte)) return;
       const [d, f] = m.indices[r.groupe ?? 0];
       problemes.push(creer(r.code, r.severite, d, Math.max(f, d + 1), r.params ? r.params(m) : {}));
     });
@@ -110,7 +112,9 @@ export function affectationCondition(langue, m, problemes) {
       else if (x === ')' || x === ']' || x === '}') prof--;
       else if (prof === 1 && x === '=') {
         const avant = m[i - 1]; const apres = m[i + 1];
-        if (!'=!<>+-*/%&|^?:'.includes(avant) && apres !== '=' && apres !== '>' && i > debut) {
+        const gauche = m.slice(debut, i);
+        const declaration = /(?:^|[;(,])\s*(?:const\s+|static\s+|volatile\s+)*[A-Za-z_][\w:<>,]*(?:\s*[*&]+\s*|\s+)[A-Za-z_]\w*\s*$/.test(gauche) || /\bauto\b/.test(gauche) || gauche.includes(';');
+        if (!'=!<>+-*/%&|^?:'.includes(avant) && apres !== '=' && apres !== '>' && i > debut && !declaration) {
           problemes.push(creer('affectation-condition', A, i, i + 1));
           return;
         }

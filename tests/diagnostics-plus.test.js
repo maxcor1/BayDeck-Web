@@ -201,7 +201,8 @@ test('TOML : tables et clés en double, valeurs invalides ou absentes', () => {
 
 test('INI : section non fermée, clé en double', () => {
   a('[section\na = 1\n', 'ini', 'ini-section-non-fermee');
-  a('[s]\na = 1\na = 2\n', 'ini', 'ini-cle-en-double');
+  a('A=1\nB=2\nA=3\n', 'ini', 'ini-cle-en-double');
+  pas('[s]\na = 1\na = 2\n', 'ini', 'ini-cle-en-double'); // fichier à sections : des clés répétées sont normales (php.ini, systemd…)
   pas('[s]\na = 1\n[t]\na = 2\n', 'ini', 'ini-cle-en-double');
 });
 

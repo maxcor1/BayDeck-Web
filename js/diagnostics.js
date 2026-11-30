@@ -277,6 +277,23 @@ function analyserHtml(t, balises, problemes) {
   }
 }
 
+// ------------------------------------------------------------------------------------------ PHP
+/** PHP : tout ce qui est hors de « <?php … ?> » (le HTML autour) est effacé du texte masqué, pour que les règles PHP n'y touchent pas. */
+function masquerHorsPhp(t, m) {
+  let sortie = '';
+  let pos = 0;
+  while (pos < t.length) {
+    const debut = t.indexOf('<?', pos);
+    if (debut < 0) { sortie += m.slice(pos).replace(/[^\n]/g, ' '); break; }
+    sortie += m.slice(pos, debut).replace(/[^\n]/g, ' ');
+    let fin = t.indexOf('?>', debut + 2);
+    if (fin < 0) fin = t.length; else fin += 2;
+    sortie += m.slice(debut, fin);
+    pos = fin;
+  }
+  return sortie;
+}
+
 // --------------------------------------------------------------------------------------- Entrée
 /** Début de chaque ligne (positions), pour retrouver ligne et colonne d'un décalage. */
 export function debutsDeLignes(t) {
@@ -312,7 +329,9 @@ export function analyser(texte, langue, coloration = null) {
       }
     }
     analyserNonTermines(texte, tokens, brutes, langue, problemes);
-    if (VERIFIE_LES_SIGNES.has(langue)) analyserSignes(texte, tokens, 0, texte.length, problemes);
+    // Le préprocesseur (#if … #else …) peut faire écrire deux fois l'ouverture d'une même accolade : on ne vérifie pas les signes dans ce cas.
+    const prepro = ['c', 'cpp', 'cs'].includes(langue) && /^[ \t]*#[ \t]*(else|elif)\b/m.test(texte);
+    if (VERIFIE_LES_SIGNES.has(langue) && !prepro) analyserSignes(texte, tokens, 0, texte.length, problemes);
     if (langue === 'html') {
       for (const r of brutes) analyserSignes(texte, tokens, r.d, r.f, problemes);
       analyserHtml(texte, balises, problemes);
@@ -320,7 +339,7 @@ export function analyser(texte, langue, coloration = null) {
     }
     // Analyses propres à chaque langage, sur le texte sans commentaires ni contenu des chaînes
     const m = masquer(texte, tokens);
-    appliquerRegles(langue, m, problemes);
+    appliquerRegles(langue, langue === 'php' ? masquerHorsPhp(texte, m) : m, problemes, texte);
     affectationCondition(langue, m, problemes);
     commentairesAFaire(texte, tokens, problemes);
     if (langue === 'js' || langue === 'ts') analyserJsPlus(texte, m, problemes);

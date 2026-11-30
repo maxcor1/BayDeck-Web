@@ -20,10 +20,12 @@ export function masquer(t, tokens) {
     if (j.d < pos || j.f > t.length) continue;
     if (j.t === 'commentaire') {
       sortie += t.slice(pos, j.d) + vider(t.slice(j.d, j.f));
-    } else if (j.t === 'chaine' || j.t === 'regex' || j.t === 'code' || (j.t === 'propriete' && (t[j.d] === '"' || t[j.d] === "'" || t[j.d] === '`') && j.f - j.d > 1)) {
+    } else if (j.t === 'chaine' || j.t === 'regex' || j.t === 'code' || j.t === 'bloc' || (j.t === 'propriete' && (t[j.d] === '"' || t[j.d] === "'" || t[j.d] === '`') && j.f - j.d > 1)) {
       const texte = t.slice(j.d, j.f);
       const triple = texte.length >= 6 && /^("""|''')/.test(texte);
-      if (triple || j.t === 'code') sortie += t.slice(pos, j.d) + vider(texte);
+      // Un texte à triples guillemets ne garde que son premier caractère : la ligne reste une « instruction » (docstring Python).
+      if (j.t === 'code' || j.t === 'bloc') sortie += t.slice(pos, j.d) + vider(texte);
+      else if (triple) sortie += t.slice(pos, j.d) + texte[0] + vider(texte.slice(1));
       else if (texte.length >= 2) sortie += t.slice(pos, j.d) + texte[0] + vider(texte.slice(1, -1)) + texte.at(-1);
       else sortie += t.slice(pos, j.d) + texte;
     } else continue;
@@ -31,6 +33,9 @@ export function masquer(t, tokens) {
   }
   return sortie + t.slice(pos);
 }
+
+/** Les analyses ligne par ligne ignorent les lignes plus longues (fichiers minifiés ou données) : elles seraient lentes et sans intérêt. */
+export const LIGNE_MAX = 4000;
 
 /** Début de chaque ligne (positions). */
 export function debuts(t) {

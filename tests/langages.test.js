@@ -74,7 +74,7 @@ test('SQL : mots-clés sans tenir compte de la casse, chaînes, identifiants', (
 test('YAML : clés, chaînes, booléens, nombres, ancres, blocs, commentaires', () => {
   const t = 'nom: "Ada"  # qui\nactif: true\nn: 12\nliste:\n  - a: &x 1\n  - *x\ntexte: |\n  ligne: pas une clé\nfin: ok\n';
   const j = jetons(t, 'yaml');
-  a(j, 'propriete:nom', 'chaine:"Ada"', 'commentaire:# qui', 'constante:true', 'nombre:12', 'propriete:liste', 'constante:&x', 'constante:*x', 'chaine:ligne: pas une clé', 'propriete:fin');
+  a(j, 'propriete:nom', 'chaine:"Ada"', 'commentaire:# qui', 'constante:true', 'nombre:12', 'propriete:liste', 'constante:&x', 'constante:*x', 'bloc:ligne: pas une clé', 'propriete:fin');
   assert.ok(!j.includes('propriete:ligne'), 'le contenu d’un bloc n’est pas du YAML');
 });
 

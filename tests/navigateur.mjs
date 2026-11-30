@@ -1893,6 +1893,39 @@ try {
     await pause(100);
   });
 
+  // ------------------------------------------------------------------------------- Git : bibliothèque dans le navigateur
+  await essai('git : la bibliothèque (isomorphic-git) se charge à la demande et fonctionne sur le disque virtuel (init, add, commit, log, statut)', async () => {
+    assert.equal(await evaluer('typeof Buffer'), 'undefined', 'avant : la page n’a pas de Buffer global (la bibliothèque n’est pas chargée)');
+    const r = await evaluer(`(async () => {
+      const { git, fs } = await window.devstationWeb.gitBas();
+      const d = window.devstationWeb.disque;
+      await d.creerDossier('/git-lib-test');
+      await d.ecrire('/git-lib-test/a.txt', 'bonjour\\n');
+      const dir = '/git-lib-test';
+      await d.groupe(async () => {
+        await git.init({ fs, dir, defaultBranch: 'main' });
+        await git.add({ fs, dir, filepath: 'a.txt' });
+        await git.commit({ fs, dir, message: 'premier', author: { name: 'Ada', email: 'ada@example.org' } });
+      });
+      const journal = await git.log({ fs, dir });
+      const statut = await git.statusMatrix({ fs, dir });
+      await d.ecrire('/git-lib-test/a.txt', 'changé\\n');
+      const apres = await git.statusMatrix({ fs, dir });
+      return { messages: journal.map((c) => c.commit.message.trim()), auteur: journal[0].commit.author.name, statut, apres, branche: await git.currentBranch({ fs, dir }), buffer: typeof Buffer };
+    })()`);
+    assert.deepEqual(r.messages, ['premier']);
+    assert.equal(r.auteur, 'Ada');
+    assert.deepEqual(r.statut, [['a.txt', 1, 1, 1]], 'fichier suivi et inchangé');
+    assert.deepEqual(r.apres, [['a.txt', 1, 2, 1]], 'fichier modifié, pas encore ajouté');
+    assert.equal(r.branche, 'main');
+    assert.equal(r.buffer, 'function', 'le polyfill de Buffer est chargé avec la bibliothèque');
+    assert.equal(await evaluer('window.devstationWeb.disque.type("/git-lib-test/.git/HEAD")'), 'fichier', 'un vrai dépôt : dossier .git avec HEAD');
+  });
+
+  await essai('git : nettoyage du dépôt d’essai', async () => {
+    await evaluer('window.devstationWeb.disque.supprimer("/git-lib-test")');
+  });
+
   // ------------------------------------------------------------------------------- retour à l'accueil
   await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');

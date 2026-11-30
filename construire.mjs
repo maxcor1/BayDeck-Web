@@ -73,7 +73,13 @@ export function construire() {
   remplacer(/<link rel="stylesheet" href="css\/style\.css">/, `<style>\n${css}</style>`);
   // L'avertissement « il faut servir la page » n'a plus lieu d'être : ce fichier marche depuis file://.
   remplacer(/\s*<script>\s*\/\/ Ouverte en double-cliquant[\s\S]*?<\/script>/, '');
-  remplacer(/<script type="module" src="js\/main\.js"><\/script>/, `<script type="module">\n${js}\n</script>`);
+  // La bibliothèque Git (copiée dans vendor/) est embarquée comme TEXTE, exécuté seulement à la première utilisation de Git.
+  const embarquer = (id, fichier) => {
+    const code = lire(fichier).replace(/<\/script/gi, '<\\/script');
+    return `<script type="text/plain" id="${id}">\n${code}\n</script>\n`;
+  };
+  const vendor = embarquer('vendor-buffer', 'vendor/buffer.js') + embarquer('vendor-git', 'vendor/isomorphic-git.min.js') + embarquer('vendor-git-http', 'vendor/isomorphic-git-http-web.js');
+  remplacer(/<script type="module" src="js\/main\.js"><\/script>/, `${vendor}<script type="module">\n${js}\n</script>`);
   // (Le commentaire vient APRÈS le doctype : avant, certains navigateurs passeraient en mode de compatibilité.)
   return html.replace(/^<!doctype html>\n/i, '<!doctype html>\n<!-- Fichier généré par construire.mjs : ne pas modifier à la main. -->\n');
 }

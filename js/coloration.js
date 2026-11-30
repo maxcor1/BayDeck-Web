@@ -191,9 +191,11 @@ export function colorerJs(t, d0 = 0, f0 = t.length, sortie = [], opts = {}) {
     if (c === 46) { retenir('op', '.'); i++; continue; }
     if ('+-*/%=<>!&|^~?:'.includes(t[i])) {
       let j = i + 1;
-      while (j < f0 && '+-*/%=<>!&|^~?:'.includes(t[j]) && j - i < 4) j++;
+      // Le « / » ne se colle jamais à l'opérateur précédent : dans « !/'/.test(s) » ou « =/["']/ », il ouvre une expression régulière.
+      while (j < f0 && '+-*%=<>!&|^~?:'.includes(t[j]) && j - i < 4) j++;
       ajouter(sortie, i, j, 'operateur');
-      retenir('op', t.slice(i, j));
+      const operateur = t.slice(i, j);
+      retenir(operateur === '++' || operateur === '--' ? 'ident' : 'op', operateur); // « x++ / 2 » : une division
       i = j;
       continue;
     }

@@ -65,7 +65,7 @@ export const DEFINITIONS = {
     constantes: mots('NULL true false nullptr'), types: mots(`${C_TYPES} string vector map set unordered_map wchar_t char8_t char16_t char32_t`),
   },
   cs: {
-    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], directive: '#', signes: true, majusculeType: true,
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], triples: ['"""'], verbatim: true, directive: '#', signes: true, majusculeType: true,
     motsCles: mots('abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref return sealed sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using virtual volatile while var record init get set yield when where'),
     constantes: mots('true false null'), types: mots('int uint long ulong short ushort byte sbyte float double decimal char bool string object void dynamic'),
   },
@@ -90,12 +90,12 @@ export const DEFINITIONS = {
     constantes: mots('true false null this super'), types: mots('int double num bool String List Map Set Future Stream dynamic Object void Iterable'),
   },
   php: {
-    lignes: ['//', '#'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], variables: '$', php: true, acces: '->', signes: true, majusculeType: true,
+    lignes: ['//', '#'], blocs: [['/*', '*/']], chaines: [{ q: '"', multi: true }, { q: "'", multi: true }], variables: '$', php: true, acces: '->', signes: true, majusculeType: true, heredoc: true,
     motsCles: mots('abstract and array as break callable case catch class clone const continue declare default do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield'),
     constantes: mots('true false null TRUE FALSE NULL __FILE__ __LINE__ __DIR__ __CLASS__ __FUNCTION__ __METHOD__'), types: mots('int float string bool array object iterable mixed void never callable self parent'),
   },
   rb: {
-    lignes: ['#'], chaines: [{ q: '"' }, { q: "'" }, { q: '`' }], variables: '$', ruby: true, signes: false, majusculeType: true,
+    lignes: ['#'], chaines: [{ q: '"', multi: true }, { q: "'", multi: true }, { q: '`', multi: true }], variables: '$', ruby: true, signes: false, majusculeType: true, echapSuite: false, heredoc: true,
     motsCles: mots('alias and begin BEGIN break case class def defined? do else elsif end END ensure for if in module next not or redo rescue retry return super then undef unless until when while yield require require_relative include extend attr_accessor attr_reader attr_writer private public protected puts print raise lambda proc loop'),
     constantes: mots('true false nil self __FILE__ __LINE__'), types: mots('String Integer Float Array Hash Symbol Object Class Module Proc Range'),
   },
@@ -105,7 +105,7 @@ export const DEFINITIONS = {
     constantes: mots('true false nil self _G _VERSION'), types: mots('string number boolean table thread userdata'),
   },
   sh: {
-    lignes: ['#'], chaines: [{ q: '"' }, { q: "'", esc: false }, { q: '`' }], variables: '$', shell: true, signes: false,
+    lignes: ['#'], chaines: [{ q: '"', multi: true }, { q: "'", esc: false, multi: true }, { q: '`', multi: true }], variables: '$', shell: true, signes: false, echapSuite: true, heredoc: true,
     motsCles: mots('if then else elif fi for while until do done case esac in function select time return exit break continue local export readonly declare unset source alias eval exec set shift trap wait cd echo printf read test'),
     constantes: mots('true false'), types: new Set(),
   },

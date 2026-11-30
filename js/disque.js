@@ -5,7 +5,7 @@
 export const LIMITES = {
   profondeur: 32,
   longueurNom: 255,
-  nombre: 5000,
+  nombre: 20000,
   octetsFichier: 20 * 1024 * 1024,
   octetsTotal: 50 * 1024 * 1024,
 };
@@ -74,6 +74,30 @@ export class Disque {
     /** false si l'enregistrement dans le navigateur a échoué : les données sont alors perdues à la fermeture. */
     this.persistant = adaptateur !== null;
     this.octets = 0;
+    this.#profondeurGroupe = 0;
+    this.#enAttente = { ecrire: new Set(), supprimer: new Set() };
+  }
+
+  #profondeurGroupe;
+  #enAttente;
+
+  /**
+   * Regroupe de nombreuses modifications (Git écrit des centaines de petits fichiers) : une seule notification et un seul
+   * enregistrement à la fin, au lieu d'un par fichier. Les groupes peuvent s'imbriquer.
+   */
+  async groupe(fonction) {
+    this.#profondeurGroupe++;
+    try {
+      return await fonction();
+    } finally {
+      this.#profondeurGroupe--;
+      if (this.#profondeurGroupe === 0) {
+        const ecrire = [...this.#enAttente.ecrire].filter((c) => this.noeuds.has(c));
+        const supprimer = [...this.#enAttente.supprimer];
+        this.#enAttente = { ecrire: new Set(), supprimer: new Set() };
+        if (ecrire.length > 0 || supprimer.length > 0) await this.#sauver(ecrire, supprimer);
+      }
+    }
   }
 
   /** Lit ce qui est enregistré. Échec : on continue avec un disque vide (et `persistant` = false). */
@@ -118,6 +142,11 @@ export class Disque {
   }
 
   async #sauver(ecrire, supprimer) {
+    if (this.#profondeurGroupe > 0) { // dans un groupe : on retient, tout sera enregistré à la fin
+      for (const c of ecrire) { this.#enAttente.ecrire.add(c); this.#enAttente.supprimer.delete(c); }
+      for (const c of supprimer) { this.#enAttente.supprimer.add(c); this.#enAttente.ecrire.delete(c); }
+      return;
+    }
     this.#prevenir();
     if (!this.adaptateur || !this.persistant) return;
     try {
@@ -232,7 +261,9 @@ export class Disque {
     const crees = this.#creerParents(c);
     if (crees.length && !creerParents) throw new ErreurDisque('introuvable', `dossier introuvable : ${parent(c)}`, { chemin: parent(c) });
     this.#verifierLimites(contenu.length - (existant?.contenu.length ?? 0), crees.length + (existant ? 0 : 1));
-    const maintenant = this.maintenant();
+    // La date d'un fichier réécrit tombe toujours dans une SECONDE POSTÉRIEURE à la précédente : Git repère les fichiers modifiés par
+    // leur taille et leur date à la seconde près, et rate une réécriture de même taille faite dans la même seconde.
+    const maintenant = Math.max(this.maintenant(), existant ? (Math.floor(existant.modifie / 1000) + 1) * 1000 : 0);
     for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
     this.noeuds.set(c, { type: 'fichier', contenu, modifie: maintenant });
     this.#recompter();

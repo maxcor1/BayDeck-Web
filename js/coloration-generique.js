@@ -45,12 +45,76 @@ function lexer(t, def, d0, f0, sortie) {
   const lignes = def.lignes ?? [];
   const blocs = def.blocs ?? [];
 
+  const pendants = []; // corps de here-docs à sauter à la fin de la ligne courante : { debut, fin, ferme }
+  /** Le dernier signe significatif avant la position i (sur la même ligne), et le mot qui le précède s'il y en a un. */
+  const avantExpression = (pos) => {
+    let k = pos - 1;
+    while (k >= d0 && (t[k] === ' ' || t[k] === '\t')) k--;
+    if (k < d0 || t[k] === '\n') return true;
+    if ('([{,=~!|&;:?<>+-*%^'.includes(t[k])) return true;
+    let m = k; while (m >= d0 && estIdent(t.charCodeAt(m))) m--;
+    return ['when', 'if', 'unless', 'elsif', 'while', 'until', 'and', 'or', 'not', 'return', 'puts', 'print', 'p', 'split', 'scan', 'match', 'gsub', 'sub', 'grep', 'then', 'do', 'in', 'case'].includes(t.slice(m + 1, k + 1));
+  };
+
   while (i < f0) {
     const c = t.charCodeAt(i);
-    if (c === 10) { debutLigne = true; i++; continue; }
+    if (c === 10) {
+      debutLigne = true;
+      if (pendants.length > 0) { const p = pendants.shift(); ajouter(sortie, i + 1, p.fin, 'chaine', p.ferme ? undefined : 'non-termine'); i = Math.max(p.fin, i + 1); continue; }
+      i++; continue;
+    }
     if (estEspace(c)) { i++; continue; }
     const wasDebut = debutLigne;
     debutLigne = false;
+
+    // Un antislash protège le caractère suivant, même hors d'une chaîne (« echo it\'s » en shell, « \) » en Ruby)
+    if (def.echapSuite && c === 92 && i + 1 < f0 && t.charCodeAt(i + 1) !== 10) { i += 2; continue; }
+
+    // Here-docs : « <<EOF », « <<-EOF », « <<~EOF », « <<<EOF » (PHP) : le texte jusqu'à la ligne « EOF » n'est pas du code
+    if (def.heredoc && c === 60 && t.charCodeAt(i + 1) === 60) {
+      const m = (def.php ? /^<<<(["']?)([A-Za-z_]\w*)\1/ : def.ruby ? /^<<([~-]?)(["']?)([A-Za-z_]\w*)\2/ : /^<<(?!<)(-?)\s*(["']?)([A-Za-z_]\w*)\2/).exec(t.slice(i, i + 80));
+      const ident = m ? (def.php ? m[2] : m[3]) : null;
+      const tiret = m && !def.php ? m[1] : '';
+      const valide = ident !== null && (!def.ruby || tiret !== '' || /^[A-Z_][A-Z0-9_]*$/.test(ident)) && (def.php || avantExpression(i) || def.shell);
+      if (valide) {
+        const finLigne = t.indexOf('\n', i); const debutCorps = finLigne < 0 ? f0 : finLigne + 1;
+        let pos = debutCorps; let fin = f0; let ferme = false;
+        while (pos < f0) {
+          let e = t.indexOf('\n', pos); if (e < 0 || e > f0) e = f0;
+          const ligne = t.slice(pos, e).replace(/\r$/, '');
+          const comparee = (tiret !== '' || def.php) ? ligne.trim() : ligne;
+          if (comparee === ident || (def.php && /^\s*[A-Za-z_]\w*\s*[;,)]/.test(ligne) && ligne.trim().startsWith(ident))) { fin = e; ferme = true; break; }
+          pos = e + 1;
+        }
+        pendants.push({ fin: Math.min(fin, f0), ferme });
+        i += m[0].length; continue;
+      }
+    }
+    // Ruby : « / » d'une expression régulière, « %r{…} », « %w(…) »
+    if (def.ruby && c === 47 && avantExpression(i)) {
+      let j = i + 1; let classe = false; let ferme = false;
+      while (j < f0) {
+        const x = t.charCodeAt(j);
+        if (x === 92) { j += 2; continue; }
+        if (x === 10) break;
+        if (x === 91) classe = true; else if (x === 93) classe = false;
+        else if (x === 47 && !classe) { ferme = true; j++; break; }
+        j++;
+      }
+      j = Math.min(j, f0);
+      if (ferme) { while (j < f0 && estIdent(t.charCodeAt(j))) j++; ajouter(sortie, i, j, 'regex'); i = j; continue; }
+    }
+    if (def.ruby && c === 37 && avantExpression(i)) {
+      const m = /^%([wWiIqQrsx]?)([(\[{<|!/])/.exec(t.slice(i, i + 3));
+      if (m) {
+        const ouvre = m[2]; const ferme = { '(': ')', '[': ']', '{': '}', '<': '>' }[ouvre] ?? ouvre;
+        let j = i + m[0].length; let prof = 1;
+        while (j < f0 && prof > 0) { const x = t[j]; if (x === '\\') { j += 2; continue; } if (x === ferme) prof--; else if (x === ouvre && ferme !== ouvre) prof++; j++; }
+        const ok = prof === 0;
+        ajouter(sortie, i, Math.min(j, f0), m[1] === 'r' ? 'regex' : 'chaine', ok ? undefined : 'non-termine');
+        i = Math.max(Math.min(j, f0), i + 1); continue;
+      }
+    }
 
     // Ruby : =begin … =end ; Lua : --[[ … ]] et [[ … ]]
     if (def.ruby && wasDebut && t.startsWith('=begin', i)) {
@@ -109,12 +173,37 @@ function lexer(t, def, d0, f0, sortie) {
       }
       i = Math.max(m, i + 1); continue;
     }
-    // Rust : attributs #[…] et #![…]
+    // Rust : attributs #[…] et #![…] (qui peuvent s'étendre sur plusieurs lignes), chaînes brutes r"…", r#"…"#, br"…"
     if (def.rust && t[i] === '#' && (t[i + 1] === '[' || (t[i + 1] === '!' && t[i + 2] === '['))) {
-      let j = t.indexOf('[', i); let prof = 0; let k = j;
-      while (k < f0) { if (t[k] === '[') prof++; else if (t[k] === ']') { prof--; if (prof === 0) { k++; break; } } else if (t[k] === '\n') break; k++; }
+      let k = t.indexOf('[', i); let prof = 0;
+      const limite = Math.min(f0, i + 4000);
+      while (k < limite) {
+        const x = t[k];
+        if (x === '"') { const f = lireChaine(t, k, limite, '"', {}); k = Math.max(f.fin, k + 1); continue; }
+        if (x === '[') prof++; else if (x === ']') { prof--; if (prof === 0) { k++; break; } }
+        k++;
+      }
       ajouter(sortie, i, Math.min(k, f0), 'attribut');
       i = Math.max(Math.min(k, f0), i + 1); continue;
+    }
+    if (def.rust && (t[i] === 'r' || (t[i] === 'b' && t[i + 1] === 'r')) && (i === d0 || !estIdent(t.charCodeAt(i - 1)))) {
+      const m = /^b?r(#*)"/.exec(t.slice(i, i + 12));
+      if (m) {
+        const fermeture = `"${m[1]}`;
+        const k = t.indexOf(fermeture, i + m[0].length);
+        const ok = k >= 0 && k + fermeture.length <= f0;
+        const fin = ok ? k + fermeture.length : f0;
+        ajouter(sortie, i, fin, 'chaine', ok ? undefined : 'non-termine');
+        i = Math.max(fin, i + 1); continue;
+      }
+    }
+    // C# : chaînes verbatim @"…" (sur plusieurs lignes, « "" » = un guillemet) et $@"…"
+    if (def.verbatim && (t[i] === '@' || t[i] === '$') && /^(\$@|@\$|@)"/.test(t.slice(i, i + 3))) {
+      let j = t.indexOf('"', i) + 1;
+      while (j < f0) { if (t[j] === '"') { if (t[j + 1] === '"') { j += 2; continue; } break; } j++; }
+      const ok = j < f0;
+      ajouter(sortie, i, ok ? j + 1 : f0, 'chaine', ok ? undefined : 'non-termine');
+      i = Math.max(ok ? j + 1 : f0, i + 1); continue;
     }
     // Chaînes entre triples guillemets
     let triple = null;
@@ -169,7 +258,7 @@ function lexer(t, def, d0, f0, sortie) {
       else if (t[j] === '(' ) { j = i + 1; ajouter(sortie, i, i + 1, 'propriete'); i = j; continue; }
       else if (t[j] === '$' && def.variables) { j++; }
       else if (estIdentDebut(t.charCodeAt(j))) { while (j < f0 && estIdent(t.charCodeAt(j))) j++; }
-      else if (estChiffre(t.charCodeAt(j)) || '@*#?!-'.includes(t[j] ?? '')) j++;
+      else if (estChiffre(t.charCodeAt(j)) || '@*#?!-'.includes(t[j] ?? '') || (def.ruby && '\'"`~&+;,./\\<>_'.includes(t[j] ?? ''))) j++;
       if (j > i + 1) { ajouter(sortie, i, j, 'propriete'); i = j; continue; }
     }
     if (def.ruby && t[i] === '@') {
@@ -244,7 +333,7 @@ export function colorerYaml(t, d0 = 0, f0 = t.length, sortie = []) {
     const indent = ligne.length - ligne.trimStart().length;
     const vide = ligne.trim() === '';
     if (blocIndent >= 0) {
-      if (vide || indent > blocIndent) { if (!vide) ajouter(sortie, ls + indent, le, 'chaine'); ls = le + 1; continue; }
+      if (vide || indent > blocIndent) { if (!vide) ajouter(sortie, ls + indent, le, 'bloc'); ls = le + 1; continue; }
       blocIndent = -1;
     }
     if (vide) { ls = le + 1; continue; }

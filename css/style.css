@@ -143,7 +143,7 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .editeur-zone.colore.composition .editeur-champ { color: var(--texte); }
 .editeur-zone.colore.composition .coloration { visibility: hidden; }
 .t-commentaire { color: var(--discret); font-style: italic; }
-.t-chaine { color: var(--jaune); }
+.t-chaine, .t-bloc { color: var(--jaune); }
 .t-nombre { color: var(--accent); }
 .t-motcle { color: var(--attribut); }
 .t-fonction { color: var(--fonction); }
