@@ -227,3 +227,29 @@ test('vider, tout(depuis), nombre', async () => {
   assert.equal(d.nombre(), 0);
   assert.equal(d.octets, 0);
 });
+
+test('importer : dans un dossier donné (un projet), jamais à côté', async () => {
+  const d = new Disque(null, horloge());
+  await d.creerDossier('/projet');
+  await d.ecrire('/projet/a.txt', 'x');
+  const entrees = [{ chemin: '/z.txt', type: 'fichier', contenu: new Uint8Array([1]), modifie: 1 }];
+  assert.equal(await d.importer(entrees, 'import', '/projet'), '/projet/import');
+  assert.equal(await d.importer(entrees, 'import', '/projet'), '/projet/import (2)');
+  assert.equal(d.type('/projet/import/z.txt'), 'fichier');
+  assert.equal(d.type('/import'), null, 'rien n’a été créé à la racine');
+  assert.equal(await code(d.importer(entrees, 'x', '/absent')), 'introuvable');
+  assert.equal(await code(d.importer(entrees, 'x', '/projet/a.txt')), 'introuvable', 'un fichier n’est pas un dossier d’accueil');
+});
+
+test('les erreurs portent des détails pour être traduites (code + motif + chemin ou nom)', async () => {
+  const d = new Disque();
+  await d.ecrire('/f', 'x');
+  const attrape = async (p) => { try { await p; } catch (e) { return e; } return null; };
+  assert.deepEqual((await attrape(d.creerDossier('/f'))).details, { chemin: '/f' });
+  assert.deepEqual((await attrape(d.renommer('/nope', '/x'))).details, { chemin: '/nope' });
+  assert.deepEqual((await attrape(d.ecrire('/gros', new Uint8Array(LIMITES.octetsFichier + 1)))).details, { motif: 'fichier', chemin: '/gros' });
+  assert.equal((await attrape(d.ecrire('/f/enfant', 'x'))).details.chemin, '/f');
+  assert.throws(() => d.lire('/absent'), (e) => e.details.chemin === '/absent');
+  assert.throws(() => normaliser('/a/b\\c'), (e) => e.code === 'nom' && e.details.nom === 'b\\c');
+  assert.throws(() => normaliser('/x/../y'), (e) => e.code === 'interdit' && typeof e.details.chemin === 'string');
+});

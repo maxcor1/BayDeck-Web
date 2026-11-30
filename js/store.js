@@ -12,8 +12,28 @@ export function reglagesParDefaut() {
     disposition: DISPOSITION_PAR_DEFAUT,
     aimantation: true,
     bordures: true,
+    /** Dates d'ouverture des projets : { nom: { ouvert: ms } }. */
+    projets: {},
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
+}
+
+/**
+ * Écrit la date d'ouverture d'un projet. Un projet peut s'appeler « __proto__ » (c'est un nom de dossier
+ * valable) : on crée une VRAIE propriété, jamais une affectation qui changerait le prototype de l'objet.
+ */
+export function definirProjet(reglages, nom, ouvert) {
+  Object.defineProperty(reglages.projets, nom, { value: { ouvert }, enumerable: true, writable: true, configurable: true });
+}
+
+export function oublierProjet(reglages, nom) {
+  delete reglages.projets[nom];
+}
+
+export function renommerProjetReglages(reglages, ancien, nouveau) {
+  if (!Object.hasOwn(reglages.projets, ancien)) return;
+  definirProjet(reglages, nouveau, reglages.projets[ancien].ouvert);
+  delete reglages.projets[ancien];
 }
 
 const nombreOk = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -34,6 +54,11 @@ export function assainir(brut) {
   if (DISPOSITIONS.some((d) => d.id === brut.disposition)) base.disposition = brut.disposition;
   if (typeof brut.aimantation === 'boolean') base.aimantation = brut.aimantation;
   if (typeof brut.bordures === 'boolean') base.bordures = brut.bordures;
+  if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
+    for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
+      if (p && nombreOk(p.ouvert) && p.ouvert >= 0) definirProjet(base, nom, p.ouvert);
+    }
+  }
   if (typeof brut.fenetres === 'object' && brut.fenetres !== null) {
     for (const nom of FENETRES) {
       const f = brut.fenetres[nom];

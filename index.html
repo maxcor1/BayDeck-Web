@@ -3,32 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DevStation web</title>
-  <meta name="description" content="DevStation dans le navigateur : fenêtres déplaçables, thèmes et dispositions, sans rien installer.">
+  <title>DevStation IDE</title>
+  <meta name="description" content="DevStation IDE dans le navigateur : projets, fenêtres déplaçables, thèmes et dispositions, sans rien installer.">
   <link rel="icon" href="icones/devstation.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header id="barre" role="banner">
-    <h1 id="titre"><span>DevStation</span><sup>web</sup></h1>
-    <nav id="fenetres-barre" aria-label="Fenêtres"></nav>
-    <div id="outils-barre">
-      <button type="button" id="bouton-aimant" class="bouton-icone" aria-pressed="true"></button>
-      <button type="button" id="bouton-reglages" class="bouton-icone" aria-haspopup="dialog"></button>
-    </div>
+  <!-- Accueil : le logo et le nom au centre, la langue et les réglages à droite. -->
+  <header id="barre-accueil" class="barre" role="banner" hidden>
+    <div class="barre-accueil-centre"><span id="logo-accueil" aria-hidden="true"></span><h1 id="titre-accueil"></h1></div>
+    <div class="outils-droite" data-outils></div>
   </header>
-  <main id="espace" aria-label="Espace de travail"></main>
-  <noscript><p class="sans-js">DevStation web a besoin de JavaScript.</p></noscript>
+  <!-- Espace de travail : le titre (retour à l'accueil), les fenêtres, l'aimant, la langue, les réglages. -->
+  <header id="barre" class="barre" role="banner" hidden>
+    <button type="button" id="titre" class="titre"></button>
+    <nav id="fenetres-barre" aria-label="Fenêtres"></nav>
+    <div class="outils-droite" data-outils><button type="button" id="bouton-aimant" class="bouton-icone" aria-pressed="true"></button></div>
+  </header>
+  <main id="accueil" aria-label="Accueil" hidden></main>
+  <main id="espace" aria-label="Espace de travail" hidden></main>
+  <noscript><p class="sans-js">DevStation IDE needs JavaScript. / DevStation IDE a besoin de JavaScript.</p></noscript>
   <script>
     // Ouverte en double-cliquant sur le fichier (file://), la page ne peut pas charger ses modules :
     // on explique quoi faire au lieu de laisser une page vide.
     if (location.protocol === 'file:') {
       document.addEventListener('DOMContentLoaded', function () {
-        var e = document.getElementById('espace');
-        e.innerHTML = '<div class="sans-js"><h2>Il faut servir la page</h2>' +
-          '<p>Les navigateurs refusent de charger les modules JavaScript d\u2019un fichier ouvert directement.</p>' +
-          '<p>Dans le dossier de DevStation web, lance : <code>./servir.sh</code> (ou <code>python3 -m http.server 8000</code>), ' +
-          'puis ouvre <code>http://localhost:8000</code>.</p></div>';
+        var fr = String(navigator.language).toLowerCase().indexOf('fr') === 0;
+        var e = document.getElementById('accueil');
+        e.hidden = false;
+        e.innerHTML = fr
+          ? '<div class="sans-js"><h2>Il faut servir la page</h2>' +
+            '<p>Les navigateurs refusent de charger les modules JavaScript d\u2019un fichier ouvert directement.</p>' +
+            '<p>Ouvre plut\u00f4t <code>devstation-web.html</code> (le fichier unique), ou dans le dossier lance <code>./servir.sh</code>, ' +
+            'puis ouvre <code>http://localhost:8000</code>.</p></div>'
+          : '<div class="sans-js"><h2>The page has to be served</h2>' +
+            '<p>Browsers refuse to load the JavaScript modules of a file opened directly.</p>' +
+            '<p>Open <code>devstation-web.html</code> (the single file) instead, or run <code>./servir.sh</code> in the folder ' +
+            'and open <code>http://localhost:8000</code>.</p></div>';
       });
     }
   </script>

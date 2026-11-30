@@ -1,5 +1,5 @@
 // Les cinq fenêtres de DevStation et les dispositions prêtes à l'emploi (les mêmes que la version
-// lite). Une disposition donne, pour chaque fenêtre, sa position et sa taille en FRACTIONS de
+// lite ; leurs noms sont dans les textes). Une disposition donne, pour chaque fenêtre, sa position et sa taille en FRACTIONS de
 // l'espace de travail [x, y, largeur, hauteur] : elle suit donc la taille de la page.
 
 export const FENETRES = ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu'];
@@ -9,8 +9,7 @@ const MASQUEE = [0, 0, 0, 0];
 /** Chaque fenêtre : [rectangle, visible]. */
 export const DISPOSITIONS = [
   {
-    id: 'defaut', nom: 'Par défaut',
-    description: "L'agencement de départ : explorateur, éditeur, diagnostics, aperçu et terminal.",
+    id: 'defaut',
     fenetres: {
       explorateur: [[0, 0, 0.16, 0.78], true],
       editeur: [[0.16, 0, 0.53, 0.78], true],
@@ -20,8 +19,7 @@ export const DISPOSITIONS = [
     },
   },
   {
-    id: 'concentration', nom: 'Concentration',
-    description: "Un grand éditeur avec l'explorateur et le terminal ; aperçu et diagnostics masqués.",
+    id: 'concentration',
     fenetres: {
       explorateur: [[0, 0, 0.17, 0.76], true],
       editeur: [[0.17, 0, 0.83, 0.76], true],
@@ -31,8 +29,7 @@ export const DISPOSITIONS = [
     },
   },
   {
-    id: 'web', nom: 'Web',
-    description: "L'éditeur et un grand aperçu côte à côte, terminal et diagnostics en bas.",
+    id: 'web',
     fenetres: {
       explorateur: [[0, 0, 0.16, 0.74], true],
       editeur: [[0.16, 0, 0.39, 0.74], true],
@@ -42,8 +39,7 @@ export const DISPOSITIONS = [
     },
   },
   {
-    id: 'terminal', nom: 'Terminal étendu',
-    description: 'Un terminal sur toute la largeur en bas, pour les commandes et les journaux.',
+    id: 'terminal',
     fenetres: {
       explorateur: [[0, 0, 0.17, 0.52], true],
       editeur: [[0.17, 0, 0.53, 0.52], true],
@@ -53,8 +49,7 @@ export const DISPOSITIONS = [
     },
   },
   {
-    id: 'editeur-apercu', nom: 'Éditeur et aperçu',
-    description: 'Deux grandes fenêtres : le code à gauche, le résultat en direct à droite.',
+    id: 'editeur-apercu',
     fenetres: {
       editeur: [[0, 0, 0.5, 1], true],
       apercu: [[0.5, 0, 0.5, 1], true],

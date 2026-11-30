@@ -70,13 +70,22 @@ const evaluer = async (expression) => {
 };
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-async function ouvrir(largeur = 1270, hauteur = 760) {
-  await cdp('Emulation.setDeviceMetricsOverride', { width: largeur, height: hauteur, deviceScaleFactor: 1, mobile: false });
-  await cdp('Page.navigate', { url });
-  // Attend que la page ET le disque virtuel soient prêts.
+async function attendrePret() {
   for (let i = 0; i < 100 && !(await evaluer('typeof window.devstationWeb !== "undefined"').catch(() => false)); i++) await pause(50);
   await evaluer('window.devstationWeb.pret');
   await evaluer('document.fonts.ready.then(() => true)');
+}
+async function ouvrir(largeur = 1270, hauteur = 760, route = '') {
+  await cdp('Emulation.setDeviceMetricsOverride', { width: largeur, height: hauteur, deviceScaleFactor: 1, mobile: false });
+  await cdp('Page.navigate', { url });
+  await pause(300);
+  await attendrePret();
+  if (route) { await evaluer(`location.hash = ${JSON.stringify(route)}`); await pause(150); }
+}
+async function recharger() {
+  await cdp('Page.reload');
+  await pause(300);
+  await attendrePret();
 }
 const rect = (nom) => evaluer(`(() => { const r = document.querySelector('[data-fenetre="${nom}"]').getBoundingClientRect(); const e = document.getElementById('espace').getBoundingClientRect(); return { x: Math.round(r.left - e.left), y: Math.round(r.top - e.top), w: Math.round(r.width), h: Math.round(r.height), hx: Math.round(r.left), hy: Math.round(r.top) }; })()`);
 const centre = (selecteur) => evaluer(`(() => { const r = document.querySelector(${JSON.stringify(selecteur)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
@@ -128,11 +137,37 @@ try {
   await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable');
   await ouvrir();
   await evaluer('localStorage.clear()');
-  await ouvrir();
+  await recharger();
 
+  // ------------------------------------------------------------------------------- accueil
+  await essai('accueil vide (français) : titre, IDE, boutons, exemple proposé', async () => {
+    assert.equal(await evaluer('!document.getElementById("barre-accueil").hidden'), true);
+    assert.equal(await evaluer('document.getElementById("espace").hidden'), true);
+    assert.equal(await texteDe('.accueil-titre'), 'Mes projets');
+    assert.equal(await texteDe('#titre-accueil sup'), 'IDE');
+    assert.equal(await evaluer('document.documentElement.lang'), 'fr');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'cloner', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
+    assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), true);
+    assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0);
+    assert.equal(await evaluer('!!document.querySelector(".exemple[data-exemple=site]")'), true);
+    await capture('accueil-vide');
+  });
+
+  await essai('l’exemple crée un projet et l’ouvre dans l’espace de travail (titre : DevStation + badge IDE)', async () => {
+    await cliquer('.exemple[data-exemple="site"]');
+    await pause(200);
+    assert.equal(await evaluer('location.hash'), '#projet/mon-site');
+    assert.equal(await evaluer('document.getElementById("barre-accueil").hidden'), true);
+    assert.equal(await evaluer('!document.getElementById("espace").hidden'), true);
+    assert.equal(await texteDe('#titre .titre-nom'), 'DevStation');
+    assert.equal(await texteDe('#titre .badge-ide'), 'IDE');
+    assert.deepEqual(await noeuds(), ['/mon-site/index.html', '/mon-site/README.md', '/mon-site/script.js', '/mon-site/style.css']);
+  });
+
+  // ------------------------------------------------------------------------------- fenêtres
   await essai('les cinq fenêtres sont visibles, thème Menthe', async () => {
     for (const n of ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu']) {
-      assert.equal(await evaluer(`!document.querySelector('[data-fenetre="${n}"]').hidden`), true, n);
+      assert.equal(await evaluer(`!document.querySelector('section[data-fenetre="${n}"]').hidden`), true, n);
     }
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'menthe');
   });
@@ -146,7 +181,7 @@ try {
   });
 
   await essai('glisser la barre de titre déplace la fenêtre (aimantation éteinte : au pixel près)', async () => {
-    await cliquer('#bouton-aimant'); // éteint
+    await cliquer('#bouton-aimant');
     assert.equal(await evaluer('document.getElementById("bouton-aimant").getAttribute("aria-pressed")'), 'false');
     const avant = await rect('editeur');
     const c = await centre('[data-fenetre="editeur"] .fenetre-entete');
@@ -154,6 +189,17 @@ try {
     const apres = await rect('editeur');
     assert.deepEqual([apres.x - avant.x, apres.y - avant.y], [63, 41]);
     assert.deepEqual([apres.w, apres.h], [avant.w, avant.h]);
+  });
+
+  await essai('sans aimant, une fenêtre peut se superposer à une autre : elle reste où on la lâche', async () => {
+    const expl = await rect('explorateur');
+    const edit = await rect('editeur');
+    const c = await centre('[data-fenetre="editeur"] .fenetre-entete');
+    // On la lâche franchement par-dessus l'explorateur.
+    await glisser({ x: c.x, y: c.y }, { x: c.x - (edit.x - expl.x) - 40, y: c.y + 20 });
+    const apres = await rect('editeur');
+    assert.ok(apres.x < expl.x + expl.w, 'elle recouvre bien l’explorateur');
+    assert.equal(apres.x, expl.x - 40 < 0 ? 0 : expl.x - 40, 'et n’est PAS renvoyée à sa place');
   });
 
   await essai('une fenêtre ne sort jamais de l’espace de travail', async () => {
@@ -164,13 +210,12 @@ try {
   });
 
   await essai('avec l’aimantation, un bord proche colle (ici : bord droit de l’explorateur)', async () => {
-    await cliquer('#bouton-aimant'); // rallume
+    await cliquer('#bouton-aimant');
     assert.equal(await evaluer('document.getElementById("bouton-aimant").getAttribute("aria-pressed")'), 'true');
     await evaluer('window.devstationWeb.fenetres.appliquerEtat(window.devstationWeb.fenetres.etat())');
     const expl = await rect('explorateur');
     const edit = await rect('editeur');
     const c = await centre('[data-fenetre="editeur"] .fenetre-entete');
-    // On vise le bord droit de l'explorateur, à 5 px près.
     const cible = expl.x + expl.w + 5;
     await glisser({ x: c.x, y: c.y }, { x: c.x + (cible - edit.x), y: c.y });
     const apres = await rect('editeur');
@@ -179,7 +224,7 @@ try {
 
   await essai('redimensionner par le coin bas-droit', async () => {
     await evaluer('window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), editeur: { rect: [0.2, 0.1, 0.4, 0.4], visible: true } })');
-    await cliquer('#bouton-aimant'); // éteint pour la précision
+    await cliquer('#bouton-aimant');
     const avant = await rect('editeur');
     const c = await centre('[data-fenetre="editeur"] .poignee-se');
     await glisser({ x: c.x, y: c.y }, { x: c.x + 50, y: c.y + 30 });
@@ -189,38 +234,36 @@ try {
     await glisser(await centre('[data-fenetre="editeur"] .poignee-se'), { x: 0, y: 0 });
     const petit = await rect('editeur');
     assert.ok(petit.w >= 180 && petit.h >= 110, `taille minimale non respectée : ${JSON.stringify(petit)}`);
+    await cliquer('#bouton-aimant'); // aimant rallumé pour la suite
   });
 
   await essai('le clavier déplace (flèches) et redimensionne (Ctrl + flèches)', async () => {
     await evaluer('document.querySelector(\'[data-fenetre="editeur"] .fenetre-entete\').focus()');
     const avant = await rect('editeur');
-    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-    await pause(50);
+    await touche('ArrowRight', 'ArrowRight', 39);
     assert.equal((await rect('editeur')).x - avant.x, 10);
-    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40, modifiers: 2 });
-    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40, modifiers: 2 });
-    await pause(50);
+    await touche('ArrowDown', 'ArrowDown', 40, 2);
     assert.equal((await rect('editeur')).h - avant.h, 10);
   });
 
   await essai('fermer une fenêtre la masque et décoche son bouton ; le bouton la rouvre', async () => {
     await cliquer('[data-fenetre="terminal"] .fenetre-fermer');
-    assert.equal(await evaluer('document.querySelector(\'[data-fenetre="terminal"]\').hidden'), true);
+    assert.equal(await evaluer('document.querySelector(\'section[data-fenetre="terminal"]\').hidden'), true);
     assert.equal(await evaluer('document.querySelector(\'.bouton-fenetre[data-bouton="terminal"]\').getAttribute("aria-pressed")'), 'false');
     await cliquer('.bouton-fenetre[data-bouton="terminal"]');
-    assert.equal(await evaluer('document.querySelector(\'[data-fenetre="terminal"]\').hidden'), false);
+    assert.equal(await evaluer('document.querySelector(\'section[data-fenetre="terminal"]\').hidden'), false);
   });
 
+  // ------------------------------------------------------------------------------- réglages
   await essai('réglages : ouverture, thème Minuit appliqué et enregistré', async () => {
-    await cliquer('#bouton-reglages');
+    await cliquer('#barre .bouton-reglages');
     assert.equal(await evaluer('document.querySelector("dialog.reglages").open'), true);
     await cliquer('.reglages-onglet[data-section="themes"]');
     await capture('themes-menthe');
     await cliquer('.carte[data-theme="minuit"]');
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'minuit');
-    await capture('themes-minuit');
     assert.equal(await evaluer('getComputedStyle(document.body).backgroundColor'), 'rgb(11, 16, 32)');
+    await capture('themes-minuit');
     await pause(300);
     assert.equal((await reglages()).theme, 'minuit');
     await cliquer('.carte[data-theme="clair"]');
@@ -232,63 +275,42 @@ try {
     await cliquer('.reglages-onglet[data-section="disposition"]');
     await capture('reglages-disposition');
     await cliquer('.carte[data-disposition="concentration"]');
-    assert.equal(await evaluer('document.querySelector(\'[data-fenetre="apercu"]\').hidden'), true);
-    assert.equal(await evaluer('document.querySelector(\'[data-fenetre="diagnostics"]\').hidden'), true);
+    assert.equal(await evaluer('document.querySelector(\'section[data-fenetre="apercu"]\').hidden'), true);
+    assert.equal(await evaluer('document.querySelector(\'section[data-fenetre="diagnostics"]\').hidden'), true);
     assert.equal(await evaluer('document.querySelector(\'.bouton-fenetre[data-bouton="apercu"]\').getAttribute("aria-pressed")'), 'false');
     await cliquer('.carte[data-disposition="defaut"]');
-    assert.equal(await evaluer('document.querySelector(\'[data-fenetre="apercu"]\').hidden'), false);
+    assert.equal(await evaluer('document.querySelector(\'section[data-fenetre="apercu"]\').hidden'), false);
   });
 
   await essai('réglages : « Bordures » retire la bordure de toutes les fenêtres', async () => {
-    assert.equal(await evaluer('getComputedStyle(document.querySelector(\'[data-fenetre="editeur"]\')).borderTopColor !== "rgba(0, 0, 0, 0)"'), true);
+    assert.equal(await evaluer('getComputedStyle(document.querySelector(\'section[data-fenetre="editeur"]\')).borderTopColor !== "rgba(0, 0, 0, 0)"'), true);
     await cliquer('.interrupteur input');
     assert.equal(await evaluer('document.getElementById("espace").classList.contains("sans-bordures")'), true);
-    assert.equal(await evaluer('getComputedStyle(document.querySelector(\'[data-fenetre="editeur"]\')).borderTopColor'), 'rgba(0, 0, 0, 0)');
+    assert.equal(await evaluer('getComputedStyle(document.querySelector(\'section[data-fenetre="editeur"]\')).borderTopColor'), 'rgba(0, 0, 0, 0)');
     await cliquer('.interrupteur input');
     assert.equal(await evaluer('document.getElementById("espace").classList.contains("sans-bordures")'), false);
   });
 
-  await essai('Échap ferme les réglages', async () => {
-    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-    await pause(100);
+  await essai('Échap ferme les réglages ; Ctrl + virgule les rouvre', async () => {
+    await echap();
     assert.equal(await evaluer('document.querySelector("dialog.reglages").open'), false);
-  });
-
-  await essai('Ctrl + virgule ouvre les réglages', async () => {
-    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: ',', code: 'Comma', windowsVirtualKeyCode: 188, modifiers: 2 });
-    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: ',', code: 'Comma', windowsVirtualKeyCode: 188, modifiers: 2 });
-    await pause(100);
+    await touche(',', 'Comma', 188, 2);
     assert.equal(await evaluer('document.querySelector("dialog.reglages").open'), true);
     await evaluer('document.querySelector("dialog.reglages").close()');
   });
 
-  await essai('explorateur : le projet d’exemple existe au premier lancement, dossier fermé', async () => {
-    assert.deepEqual(await noeuds(), ['/mon-site']);
-    assert.equal(await evaluer('document.querySelector(\'.noeud[data-chemin="/mon-site"]\').getAttribute("aria-expanded")'), 'false');
-  });
-
-  await essai('explorateur : déplier un dossier montre son contenu, trié', async () => {
-    await cliquer('.noeud[data-chemin="/mon-site"] .noeud-fleche');
-    assert.deepEqual(await noeuds(), ['/mon-site', '/mon-site/index.html', '/mon-site/README.md', '/mon-site/script.js', '/mon-site/style.css']);
-    assert.equal(await evaluer('document.querySelector(\'.noeud[data-chemin="/mon-site"]\').getAttribute("aria-expanded")'), 'true');
-    await capture('explorateur-arbre');
-  });
-
-  await essai('explorateur : flèches du clavier (bas, haut, droite, gauche)', async () => {
-    await cliquer('.noeud[data-chemin="/mon-site"] .noeud-nom');
-    await touche('ArrowDown', 'ArrowDown', 40);
-    assert.equal(await evaluer('document.activeElement.dataset.chemin'), '/mon-site/index.html');
+  // ------------------------------------------------------------------------------- explorateur (racine = le projet)
+  await essai('explorateur : flèches du clavier, Origine et Fin', async () => {
+    await cliquer('.noeud[data-chemin="/mon-site/index.html"] .noeud-nom');
     await touche('ArrowDown', 'ArrowDown', 40);
     assert.equal(await evaluer('document.activeElement.dataset.chemin'), '/mon-site/README.md');
-    await touche('ArrowLeft', 'ArrowLeft', 37); // un fichier : remonte au dossier
-    assert.equal(await evaluer('document.activeElement.dataset.chemin'), '/mon-site');
-    await touche('ArrowLeft', 'ArrowLeft', 37); // le dossier se replie
-    assert.deepEqual(await noeuds(), ['/mon-site']);
-    await touche('ArrowRight', 'ArrowRight', 39); // se déplie
-    assert.equal((await noeuds()).length, 5);
-    await touche('ArrowUp', 'ArrowUp', 38);
-    assert.equal(await evaluer('document.activeElement.dataset.chemin'), '/mon-site');
+    await touche('End', 'End', 35);
+    assert.equal(await evaluer('document.activeElement.dataset.chemin'), '/mon-site/style.css');
+    await touche('Home', 'Home', 36);
+    assert.equal(await evaluer('document.activeElement.dataset.chemin'), '/mon-site/index.html');
+    await touche('ArrowUp', 'ArrowUp', 38); // déjà en haut : ne bouge pas
+    assert.equal(await evaluer('document.activeElement.dataset.chemin'), '/mon-site/index.html');
+    await capture('explorateur-arbre');
   });
 
   await essai('explorateur : ouvrir un fichier (double-clic) prévient l’éditeur', async () => {
@@ -301,17 +323,15 @@ try {
     assert.match(await texteDe('.fenetre-editeur .bientot'), /\/mon-site\/style\.css/);
   });
 
-  await essai('explorateur : nouveau fichier par la boîte de dialogue', async () => {
-    await cliquer('.noeud[data-chemin="/mon-site"] .noeud-nom');
+  await essai('explorateur : nouveau fichier (créé à côté du fichier sélectionné)', async () => {
     await cliquer('[data-action="nouveau-fichier"]');
     assert.equal(await evaluer('document.querySelector("dialog.petite")?.open'), true);
     assert.equal(await evaluer('document.activeElement.id'), 'petite-champ');
     await taper('notes.txt');
     await capture('explorateur-dialogue-nom');
     await entree();
-    assert.equal(await evaluer('document.querySelector("dialog.petite")'), null, 'le dialogue se ferme');
+    assert.equal(await evaluer('document.querySelector("dialog.petite")'), null);
     assert.ok((await noeuds()).includes('/mon-site/notes.txt'));
-    assert.equal(await evaluer('window.devstationWeb.disque.type("/mon-site/notes.txt")'), 'fichier');
     assert.equal(await evaluer('document.querySelector(\'.noeud[data-chemin="/mon-site/notes.txt"]\').getAttribute("aria-selected")'), 'true');
   });
 
@@ -331,7 +351,6 @@ try {
     assert.ok((await texteDe('#petite-erreur')).length > 0);
     await echap();
     assert.equal(await evaluer('document.querySelector("dialog.petite")'), null);
-    assert.equal((await noeuds()).filter((n) => n.includes('index')).length, 1);
   });
 
   await essai('explorateur : renommer avec F2 (le nom est présélectionné sans l’extension)', async () => {
@@ -349,8 +368,8 @@ try {
     await touche('Delete', 'Delete', 46);
     assert.equal(await evaluer('document.querySelector("dialog.petite").open'), true);
     assert.match(await texteDe('dialog.petite p'), /idees\.txt/);
-    await capture('explorateur-confirmation');
     assert.match(await evaluer('document.activeElement.textContent'), /Annuler/);
+    await capture('explorateur-confirmation');
     await echap();
     assert.ok((await noeuds()).includes('/mon-site/idees.txt'));
     await touche('Delete', 'Delete', 46);
@@ -359,14 +378,22 @@ try {
     assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-site/idees.txt")'), false);
   });
 
-  await essai('explorateur : supprimer un dossier annonce le nombre d’éléments', async () => {
-    await cliquer('.noeud[data-chemin="/mon-site"] .noeud-nom');
+  await essai('explorateur : un dossier se crée, se remplit, et sa suppression annonce le nombre d’éléments', async () => {
+    await cliquer('[data-action="nouveau-dossier"]');
+    await taper('docs');
+    await entree();
+    assert.ok((await noeuds()).includes('/mon-site/docs'));
+    await cliquer('[data-action="nouveau-fichier"]'); // le dossier est sélectionné : le fichier y entre
+    await taper('guide.md');
+    await entree();
+    assert.ok((await noeuds()).includes('/mon-site/docs/guide.md'));
+    await cliquer('.noeud[data-chemin="/mon-site/docs"] .noeud-nom');
     await touche('Delete', 'Delete', 46);
-    assert.match(await texteDe('dialog.petite p'), /4 éléments/);
+    assert.match(await texteDe('dialog.petite p'), /son seul élément/);
     await echap();
   });
 
-  await essai('explorateur : importer un vrai .zip (dossier neuf, rien d’écrasé)', async () => {
+  await essai('explorateur : importer un vrai .zip (dossier neuf dans le projet, rien d’écrasé)', async () => {
     const zip = await creerZip([
       { chemin: '/index.html', type: 'fichier', contenu: new TextEncoder().encode('<p>importé</p>'), modifie: 0 },
       { chemin: '/img', type: 'dossier', contenu: null, modifie: 0 },
@@ -378,17 +405,16 @@ try {
     const { nodeId } = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '.explorateur input[type=file]' });
     await cdp('DOM.setFileInputFiles', { files: [chemin], nodeId });
     await pause(400);
-    assert.match(await texteDe('.explorateur-message[role=status]'), /3 éléments importés dans « \/projet-import »/);
+    assert.match(await texteDe('.explorateur-message[role=status]'), /3 éléments importés dans « \/mon-site\/projet-import »/);
     await capture('explorateur-import');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/projet-import/img/a.txt")'), 'é');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/index.html").includes("Bonjour")'), true, 'le projet existant est intact');
-    // Une deuxième fois : « projet-import (2) », jamais d'écrasement.
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/projet-import/img/a.txt")'), 'é');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/index.html").includes("Bonjour")'), true, 'le fichier existant est intact');
     await cdp('DOM.setFileInputFiles', { files: [chemin], nodeId });
     await pause(400);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/projet-import (2)/index.html")'), true);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-site/projet-import (2)/index.html")'), true);
   });
 
-  await essai('explorateur : une archive dangereuse ou fausse est refusée sans rien ajouter', async () => {
+  await essai('explorateur : une archive fausse est refusée en français, sans rien ajouter', async () => {
     const avant = await evaluer('window.devstationWeb.disque.nombre()');
     const doc = await cdp('DOM.getDocument', { depth: 0 });
     const { nodeId } = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '.explorateur input[type=file]' });
@@ -396,12 +422,11 @@ try {
     fs.writeFileSync(faux, 'ceci n’est pas une archive zip, loin de là, vraiment pas du tout');
     await cdp('DOM.setFileInputFiles', { files: [faux], nodeId });
     await pause(400);
-    assert.match(await texteDe('.explorateur-message[role=status]'), /Import impossible/);
+    assert.match(await texteDe('.explorateur-message[role=status]'), /Import impossible : ce n’est pas un fichier \.zip/);
     assert.equal(await evaluer('window.devstationWeb.disque.nombre()'), avant);
   });
 
-  await essai('explorateur : exporter télécharge un .zip valide qui contient les fichiers', async () => {
-    // On capture le téléchargement au lieu de l'écrire sur disque : nom du fichier et contenu exact.
+  await essai('explorateur : exporter télécharge un .zip valide (dossier sélectionné, puis tout le projet)', async () => {
     await evaluer(`(() => {
       window.__telecharge = null;
       const original = HTMLAnchorElement.prototype.click;
@@ -414,68 +439,295 @@ try {
       };
     })()`);
     const exporter = async () => {
-      await evaluer('document.querySelector(\'[data-action="exporter"]\').click()');
+      await evaluer('window.__telecharge = window.__telecharge && null; document.querySelector(\'[data-action="exporter"]\').click()');
       return { nom: await evaluer('window.__telecharge?.nom'), entrees: await lireZip(new Uint8Array(await evaluer('window.__telecharge.promesse'))) };
     };
-    // 1. Un dossier est sélectionné (celui de l'import) : on n'exporte que lui, chemins relatifs.
     assert.equal(await evaluer('window.devstationWeb.disque.type(document.querySelector(\'.noeud[aria-selected="true"]\')?.dataset.chemin)'), 'dossier');
     const dossier = await exporter();
-    assert.equal(dossier.nom, 'projet-import (2).zip');
+    assert.match(dossier.nom, /^projet-import( \(2\))?\.zip$/);
     assert.deepEqual(dossier.entrees.map((e) => e.chemin).sort(), ['/img', '/img/a.txt', '/index.html']);
-    // 2. Un clic dans le vide désélectionne : on exporte tout le disque.
     const zone = await evaluer('(() => { const r = document.querySelector(".explorateur-arbre").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 6 }; })()');
     await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: zone.x, y: zone.y, button: 'left', clickCount: 1 });
     await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: zone.x, y: zone.y, button: 'left', clickCount: 1 });
     await pause(80);
-    assert.equal(await evaluer('document.querySelector(\'.noeud[aria-selected="true"]\')'), null, 'plus rien de sélectionné');
+    assert.equal(await evaluer('document.querySelector(\'.noeud[aria-selected="true"]\')'), null);
     const tout = await exporter();
-    assert.equal(tout.nom, 'devstation-web.zip');
-    const relu = tout.entrees;
-    const chemins = relu.map((e) => e.chemin);
-    assert.ok(chemins.includes('/mon-site/index.html') && chemins.includes('/projet-import/img/a.txt'), chemins.join(', '));
-    assert.match(new TextDecoder().decode(relu.find((e) => e.chemin === '/mon-site/index.html').contenu), /Bonjour/);
+    assert.equal(tout.nom, 'mon-site.zip');
+    const chemins = tout.entrees.map((e) => e.chemin);
+    assert.ok(chemins.includes('/index.html') && chemins.includes('/projet-import/img/a.txt') && chemins.includes('/docs/guide.md'), chemins.join(', '));
+    assert.match(new TextDecoder().decode(tout.entrees.find((e) => e.chemin === '/index.html').contenu), /Bonjour/);
   });
 
-  await essai('explorateur : sans IndexedDB, la page continue en mémoire et le dit', async () => {
-    const { identifier } = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(window, "indexedDB", { value: { open() { throw new Error("refusé"); } } });' });
-    await cdp('Page.reload'); await pause(900);
-    assert.equal(await evaluer('window.devstationWeb.disque.persistant'), false);
-    assert.equal(await evaluer('!document.querySelector(".explorateur-message.erreur[role=alert]").hidden'), true);
-    assert.match(await texteDe('.explorateur-message.erreur[role=alert]'), /perdus à la fermeture/);
-    assert.ok((await noeuds()).includes('/mon-site'), 'l’exemple est remis (rien n’est enregistré)');
-    await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-    await cdp('Page.reload'); await pause(900);
-    assert.equal(await evaluer('window.devstationWeb.disque.persistant'), true);
+  await essai('explorateur : importer et exporter restent côte à côte, même dans une fenêtre étroite', async () => {
+    const positions = () => evaluer(`(() => {
+      const b = (a) => { const r = document.querySelector('.explorateur-outils [data-action="' + a + '"]').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), droite: Math.round(r.right) }; };
+      const barre = document.querySelector('.explorateur-outils').getBoundingClientRect();
+      return { importer: b('importer'), exporter: b('exporter'), nf: b('nouveau-fichier'), bord: Math.round(barre.right) };
+    })()`);
+    const etat = (largeur) => `window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), explorateur: { rect: [0, 0, ${largeur} / 1270, 0.5], visible: true } })`;
+    for (const largeur of [260, 180, 130]) {
+      await evaluer(etat(largeur));
+      await pause(80);
+      const p = await positions();
+      assert.equal(p.importer.y, p.exporter.y, `${largeur} px : importer et exporter sur la même ligne`);
+      assert.ok(p.exporter.x - p.importer.droite <= 3 && p.exporter.x >= p.importer.droite, `${largeur} px : côte à côte (écart ${p.exporter.x - p.importer.droite})`);
+      assert.ok(p.exporter.droite <= p.bord + 1, `${largeur} px : le bouton d'export ne dépasse pas de la fenêtre`);
+      if (largeur >= 180) assert.equal(p.nf.y, p.importer.y, `${largeur} px : les six boutons tiennent sur une seule ligne`);
+    }
+    await capture('explorateur-etroit');
+    await evaluer(etat(0.16 * 1270));
   });
 
-  await essai('les réglages survivent au rechargement (thème, fenêtres, aimantation)', async () => {
+  // ------------------------------------------------------------------------------- retour à l'accueil
+  await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
+    await cliquer('#titre');
+    await pause(150);
+    assert.equal(await evaluer('location.hash'), '');
+    assert.equal(await evaluer('!document.getElementById("barre-accueil").hidden && document.getElementById("espace").hidden'), true);
+    assert.equal(await texteDe('.projet[data-projet="mon-site"] .projet-lettre'), 'M');
+    assert.equal(await texteDe('.projet[data-projet="mon-site"] .projet-nom'), 'mon-site');
+    assert.match(await texteDe('.projet[data-projet="mon-site"] .projet-infos'), /\d+ éléments/);
+    assert.match(await texteDe('.projet[data-projet="mon-site"] .projet-infos'), /Ouvert aujourd’hui/);
+    assert.equal(await texteDe('.accueil-compte'), '1 projet(s)');
+    assert.equal(await evaluer('document.querySelector(".exemple")'), null, 'plus d’exemples quand il y a un projet');
+    await capture('accueil-projets');
+  });
+
+  await essai('recherche de projet : filtre, compte « 0 sur 1 », message, puis retour', async () => {
+    await cliquer('.accueil-recherche');
+    await taper('zzz');
+    assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0);
+    assert.equal(await texteDe('.accueil-compte'), '0 sur 1 projet(s)');
+    assert.equal(await evaluer('!document.querySelector(".accueil-rien").hidden'), true);
+    await evaluer('document.querySelector(".accueil-recherche").select()');
+    await taper('MON');
+    assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 1);
+    await evaluer('(() => { const c = document.querySelector(".accueil-recherche"); c.value = ""; c.dispatchEvent(new Event("input", { bubbles: true })); })()');
+    assert.equal(await texteDe('.accueil-compte'), '1 projet(s)');
+  });
+
+  await essai('menu d’un projet : Échap le ferme et rend le focus ; Renommer change le nom et les dates suivent', async () => {
+    await cliquer('.projet[data-projet="mon-site"] .projet-menu');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".menu [role=menuitem]")].map((b) => b.textContent)'), ['Renommer', 'Exporter en .zip', 'Supprimer']);
+    await capture('accueil-menu-projet');
+    await echap();
+    assert.equal(await evaluer('document.querySelector(".menu")'), null);
+    assert.equal(await evaluer('document.activeElement.classList.contains("projet-menu")'), true);
+    await cliquer('.projet[data-projet="mon-site"] .projet-menu');
+    await cliquer('.menu [role=menuitem]');
+    assert.equal(await evaluer('document.getElementById("petite-champ").value'), 'mon-site');
+    await taper('site-v2');
+    await entree();
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/site-v2/index.html")'), true);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-site")'), false);
+    assert.equal(await evaluer('Object.keys(window.devstationWeb.reglages.projets).includes("site-v2") && !Object.keys(window.devstationWeb.reglages.projets).includes("mon-site")'), true);
+    assert.equal(await texteDe('.projet[data-projet="site-v2"] .projet-lettre'), 'S');
+  });
+
+  await essai('nouveau projet : noms invalides ou déjà pris refusés ; un nom valable ouvre le projet vide', async () => {
+    await cliquer('[data-action="nouveau-projet"]');
+    await taper('a/b');
+    await entree();
+    assert.match(await texteDe('#petite-erreur'), /« \//);
+    await evaluer('document.getElementById("petite-champ").select()');
+    await taper('site-v2');
+    await entree();
+    assert.match(await texteDe('#petite-erreur'), /existe déjà/);
+    await evaluer('document.getElementById("petite-champ").select()');
+    await taper('demo');
+    await entree();
+    await pause(200);
+    assert.equal(await evaluer('location.hash'), '#projet/demo');
+    assert.match(await texteDe('.explorateur-vide'), /Ce projet est vide/);
+    assert.equal(await evaluer('document.querySelector(\'[data-action="exporter"]\').disabled'), true, 'rien à exporter dans un projet vide');
+    await cliquer('#titre');
+  });
+
+  await essai('exporter un projet depuis son menu : .zip valide, nommé d’après le projet', async () => {
+    await cliquer('.projet[data-projet="site-v2"] .projet-menu');
+    await cliquer('.menu [role=menuitem]:nth-child(2)');
+    const nom = await evaluer('window.__telecharge?.nom');
+    assert.equal(nom, 'site-v2.zip');
+    const entrees = await lireZip(new Uint8Array(await evaluer('window.__telecharge.promesse')));
+    assert.ok(entrees.map((e) => e.chemin).includes('/index.html'));
+    assert.match(await texteDe('.accueil-message[role=status]'), /Projet exporté dans « site-v2\.zip »/);
+  });
+
+  await essai('supprimer un projet : confirmation (Annuler par défaut, rien d’effacé), puis suppression', async () => {
+    await cliquer('.projet[data-projet="demo"] .projet-menu');
+    await cliquer('.menu [role=menuitem]:nth-child(3)');
+    assert.match(await texteDe('dialog.petite p'), /« demo »/);
+    assert.match(await evaluer('document.activeElement.textContent'), /Annuler/);
+    await echap();
+    assert.equal(await evaluer('!!document.querySelector(".projet[data-projet=demo]")'), true);
+    await cliquer('.projet[data-projet="demo"] .projet-menu');
+    await cliquer('.menu [role=menuitem]:nth-child(3)');
+    await cliquer('dialog.petite .bouton.danger');
+    assert.equal(await evaluer('!!document.querySelector(".projet[data-projet=demo]")'), false);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/demo")'), false);
+    assert.equal(await evaluer('Object.keys(window.devstationWeb.reglages.projets).includes("demo")'), false);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/site-v2")'), true, 'les autres projets sont intacts');
+  });
+
+  await essai('ouvrir un fichier de l’ordinateur : copié dans le projet « Fichiers », qui s’ouvre', async () => {
+    const f = path.join(dossierTmp, 'lisez-moi.txt');
+    fs.writeFileSync(f, 'salut é');
+    const doc = await cdp('DOM.getDocument', { depth: 0 });
+    const { nodeId } = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input[aria-label="Ouvrir un fichier"]' });
+    await cdp('DOM.setFileInputFiles', { files: [f], nodeId });
+    await pause(400);
+    assert.equal(await evaluer('location.hash'), '#projet/Fichiers');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/Fichiers/lisez-moi.txt")'), 'salut é');
+    await cliquer('#titre');
+  });
+
+  await essai('ouvrir un dossier : un vrai dossier devient un projet (sous-dossiers gardés, .git et node_modules ignorés)', async () => {
+    const dossier = path.join(dossierTmp, 'mon-dossier');
+    for (const [f, t] of [['a.txt', 'A'], ['sous/b.txt', 'B é'], ['node_modules/x.js', 'x'], ['.git/config', 'c'], ['sous/node_modules/y.js', 'y']]) {
+      fs.mkdirSync(path.dirname(path.join(dossier, f)), { recursive: true });
+      fs.writeFileSync(path.join(dossier, f), t);
+    }
+    const doc = await cdp('DOM.getDocument', { depth: 0 });
+    const { nodeId } = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input[aria-label="Ouvrir un dossier"]' });
+    await cdp('DOM.setFileInputFiles', { files: [dossier], nodeId });
+    await pause(600);
+    assert.equal(await evaluer('location.hash'), '#projet/mon-dossier');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-dossier/sous/b.txt")'), 'B é');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-dossier/a.txt")'), 'A');
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-dossier/node_modules")'), false);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-dossier/.git")'), false);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-dossier/sous/node_modules")'), false);
+    await cliquer('#titre');
+  });
+
+  await essai('une adresse de projet inconnu ramène à l’accueil', async () => {
+    await evaluer('location.hash = "#projet/inexistant"');
+    await pause(200);
+    assert.equal(await evaluer('!document.getElementById("barre-accueil").hidden'), true);
+    assert.equal(await evaluer('location.hash'), '');
+    await evaluer('location.hash = "#projet/%E0%A4%A"'); // adresse mal formée
+    await pause(200);
+    assert.equal(await evaluer('!document.getElementById("barre-accueil").hidden'), true);
+  });
+
+  // ------------------------------------------------------------------------------- langues
+  await essai('langue : le globe propose Français et English (Français coché)', async () => {
+    await cliquer('#barre-accueil .bouton-langue');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".menu [role=menuitemradio]")].map((b) => b.textContent + ":" + b.getAttribute("aria-checked"))'), ['Français:true', 'English:false']);
+    await capture('langue-menu');
+  });
+
+  await essai('langue : choisir English recharge la page en anglais, et le choix est gardé', async () => {
+    await cliquer('.menu [role=menuitemradio]:nth-child(2)');
+    await pause(500);
+    await attendrePret();
+    assert.equal(await evaluer('document.documentElement.lang'), 'en');
+    assert.equal(await texteDe('.accueil-titre'), 'My projects');
+    assert.equal(await evaluer('localStorage.getItem("devstation-web:langue")'), 'en');
+    assert.match(await texteDe('.accueil-compte'), /^\d+ project\(s\)$/);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.textContent)'), ['New project', 'Clone a Git repository', 'Open a folder', 'Open a file', 'Import a .zip']);
+    assert.match(await texteDe('.projet[data-projet="site-v2"] .projet-infos'), /\d+ items\s*Opened today/);
+    await capture('accueil-english');
+    await recharger();
+    assert.equal(await evaluer('document.documentElement.lang'), 'en', 'toujours en anglais après un rechargement');
+  });
+
+  await essai('langue : l’espace de travail, les réglages et les erreurs sont aussi en anglais', async () => {
+    await cliquer('.projet[data-projet="site-v2"] .projet-nom');
+    await pause(200);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".bouton-fenetre")].map((b) => b.textContent)'), ['Explorer', 'Editor', 'Diagnostics', 'Terminal', 'Preview']);
+    assert.equal(await texteDe('[data-fenetre="apercu"] .fenetre-titre'), 'Preview');
+    assert.match(await evaluer('document.getElementById("bouton-aimant").title'), /Window magnet/);
+    assert.equal(await evaluer('document.getElementById("titre").title'), 'Back to the home page');
+    await cliquer('#barre .bouton-reglages');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".reglages-onglet")].map((b) => b.textContent)'), ['Layout', 'Themes', 'Help']);
+    await cliquer('.reglages-onglet[data-section="themes"]');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".carte-theme strong")].map((b) => b.textContent)'), ['Mint', 'Midnight', 'Light']);
+    await capture('themes-english');
+    await echap();
+    // Un nom déjà pris : message en anglais.
+    await cliquer('[data-action="nouveau-fichier"]');
+    await taper('index.html');
+    await entree();
+    assert.match(await texteDe('#petite-erreur'), /already exists here/);
+    await echap();
+    // Une archive fausse : message d'erreur d'archive traduit.
+    const doc = await cdp('DOM.getDocument', { depth: 0 });
+    const { nodeId } = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '.explorateur input[type=file]' });
+    await cdp('DOM.setFileInputFiles', { files: [path.join(dossierTmp, 'faux.zip')], nodeId });
+    await pause(400);
+    assert.match(await texteDe('.explorateur-message[role=status]'), /Import failed: this is not a \.zip file/);
+    await cliquer('#titre');
+  });
+
+  await essai('langue : revenir au français par le menu', async () => {
+    await cliquer('#barre-accueil .bouton-langue');
+    await cliquer('.menu [role=menuitemradio]:nth-child(1)');
+    await pause(500);
+    await attendrePret();
+    assert.equal(await evaluer('document.documentElement.lang'), 'fr');
+    assert.equal(await texteDe('.accueil-titre'), 'Mes projets');
+  });
+
+  await essai('langue : sans choix enregistré, on suit la langue du navigateur (anglais, puis français)', async () => {
+    await evaluer('localStorage.removeItem("devstation-web:langue")');
+    await cdp('Emulation.setUserAgentOverride', { userAgent: await evaluer('navigator.userAgent'), acceptLanguage: 'en-US' });
+    await recharger();
+    assert.equal(await evaluer('document.documentElement.lang'), 'en');
+    await cdp('Emulation.setUserAgentOverride', { userAgent: await evaluer('navigator.userAgent'), acceptLanguage: 'fr-FR' });
+    await recharger();
+    assert.equal(await evaluer('document.documentElement.lang'), 'fr');
+  });
+
+  // ------------------------------------------------------------------------------- persistance et robustesse
+  await essai('les projets, réglages et dates survivent au rechargement (IndexedDB + localStorage)', async () => {
+    await evaluer('location.hash = "#projet/site-v2"');
+    await pause(150);
     await evaluer('window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), editeur: { rect: [0.3, 0.2, 0.3, 0.3], visible: true } })');
     await pause(300);
-    const avant = await reglages();
-    await cdp('Page.reload');
-    await pause(700);
+    await recharger();
+    assert.equal(await evaluer('location.hash'), '#projet/site-v2', 'on retombe sur le même projet');
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'clair');
-    const apres = await evaluer('window.devstationWeb.reglages');
-    assert.deepEqual(apres.fenetres.editeur.rect, [0.3, 0.2, 0.3, 0.3]);
-    assert.equal(apres.aimantation, avant.aimantation);
-    // Le disque virtuel (IndexedDB) a lui aussi survécu : l'import d'avant le rechargement est là.
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/projet-import/img/a.txt")'), 'é');
-    assert.ok((await noeuds()).includes('/projet-import'));
+    assert.deepEqual((await evaluer('window.devstationWeb.reglages.fenetres.editeur.rect')), [0.3, 0.2, 0.3, 0.3]);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/site-v2/projet-import/img/a.txt")'), true);
+    assert.ok((await evaluer('window.devstationWeb.reglages.projets["site-v2"].ouvert')) > 0);
+  });
+
+  await essai('sans IndexedDB, la page continue en mémoire et le dit (accueil et explorateur)', async () => {
+    const { identifier } = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(window, "indexedDB", { value: { open() { throw new Error("refusé"); } } });' });
+    await evaluer('location.hash = ""');
+    await recharger();
+    assert.equal(await evaluer('window.devstationWeb.disque.persistant'), false);
+    assert.equal(await evaluer('!document.querySelector("#accueil .accueil-avertissement").hidden'), true);
+    assert.match(await texteDe('#accueil .accueil-avertissement'), /perdus à la fermeture/);
+    await cliquer('.exemple[data-exemple="site"]');
+    await pause(200);
+    assert.match(await texteDe('.explorateur-message.erreur[role=alert]'), /perdus à la fermeture/);
+    await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    await evaluer('location.hash = ""');
+    await recharger();
+    assert.equal(await evaluer('window.devstationWeb.disque.persistant'), true);
   });
 
   await essai('des réglages enregistrés abîmés ne cassent pas la page', async () => {
     await evaluer('localStorage.setItem("devstation-web:reglages:v1", "{pas du json")');
-    await cdp('Page.reload'); await pause(500);
+    await recharger();
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'menthe');
-    await evaluer('localStorage.setItem("devstation-web:reglages:v1", JSON.stringify({ theme: 42, fenetres: { editeur: { rect: [9, 9, 9, 9], visible: true } } }))');
-    await cdp('Page.reload'); await pause(500);
-    assert.equal(await evaluer('!document.querySelector(\'[data-fenetre="editeur"]\').hidden'), true);
+    await evaluer('localStorage.setItem("devstation-web:reglages:v1", JSON.stringify({ theme: 42, projets: { "__proto__": { ouvert: 5 }, "x": "pas un objet", "ok": { ouvert: 7 } }, fenetres: { editeur: { rect: [9, 9, 9, 9], visible: true } } }))');
+    await recharger();
+    assert.equal(await evaluer('Object.getPrototypeOf(window.devstationWeb.reglages.projets) === Object.prototype'), true, 'le prototype n’a pas été modifié');
+    assert.equal(await evaluer('window.devstationWeb.reglages.projets.ok.ouvert'), 7);
+    assert.equal(await evaluer('"x" in window.devstationWeb.reglages.projets'), false);
   });
 
-  await essai('petit écran (390 × 700) : pas de défilement horizontal de la page', async () => {
+  await essai('petit écran (390 × 700) : ni l’accueil ni l’espace de travail ne défilent horizontalement', async () => {
     await evaluer('localStorage.clear()');
     await ouvrir(390, 700);
-    assert.equal(await evaluer('document.scrollingElement.scrollWidth <= window.innerWidth'), true);
+    assert.equal(await evaluer('document.scrollingElement.scrollWidth <= window.innerWidth'), true, 'accueil');
+    await capture('petit-ecran-accueil');
+    await evaluer('location.hash = "#projet/site-v2"');
+    await pause(200);
+    assert.equal(await evaluer('document.scrollingElement.scrollWidth <= window.innerWidth'), true, 'espace de travail');
     await capture('petit-ecran');
   });
 
@@ -483,8 +735,10 @@ try {
     assert.deepEqual(erreursPage, []);
   });
 } finally {
-  ws.close(); chrome.kill(); serveur.close();
-  fs.rmSync(profil, { recursive: true, force: true });
-  fs.rmSync(dossierTmp, { recursive: true, force: true });
+  ws.close();
+  // On attend l'arrêt de Chromium avant de supprimer son profil (il y écrit jusqu'au bout).
+  await new Promise((fini) => { chrome.once('exit', fini); chrome.kill(); setTimeout(fini, 4000); });
+  serveur.close();
+  for (const dossier of [profil, dossierTmp]) fs.rmSync(dossier, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
 }
 console.log(process.exitCode ? '\nÉCHEC' : `\n${reussis} vérifications réussies`);

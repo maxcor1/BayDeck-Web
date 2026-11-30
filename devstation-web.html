@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DevStation web</title>
-  <meta name="description" content="DevStation dans le navigateur : fenêtres déplaçables, thèmes et dispositions, sans rien installer.">
+  <title>DevStation IDE</title>
+  <meta name="description" content="DevStation IDE dans le navigateur : projets, fenêtres déplaçables, thèmes et dispositions, sans rien installer.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M6%2014%2038%204%2030%2034Z%22%20fill%3D%22%236bdcb7%22%2F%3E%3Cpath%20d%3D%22M30%2034%2038%204%2058%2024Z%22%20fill%3D%22%2385b1ff%22%2F%3E%3Cpath%20d%3D%22M6%2014%2030%2034%2022%2058Z%22%20fill%3D%22%2346a98a%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
   <style>
 /* DevStation web : étape 1. Angles droits (comme la version lite), couleurs par thème (variables
@@ -30,15 +30,23 @@ body {
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Barre du haut */
-#barre {
+/* Barres du haut : l'accueil (titre centré) et l'espace de travail (titre à gauche) */
+.barre {
   display: flex; align-items: center; gap: 16px; height: var(--hauteur-barre); flex: none;
   padding: 0 10px; background: var(--panneau); border-bottom: 1px solid var(--bordure);
 }
-#titre { margin: 0; font-size: 18px; font-weight: 400; white-space: nowrap; }
-#titre sup { margin-left: 2px; color: var(--accent); font-size: 11px; vertical-align: super; line-height: 0; }
+.barre[hidden], main[hidden] { display: none; }
+#barre-accueil { height: 64px; background: var(--fond); border-bottom: 0; position: relative; justify-content: flex-end; }
+.barre-accueil-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+#logo-accueil svg { width: 34px; height: 34px; display: block; }
+#titre-accueil { margin: 0; font-size: 32px; font-weight: 400; }
+#titre-accueil sup { margin-left: 3px; color: var(--accent); font-size: 14px; vertical-align: super; line-height: 0; }
+.titre { display: inline-flex; align-items: center; gap: 8px; padding: 2px 6px; background: transparent; border: 1px solid transparent; font-size: 18px; white-space: nowrap; cursor: pointer; }
+.titre:hover { background: var(--survol); }
+.titre-logo svg { width: 22px; height: 22px; display: block; }
+.badge-ide { padding: 1px 7px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--accent); background: var(--accent-sombre); border: 1px solid var(--accent); }
 #fenetres-barre { display: flex; gap: 4px; flex: 1; justify-content: center; flex-wrap: wrap; min-width: 0; }
-#outils-barre { display: flex; gap: 4px; align-items: center; }
+.outils-droite { display: flex; gap: 4px; align-items: center; }
 
 .bouton-icone {
   display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
@@ -46,6 +54,7 @@ button { font: inherit; color: inherit; }
 }
 .bouton-icone:hover { background: var(--survol); color: var(--texte); }
 #bouton-aimant[aria-pressed="true"] { color: var(--accent); }
+.bouton-langue, .bouton-reglages { width: 32px; height: 32px; }
 
 .bouton-fenetre {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
@@ -135,12 +144,63 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .sans-js h2 { margin: 0 0 12px; font-weight: 400; }
 .sans-js code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--bordure); }
 
+/* Accueil */
+#accueil { flex: 1; min-height: 0; overflow: auto; background: var(--fond); }
+.accueil-contenu { width: min(1140px, 100%); margin: 0 auto; padding: 22px 28px 40px; }
+.accueil-titre { margin: 0; font-size: 32px; font-weight: 400; }
+.accueil-soustitre { margin: 6px 0 20px; color: var(--discret); }
+.accueil-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.accueil-actions .bouton { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; }
+.bouton:disabled { opacity: .5; cursor: default; }
+.bouton-icone-texte { display: inline-flex; }
+.accueil-message { margin: 14px 0 0; padding: 8px 12px; background: var(--accent-sombre); border: 1px solid var(--bordure); }
+.accueil-message.erreur { background: color-mix(in srgb, var(--danger) 18%, var(--panneau)); }
+.accueil-ligne { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 26px 0 16px; }
+.accueil-compte { color: var(--discret); font-size: 13px; }
+.accueil-recherche { width: min(310px, 100%); padding: 9px 12px; text-align: center; font: inherit; color: var(--texte); background: var(--panneau); border: 1px solid var(--bordure); }
+.accueil-recherche::placeholder { color: var(--discret); }
+.projets-grille { display: grid; grid-template-columns: repeat(auto-fill, 240px); gap: 22px 22px; }
+.projets-grille[hidden], .accueil-exemples[hidden], .accueil-rien[hidden], .accueil-ligne[hidden], .accueil-message[hidden] { display: none; }
+.projet { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; background: var(--panneau); border: 1px solid var(--bordure); }
+.projet:hover { background: var(--releve); }
+.projet-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.projet-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; text-align: left; font-size: 15px; background: none; border: 0; cursor: pointer; }
+.projet-nom:hover { text-decoration: underline; }
+.projet-menu { width: 28px; height: 28px; flex: none; }
+.projet-vignette {
+  position: relative; display: grid; place-items: center; width: 180px; height: 180px; margin: 0 auto; padding: 0; overflow: hidden; cursor: pointer;
+  background: linear-gradient(135deg, hsl(var(--h1) 78% 58%), hsl(var(--h2) 72% 42%)); border: 0;
+}
+.projet-vignette::before, .projet-vignette::after { content: ""; position: absolute; border-radius: 50%; background: rgb(255 255 255 / .22); }
+.projet-vignette::before { width: 100px; height: 100px; right: -22px; top: -18px; }
+.projet-vignette::after { width: 90px; height: 90px; left: -26px; bottom: -22px; }
+.projet-lettre { position: relative; z-index: 1; font-size: 88px; font-weight: 300; line-height: 1; color: #fff; }
+.projet-infos { display: flex; flex-direction: column; gap: 1px; margin: 0; font-size: 12px; color: var(--discret); }
+.accueil-rien { color: var(--discret); }
+.accueil-exemples { margin-top: 30px; }
+.accueil-exemples h3 { margin: 0 0 4px; font-size: 18px; font-weight: 400; }
+.accueil-exemples .aide { margin: 0 0 14px; color: var(--discret); }
+.exemple { display: flex; flex-direction: column; gap: 3px; width: 280px; padding: 14px; text-align: left; background: var(--panneau); border: 1px solid var(--bordure); cursor: pointer; }
+.exemple:hover { background: var(--survol); border-color: var(--accent); }
+.exemple small { color: var(--discret); }
+.accueil-raccourcis { margin: 36px 0 0; font-size: 12px; color: var(--discret); }
+#accueil .sans-js { margin: 0 auto; }
+
+/* Menu contextuel */
+.menu { position: fixed; z-index: 1000; min-width: 190px; padding: 4px; background: var(--panneau); border: 1px solid var(--bordure); box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
+.menu-element { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; text-align: left; background: transparent; border: 0; cursor: pointer; }
+.menu-element:hover, .menu-element:focus-visible { background: var(--survol); outline: none; }
+.menu-element.danger { color: var(--danger); }
+.menu-marque { display: inline-flex; width: 14px; color: var(--accent); }
+
 /* Explorateur */
 .fenetre-contenu.sans-marge { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-.explorateur-outils { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--bordure); flex: none; flex-wrap: wrap; }
-.explorateur-outils .bouton-icone { width: 28px; height: 28px; }
+/* Deux groupes qui ne se coupent pas : à 180 px de large (taille minimale d'une fenêtre) tout tient sur une ligne ;
+   plus étroit, le groupe .zip passe à la ligne EN ENTIER (importer et exporter restent côte à côte). */
+.explorateur-outils { display: flex; align-items: center; justify-content: space-between; gap: 2px 6px; padding: 4px; border-bottom: 1px solid var(--bordure); flex: none; flex-wrap: wrap; }
+.groupe { display: flex; gap: 1px; flex: none; }
+.explorateur-outils .bouton-icone { width: 25px; height: 25px; }
 .explorateur-outils .bouton-icone:disabled { opacity: .4; cursor: default; background: transparent; color: var(--discret); }
-.separateur { width: 1px; height: 18px; margin: 0 4px; background: var(--bordure); }
 .explorateur-arbre { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
 .noeud { display: flex; align-items: center; gap: 4px; min-height: 26px; padding-right: 8px; cursor: default; white-space: nowrap; user-select: none; }
 .noeud:hover { background: var(--survol); }
@@ -177,24 +237,34 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .bouton.danger:hover { background: var(--danger); filter: brightness(1.08); }
 
 @media (max-width: 760px) {
-  #barre { gap: 8px; }
+  .barre { gap: 8px; }
   .bouton-fenetre span:not(.bouton-icone-fenetre) { display: none; }
+  .titre-nom { display: none; }
+  .accueil-contenu { padding: 18px 16px 30px; }
+  .projets-grille { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .projet-vignette { width: 100%; height: auto; aspect-ratio: 1; }
+  .projet-lettre { font-size: 56px; }
+  #titre-accueil { font-size: 24px; }
   .reglages-corps { flex-direction: column; }
   .reglages-menu { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--bordure); }
 }
 </style>
 </head>
 <body>
-  <header id="barre" role="banner">
-    <h1 id="titre"><span>DevStation</span><sup>web</sup></h1>
-    <nav id="fenetres-barre" aria-label="Fenêtres"></nav>
-    <div id="outils-barre">
-      <button type="button" id="bouton-aimant" class="bouton-icone" aria-pressed="true"></button>
-      <button type="button" id="bouton-reglages" class="bouton-icone" aria-haspopup="dialog"></button>
-    </div>
+  <!-- Accueil : le logo et le nom au centre, la langue et les réglages à droite. -->
+  <header id="barre-accueil" class="barre" role="banner" hidden>
+    <div class="barre-accueil-centre"><span id="logo-accueil" aria-hidden="true"></span><h1 id="titre-accueil"></h1></div>
+    <div class="outils-droite" data-outils></div>
   </header>
-  <main id="espace" aria-label="Espace de travail"></main>
-  <noscript><p class="sans-js">DevStation web a besoin de JavaScript.</p></noscript>
+  <!-- Espace de travail : le titre (retour à l'accueil), les fenêtres, l'aimant, la langue, les réglages. -->
+  <header id="barre" class="barre" role="banner" hidden>
+    <button type="button" id="titre" class="titre"></button>
+    <nav id="fenetres-barre" aria-label="Fenêtres"></nav>
+    <div class="outils-droite" data-outils><button type="button" id="bouton-aimant" class="bouton-icone" aria-pressed="true"></button></div>
+  </header>
+  <main id="accueil" aria-label="Accueil" hidden></main>
+  <main id="espace" aria-label="Espace de travail" hidden></main>
+  <noscript><p class="sans-js">DevStation IDE needs JavaScript. / DevStation IDE a besoin de JavaScript.</p></noscript>
   <script type="module">
 const __defs = {};
 const __cache = {};
@@ -202,6 +272,7 @@ function __m(id) { if (!(id in __cache)) __cache[id] = __defs[id](); return __ca
 __defs['js/themes.js'] = () => {
 // Les trois thèmes figés de DevStation (comme la version lite) : Menthe, Minuit, Clair.
 // Les couleurs viennent de la version native ; les nuances intermédiaires sont calculées.
+// Les noms et descriptions sont dans les textes (textes-fr.js / textes-en.js), selon la langue.
 
 /** Mélange deux couleurs [r, g, b] : `t` = 0 donne `a`, `t` = 1 donne `b`. */
 function mix(a, b, t) {
@@ -211,9 +282,9 @@ function mix(a, b, t) {
 const css = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 
 /** Complète un thème décrit par ses couleurs de base (même méthode que la version native). */
-function build(id, nom, description, sombre, s) {
+function build(id, sombre, s) {
   return {
-    id, nom, description, sombre,
+    id, sombre,
     couleurs: {
       fond: s.fond,
       panneau: s.panneau,
@@ -236,20 +307,20 @@ function build(id, nom, description, sombre, s) {
 }
 
 const THEMES = [
-  build('menthe', 'Menthe', "Le thème d'origine : sombre, avec un accent vert menthe.", true, {
+  build('menthe', true, {
     fond: [16, 20, 27], panneau: [25, 31, 41], surface: [32, 40, 52], releve: [37, 46, 59],
     survol: [43, 55, 69], bordure: [47, 57, 71], texte: [229, 234, 241], discret: [148, 160, 177],
     accent: [107, 220, 183], accentSombre: [32, 66, 59], bleu: [133, 177, 255],
     jaune: [239, 196, 119], danger: [255, 145, 145], fonction: [232, 160, 106],
     type: [121, 214, 226], attribut: [196, 160, 255],
   }),
-  build('minuit', 'Minuit', 'Bleu nuit profond, accent bleu vif.', true, {
+  build('minuit', true, {
     fond: [11, 16, 32], panneau: [17, 24, 46], surface: [24, 33, 62], bordure: [40, 53, 90],
     texte: [222, 229, 248], discret: [140, 154, 190], accent: [95, 155, 255], bleu: [150, 190, 255],
     jaune: [250, 208, 127], danger: [255, 138, 138], fonction: [255, 166, 112],
     type: [110, 220, 230], attribut: [190, 160, 255],
   }),
-  build('clair', 'Clair', 'Fond blanc et gris très clair, accent vert foncé.', false, {
+  build('clair', false, {
     fond: [244, 247, 250], panneau: [255, 255, 255], surface: [236, 241, 246], bordure: [206, 215, 226],
     texte: [28, 36, 48], discret: [88, 102, 122], accent: [10, 132, 98], bleu: [30, 90, 220],
     jaune: [150, 90, 0], danger: [194, 36, 36], fonction: [180, 80, 14],
@@ -297,7 +368,7 @@ return { mix, css, THEMES, THEME_PAR_DEFAUT, trouverTheme, luminance, contraste,
 };
 __defs['js/layouts.js'] = () => {
 // Les cinq fenêtres de DevStation et les dispositions prêtes à l'emploi (les mêmes que la version
-// lite). Une disposition donne, pour chaque fenêtre, sa position et sa taille en FRACTIONS de
+// lite ; leurs noms sont dans les textes). Une disposition donne, pour chaque fenêtre, sa position et sa taille en FRACTIONS de
 // l'espace de travail [x, y, largeur, hauteur] : elle suit donc la taille de la page.
 
 const FENETRES = ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu'];
@@ -307,8 +378,7 @@ const MASQUEE = [0, 0, 0, 0];
 /** Chaque fenêtre : [rectangle, visible]. */
 const DISPOSITIONS = [
   {
-    id: 'defaut', nom: 'Par défaut',
-    description: "L'agencement de départ : explorateur, éditeur, diagnostics, aperçu et terminal.",
+    id: 'defaut',
     fenetres: {
       explorateur: [[0, 0, 0.16, 0.78], true],
       editeur: [[0.16, 0, 0.53, 0.78], true],
@@ -318,8 +388,7 @@ const DISPOSITIONS = [
     },
   },
   {
-    id: 'concentration', nom: 'Concentration',
-    description: "Un grand éditeur avec l'explorateur et le terminal ; aperçu et diagnostics masqués.",
+    id: 'concentration',
     fenetres: {
       explorateur: [[0, 0, 0.17, 0.76], true],
       editeur: [[0.17, 0, 0.83, 0.76], true],
@@ -329,8 +398,7 @@ const DISPOSITIONS = [
     },
   },
   {
-    id: 'web', nom: 'Web',
-    description: "L'éditeur et un grand aperçu côte à côte, terminal et diagnostics en bas.",
+    id: 'web',
     fenetres: {
       explorateur: [[0, 0, 0.16, 0.74], true],
       editeur: [[0.16, 0, 0.39, 0.74], true],
@@ -340,8 +408,7 @@ const DISPOSITIONS = [
     },
   },
   {
-    id: 'terminal', nom: 'Terminal étendu',
-    description: 'Un terminal sur toute la largeur en bas, pour les commandes et les journaux.',
+    id: 'terminal',
     fenetres: {
       explorateur: [[0, 0, 0.17, 0.52], true],
       editeur: [[0.17, 0, 0.53, 0.52], true],
@@ -351,8 +418,7 @@ const DISPOSITIONS = [
     },
   },
   {
-    id: 'editeur-apercu', nom: 'Éditeur et aperçu',
-    description: 'Deux grandes fenêtres : le code à gauche, le résultat en direct à droite.',
+    id: 'editeur-apercu',
     fenetres: {
       editeur: [[0, 0, 0.5, 1], true],
       apercu: [[0.5, 0, 0.5, 1], true],
@@ -396,8 +462,28 @@ function reglagesParDefaut() {
     disposition: DISPOSITION_PAR_DEFAUT,
     aimantation: true,
     bordures: true,
+    /** Dates d'ouverture des projets : { nom: { ouvert: ms } }. */
+    projets: {},
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
+}
+
+/**
+ * Écrit la date d'ouverture d'un projet. Un projet peut s'appeler « __proto__ » (c'est un nom de dossier
+ * valable) : on crée une VRAIE propriété, jamais une affectation qui changerait le prototype de l'objet.
+ */
+function definirProjet(reglages, nom, ouvert) {
+  Object.defineProperty(reglages.projets, nom, { value: { ouvert }, enumerable: true, writable: true, configurable: true });
+}
+
+function oublierProjet(reglages, nom) {
+  delete reglages.projets[nom];
+}
+
+function renommerProjetReglages(reglages, ancien, nouveau) {
+  if (!Object.hasOwn(reglages.projets, ancien)) return;
+  definirProjet(reglages, nouveau, reglages.projets[ancien].ouvert);
+  delete reglages.projets[ancien];
 }
 
 const nombreOk = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -418,6 +504,11 @@ function assainir(brut) {
   if (DISPOSITIONS.some((d) => d.id === brut.disposition)) base.disposition = brut.disposition;
   if (typeof brut.aimantation === 'boolean') base.aimantation = brut.aimantation;
   if (typeof brut.bordures === 'boolean') base.bordures = brut.bordures;
+  if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
+    for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
+      if (p && nombreOk(p.ouvert) && p.ouvert >= 0) definirProjet(base, nom, p.ouvert);
+    }
+  }
   if (typeof brut.fenetres === 'object' && brut.fenetres !== null) {
     for (const nom of FENETRES) {
       const f = brut.fenetres[nom];
@@ -447,7 +538,7 @@ function enregistrer(reglages, stockage = globalThis.localStorage) {
     return false;
   }
 }
-return { CLE, reglagesParDefaut, assainir, charger, enregistrer };
+return { CLE, reglagesParDefaut, definirProjet, oublierProjet, renommerProjetReglages, assainir, charger, enregistrer };
 };
 __defs['js/icones.js'] = () => {
 // Icônes dessinées en SVG (aucun caractère décoratif : ils s'affichent mal selon les polices).
@@ -473,14 +564,21 @@ const ICONES = {
   supprimer: svg('<path d="M2.5 4.25h11M6.25 4.25V2.5h3.5v1.75M4 4.25l.6 9h6.8l.6-9M6.5 7v4M9.5 7v4"/>'),
   importer: svg('<path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 10v3.25h11V10"/>'),
   exporter: svg('<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10v3.25h11V10"/>'),
+  coche: svg('<path d="m3.5 8.5 3 3 6-7"/>', 14),
+  plus: svg('<path d="M8 3v10M3 8h10"/>', 14),
+  globe: svg('<circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c-2 2-2.75 4-2.75 6.25S6 12.25 8 14.25c2-2 2.75-4 2.75-6.25S10 3.75 8 1.75Z"/>', 18),
+  plus3: svg('<circle cx="3.5" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/>', 18),
+  logo: `<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true" focusable="false"><path d="M6 14 38 4 30 34Z" fill="#6bdcb7"/><path d="M30 34 38 4 58 24Z" fill="#85b1ff"/><path d="M6 14 30 34 22 58Z" fill="#46a98a"/></svg>`,
   aimant: svg('<path d="M3.5 2.5v6a4.5 4.5 0 0 0 9 0v-6"/><path d="M3.5 5h2.75M9.75 5h2.75" stroke-width="2.4"/>', 18),
 };
 return { ICONES };
 };
-__defs['js/textes.js'] = () => {
-// Tous les textes de l'interface, en français pour l'instant. Regroupés ici pour être traduits
-// ensuite (la version native propose 15 langues).
-const T = {
+__defs['js/textes-fr.js'] = () => {
+// Tous les textes de l'interface en français (la langue de référence). Les textes anglais sont dans
+// textes-en.js, avec EXACTEMENT les mêmes clés (un test le vérifie).
+const fr = {
+  langue: { code: 'fr', nom: 'Français', changer: 'Changer de langue', choisir: 'Langue' },
+  app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Retour à l’accueil' },
   fenetres: {
     explorateur: 'Explorateur', editeur: 'Éditeur', diagnostics: 'Diagnostics',
     terminal: 'Terminal', apercu: 'Aperçu',
@@ -488,16 +586,64 @@ const T = {
   bientot: {
     explorateur: 'Chargement du disque…',
     editeur: "L'éditeur arrive à l'étape 3.",
-    diagnostics: 'Les diagnostics arrivent à l\'étape 4.',
-    terminal: 'Le terminal simulé arrive à l\'étape 6.',
+    diagnostics: "Les diagnostics arrivent à l'étape 4.",
+    terminal: "Le terminal simulé arrive à l'étape 6.",
     apercu: "L'aperçu arrive à l'étape 5.",
   },
   dialogues: { valider: 'Valider', annuler: 'Annuler' },
+  accueil: {
+    titre: 'Mes projets',
+    sousTitre: 'Reprends un projet récent, ou commence quelque chose de nouveau.',
+    sousTitreVide: 'Crée ton premier projet, importe un dossier ou un .zip.',
+    nouveauProjet: 'Nouveau projet',
+    cloner: 'Cloner un dépôt Git',
+    clonerBientot: 'Bientôt : le clonage arrive avec Git (étape 7).',
+    ouvrirDossier: 'Ouvrir un dossier',
+    ouvrirDossierAide: 'Copie un dossier de ton ordinateur dans un nouveau projet (les dossiers .git et node_modules sont ignorés).',
+    ouvrirFichier: 'Ouvrir un fichier',
+    nomProjetFichiers: 'Fichiers',
+    ouvrirFichierAide: 'Copie un fichier de ton ordinateur dans le projet « Fichiers ».',
+    importerZip: 'Importer un .zip',
+    compte: (n) => `${n} projet(s)`,
+    compteSur: (a, b) => `${a} sur ${b} projet(s)`,
+    rechercher: 'Rechercher un projet…',
+    aucunResultat: 'Aucun projet ne correspond.',
+    raccourcis: (touche) => `${touche}  Paramètres`,
+    exemplesTitre: 'Commencer avec un exemple',
+    exemplesAide: 'Choisis un exemple : DevStation crée le projet avec ses fichiers et l’ouvre. Tes projets apparaîtront ensuite ici.',
+    exempleSite: 'Site web',
+    exempleSiteAide: 'Une page HTML avec son style et son script.',
+    ouvrirProjet: (nom) => `Ouvrir le projet ${nom}`,
+    menuProjet: (nom) => `Actions du projet ${nom}`,
+    renommer: 'Renommer',
+    exporter: 'Exporter en .zip',
+    supprimer: 'Supprimer',
+    ouvert: {
+      aujourdhui: 'Ouvert aujourd’hui',
+      hier: 'Ouvert hier',
+      jours: (n) => `Ouvert il y a ${n} jours`,
+      jamais: 'Jamais ouvert',
+    },
+    elements: (n) => (n === 1 ? '1 élément' : `${n} éléments`),
+    nouveauTitre: 'Nouveau projet',
+    nouveauEtiquette: 'Nom du projet',
+    creer: 'Créer',
+    renommerTitre: 'Renommer le projet',
+    renommerEtiquette: 'Nouveau nom',
+    supprimerTitre: 'Supprimer le projet',
+    supprimerTexte: (nom, n) => `Supprimer le projet « ${nom} » du disque virtuel${n > 0 ? ` (${n === 1 ? '1 élément' : `${n} éléments`})` : ''} ? Cette action est définitive : exporte-le en .zip avant si tu veux le garder.`,
+    supprimerBouton: 'Supprimer',
+    existeDeja: (nom) => `Un projet « ${nom} » existe déjà.`,
+    dossierImporte: (nom, n) => `Projet « ${nom} » créé (${n === 1 ? '1 élément' : `${n} éléments`}).`,
+    dossierVide: 'Ce dossier ne contient aucun fichier à importer.',
+    fichierImporte: (nom) => `« ${nom} » copié dans le projet « Fichiers ».`,
+    projetExporte: (nom) => `Projet exporté dans « ${nom} ».`,
+  },
   explorateur: {
     nouveauFichier: 'Nouveau fichier', nouveauDossier: 'Nouveau dossier', renommer: 'Renommer',
     supprimer: 'Supprimer', importer: 'Importer un .zip', exporter: 'Exporter en .zip',
     arbre: 'Fichiers du projet',
-    vide: 'Le disque est vide.',
+    vide: 'Ce projet est vide.',
     videAide: 'Crée un fichier ou importe un .zip.',
     nomFichier: 'Nom du nouveau fichier',
     nomDossier: 'Nom du nouveau dossier',
@@ -513,27 +659,63 @@ const T = {
     supprimerDossier: (nom, n) => `Supprimer le dossier « ${nom} » et ${n === 1 ? 'son seul élément' : `ses ${n} éléments`} ? Cette action est définitive.`,
     supprimerDossierVide: (nom) => `Supprimer le dossier vide « ${nom} » ?`,
     existeDeja: (nom) => `« ${nom} » existe déjà ici.`,
-    problemes: {
-      vide: 'Le nom ne peut pas être vide.',
-      espaces: 'Le nom ne doit pas commencer ni finir par une espace.',
-      point: 'Ce nom n’est pas permis.',
-      separateur: 'Le nom ne peut pas contenir « / » ni « \\ ».',
-      controle: 'Le nom contient un caractère de contrôle.',
-      long: 'Le nom est trop long (255 caractères au plus).',
-    },
     importes: (n, dossier) => `${n} ${n === 1 ? 'élément importé' : 'éléments importés'} dans « ${dossier} ».`,
     exporte: (n, fichier) => `${n} ${n === 1 ? 'élément exporté' : 'éléments exportés'} dans « ${fichier} ».`,
     rienAExporter: 'Il n’y a rien à exporter.',
-    erreurZip: (m) => `Import impossible : ${m}`,
-    erreurDisque: (m) => `Action impossible : ${m}`,
     pasEnregistre: 'Ces fichiers ne peuvent pas être enregistrés dans ce navigateur : ils seront perdus à la fermeture. Exporte-les en .zip pour les garder.',
     fichierOuvert: (chemin) => `Fichier sélectionné : ${chemin}`,
     archiveTropGrosse: 'L’archive est trop grosse (50 Mo au plus).',
+    erreurImport: (m) => `Import impossible : ${m}`,
+    erreurAction: (m) => `Action impossible : ${m}`,
+  },
+  problemesDeNom: {
+    vide: 'Le nom ne peut pas être vide.',
+    espaces: 'Le nom ne doit pas commencer ni finir par une espace.',
+    point: 'Ce nom n’est pas permis.',
+    separateur: 'Le nom ne peut pas contenir « / » ni « \\ ».',
+    controle: 'Le nom contient un caractère de contrôle.',
+    long: 'Le nom est trop long (255 caractères au plus).',
+  },
+  // Messages d'erreur du disque et des archives, écrits d'après le code et les détails de l'erreur.
+  erreurs: {
+    existe: (d) => (d.motif === 'doublon' ? `« ${d.chemin} » apparaît deux fois.` : `« ${d.chemin} » existe déjà.`),
+    introuvable: (d) => `« ${d.chemin} » est introuvable.`,
+    nom: (d) => `Le nom « ${d.nom} » n’est pas valable.`,
+    dossier: (d) => `« ${d.chemin} » est un dossier.`,
+    fichier: (d) => (d.motif === 'double' ? `« ${d.chemin} » est à la fois un fichier et un dossier.` : `« ${d.chemin} » est un fichier, pas un dossier.`),
+    racine: () => 'Cette action est impossible sur la racine.',
+    profondeur: () => 'Il y a trop de dossiers imbriqués (32 au plus).',
+    interdit: (d) => (d.chemin ? `Chemin interdit : « ${d.chemin} ».` : 'Cette action n’est pas permise (un dossier ne peut pas entrer dans lui-même).'),
+    taille: (d) => ({
+      nombre: 'Il y a trop de fichiers (5 000 au plus).',
+      'disque-plein': 'Le disque virtuel est plein (50 Mo au plus).',
+      fichier: 'Un fichier est trop gros (20 Mo au plus).',
+      'nombre-archive': 'L’archive contient trop de fichiers (5 000 au plus).',
+      'fichier-archive': `Un fichier de l’archive est trop gros (20 Mo au plus) : « ${d.nom} ».`,
+      'total-archive': 'L’archive est trop grosse une fois décompressée (50 Mo au plus).',
+    }[d.motif] ?? 'C’est trop gros.'),
+    zip: (d) => ({
+      'trop-court': 'ce fichier est trop court pour être un .zip.',
+      'pas-zip': 'ce n’est pas un fichier .zip.',
+      zip64: 'archive trop grosse (le format Zip64 n’est pas géré).',
+      annuaire: 'l’archive est abîmée (annuaire illisible).',
+      chiffree: 'l’archive est chiffrée : ce n’est pas pris en charge.',
+      methode: 'méthode de compression non prise en charge.',
+      'chemin-absolu': `chemin absolu refusé : « ${d.nom} ».`,
+      'chemin-dangereux': `chemin dangereux refusé : « ${d.nom} ».`,
+      'nom-invalide': `nom invalide : « ${d.nom} ».`,
+      doublon: `« ${d.nom} » apparaît deux fois.`,
+      entete: `l’archive est abîmée près de « ${d.nom} ».`,
+      tailles: `tailles incohérentes pour « ${d.nom} ».`,
+      crc: `le contrôle d’intégrité de « ${d.nom} » échoue : le fichier est abîmé.`,
+      'taille-annoncee': 'un fichier est plus gros que sa taille annoncée (archive piégée ?).',
+      compression: 'les données compressées sont abîmées.',
+    }[d.motif] ?? 'archive invalide.'),
   },
   fermerFenetre: (nom) => `Fermer la fenêtre ${nom}`,
   deplacerFenetre: (nom) => `Fenêtre ${nom} : glisse la barre de titre pour la déplacer (ou les flèches du clavier)`,
   aimantOn: 'Aimantation des fenêtres : activée (cliquer pour la désactiver)',
-  aimantOff: 'Aimantation des fenêtres : désactivée (cliquer pour l\'activer)',
+  aimantOff: 'Aimantation des fenêtres : désactivée (cliquer pour l’activer)',
   reglages: 'Réglages',
   fermerReglages: 'Fermer les réglages',
   sections: { disposition: 'Disposition', themes: 'Thèmes', aide: 'Aide' },
@@ -545,24 +727,258 @@ const T = {
     bordures: 'Bordures',
     borduresAide: 'Affiche ou retire la bordure de toutes les fenêtres.',
     actuelle: 'Actuelle',
+    liste: {
+      defaut: { nom: 'Par défaut', description: "L'agencement de départ : explorateur, éditeur, diagnostics, aperçu et terminal." },
+      concentration: { nom: 'Concentration', description: "Un grand éditeur avec l'explorateur et le terminal ; aperçu et diagnostics masqués." },
+      web: { nom: 'Web', description: "L'éditeur et un grand aperçu côte à côte, terminal et diagnostics en bas." },
+      terminal: { nom: 'Terminal étendu', description: 'Un terminal sur toute la largeur en bas, pour les commandes et les journaux.' },
+      'editeur-apercu': { nom: 'Éditeur et aperçu', description: 'Deux grandes fenêtres : le code à gauche, le résultat en direct à droite.' },
+    },
   },
   themes: {
     titre: 'Thèmes',
     intro: 'Un thème change toutes les couleurs. Clique sur un thème pour l’appliquer.',
     actuel: 'Actuel',
+    liste: {
+      menthe: { nom: 'Menthe', description: "Le thème d'origine : sombre, avec un accent vert menthe." },
+      minuit: { nom: 'Minuit', description: 'Bleu nuit profond, accent bleu vif.' },
+      clair: { nom: 'Clair', description: 'Fond blanc et gris très clair, accent vert foncé.' },
+    },
   },
   aide: {
     titre: 'Aide',
     paragraphes: [
-      "DevStation web fonctionne entièrement dans ton navigateur : rien n'est envoyé nulle part.",
+      "DevStation IDE fonctionne entièrement dans ton navigateur : rien n'est envoyé nulle part.",
+      'L’accueil liste tes projets : un projet est un dossier du disque virtuel. Clique sur une carte pour l’ouvrir, sur le titre DevStation pour revenir à l’accueil.',
       'Glisse la barre de titre d’une fenêtre pour la déplacer, ses bords pour la redimensionner. Au clavier : flèches pour déplacer, Ctrl + flèches pour redimensionner (Maj pour aller plus vite).',
-      'Le bouton aimant colle les fenêtres entre elles et aux bords quand tu les déplaces.',
+      'Le bouton aimant colle les fenêtres entre elles et aux bords quand tu les déplaces ; sans lui, elles se placent librement.',
       'Les boutons de la barre du haut ouvrent ou ferment chaque fenêtre.',
-      'Tes réglages sont gardés dans ce navigateur, sur cet ordinateur.',
+      'Tes projets et réglages sont gardés dans ce navigateur, sur cet ordinateur : exporte un projet en .zip pour en garder une copie.',
     ],
   },
 };
-return { T };
+return { fr };
+};
+__defs['js/textes-en.js'] = () => {
+// All interface texts in English. Same keys as textes-fr.js (a test checks it).
+const en = {
+  langue: { code: 'en', nom: 'English', changer: 'Change language', choisir: 'Language' },
+  app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Back to the home page' },
+  fenetres: {
+    explorateur: 'Explorer', editeur: 'Editor', diagnostics: 'Diagnostics',
+    terminal: 'Terminal', apercu: 'Preview',
+  },
+  bientot: {
+    explorateur: 'Loading the disk…',
+    editeur: 'The editor arrives in step 3.',
+    diagnostics: 'Diagnostics arrive in step 4.',
+    terminal: 'The simulated terminal arrives in step 6.',
+    apercu: 'The preview arrives in step 5.',
+  },
+  dialogues: { valider: 'OK', annuler: 'Cancel' },
+  accueil: {
+    titre: 'My projects',
+    sousTitre: 'Pick up a recent project, or start something new.',
+    sousTitreVide: 'Create your first project, or import a folder or a .zip.',
+    nouveauProjet: 'New project',
+    cloner: 'Clone a Git repository',
+    clonerBientot: 'Coming soon: cloning arrives with Git (step 7).',
+    ouvrirDossier: 'Open a folder',
+    ouvrirDossierAide: 'Copies a folder from your computer into a new project (.git and node_modules folders are skipped).',
+    ouvrirFichier: 'Open a file',
+    nomProjetFichiers: 'Files',
+    ouvrirFichierAide: 'Copies a file from your computer into the “Files” project.',
+    importerZip: 'Import a .zip',
+    compte: (n) => `${n} project(s)`,
+    compteSur: (a, b) => `${a} of ${b} project(s)`,
+    rechercher: 'Search for a project…',
+    aucunResultat: 'No project matches.',
+    raccourcis: (touche) => `${touche}  Settings`,
+    exemplesTitre: 'Start with an example',
+    exemplesAide: 'Pick an example: DevStation creates the project with its files and opens it. Your projects will then appear here.',
+    exempleSite: 'Website',
+    exempleSiteAide: 'An HTML page with its style and script.',
+    ouvrirProjet: (nom) => `Open the project ${nom}`,
+    menuProjet: (nom) => `Actions for the project ${nom}`,
+    renommer: 'Rename',
+    exporter: 'Export as .zip',
+    supprimer: 'Delete',
+    ouvert: {
+      aujourdhui: 'Opened today',
+      hier: 'Opened yesterday',
+      jours: (n) => `Opened ${n} days ago`,
+      jamais: 'Never opened',
+    },
+    elements: (n) => (n === 1 ? '1 item' : `${n} items`),
+    nouveauTitre: 'New project',
+    nouveauEtiquette: 'Project name',
+    creer: 'Create',
+    renommerTitre: 'Rename the project',
+    renommerEtiquette: 'New name',
+    supprimerTitre: 'Delete the project',
+    supprimerTexte: (nom, n) => `Delete the project “${nom}” from the virtual disk${n > 0 ? ` (${n === 1 ? '1 item' : `${n} items`})` : ''}? This cannot be undone: export it as a .zip first if you want to keep it.`,
+    supprimerBouton: 'Delete',
+    existeDeja: (nom) => `A project “${nom}” already exists.`,
+    dossierImporte: (nom, n) => `Project “${nom}” created (${n === 1 ? '1 item' : `${n} items`}).`,
+    dossierVide: 'This folder has no files to import.',
+    fichierImporte: (nom) => `“${nom}” copied into the “Files” project.`,
+    projetExporte: (nom) => `Project exported to “${nom}”.`,
+  },
+  explorateur: {
+    nouveauFichier: 'New file', nouveauDossier: 'New folder', renommer: 'Rename',
+    supprimer: 'Delete', importer: 'Import a .zip', exporter: 'Export as .zip',
+    arbre: 'Project files',
+    vide: 'This project is empty.',
+    videAide: 'Create a file or import a .zip.',
+    nomFichier: 'Name of the new file',
+    nomDossier: 'Name of the new folder',
+    nomNouveau: 'New name',
+    titreNouveauFichier: 'New file',
+    titreNouveauDossier: 'New folder',
+    titreRenommer: 'Rename',
+    creer: 'Create',
+    renommerBouton: 'Rename',
+    titreSupprimer: 'Delete',
+    supprimerBouton: 'Delete',
+    supprimerFichier: (nom) => `Delete the file “${nom}”? This cannot be undone.`,
+    supprimerDossier: (nom, n) => `Delete the folder “${nom}” and ${n === 1 ? 'its only item' : `its ${n} items`}? This cannot be undone.`,
+    supprimerDossierVide: (nom) => `Delete the empty folder “${nom}”?`,
+    existeDeja: (nom) => `“${nom}” already exists here.`,
+    importes: (n, dossier) => `${n} ${n === 1 ? 'item' : 'items'} imported into “${dossier}”.`,
+    exporte: (n, fichier) => `${n} ${n === 1 ? 'item' : 'items'} exported to “${fichier}”.`,
+    rienAExporter: 'There is nothing to export.',
+    pasEnregistre: 'These files cannot be saved in this browser: they will be lost when you close it. Export them as a .zip to keep them.',
+    fichierOuvert: (chemin) => `Selected file: ${chemin}`,
+    archiveTropGrosse: 'The archive is too big (50 MB at most).',
+    erreurImport: (m) => `Import failed: ${m}`,
+    erreurAction: (m) => `Action failed: ${m}`,
+  },
+  problemesDeNom: {
+    vide: 'The name cannot be empty.',
+    espaces: 'The name must not start or end with a space.',
+    point: 'This name is not allowed.',
+    separateur: 'The name cannot contain “/” or “\\”.',
+    controle: 'The name contains a control character.',
+    long: 'The name is too long (255 characters at most).',
+  },
+  erreurs: {
+    existe: (d) => (d.motif === 'doublon' ? `“${d.chemin}” appears twice.` : `“${d.chemin}” already exists.`),
+    introuvable: (d) => `“${d.chemin}” was not found.`,
+    nom: (d) => `The name “${d.nom}” is not valid.`,
+    dossier: (d) => `“${d.chemin}” is a folder.`,
+    fichier: (d) => (d.motif === 'double' ? `“${d.chemin}” is both a file and a folder.` : `“${d.chemin}” is a file, not a folder.`),
+    racine: () => 'This action is not possible on the root.',
+    profondeur: () => 'Too many nested folders (32 at most).',
+    interdit: (d) => (d.chemin ? `Forbidden path: “${d.chemin}”.` : 'This action is not allowed (a folder cannot go inside itself).'),
+    taille: (d) => ({
+      nombre: 'There are too many files (5,000 at most).',
+      'disque-plein': 'The virtual disk is full (50 MB at most).',
+      fichier: 'A file is too big (20 MB at most).',
+      'nombre-archive': 'The archive contains too many files (5,000 at most).',
+      'fichier-archive': `A file in the archive is too big (20 MB at most): “${d.nom}”.`,
+      'total-archive': 'The archive is too big once extracted (50 MB at most).',
+    }[d.motif] ?? 'It is too big.'),
+    zip: (d) => ({
+      'trop-court': 'this file is too short to be a .zip.',
+      'pas-zip': 'this is not a .zip file.',
+      zip64: 'archive too big (the Zip64 format is not supported).',
+      annuaire: 'the archive is damaged (unreadable directory).',
+      chiffree: 'the archive is encrypted: this is not supported.',
+      methode: 'unsupported compression method.',
+      'chemin-absolu': `absolute path refused: “${d.nom}”.`,
+      'chemin-dangereux': `dangerous path refused: “${d.nom}”.`,
+      'nom-invalide': `invalid name: “${d.nom}”.`,
+      doublon: `“${d.nom}” appears twice.`,
+      entete: `the archive is damaged near “${d.nom}”.`,
+      tailles: `inconsistent sizes for “${d.nom}”.`,
+      crc: `the integrity check of “${d.nom}” fails: the file is damaged.`,
+      'taille-annoncee': 'a file is bigger than its declared size (booby-trapped archive?).',
+      compression: 'the compressed data is damaged.',
+    }[d.motif] ?? 'invalid archive.'),
+  },
+  fermerFenetre: (nom) => `Close the ${nom} window`,
+  deplacerFenetre: (nom) => `${nom} window: drag the title bar to move it (or use the arrow keys)`,
+  aimantOn: 'Window magnet: on (click to turn it off)',
+  aimantOff: 'Window magnet: off (click to turn it on)',
+  reglages: 'Settings',
+  fermerReglages: 'Close the settings',
+  sections: { disposition: 'Layout', themes: 'Themes', aide: 'Help' },
+  disposition: {
+    titre: 'Layout',
+    intro: 'Click a layout to apply it.',
+    pretes: 'LAYOUTS',
+    pretesALemploi: 'Ready to use',
+    bordures: 'Borders',
+    borduresAide: 'Shows or removes the border of all windows.',
+    actuelle: 'Current',
+    liste: {
+      defaut: { nom: 'Default', description: 'The starting arrangement: explorer, editor, diagnostics, preview and terminal.' },
+      concentration: { nom: 'Focus', description: 'One big editor with the explorer and the terminal; preview and diagnostics hidden.' },
+      web: { nom: 'Web', description: 'The editor and a big preview side by side, terminal and diagnostics at the bottom.' },
+      terminal: { nom: 'Wide terminal', description: 'A full-width terminal at the bottom, for commands and logs.' },
+      'editeur-apercu': { nom: 'Editor and preview', description: 'Two big windows: the code on the left, the live result on the right.' },
+    },
+  },
+  themes: {
+    titre: 'Themes',
+    intro: 'A theme changes all the colors. Click a theme to apply it.',
+    actuel: 'Current',
+    liste: {
+      menthe: { nom: 'Mint', description: 'The original theme: dark, with a mint green accent.' },
+      minuit: { nom: 'Midnight', description: 'Deep night blue, bright blue accent.' },
+      clair: { nom: 'Light', description: 'White and very light gray background, dark green accent.' },
+    },
+  },
+  aide: {
+    titre: 'Help',
+    paragraphes: [
+      'DevStation IDE runs entirely in your browser: nothing is sent anywhere.',
+      'The home page lists your projects: a project is a folder of the virtual disk. Click a card to open it, or the DevStation title to come back to the home page.',
+      'Drag a window’s title bar to move it, its edges to resize it. With the keyboard: arrow keys to move, Ctrl + arrows to resize (Shift to go faster).',
+      'The magnet button snaps windows to each other and to the edges as you move them; without it, they move freely.',
+      'The buttons in the top bar open or close each window.',
+      'Your projects and settings are kept in this browser, on this computer: export a project as a .zip to keep a copy.',
+    ],
+  },
+};
+return { en };
+};
+__defs['js/textes.js'] = () => {
+// Choix de la langue et accès aux textes. Deux langues : français et anglais (la version native en
+// propose 15 ; elles pourront s'ajouter ici). Changer de langue recharge la page : tout le texte de
+// l'interface est construit au démarrage.
+const { fr } = __m('js/textes-fr.js');
+const { en } = __m('js/textes-en.js');
+
+const LANGUES = { fr, en };
+const CLE_LANGUE = 'devstation-web:langue';
+
+/** La langue à utiliser : le choix enregistré, sinon celle du navigateur (français si elle commence par « fr »). */
+function choisirLangue(enregistree, langueNavigateur) {
+  if (enregistree && Object.hasOwn(LANGUES, enregistree)) return enregistree;
+  return String(langueNavigateur ?? '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+}
+
+function lireChoix() {
+  try { return globalThis.localStorage?.getItem(CLE_LANGUE); } catch { return null; }
+}
+
+const langue = choisirLangue(lireChoix(), globalThis.navigator?.language);
+const T = LANGUES[langue];
+
+/** Enregistre la langue choisie (la page doit ensuite être rechargée). */
+function memoriserLangue(code, stockage = globalThis.localStorage) {
+  if (!Object.hasOwn(LANGUES, code)) return false;
+  try { stockage.setItem(CLE_LANGUE, code); return true; } catch { return false; }
+}
+
+/** Le texte d'une erreur du disque ou d'une archive, dans la langue choisie. */
+function texteErreur(e) {
+  const d = e?.details ?? {};
+  const f = T.erreurs[e?.code];
+  try { return f ? f(d) : String(e?.message ?? e); } catch { return String(e?.message ?? e); }
+}
+return { LANGUES, CLE_LANGUE, choisirLangue, langue, T, memoriserLangue, texteErreur };
 };
 __defs['js/snap.js'] = () => {
 // Aimantation des fenêtres : pendant un déplacement ou un redimensionnement, un bord proche d'un
@@ -934,7 +1350,8 @@ function creerReglages(api) {
       carte.classList.toggle('actuelle', actuelle);
       carte.setAttribute('aria-pressed', String(actuelle));
       const pied = el('span', 'carte-pied');
-      pied.append(el('strong', '', d.nom), el('small', '', d.description),
+      const texte = T.disposition.liste[d.id];
+      pied.append(el('strong', '', texte.nom), el('small', '', texte.description),
         el('small', 'carte-etat', actuelle ? T.disposition.actuelle : T.disposition.pretesALemploi));
       carte.append(miniature(d), pied);
       carte.addEventListener('click', () => { api.choisirDisposition(d.id); dessiner(); });
@@ -965,7 +1382,7 @@ function creerReglages(api) {
         apercu.append(pastille);
       }
       const pied = el('span', 'carte-pied');
-      pied.append(el('strong', '', t.nom), el('small', '', t.description));
+      pied.append(el('strong', '', T.themes.liste[t.id].nom), el('small', '', T.themes.liste[t.id].description));
       if (actuel) pied.append(el('small', 'carte-etat', T.themes.actuel));
       carte.append(apercu, pied);
       carte.addEventListener('click', () => { api.choisirTheme(t.id); dessiner(); });
@@ -1026,10 +1443,16 @@ const LIMITES = {
 
 /** Erreur du disque : `code` ∈ existe, introuvable, nom, dossier, fichier, racine, profondeur, taille, interdit. */
 class ErreurDisque extends Error {
-  constructor(code, message) {
+  /**
+   * @param code     la famille d'erreur (voir ci-dessus)
+   * @param message  texte FRANÇAIS pour les développeurs et les tests
+   * @param details  { motif?, chemin?, nom?… } : de quoi l'interface écrit le message dans la langue choisie
+   */
+  constructor(code, message, details = {}) {
     super(message);
     this.name = 'ErreurDisque';
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -1054,9 +1477,9 @@ function normaliser(chemin) {
   const morceaux = [];
   for (const m of chemin.split('/')) {
     if (m === '' || m === '.') continue;
-    if (m === '..') throw new ErreurDisque('interdit', 'chemin avec « .. »');
+    if (m === '..') throw new ErreurDisque('interdit', 'chemin avec « .. »', { chemin });
     const probleme = problemeDeNom(m);
-    if (probleme) throw new ErreurDisque('nom', `nom invalide (${probleme}) : ${m}`);
+    if (probleme) throw new ErreurDisque('nom', `nom invalide (${probleme}) : ${m}`, { nom: m, motif: probleme });
     morceaux.push(m);
   }
   if (morceaux.length > LIMITES.profondeur) throw new ErreurDisque('profondeur', 'trop de niveaux de dossiers');
@@ -1174,8 +1597,8 @@ class Disque {
   lire(chemin) {
     const c = normaliser(chemin);
     const n = this.noeuds.get(c);
-    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`);
-    if (n.type !== 'fichier') throw new ErreurDisque('dossier', `c'est un dossier : ${c}`);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
+    if (n.type !== 'fichier') throw new ErreurDisque('dossier', `c'est un dossier : ${c}`, { chemin: c });
     return n.contenu.slice();
   }
 
@@ -1201,8 +1624,8 @@ class Disque {
   }
 
   #verifierLimites(ajoutOctets, ajoutNoeuds) {
-    if (this.noeuds.size + ajoutNoeuds > LIMITES.nombre) throw new ErreurDisque('taille', 'trop de fichiers');
-    if (this.octets + ajoutOctets > LIMITES.octetsTotal) throw new ErreurDisque('taille', 'le disque virtuel est plein');
+    if (this.noeuds.size + ajoutNoeuds > LIMITES.nombre) throw new ErreurDisque('taille', 'trop de fichiers', { motif: 'nombre' });
+    if (this.octets + ajoutOctets > LIMITES.octetsTotal) throw new ErreurDisque('taille', 'le disque virtuel est plein', { motif: 'disque-plein' });
   }
 
   /** Crée les dossiers manquants sur le chemin ; retourne la liste de ceux qui ont été créés. */
@@ -1212,7 +1635,7 @@ class Disque {
     for (let p = parent(chemin); p !== '/'; p = parent(p)) manquants.unshift(p);
     for (const p of manquants) {
       const t = this.noeuds.get(p)?.type;
-      if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`);
+      if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`, { chemin: p });
       if (!t) crees.push(p);
     }
     return crees;
@@ -1223,11 +1646,11 @@ class Disque {
     const c = normaliser(chemin);
     if (c === '/') throw new ErreurDisque('racine', 'impossible : la racine est un dossier');
     const contenu = typeof octets === 'string' ? encodeur.encode(octets) : new Uint8Array(octets);
-    if (contenu.length > LIMITES.octetsFichier) throw new ErreurDisque('taille', 'fichier trop gros');
+    if (contenu.length > LIMITES.octetsFichier) throw new ErreurDisque('taille', 'fichier trop gros', { motif: 'fichier', chemin: c });
     const existant = this.noeuds.get(c);
-    if (existant?.type === 'dossier') throw new ErreurDisque('dossier', `« ${c} » est un dossier`);
+    if (existant?.type === 'dossier') throw new ErreurDisque('dossier', `« ${c} » est un dossier`, { chemin: c });
     const crees = this.#creerParents(c);
-    if (crees.length && !creerParents) throw new ErreurDisque('introuvable', `dossier introuvable : ${parent(c)}`);
+    if (crees.length && !creerParents) throw new ErreurDisque('introuvable', `dossier introuvable : ${parent(c)}`, { chemin: parent(c) });
     this.#verifierLimites(contenu.length - (existant?.contenu.length ?? 0), crees.length + (existant ? 0 : 1));
     const maintenant = this.maintenant();
     for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
@@ -1239,7 +1662,7 @@ class Disque {
   async creerDossier(chemin) {
     const c = normaliser(chemin);
     if (c === '/') throw new ErreurDisque('existe', 'la racine existe déjà');
-    if (this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${c} » existe déjà`);
+    if (this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${c} » existe déjà`, { chemin: c });
     const crees = this.#creerParents(c);
     this.#verifierLimites(0, crees.length + 1);
     const maintenant = this.maintenant();
@@ -1250,7 +1673,7 @@ class Disque {
   async supprimer(chemin) {
     const c = normaliser(chemin);
     if (c === '/') throw new ErreurDisque('racine', 'impossible de supprimer la racine');
-    if (!this.noeuds.has(c)) throw new ErreurDisque('introuvable', `introuvable : ${c}`);
+    if (!this.noeuds.has(c)) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
     const prefixe = `${c}/`;
     const supprimes = [...this.noeuds.keys()].filter((k) => k === c || k.startsWith(prefixe));
     for (const k of supprimes) this.noeuds.delete(k);
@@ -1263,10 +1686,10 @@ class Disque {
     const a = normaliser(ancien);
     const n = normaliser(nouveau);
     if (a === '/' || n === '/') throw new ErreurDisque('racine', 'la racine ne peut pas bouger');
-    if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`);
+    if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`, { chemin: a });
     if (a === n) return;
     if (n.startsWith(`${a}/`)) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
-    if (this.noeuds.has(n)) throw new ErreurDisque('existe', `« ${n} » existe déjà`);
+    if (this.noeuds.has(n)) throw new ErreurDisque('existe', `« ${n} » existe déjà`, { chemin: n });
     const crees = this.#creerParents(n);
     this.#verifierLimites(0, crees.length);
     const maintenant = this.maintenant();
@@ -1293,12 +1716,14 @@ class Disque {
 
   /**
    * Ajoute des nœuds (import d'un .zip) sous `dossier`, sans rien écraser : retourne le chemin du
-   * dossier créé (« nom », « nom (2) »…) qui contient le tout.
+   * dossier créé (« nom », « nom (2) »…) qui contient le tout. `dossierParent` : où le créer (la racine par défaut).
    */
-  async importer(entrees, nomDossier) {
+  async importer(entrees, nomDossier, dossierParent = '/') {
     const base = nomDossier && problemeDeNom(nomDossier) === null ? nomDossier : 'import';
-    let racine = joindre('/', base);
-    for (let i = 2; this.noeuds.has(racine); i++) racine = joindre('/', `${base} (${i})`);
+    const parentNormal = normaliser(dossierParent);
+    if (this.type(parentNormal) !== 'dossier') throw new ErreurDisque('introuvable', `dossier introuvable : ${parentNormal}`, { chemin: parentNormal });
+    let racine = joindre(parentNormal, base);
+    for (let i = 2; this.noeuds.has(racine); i++) racine = joindre(parentNormal, `${base} (${i})`);
     // 1. Tout est préparé dans une table à part (rien n'est modifié si une entrée est mauvaise).
     const maintenant = this.maintenant();
     const neufs = new Map([[racine, { type: 'dossier', contenu: null, modifie: maintenant }]]);
@@ -1306,19 +1731,19 @@ class Disque {
     for (const e of entrees) {
       const chemin = normaliser(racine + normaliser(e.chemin));
       if (e.type !== 'dossier' && e.contenu.length > LIMITES.octetsFichier) {
-        throw new ErreurDisque('taille', `fichier trop gros : ${e.chemin}`);
+        throw new ErreurDisque('taille', `fichier trop gros : ${e.chemin}`, { motif: 'fichier', chemin: e.chemin });
       }
       for (let p = parent(chemin); p !== racine && p !== '/'; p = parent(p)) {
         const t = neufs.get(p)?.type;
-        if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est à la fois un fichier et un dossier`);
+        if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est à la fois un fichier et un dossier`, { chemin: p, motif: 'double' });
         if (!t) neufs.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
       }
       const deja = neufs.get(chemin);
       if (e.type === 'dossier') {
-        if (deja?.type === 'fichier') throw new ErreurDisque('fichier', `« ${chemin} » est à la fois un fichier et un dossier`);
+        if (deja?.type === 'fichier') throw new ErreurDisque('fichier', `« ${chemin} » est à la fois un fichier et un dossier`, { chemin, motif: 'double' });
         if (!deja) neufs.set(chemin, { type: 'dossier', contenu: null, modifie: e.modifie ?? maintenant });
       } else {
-        if (deja) throw new ErreurDisque('existe', `« ${chemin} » apparaît deux fois`);
+        if (deja) throw new ErreurDisque('existe', `« ${chemin} » apparaît deux fois`, { chemin, motif: 'doublon' });
         octets += e.contenu.length;
         neufs.set(chemin, { type: 'fichier', contenu: e.contenu, modifie: e.modifie ?? maintenant });
       }
@@ -1332,59 +1757,6 @@ class Disque {
   }
 }
 return { LIMITES, ErreurDisque, problemeDeNom, normaliser, parent, nomDe, joindre, Disque };
-};
-__defs['js/persistance.js'] = () => {
-// Enregistrement du disque virtuel dans IndexedDB (la base du navigateur). Un seul « magasin » :
-// un enregistrement par fichier ou dossier, rangé par chemin. Si IndexedDB n'existe pas ou refuse
-// de s'ouvrir (navigation privée de certains navigateurs), `ouvrirBase` retourne null : le disque
-// fonctionne alors en mémoire et prévient l'utilisateur.
-
-const BASE = 'devstation-web-disque';
-const MAGASIN = 'noeuds';
-
-async function ouvrirBase(nom = BASE, usine = globalThis.indexedDB) {
-  if (!usine) return null;
-  let db;
-  try {
-    db = await new Promise((ok, ko) => {
-      const demande = usine.open(nom, 1);
-      demande.onupgradeneeded = () => demande.result.createObjectStore(MAGASIN, { keyPath: 'chemin' });
-      demande.onsuccess = () => ok(demande.result);
-      demande.onerror = () => ko(demande.error);
-      demande.onblocked = () => ko(new Error('base bloquée'));
-    });
-  } catch {
-    return null;
-  }
-  const transaction = (mode, travail) => new Promise((ok, ko) => {
-    const t = db.transaction(MAGASIN, mode);
-    const magasin = t.objectStore(MAGASIN);
-    let resultat;
-    try { resultat = travail(magasin); } catch (e) { ko(e); return; }
-    t.oncomplete = () => ok(resultat);
-    t.onerror = () => ko(t.error ?? new Error('IndexedDB : transaction en échec'));
-    t.onabort = () => ko(t.error ?? new Error('IndexedDB : transaction annulée (quota ?)'));
-  });
-  return {
-    async toutCharger() {
-      // La requête est terminée quand la transaction l'est : son résultat est déjà là.
-      const requete = await transaction('readonly', (m) => m.getAll());
-      return requete.result;
-    },
-    /** Applique les changements en UNE transaction : tout ou rien. */
-    appliquer({ ecrire, supprimer }) {
-      return transaction('readwrite', (m) => {
-        for (const c of supprimer) m.delete(c);
-        for (const e of ecrire) m.put({ chemin: e.chemin, type: e.type, contenu: e.contenu, modifie: e.modifie });
-      });
-    },
-    async vider() {
-      await transaction('readwrite', (m) => m.clear());
-    },
-    fermer() { db.close(); },
-  };
-}
-return { ouvrirBase };
 };
 __defs['js/zip.js'] = () => {
 // Lecture et écriture de fichiers .zip, sans dépendance (méthodes « stockée » et « deflate »,
@@ -1456,13 +1828,13 @@ async function decompresser(octets, tailleAttendue) {
       total += value.length;
       if (total > tailleAttendue) {
         await lecteur.cancel().catch(() => {});
-        throw new ErreurDisque('zip', 'archive invalide : un fichier est plus gros que sa taille annoncée');
+        throw new ErreurDisque('zip', 'archive invalide : un fichier est plus gros que sa taille annoncée', { motif: 'taille-annoncee' });
       }
       parties.push(value);
     }
   } catch (e) {
     if (e instanceof ErreurDisque) throw e;
-    throw new ErreurDisque('zip', 'archive invalide : données compressées abîmées');
+    throw new ErreurDisque('zip', 'archive invalide : données compressées abîmées', { motif: 'compression' });
   }
   await ecriture;
   const sortie = new Uint8Array(total);
@@ -1554,14 +1926,14 @@ async function creerZip(entrees, { compression = true } = {}) {
 /** Nettoie un nom d'entrée d'archive : null = à ignorer ; erreur si dangereux. */
 function cheminSur(nomBrut) {
   const nom = nomBrut.replace(/\\/g, '/');
-  if (/^[a-zA-Z]:/.test(nom)) throw new ErreurDisque('zip', `archive refusée : chemin absolu « ${nomBrut} »`);
+  if (/^[a-zA-Z]:/.test(nom)) throw new ErreurDisque('zip', `archive refusée : chemin absolu « ${nomBrut} »`, { motif: 'chemin-absolu', nom: nomBrut });
   if (nom.split('/')[0] === '__MACOSX' || nom.endsWith('.DS_Store')) return null;
   try {
     const chemin = normaliser(nom);
     return chemin === '/' ? null : chemin;
   } catch (e) {
-    if (e.code === 'interdit') throw new ErreurDisque('zip', `archive refusée : chemin dangereux « ${nomBrut} »`);
-    throw new ErreurDisque('zip', `archive refusée : nom invalide « ${nomBrut} »`);
+    if (e.code === 'interdit') throw new ErreurDisque('zip', `archive refusée : chemin dangereux « ${nomBrut} »`, { motif: 'chemin-dangereux', nom: nomBrut });
+    throw new ErreurDisque('zip', `archive refusée : nom invalide « ${nomBrut} »`, { motif: 'nom-invalide', nom: nomBrut });
   }
 }
 
@@ -1571,29 +1943,29 @@ function cheminSur(nomBrut) {
  */
 async function lireZip(octets, limites = LIMITES) {
   const vue = new DataView(octets.buffer, octets.byteOffset, octets.byteLength);
-  const invalide = (m) => new ErreurDisque('zip', `archive invalide : ${m}`);
-  if (octets.length < 22) throw invalide('fichier trop court');
+  const invalide = (m, motif, nom) => new ErreurDisque('zip', `archive invalide : ${m}`, { motif, nom });
+  if (octets.length < 22) throw invalide('fichier trop court', 'trop-court');
   // Fin de l'annuaire central : on la cherche en partant de la fin (un commentaire peut la suivre).
   let fin = -1;
   for (let i = octets.length - 22; i >= Math.max(0, octets.length - 22 - 65535); i--) {
     if (vue.getUint32(i, true) === 0x06054b50) { fin = i; break; }
   }
-  if (fin < 0) throw invalide('ce n’est pas un fichier .zip');
+  if (fin < 0) throw invalide('ce n’est pas un fichier .zip', 'pas-zip');
   const nombre = vue.getUint16(fin + 10, true);
   const tailleCentrale = vue.getUint32(fin + 12, true);
   const debutCentrale = vue.getUint32(fin + 16, true);
   if (nombre === 0xffff || tailleCentrale === 0xffffffff || debutCentrale === 0xffffffff) {
-    throw new ErreurDisque('zip', 'archive trop grosse (Zip64 non géré)');
+    throw new ErreurDisque('zip', 'archive trop grosse (Zip64 non géré)', { motif: 'zip64' });
   }
-  if (nombre > limites.nombre) throw new ErreurDisque('taille', 'trop de fichiers dans l’archive');
-  if (debutCentrale + tailleCentrale > fin) throw invalide('annuaire central hors du fichier');
+  if (nombre > limites.nombre) throw new ErreurDisque('taille', 'trop de fichiers dans l’archive', { motif: 'nombre-archive' });
+  if (debutCentrale + tailleCentrale > fin) throw invalide('annuaire central hors du fichier', 'annuaire');
 
   const entrees = [];
   const vus = new Set();
   let total = 0;
   let pos = debutCentrale;
   for (let i = 0; i < nombre; i++) {
-    if (pos + 46 > octets.length || vue.getUint32(pos, true) !== 0x02014b50) throw invalide('annuaire central abîmé');
+    if (pos + 46 > octets.length || vue.getUint32(pos, true) !== 0x02014b50) throw invalide('annuaire central abîmé', 'annuaire');
     const drapeaux = vue.getUint16(pos + 8, true);
     const methode = vue.getUint16(pos + 10, true);
     const heure = vue.getUint16(pos + 12, true);
@@ -1605,35 +1977,35 @@ async function lireZip(octets, limites = LIMITES) {
     const longExtra = vue.getUint16(pos + 30, true);
     const longComm = vue.getUint16(pos + 32, true);
     const decalage = vue.getUint32(pos + 42, true);
-    if (pos + 46 + longNom > octets.length) throw invalide('nom hors du fichier');
+    if (pos + 46 + longNom > octets.length) throw invalide('nom hors du fichier', 'annuaire');
     const nomBrut = decodeur.decode(octets.subarray(pos + 46, pos + 46 + longNom));
     pos += 46 + longNom + longExtra + longComm;
 
-    if (drapeaux & 1) throw new ErreurDisque('zip', 'archive chiffrée : non prise en charge');
+    if (drapeaux & 1) throw new ErreurDisque('zip', 'archive chiffrée : non prise en charge', { motif: 'chiffree' });
     const dossier = nomBrut.endsWith('/');
     const chemin = cheminSur(nomBrut);
     if (chemin === null) continue;
-    if (vus.has(chemin)) throw invalide(`« ${nomBrut} » apparaît deux fois`);
+    if (vus.has(chemin)) throw invalide(`« ${nomBrut} » apparaît deux fois`, 'doublon', nomBrut);
     vus.add(chemin);
     if (dossier) { entrees.push({ chemin, type: 'dossier', contenu: null, modifie: msDeDos(date, heure) }); continue; }
 
-    if (methode !== 0 && methode !== 8) throw new ErreurDisque('zip', `méthode de compression non prise en charge (${methode})`);
-    if (taille > limites.octetsFichier) throw new ErreurDisque('taille', `fichier trop gros dans l’archive : ${nomBrut}`);
+    if (methode !== 0 && methode !== 8) throw new ErreurDisque('zip', `méthode de compression non prise en charge (${methode})`, { motif: 'methode', methode });
+    if (taille > limites.octetsFichier) throw new ErreurDisque('taille', `fichier trop gros dans l’archive : ${nomBrut}`, { motif: 'fichier-archive', nom: nomBrut });
     total += taille;
-    if (total > limites.octetsTotal) throw new ErreurDisque('taille', 'archive trop grosse une fois décompressée');
-    if (decalage + 30 > octets.length || vue.getUint32(decalage, true) !== 0x04034b50) throw invalide(`en-tête de « ${nomBrut} » abîmé`);
+    if (total > limites.octetsTotal) throw new ErreurDisque('taille', 'archive trop grosse une fois décompressée', { motif: 'total-archive' });
+    if (decalage + 30 > octets.length || vue.getUint32(decalage, true) !== 0x04034b50) throw invalide(`en-tête de « ${nomBrut} » abîmé`, 'entete', nomBrut);
     const debut = decalage + 30 + vue.getUint16(decalage + 26, true) + vue.getUint16(decalage + 28, true);
-    if (debut + compressee > octets.length) throw invalide(`données de « ${nomBrut} » hors du fichier`);
+    if (debut + compressee > octets.length) throw invalide(`données de « ${nomBrut} » hors du fichier`, 'entete', nomBrut);
     const donnees = octets.subarray(debut, debut + compressee);
     let contenu;
     if (methode === 0) {
-      if (compressee !== taille) throw invalide(`tailles incohérentes pour « ${nomBrut} »`);
+      if (compressee !== taille) throw invalide(`tailles incohérentes pour « ${nomBrut} »`, 'tailles', nomBrut);
       contenu = donnees.slice();
     } else {
       contenu = taille === 0 ? new Uint8Array(0) : await decompresser(donnees, taille);
-      if (contenu.length !== taille) throw invalide(`taille incohérente pour « ${nomBrut} »`);
+      if (contenu.length !== taille) throw invalide(`taille incohérente pour « ${nomBrut} »`, 'tailles', nomBrut);
     }
-    if (crc32(contenu) !== crc) throw invalide(`contrôle d’intégrité (CRC) faux pour « ${nomBrut} »`);
+    if (crc32(contenu) !== crc) throw invalide(`contrôle d’intégrité (CRC) faux pour « ${nomBrut} »`, 'crc', nomBrut);
     entrees.push({ chemin, type: 'fichier', contenu, modifie: msDeDos(date, heure) });
   }
   return entrees;
@@ -1738,16 +2110,98 @@ function confirmer({ titre, message, bouton: texteBouton, danger = false }) {
 }
 return { demanderNom, confirmer };
 };
+__defs['js/menu.js'] = () => {
+// Menu contextuel : une petite liste d'actions qui s'ouvre sous un bouton (cartes de projet, choix de
+// la langue). Clavier : flèches, Origine/Fin, Entrée, Échap (rend le focus au bouton) ; un clic ailleurs
+// ferme. Un seul menu ouvert à la fois.
+const { ICONES } = __m('js/icones.js');
+
+let ouvert = null;
+
+function fermerMenu() {
+  if (!ouvert) return;
+  const { menu, ancre, nettoyer } = ouvert;
+  ouvert = null;
+  nettoyer();
+  menu.remove();
+  ancre.setAttribute('aria-expanded', 'false');
+}
+
+/**
+ * @param {HTMLElement} ancre  le bouton qui ouvre le menu
+ * @param {Array<{ texte, action, coche?, danger? }>} elements
+ */
+function ouvrirMenu(ancre, elements) {
+  fermerMenu();
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.setAttribute('role', 'menu');
+  const boutons = elements.map((e) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `menu-element${e.danger ? ' danger' : ''}`;
+    b.setAttribute('role', e.coche === undefined ? 'menuitem' : 'menuitemradio');
+    if (e.coche !== undefined) b.setAttribute('aria-checked', String(e.coche));
+    const texte = document.createElement('span');
+    texte.textContent = e.texte;
+    if (e.coche !== undefined) {
+      // Menu à choix (la langue) : une coche devant l'élément actuel.
+      const marque = document.createElement('span');
+      marque.className = 'menu-marque';
+      marque.innerHTML = e.coche ? ICONES.coche : '';
+      b.append(marque);
+    }
+    b.append(texte);
+    b.addEventListener('click', () => { fermerMenu(); ancre.focus(); e.action(); });
+    menu.append(b);
+    return b;
+  });
+  document.body.append(menu);
+  ancre.setAttribute('aria-expanded', 'true');
+
+  // Sous le bouton, aligné à droite de celui-ci (reste dans la fenêtre).
+  const r = ancre.getBoundingClientRect();
+  const largeur = menu.offsetWidth;
+  const gauche = Math.min(Math.max(8, r.right - largeur), window.innerWidth - largeur - 8);
+  menu.style.left = `${gauche}px`;
+  menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+
+  const surClic = (e) => { if (!menu.contains(e.target) && !ancre.contains(e.target)) fermerMenu(); };
+  const surTouche = (e) => {
+    const i = boutons.indexOf(document.activeElement);
+    const aller = (n) => { boutons[(n + boutons.length) % boutons.length].focus(); e.preventDefault(); };
+    if (e.key === 'Escape') { fermerMenu(); ancre.focus(); e.preventDefault(); e.stopPropagation(); }
+    else if (e.key === 'ArrowDown') aller(i + 1);
+    else if (e.key === 'ArrowUp') aller(i < 0 ? -1 : i - 1);
+    else if (e.key === 'Home') aller(0);
+    else if (e.key === 'End') aller(-1);
+    else if (e.key === 'Tab') fermerMenu();
+  };
+  document.addEventListener('pointerdown', surClic, true);
+  document.addEventListener('keydown', surTouche, true);
+  window.addEventListener('resize', fermerMenu);
+  ouvert = {
+    menu, ancre,
+    nettoyer: () => {
+      document.removeEventListener('pointerdown', surClic, true);
+      document.removeEventListener('keydown', surTouche, true);
+      window.removeEventListener('resize', fermerMenu);
+    },
+  };
+  boutons[Math.max(0, elements.findIndex((e) => e.coche))]?.focus();
+}
+return { fermerMenu, ouvrirMenu };
+};
 __defs['js/explorateur.js'] = () => {
 // L'explorateur de fichiers : un arbre (rôle ARIA « tree ») sur le disque virtuel, avec création,
 // renommage, suppression (avec confirmation), import et export en .zip. Au clavier : flèches,
 // Origine/Fin, Entrée, F2 (renommer), Suppr.
 
-const { ErreurDisque, LIMITES, joindre, nomDe, parent, problemeDeNom } = __m('js/disque.js');
+const { LIMITES, joindre, nomDe, parent, problemeDeNom } = __m('js/disque.js');
 const { creerZip, lireZip } = __m('js/zip.js');
 const { demanderNom, confirmer } = __m('js/dialogues.js');
 const { ICONES } = __m('js/icones.js');
-const { T } = __m('js/textes.js');
+const { T, texteErreur } = __m('js/textes.js');
 
 const X = T.explorateur;
 
@@ -1773,9 +2227,10 @@ function telecharger(octets, nom, type = 'application/zip') {
 /**
  * @param {HTMLElement} racine  l'élément où s'installe l'explorateur
  * @param {Disque} disque
- * @param {object} options { auOuvrir(chemin) }
+ * @param {object} options { auOuvrir(chemin), racine : le dossier affiché comme racine (un projet ; « / » par défaut) }
  */
 function creerExplorateur(racine, disque, options = {}) {
+  const base = options.racine ?? '/';
   const ouverts = new Set(); // dossiers dépliés
   let selection = null;
   let minuterieMessage = null;
@@ -1788,7 +2243,12 @@ function creerExplorateur(racine, disque, options = {}) {
   barre.setAttribute('role', 'toolbar');
   barre.setAttribute('aria-label', T.fenetres.explorateur);
   const boutons = {};
-  function outil(id, icone, texte, action) {
+  // Deux groupes qui ne se coupent jamais : si la barre est étroite, le groupe « .zip » passe à la ligne
+  // d'un bloc, l'import et l'export restent côte à côte.
+  const groupeFichiers = el('div', 'groupe');
+  const groupeZip = el('div', 'groupe');
+  barre.append(groupeFichiers, groupeZip);
+  function outil(id, icone, texte, action, groupe = groupeFichiers) {
     const b = el('button', 'bouton-icone');
     b.type = 'button';
     b.innerHTML = icone;
@@ -1797,15 +2257,14 @@ function creerExplorateur(racine, disque, options = {}) {
     b.dataset.action = id;
     b.addEventListener('click', action);
     boutons[id] = b;
-    barre.append(b);
+    groupe.append(b);
   }
   outil('nouveau-fichier', ICONES.nouveauFichier, X.nouveauFichier, () => nouveau('fichier'));
   outil('nouveau-dossier', ICONES.nouveauDossier, X.nouveauDossier, () => nouveau('dossier'));
   outil('renommer', ICONES.renommer, X.renommer, () => renommerSelection());
   outil('supprimer', ICONES.supprimer, X.supprimer, () => supprimerSelection());
-  barre.append(el('span', 'separateur'));
-  outil('importer', ICONES.importer, X.importer, () => champFichier.click());
-  outil('exporter', ICONES.exporter, X.exporter, () => exporter());
+  outil('importer', ICONES.importer, X.importer, () => champFichier.click(), groupeZip);
+  outil('exporter', ICONES.exporter, X.exporter, () => exporter(), groupeZip);
 
   const champFichier = el('input');
   champFichier.type = 'file';
@@ -1843,13 +2302,13 @@ function creerExplorateur(racine, disque, options = {}) {
   }
 
   function direErreur(e) {
-    const texte = e instanceof ErreurDisque ? e.message : String(e?.message ?? e);
-    dire(e?.code === 'zip' || e?.code === 'taille' ? X.erreurZip(texte) : X.erreurDisque(texte), true);
+    const texte = texteErreur(e);
+    dire(e?.code === 'zip' || e?.details?.motif?.endsWith?.('archive') ? X.erreurImport(texte) : X.erreurAction(texte), true);
   }
 
   // --- Affichage ------------------------------------------------------------------------------
   /** Les éléments visibles, dans l'ordre d'affichage (pour la navigation au clavier). */
-  function visibles(dossier = '/', niveau = 1, sortie = []) {
+  function visibles(dossier = base, niveau = 1, sortie = []) {
     for (const n of disque.lister(dossier)) {
       sortie.push({ ...n, niveau });
       if (n.type === 'dossier' && ouverts.has(n.chemin)) visibles(n.chemin, niveau + 1, sortie);
@@ -1898,7 +2357,7 @@ function creerExplorateur(racine, disque, options = {}) {
     const aSelection = selection !== null;
     boutons.renommer.disabled = !aSelection;
     boutons.supprimer.disabled = !aSelection;
-    boutons.exporter.disabled = disque.nombre() === 0;
+    boutons.exporter.disabled = disque.tout(base).length <= (base === '/' ? 0 : 1);
   }
 
   /**
@@ -1932,14 +2391,14 @@ function creerExplorateur(racine, disque, options = {}) {
   // --- Actions --------------------------------------------------------------------------------
   /** Le dossier où créer : le dossier sélectionné, le parent du fichier sélectionné, ou la racine. */
   function dossierCible() {
-    if (!selection) return '/';
+    if (!selection) return base;
     return disque.type(selection) === 'dossier' ? selection : parent(selection);
   }
 
   function validerNom(dossier, ancienChemin = null) {
     return (nom) => {
       const probleme = problemeDeNom(nom);
-      if (probleme) return X.problemes[probleme] ?? X.problemes.vide;
+      if (probleme) return T.problemesDeNom[probleme] ?? T.problemesDeNom.vide;
       const chemin = joindre(dossier, nom);
       if (chemin !== ancienChemin && disque.existe(chemin)) return X.existeDeja(nom);
       return null;
@@ -2009,7 +2468,7 @@ function creerExplorateur(racine, disque, options = {}) {
       const octets = new Uint8Array(await fichier.arrayBuffer());
       const entrees = await lireZip(octets);
       const nom = fichier.name.replace(/\.zip$/i, '');
-      const dossier = await disque.importer(entrees, nom);
+      const dossier = await disque.importer(entrees, nom, base);
       ouverts.add(dossier);
       selection = dossier;
       dessiner();
@@ -2018,7 +2477,7 @@ function creerExplorateur(racine, disque, options = {}) {
   }
 
   async function exporter() {
-    const depuis = selection && disque.type(selection) === 'dossier' ? selection : '/';
+    const depuis = selection && disque.type(selection) === 'dossier' ? selection : base;
     const noeuds = disque.tout(depuis).filter((n) => n.chemin !== depuis);
     if (noeuds.length === 0) { dire(X.rienAExporter, true); return; }
     const prefixe = depuis === '/' ? '' : depuis;
@@ -2079,10 +2538,12 @@ function creerExplorateur(racine, disque, options = {}) {
     }
   });
 
-  disque.surChangement(dessiner);
+  const arreter = disque.surChangement(dessiner);
   dessiner();
 
   return {
+    /** Détache l'explorateur du disque (quand on quitte le projet). */
+    detruire: () => { arreter(); clearTimeout(minuterieMessage); racine.replaceChildren(); racine.classList.remove('explorateur'); },
     selection: () => selection,
     choisir: (chemin) => choisir(chemin),
     deplier: (chemin) => { for (let p = chemin; p !== '/'; p = parent(p)) ouverts.add(p); dessiner(); },
@@ -2097,9 +2558,12 @@ function formaterTaille(octets) {
 return { telecharger, creerExplorateur };
 };
 __defs['js/exemple.js'] = () => {
-// Le petit projet créé au premier lancement, pour qu'il y ait quelque chose à explorer.
-const PROJET_EXEMPLE = {
-  '/mon-site/index.html': `<!doctype html>
+// Les exemples proposés sur l'accueil quand il n'y a encore aucun projet.
+const EXEMPLES = {
+  site: {
+    nom: 'mon-site',
+    fichiers: {
+      'index.html': `<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -2108,51 +2572,477 @@ const PROJET_EXEMPLE = {
 </head>
 <body>
   <h1>Bonjour !</h1>
-  <p>Ma première page, dans DevStation web.</p>
+  <p>Ma première page, dans DevStation IDE.</p>
   <script src="script.js"><\/script>
 </body>
 </html>
 `,
-  '/mon-site/style.css': `body {
+      'style.css': `body {
   font-family: system-ui, sans-serif;
   margin: 2rem;
 }
 `,
-  '/mon-site/script.js': `console.log('Bonjour depuis DevStation web');
+      'script.js': `console.log('Bonjour depuis DevStation IDE');
 `,
-  '/mon-site/README.md': `# Mon site
+      'README.md': `# Mon site
 
-Un petit projet d'exemple. Modifie-le, ou supprime-le et crée le tien.
+Un petit projet d'exemple. Modifie-le, ou crée le tien.
 `,
+    },
+  },
 };
 
-/** Crée le projet d'exemple une seule fois (le drapeau évite de le recréer après une suppression volontaire). */
-async function creerExempleSiPremiereFois(disque, stockage = globalThis.localStorage) {
-  const CLE = 'devstation-web:exemple-cree';
-  let deja = false;
-  try { deja = stockage?.getItem(CLE) === '1'; } catch { /* stockage refusé */ }
-  // Sans enregistrement possible, le disque repart vide à chaque visite : on remet l'exemple.
-  if ((deja && disque.persistant) || disque.nombre() > 0) return false;
-  for (const [chemin, texte] of Object.entries(PROJET_EXEMPLE)) await disque.ecrire(chemin, texte);
-  try { stockage?.setItem(CLE, '1'); } catch { /* sans importance */ }
-  return true;
+/** Crée un projet d'exemple (dans un dossier libre) et retourne son nom. */
+async function creerExemple(disque, id, nomLibre) {
+  const exemple = EXEMPLES[id];
+  const nom = nomLibre(disque, exemple.nom);
+  for (const [fichier, texte] of Object.entries(exemple.fichiers)) await disque.ecrire(`/${nom}/${fichier}`, texte);
+  return nom;
 }
-return { PROJET_EXEMPLE, creerExempleSiPremiereFois };
+return { EXEMPLES, creerExemple };
+};
+__defs['js/projets.js'] = () => {
+// Les projets de l'accueil. Un projet est un DOSSIER DE PREMIER NIVEAU du disque virtuel
+// (« /mon-site »). Ce fichier ne touche pas à la page : fonctions pures, testées avec `node --test`.
+
+const { joindre, problemeDeNom } = __m('js/disque.js');
+
+/** Dossiers jamais copiés quand on ouvre un dossier de l'ordinateur (énormes et sans intérêt ici). */
+const DOSSIERS_IGNORES = new Set(['.git', 'node_modules']);
+
+const JOUR = 24 * 3600 * 1000;
+
+/**
+ * La liste des projets, du plus récemment ouvert au moins récent (puis par nom).
+ * @param meta  { nom: { ouvert: ms } } : les dates d'ouverture, gardées dans les réglages
+ */
+function listerProjets(disque, meta = {}) {
+  return disque.lister('/')
+    .filter((n) => n.type === 'dossier')
+    .map((n) => ({
+      nom: n.nom,
+      chemin: n.chemin,
+      ouvert: Object.hasOwn(meta, n.nom) ? Number(meta[n.nom]?.ouvert) || 0 : 0,
+      elements: disque.tout(n.chemin).length - 1,
+      modifie: n.modifie,
+    }))
+    .sort((a, b) => b.ouvert - a.ouvert || a.nom.localeCompare(b.nom, 'fr', { numeric: true, sensitivity: 'base' }));
+}
+
+/** Garde les projets dont le nom contient la recherche (sans tenir compte des majuscules ni des accents). */
+function filtrerProjets(projets, recherche) {
+  const simple = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const q = simple(recherche.trim());
+  return q === '' ? projets : projets.filter((p) => simple(p.nom).includes(q));
+}
+
+/** « Ouvert aujourd'hui », « hier », « il y a N jours » (jours de calendrier, heure locale). */
+function texteOuverture(ms, maintenant, textes) {
+  if (!ms) return textes.jamais;
+  const jour = (t) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const jours = Math.max(0, Math.round((jour(maintenant) - jour(ms)) / JOUR));
+  if (jours === 0) return textes.aujourdhui;
+  if (jours === 1) return textes.hier;
+  return textes.jours(jours);
+}
+
+/** Deux teintes (0 à 359) tirées du nom : la vignette d'un projet garde toujours la même couleur. */
+function teintes(nom) {
+  let h = 2166136261;
+  for (const c of nom) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const a = h % 360;
+  return [a, (a + 40 + ((h >>> 9) % 60)) % 360];
+}
+
+/** La lettre de la vignette : la première lettre ou le premier chiffre du nom, en majuscule. */
+function initiale(nom) {
+  const m = nom.match(/[\p{L}\p{N}]/u);
+  return (m ? m[0] : nom[0] ?? '?').toUpperCase();
+}
+
+/** Un nom de dossier libre à partir de `base` : « base », « base (2) »… */
+function nomLibre(disque, base, dossier = '/') {
+  const propre = problemeDeNom(base) === null ? base : 'projet';
+  if (!disque.existe(joindre(dossier, propre))) return propre;
+  for (let i = 2; ; i++) if (!disque.existe(joindre(dossier, `${propre} (${i})`))) return `${propre} (${i})`;
+}
+
+/**
+ * Transforme les fichiers d'un dossier choisi par l'utilisateur (`<input webkitdirectory>`) en entrées
+ * à importer. Chaque fichier a `webkitRelativePath` (« dossier/sous/f.txt »), `arrayBuffer()`, `lastModified`.
+ * Retourne { nom, entrees, ignores }.
+ */
+async function entreesDepuisFichiers(fichiers) {
+  const entrees = [];
+  let nom = null;
+  let ignores = 0;
+  for (const f of fichiers) {
+    const morceaux = String(f.webkitRelativePath || f.name).split('/').filter(Boolean);
+    if (morceaux.length === 0) continue;
+    if (nom === null) nom = morceaux.length > 1 ? morceaux[0] : null;
+    const relatif = morceaux.length > 1 ? morceaux.slice(1) : morceaux;
+    if (relatif.some((m) => DOSSIERS_IGNORES.has(m))) { ignores++; continue; }
+    entrees.push({
+      chemin: `/${relatif.join('/')}`,
+      type: 'fichier',
+      contenu: new Uint8Array(await f.arrayBuffer()),
+      modifie: f.lastModified || 0,
+    });
+  }
+  return { nom, entrees, ignores };
+}
+return { DOSSIERS_IGNORES, listerProjets, filtrerProjets, texteOuverture, teintes, initiale, nomLibre, entreesDepuisFichiers };
+};
+__defs['js/accueil.js'] = () => {
+// La page d'accueil : la liste des projets (comme celle de la version lite), avec recherche,
+// création, import d'un dossier / d'un fichier / d'un .zip, et un menu par projet.
+// Un projet est un dossier de premier niveau du disque virtuel (voir projets.js).
+
+const { problemeDeNom, joindre } = __m('js/disque.js');
+const { creerZip, lireZip } = __m('js/zip.js');
+const { demanderNom, confirmer } = __m('js/dialogues.js');
+const { ouvrirMenu } = __m('js/menu.js');
+const { telecharger } = __m('js/explorateur.js');
+const { ICONES } = __m('js/icones.js');
+const { creerExemple } = __m('js/exemple.js');
+const { T, texteErreur } = __m('js/textes.js');
+const { listerProjets, filtrerProjets, texteOuverture, teintes, initiale, nomLibre, entreesDepuisFichiers } = __m('js/projets.js');
+
+const A = T.accueil;
+
+function el(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+function bouton(classe, texte, icone) {
+  const b = el('button', `bouton ${classe}`);
+  b.type = 'button';
+  if (icone) b.innerHTML = `<span class="bouton-icone-texte">${icone}</span>`;
+  b.append(document.createTextNode(texte));
+  return b;
+}
+
+/**
+ * @param {HTMLElement} racine
+ * @param {object} api { disque, meta(), ouvrirProjet(nom), apresRenommage(ancien, nouveau), apresSuppression(nom), maintenant() }
+ */
+function creerAccueil(racine, api) {
+  const { disque } = api;
+  let recherche = '';
+  let minuterie = null;
+
+  racine.replaceChildren();
+  const contenu = el('div', 'accueil-contenu');
+  racine.append(contenu);
+
+  const titre = el('h2', 'accueil-titre', A.titre);
+  const sousTitre = el('p', 'accueil-soustitre');
+  const avertissement = el('p', 'accueil-message erreur accueil-avertissement', T.explorateur.pasEnregistre);
+  avertissement.setAttribute('role', 'alert');
+  avertissement.hidden = true;
+  const actions = el('div', 'accueil-actions');
+  const message = el('p', 'accueil-message');
+  message.setAttribute('role', 'status');
+  message.hidden = true;
+  const ligne = el('div', 'accueil-ligne');
+  const compte = el('span', 'accueil-compte');
+  const champRecherche = el('input', 'accueil-recherche');
+  champRecherche.type = 'search';
+  champRecherche.placeholder = A.rechercher;
+  champRecherche.setAttribute('aria-label', A.rechercher);
+  champRecherche.autocomplete = 'off';
+  ligne.append(compte, champRecherche);
+  const grille = el('div', 'projets-grille');
+  grille.setAttribute('role', 'list');
+  const exemples = el('section', 'accueil-exemples');
+  const rien = el('p', 'accueil-rien', A.aucunResultat);
+  rien.hidden = true;
+  const pied = el('p', 'accueil-raccourcis', A.raccourcis('Ctrl+,'));
+  contenu.append(titre, sousTitre, avertissement, actions, message, ligne, grille, rien, exemples, pied);
+
+  // --- Entrées de fichiers (cachées) ------------------------------------------------------------
+  const champDossier = el('input');
+  champDossier.type = 'file';
+  champDossier.hidden = true;
+  champDossier.setAttribute('webkitdirectory', '');
+  champDossier.setAttribute('aria-label', A.ouvrirDossier);
+  const champFichier = el('input');
+  champFichier.type = 'file';
+  champFichier.multiple = true;
+  champFichier.hidden = true;
+  champFichier.setAttribute('aria-label', A.ouvrirFichier);
+  const champZip = el('input');
+  champZip.type = 'file';
+  champZip.accept = '.zip,application/zip';
+  champZip.hidden = true;
+  champZip.setAttribute('aria-label', A.importerZip);
+  racine.append(champDossier, champFichier, champZip);
+
+  // --- Boutons d'action -------------------------------------------------------------------------
+  const nouveau = bouton('principal', A.nouveauProjet, ICONES.plus);
+  nouveau.dataset.action = 'nouveau-projet';
+  nouveau.addEventListener('click', () => nouveauProjet());
+  const cloner = bouton('secondaire', A.cloner);
+  cloner.dataset.action = 'cloner';
+  cloner.disabled = true;
+  cloner.title = A.clonerBientot;
+  const ouvrirDossier = bouton('secondaire', A.ouvrirDossier);
+  ouvrirDossier.dataset.action = 'ouvrir-dossier';
+  ouvrirDossier.title = A.ouvrirDossierAide;
+  ouvrirDossier.addEventListener('click', () => champDossier.click());
+  const ouvrirFichier = bouton('secondaire', A.ouvrirFichier);
+  ouvrirFichier.dataset.action = 'ouvrir-fichier';
+  ouvrirFichier.title = A.ouvrirFichierAide;
+  ouvrirFichier.addEventListener('click', () => champFichier.click());
+  const boutonZip = bouton('secondaire', A.importerZip);
+  boutonZip.dataset.action = 'importer-zip';
+  boutonZip.addEventListener('click', () => champZip.click());
+  actions.append(nouveau, cloner, ouvrirDossier, ouvrirFichier, boutonZip);
+
+  // --- Messages ---------------------------------------------------------------------------------
+  function dire(texte, erreur = false) {
+    clearTimeout(minuterie);
+    message.textContent = texte;
+    message.classList.toggle('erreur', erreur);
+    message.hidden = false;
+    minuterie = setTimeout(() => { message.hidden = true; }, erreur ? 9000 : 6000);
+  }
+  const direErreur = (e) => dire(texteErreur(e), true);
+
+  // --- Validation des noms de projet ------------------------------------------------------------
+  const validerNomProjet = (ancien = null) => (nom) => {
+    const probleme = problemeDeNom(nom);
+    if (probleme) return T.problemesDeNom[probleme] ?? T.problemesDeNom.vide;
+    if (nom !== ancien && disque.existe(joindre('/', nom))) return A.existeDeja(nom);
+    return null;
+  };
+
+  // --- Actions ----------------------------------------------------------------------------------
+  async function nouveauProjet() {
+    const nom = await demanderNom({ titre: A.nouveauTitre, etiquette: A.nouveauEtiquette, bouton: A.creer, valider: validerNomProjet() });
+    if (nom === null) return;
+    try { await disque.creerDossier(joindre('/', nom)); } catch (e) { direErreur(e); return; }
+    api.ouvrirProjet(nom);
+  }
+
+  async function renommer(projet) {
+    const nom = await demanderNom({
+      titre: A.renommerTitre, etiquette: A.renommerEtiquette, valeur: projet.nom,
+      bouton: T.explorateur.renommerBouton, valider: validerNomProjet(projet.nom),
+    });
+    if (nom === null || nom === projet.nom) return;
+    try { await disque.renommer(projet.chemin, joindre('/', nom)); } catch (e) { direErreur(e); return; }
+    api.apresRenommage(projet.nom, nom);
+  }
+
+  async function supprimer(projet) {
+    const ok = await confirmer({
+      titre: A.supprimerTitre, message: A.supprimerTexte(projet.nom, projet.elements),
+      bouton: A.supprimerBouton, danger: true,
+    });
+    if (!ok) return;
+    try { await disque.supprimer(projet.chemin); } catch (e) { direErreur(e); return; }
+    api.apresSuppression(projet.nom);
+  }
+
+  async function exporter(projet) {
+    const entrees = disque.tout(projet.chemin).filter((n) => n.chemin !== projet.chemin)
+      .map((n) => ({ ...n, chemin: n.chemin.slice(projet.chemin.length) }));
+    if (entrees.length === 0) { dire(T.explorateur.rienAExporter, true); return; }
+    try {
+      const fichier = `${projet.nom}.zip`;
+      telecharger(await creerZip(entrees), fichier);
+      dire(A.projetExporte(fichier));
+    } catch (e) { direErreur(e); }
+  }
+
+  async function importerDossier(fichiers) {
+    try {
+      const { nom, entrees } = await entreesDepuisFichiers(fichiers);
+      if (entrees.length === 0) { dire(A.dossierVide, true); return; }
+      const dossier = await disque.importer(entrees, nom ?? 'import');
+      dire(A.dossierImporte(dossier.slice(1), entrees.length));
+      api.ouvrirProjet(dossier.slice(1));
+    } catch (e) { direErreur(e); }
+  }
+
+  async function importerFichiers(fichiers) {
+    try {
+      const projet = A.nomProjetFichiers;
+      if (disque.type(joindre('/', projet)) === 'fichier') throw new Error(`« ${projet} » est un fichier`);
+      if (!disque.existe(joindre('/', projet))) await disque.creerDossier(joindre('/', projet));
+      let dernier = null;
+      for (const f of fichiers) {
+        const nom = nomLibre(disque, f.name, joindre('/', projet));
+        await disque.ecrire(joindre(joindre('/', projet), nom), new Uint8Array(await f.arrayBuffer()));
+        dernier = nom;
+      }
+      if (dernier !== null) dire(A.fichierImporte(dernier));
+      api.ouvrirProjet(projet);
+    } catch (e) { direErreur(e); }
+  }
+
+  async function importerZip(fichier) {
+    try {
+      const entrees = await lireZip(new Uint8Array(await fichier.arrayBuffer()));
+      const dossier = await disque.importer(entrees, fichier.name.replace(/\.zip$/i, ''));
+      dire(A.dossierImporte(dossier.slice(1), entrees.length));
+      api.ouvrirProjet(dossier.slice(1));
+    } catch (e) { direErreur(e); }
+  }
+
+  champDossier.addEventListener('change', async () => { const f = [...champDossier.files]; champDossier.value = ''; if (f.length) await importerDossier(f); });
+  champFichier.addEventListener('change', async () => { const f = [...champFichier.files]; champFichier.value = ''; if (f.length) await importerFichiers(f); });
+  champZip.addEventListener('change', async () => { const f = champZip.files?.[0]; champZip.value = ''; if (f) await importerZip(f); });
+  champRecherche.addEventListener('input', () => { recherche = champRecherche.value; dessiner(); });
+
+  // --- Affichage --------------------------------------------------------------------------------
+  function carte(projet) {
+    const [h1, h2] = teintes(projet.nom);
+    const c = el('article', 'projet');
+    c.setAttribute('role', 'listitem');
+    c.dataset.projet = projet.nom;
+    const tete = el('header', 'projet-tete');
+    const nom = el('button', 'projet-nom', projet.nom);
+    nom.type = 'button';
+    nom.title = projet.nom;
+    nom.setAttribute('aria-label', A.ouvrirProjet(projet.nom));
+    nom.addEventListener('click', () => api.ouvrirProjet(projet.nom));
+    const menu = el('button', 'bouton-icone projet-menu');
+    menu.type = 'button';
+    menu.innerHTML = ICONES.plus3;
+    menu.title = A.menuProjet(projet.nom);
+    menu.setAttribute('aria-label', A.menuProjet(projet.nom));
+    menu.setAttribute('aria-haspopup', 'menu');
+    menu.setAttribute('aria-expanded', 'false');
+    menu.addEventListener('click', () => ouvrirMenu(menu, [
+      { texte: A.renommer, action: () => renommer(projet) },
+      { texte: A.exporter, action: () => exporter(projet) },
+      { texte: A.supprimer, action: () => supprimer(projet), danger: true },
+    ]));
+    tete.append(nom, menu);
+    const vignette = el('button', 'projet-vignette');
+    vignette.type = 'button';
+    vignette.tabIndex = -1;
+    vignette.setAttribute('aria-hidden', 'true');
+    vignette.style.setProperty('--h1', String(h1));
+    vignette.style.setProperty('--h2', String(h2));
+    vignette.append(el('span', 'projet-lettre', initiale(projet.nom)));
+    vignette.addEventListener('click', () => api.ouvrirProjet(projet.nom));
+    const infos = el('p', 'projet-infos');
+    infos.append(
+      el('span', '', A.elements(projet.elements)),
+      el('span', '', texteOuverture(projet.ouvert, api.maintenant(), A.ouvert)),
+    );
+    c.append(tete, vignette, infos);
+    return c;
+  }
+
+  function dessiner() {
+    const tous = listerProjets(disque, api.meta());
+    const visibles = filtrerProjets(tous, recherche);
+    sousTitre.textContent = tous.length > 0 ? A.sousTitre : A.sousTitreVide;
+    avertissement.hidden = disque.persistant;
+    ligne.hidden = tous.length === 0;
+    compte.textContent = visibles.length === tous.length ? A.compte(tous.length) : A.compteSur(visibles.length, tous.length);
+    grille.replaceChildren(...visibles.map(carte));
+    grille.hidden = visibles.length === 0;
+    rien.hidden = !(tous.length > 0 && visibles.length === 0);
+    // Aucun projet : on propose de commencer avec un exemple (comme la version lite).
+    exemples.hidden = tous.length > 0;
+    exemples.replaceChildren();
+    if (tous.length === 0) {
+      exemples.append(el('h3', '', A.exemplesTitre), el('p', 'aide', A.exemplesAide));
+      const e = el('button', 'exemple');
+      e.type = 'button';
+      e.dataset.exemple = 'site';
+      e.append(el('strong', '', A.exempleSite), el('small', '', A.exempleSiteAide));
+      e.addEventListener('click', async () => {
+        try { api.ouvrirProjet(await creerExemple(disque, 'site', (d, base) => nomLibre(d, base))); } catch (err) { direErreur(err); }
+      });
+      exemples.append(e);
+    }
+  }
+
+  const arreter = disque.surChangement(dessiner);
+  dessiner();
+  return { dessiner, detruire: () => { arreter(); clearTimeout(minuterie); } };
+}
+return { creerAccueil };
+};
+__defs['js/persistance.js'] = () => {
+// Enregistrement du disque virtuel dans IndexedDB (la base du navigateur). Un seul « magasin » :
+// un enregistrement par fichier ou dossier, rangé par chemin. Si IndexedDB n'existe pas ou refuse
+// de s'ouvrir (navigation privée de certains navigateurs), `ouvrirBase` retourne null : le disque
+// fonctionne alors en mémoire et prévient l'utilisateur.
+
+const BASE = 'devstation-web-disque';
+const MAGASIN = 'noeuds';
+
+async function ouvrirBase(nom = BASE, usine = globalThis.indexedDB) {
+  if (!usine) return null;
+  let db;
+  try {
+    db = await new Promise((ok, ko) => {
+      const demande = usine.open(nom, 1);
+      demande.onupgradeneeded = () => demande.result.createObjectStore(MAGASIN, { keyPath: 'chemin' });
+      demande.onsuccess = () => ok(demande.result);
+      demande.onerror = () => ko(demande.error);
+      demande.onblocked = () => ko(new Error('base bloquée'));
+    });
+  } catch {
+    return null;
+  }
+  const transaction = (mode, travail) => new Promise((ok, ko) => {
+    const t = db.transaction(MAGASIN, mode);
+    const magasin = t.objectStore(MAGASIN);
+    let resultat;
+    try { resultat = travail(magasin); } catch (e) { ko(e); return; }
+    t.oncomplete = () => ok(resultat);
+    t.onerror = () => ko(t.error ?? new Error('IndexedDB : transaction en échec'));
+    t.onabort = () => ko(t.error ?? new Error('IndexedDB : transaction annulée (quota ?)'));
+  });
+  return {
+    async toutCharger() {
+      // La requête est terminée quand la transaction l'est : son résultat est déjà là.
+      const requete = await transaction('readonly', (m) => m.getAll());
+      return requete.result;
+    },
+    /** Applique les changements en UNE transaction : tout ou rien. */
+    appliquer({ ecrire, supprimer }) {
+      return transaction('readwrite', (m) => {
+        for (const c of supprimer) m.delete(c);
+        for (const e of ecrire) m.put({ chemin: e.chemin, type: e.type, contenu: e.contenu, modifie: e.modifie });
+      });
+    },
+    async vider() {
+      await transaction('readwrite', (m) => m.clear());
+    },
+    fermer() { db.close(); },
+  };
+}
+return { ouvrirBase };
 };
 __defs['js/main.js'] = () => {
-// Point d'entrée : charge les réglages, applique le thème, crée la barre, les fenêtres et les réglages.
+// Point d'entrée : charge les réglages, applique le thème et la langue, construit les deux barres
+// (accueil et espace de travail), les fenêtres, les réglages, puis charge le disque et affiche la page
+// demandée par l'adresse (« #projet/nom » = un projet ; sinon l'accueil).
 
-const { charger, enregistrer } = __m('js/store.js');
+const { charger, enregistrer, definirProjet, oublierProjet, renommerProjetReglages } = __m('js/store.js');
 const { appliquerTheme, trouverTheme } = __m('js/themes.js');
 const { FENETRES, etatDeDisposition } = __m('js/layouts.js');
 const { creerFenetres } = __m('js/fenetres.js');
 const { creerReglages } = __m('js/reglages.js');
+const { creerAccueil } = __m('js/accueil.js');
+const { creerExplorateur } = __m('js/explorateur.js');
+const { ouvrirMenu } = __m('js/menu.js');
 const { ICONES } = __m('js/icones.js');
-const { T } = __m('js/textes.js');
+const { T, LANGUES, langue, memoriserLangue } = __m('js/textes.js');
 const { Disque } = __m('js/disque.js');
 const { ouvrirBase } = __m('js/persistance.js');
-const { creerExplorateur } = __m('js/explorateur.js');
-const { creerExempleSiPremiereFois } = __m('js/exemple.js');
 
 const reglages = charger();
 let minuterie = null;
@@ -2162,21 +3052,51 @@ function sauver() {
   clearTimeout(minuterie);
   minuterie = setTimeout(() => enregistrer(reglages), 150);
 }
+/** Enregistre tout de suite (avant un rechargement). */
+function sauverMaintenant() {
+  clearTimeout(minuterie);
+  enregistrer(reglages);
+}
 
+document.documentElement.lang = T.langue.code;
+document.title = `${T.app.nom} ${T.app.badge}`;
 appliquerTheme(document.documentElement, trouverTheme(reglages.theme));
 
-const espace = document.getElementById('espace');
-const barreFenetres = document.getElementById('fenetres-barre');
-const boutonAimant = document.getElementById('bouton-aimant');
-const boutonReglages = document.getElementById('bouton-reglages');
+const $ = (id) => document.getElementById(id);
+const barreAccueil = $('barre-accueil');
+const barre = $('barre');
+const accueilEl = $('accueil');
+const espace = $('espace');
+const barreFenetres = $('fenetres-barre');
+const boutonAimant = $('bouton-aimant');
 
+// --- Barres : titres ---------------------------------------------------------------------------
+$('logo-accueil').innerHTML = ICONES.logo;
+const titreAccueil = $('titre-accueil');
+titreAccueil.append(document.createTextNode(T.app.nom));
+const exposant = document.createElement('sup');
+exposant.textContent = T.app.badge;
+titreAccueil.append(exposant);
+
+const titre = $('titre');
+titre.title = T.app.retourAccueil;
+titre.setAttribute('aria-label', T.app.retourAccueil);
+const logoPetit = document.createElement('span');
+logoPetit.className = 'titre-logo';
+logoPetit.innerHTML = ICONES.logo;
+const nomTitre = document.createElement('span');
+nomTitre.className = 'titre-nom';
+nomTitre.textContent = T.app.nom;
+const badge = document.createElement('span');
+badge.className = 'badge-ide';
+badge.textContent = T.app.badge;
+titre.append(logoPetit, nomTitre, badge);
+titre.addEventListener('click', () => { location.hash = ''; });
+
+// --- Fenêtres de l'espace de travail -----------------------------------------------------------
 const boutons = new Map();
-
 function majBarre(etat) {
-  for (const nom of FENETRES) {
-    const b = boutons.get(nom);
-    b.setAttribute('aria-pressed', String(etat[nom].visible));
-  }
+  for (const nom of FENETRES) boutons.get(nom).setAttribute('aria-pressed', String(etat[nom].visible));
 }
 
 const fenetres = creerFenetres(espace, {
@@ -2216,10 +3136,7 @@ boutonAimant.addEventListener('click', () => {
   sauver();
 });
 
-boutonReglages.innerHTML = ICONES.reglages;
-boutonReglages.title = T.reglages;
-boutonReglages.setAttribute('aria-label', T.reglages);
-
+// --- Langue et réglages (présents dans les deux barres) ---------------------------------------
 const dialogueReglages = creerReglages({
   lireReglages: () => reglages,
   choisirDisposition(id) {
@@ -2237,7 +3154,36 @@ const dialogueReglages = creerReglages({
     sauver();
   },
 });
-boutonReglages.addEventListener('click', () => dialogueReglages.ouvrir());
+
+function changerLangue(code) {
+  if (code === langue) return;
+  sauverMaintenant();
+  if (memoriserLangue(code)) location.reload();
+}
+
+for (const outils of document.querySelectorAll('[data-outils]')) {
+  const bLangue = document.createElement('button');
+  bLangue.type = 'button';
+  bLangue.className = 'bouton-icone bouton-langue';
+  bLangue.innerHTML = ICONES.globe;
+  bLangue.title = T.langue.changer;
+  bLangue.setAttribute('aria-label', T.langue.changer);
+  bLangue.setAttribute('aria-haspopup', 'menu');
+  bLangue.setAttribute('aria-expanded', 'false');
+  bLangue.addEventListener('click', () => ouvrirMenu(
+    bLangue,
+    Object.values(LANGUES).map((l) => ({ texte: l.langue.nom, coche: l.langue.code === langue, action: () => changerLangue(l.langue.code) })),
+  ));
+  const bReglages = document.createElement('button');
+  bReglages.type = 'button';
+  bReglages.className = 'bouton-icone bouton-reglages';
+  bReglages.innerHTML = ICONES.reglages;
+  bReglages.title = T.reglages;
+  bReglages.setAttribute('aria-label', T.reglages);
+  bReglages.setAttribute('aria-haspopup', 'dialog');
+  bReglages.addEventListener('click', () => dialogueReglages.ouvrir());
+  outils.append(bLangue, bReglages);
+}
 
 // Raccourci : Ctrl + virgule ouvre les réglages (comme DevStation).
 document.addEventListener('keydown', (e) => {
@@ -2247,30 +3193,104 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Le disque virtuel (enregistré dans le navigateur) et l'explorateur. L'interface est déjà utilisable
-// pendant qu'il se charge. Si IndexedDB tarde trop ou refuse, on continue en mémoire : l'explorateur
-// prévient alors que les fichiers seront perdus à la fermeture.
+// --- Pages : accueil et projet -----------------------------------------------------------------
+let disque = null;
+let accueil = null;
+let explorateur = null;
+let projetCourant = null;
+
+const contenuEditeur = fenetres.contenu('editeur');
+const contenuExplorateur = fenetres.contenu('explorateur');
+contenuExplorateur.classList.add('sans-marge');
+
+/** Lit l'adresse : { page: 'accueil' } ou { page: 'projet', nom }. */
+function lireRoute() {
+  const m = location.hash.match(/^#projet\/(.+)$/);
+  if (!m) return { page: 'accueil' };
+  try { return { page: 'projet', nom: decodeURIComponent(m[1]) }; } catch { return { page: 'accueil' }; }
+}
+
+const adresseProjet = (nom) => `#projet/${encodeURIComponent(nom)}`;
+
+function afficher(page) {
+  const accueilVisible = page === 'accueil';
+  barreAccueil.hidden = !accueilVisible;
+  accueilEl.hidden = !accueilVisible;
+  barre.hidden = accueilVisible;
+  espace.hidden = accueilVisible;
+}
+
+function quitterProjet() {
+  explorateur?.detruire();
+  explorateur = null;
+  projetCourant = null;
+}
+
+function ouvrirProjetPage(nom) {
+  if (projetCourant !== nom) {
+    quitterProjet();
+    projetCourant = nom;
+    contenuEditeur.querySelector('.bientot').textContent = T.bientot.editeur;
+    explorateur = creerExplorateur(contenuExplorateur, disque, {
+      racine: `/${nom}`,
+      auOuvrir(chemin) {
+        contenuEditeur.querySelector('.bientot').textContent = `${T.explorateur.fichierOuvert(chemin)} — ${T.bientot.editeur}`;
+      },
+    });
+  }
+  definirProjet(reglages, nom, Date.now());
+  sauver();
+  document.title = `${nom} — ${T.app.nom} ${T.app.badge}`;
+  afficher('projet');
+}
+
+function route() {
+  if (disque === null) return; // le disque n'est pas encore chargé
+  const r = lireRoute();
+  if (r.page === 'projet' && disque.type(`/${r.nom}`) === 'dossier') {
+    ouvrirProjetPage(r.nom);
+    return;
+  }
+  if (r.page === 'projet') { history.replaceState(null, '', location.pathname + location.search); } // projet inconnu
+  quitterProjet();
+  document.title = `${T.app.nom} ${T.app.badge}`;
+  accueil.dessiner();
+  afficher('accueil');
+}
+window.addEventListener('hashchange', route);
+
+afficher('accueil'); // en attendant le disque
+
+// --- Le disque virtuel -------------------------------------------------------------------------
+// L'interface est utilisable pendant qu'il se charge. Si IndexedDB tarde trop ou refuse, on continue
+// en mémoire : l'explorateur prévient alors que les fichiers seront perdus à la fermeture.
 async function demarrerDisque() {
   const adaptateur = await Promise.race([ouvrirBase(), new Promise((ok) => setTimeout(() => ok(null), 4000))]);
-  const disque = new Disque(adaptateur);
+  disque = new Disque(adaptateur);
   await disque.charger();
-  await creerExempleSiPremiereFois(disque);
-
-  const contenuExplorateur = fenetres.contenu('explorateur');
-  contenuExplorateur.classList.add('sans-marge');
-  const contenuEditeur = fenetres.contenu('editeur');
-  creerExplorateur(contenuExplorateur, disque, {
-    // L'éditeur arrive à l'étape 3 : en attendant, il montre le fichier choisi.
-    auOuvrir(chemin) {
-      contenuEditeur.querySelector('.bientot').textContent = `${T.explorateur.fichierOuvert(chemin)} — ${T.bientot.editeur}`;
+  accueil = creerAccueil(accueilEl, {
+    disque,
+    meta: () => reglages.projets,
+    maintenant: () => Date.now(),
+    ouvrirProjet(nom) { location.hash = adresseProjet(nom); },
+    apresRenommage(ancien, nouveau) {
+      renommerProjetReglages(reglages, ancien, nouveau);
+      sauver();
+      accueil.dessiner();
+    },
+    apresSuppression(nom) {
+      oublierProjet(reglages, nom);
+      sauver();
+      accueil.dessiner();
     },
   });
+  route();
   return disque;
 }
 
 // Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
 window.devstationWeb = { reglages, fenetres, disque: null, pret: null };
-window.devstationWeb.pret = demarrerDisque().then((disque) => { window.devstationWeb.disque = disque; return true; });
+window.devstationWeb.pret = demarrerDisque().then((d) => { window.devstationWeb.disque = d; return true; });
 return {  };
 };
 __m('js/main.js');

@@ -1,84 +1,34 @@
-// Tous les textes de l'interface, en français pour l'instant. Regroupés ici pour être traduits
-// ensuite (la version native propose 15 langues).
-export const T = {
-  fenetres: {
-    explorateur: 'Explorateur', editeur: 'Éditeur', diagnostics: 'Diagnostics',
-    terminal: 'Terminal', apercu: 'Aperçu',
-  },
-  bientot: {
-    explorateur: 'Chargement du disque…',
-    editeur: "L'éditeur arrive à l'étape 3.",
-    diagnostics: 'Les diagnostics arrivent à l\'étape 4.',
-    terminal: 'Le terminal simulé arrive à l\'étape 6.',
-    apercu: "L'aperçu arrive à l'étape 5.",
-  },
-  dialogues: { valider: 'Valider', annuler: 'Annuler' },
-  explorateur: {
-    nouveauFichier: 'Nouveau fichier', nouveauDossier: 'Nouveau dossier', renommer: 'Renommer',
-    supprimer: 'Supprimer', importer: 'Importer un .zip', exporter: 'Exporter en .zip',
-    arbre: 'Fichiers du projet',
-    vide: 'Le disque est vide.',
-    videAide: 'Crée un fichier ou importe un .zip.',
-    nomFichier: 'Nom du nouveau fichier',
-    nomDossier: 'Nom du nouveau dossier',
-    nomNouveau: 'Nouveau nom',
-    titreNouveauFichier: 'Nouveau fichier',
-    titreNouveauDossier: 'Nouveau dossier',
-    titreRenommer: 'Renommer',
-    creer: 'Créer',
-    renommerBouton: 'Renommer',
-    titreSupprimer: 'Supprimer',
-    supprimerBouton: 'Supprimer',
-    supprimerFichier: (nom) => `Supprimer le fichier « ${nom} » ? Cette action est définitive.`,
-    supprimerDossier: (nom, n) => `Supprimer le dossier « ${nom} » et ${n === 1 ? 'son seul élément' : `ses ${n} éléments`} ? Cette action est définitive.`,
-    supprimerDossierVide: (nom) => `Supprimer le dossier vide « ${nom} » ?`,
-    existeDeja: (nom) => `« ${nom} » existe déjà ici.`,
-    problemes: {
-      vide: 'Le nom ne peut pas être vide.',
-      espaces: 'Le nom ne doit pas commencer ni finir par une espace.',
-      point: 'Ce nom n’est pas permis.',
-      separateur: 'Le nom ne peut pas contenir « / » ni « \\ ».',
-      controle: 'Le nom contient un caractère de contrôle.',
-      long: 'Le nom est trop long (255 caractères au plus).',
-    },
-    importes: (n, dossier) => `${n} ${n === 1 ? 'élément importé' : 'éléments importés'} dans « ${dossier} ».`,
-    exporte: (n, fichier) => `${n} ${n === 1 ? 'élément exporté' : 'éléments exportés'} dans « ${fichier} ».`,
-    rienAExporter: 'Il n’y a rien à exporter.',
-    erreurZip: (m) => `Import impossible : ${m}`,
-    erreurDisque: (m) => `Action impossible : ${m}`,
-    pasEnregistre: 'Ces fichiers ne peuvent pas être enregistrés dans ce navigateur : ils seront perdus à la fermeture. Exporte-les en .zip pour les garder.',
-    fichierOuvert: (chemin) => `Fichier sélectionné : ${chemin}`,
-    archiveTropGrosse: 'L’archive est trop grosse (50 Mo au plus).',
-  },
-  fermerFenetre: (nom) => `Fermer la fenêtre ${nom}`,
-  deplacerFenetre: (nom) => `Fenêtre ${nom} : glisse la barre de titre pour la déplacer (ou les flèches du clavier)`,
-  aimantOn: 'Aimantation des fenêtres : activée (cliquer pour la désactiver)',
-  aimantOff: 'Aimantation des fenêtres : désactivée (cliquer pour l\'activer)',
-  reglages: 'Réglages',
-  fermerReglages: 'Fermer les réglages',
-  sections: { disposition: 'Disposition', themes: 'Thèmes', aide: 'Aide' },
-  disposition: {
-    titre: 'Disposition',
-    intro: 'Clique sur une disposition pour l’appliquer.',
-    pretes: 'DISPOSITIONS',
-    pretesALemploi: 'Prête à l’emploi',
-    bordures: 'Bordures',
-    borduresAide: 'Affiche ou retire la bordure de toutes les fenêtres.',
-    actuelle: 'Actuelle',
-  },
-  themes: {
-    titre: 'Thèmes',
-    intro: 'Un thème change toutes les couleurs. Clique sur un thème pour l’appliquer.',
-    actuel: 'Actuel',
-  },
-  aide: {
-    titre: 'Aide',
-    paragraphes: [
-      "DevStation web fonctionne entièrement dans ton navigateur : rien n'est envoyé nulle part.",
-      'Glisse la barre de titre d’une fenêtre pour la déplacer, ses bords pour la redimensionner. Au clavier : flèches pour déplacer, Ctrl + flèches pour redimensionner (Maj pour aller plus vite).',
-      'Le bouton aimant colle les fenêtres entre elles et aux bords quand tu les déplaces.',
-      'Les boutons de la barre du haut ouvrent ou ferment chaque fenêtre.',
-      'Tes réglages sont gardés dans ce navigateur, sur cet ordinateur.',
-    ],
-  },
-};
+// Choix de la langue et accès aux textes. Deux langues : français et anglais (la version native en
+// propose 15 ; elles pourront s'ajouter ici). Changer de langue recharge la page : tout le texte de
+// l'interface est construit au démarrage.
+import { fr } from './textes-fr.js';
+import { en } from './textes-en.js';
+
+export const LANGUES = { fr, en };
+export const CLE_LANGUE = 'devstation-web:langue';
+
+/** La langue à utiliser : le choix enregistré, sinon celle du navigateur (français si elle commence par « fr »). */
+export function choisirLangue(enregistree, langueNavigateur) {
+  if (enregistree && Object.hasOwn(LANGUES, enregistree)) return enregistree;
+  return String(langueNavigateur ?? '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+}
+
+function lireChoix() {
+  try { return globalThis.localStorage?.getItem(CLE_LANGUE); } catch { return null; }
+}
+
+export const langue = choisirLangue(lireChoix(), globalThis.navigator?.language);
+export const T = LANGUES[langue];
+
+/** Enregistre la langue choisie (la page doit ensuite être rechargée). */
+export function memoriserLangue(code, stockage = globalThis.localStorage) {
+  if (!Object.hasOwn(LANGUES, code)) return false;
+  try { stockage.setItem(CLE_LANGUE, code); return true; } catch { return false; }
+}
+
+/** Le texte d'une erreur du disque ou d'une archive, dans la langue choisie. */
+export function texteErreur(e) {
+  const d = e?.details ?? {};
+  const f = T.erreurs[e?.code];
+  try { return f ? f(d) : String(e?.message ?? e); } catch { return String(e?.message ?? e); }
+}

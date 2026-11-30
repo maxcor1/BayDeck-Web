@@ -2,11 +2,11 @@
 // renommage, suppression (avec confirmation), import et export en .zip. Au clavier : flèches,
 // Origine/Fin, Entrée, F2 (renommer), Suppr.
 
-import { ErreurDisque, LIMITES, joindre, nomDe, parent, problemeDeNom } from './disque.js';
+import { LIMITES, joindre, nomDe, parent, problemeDeNom } from './disque.js';
 import { creerZip, lireZip } from './zip.js';
 import { demanderNom, confirmer } from './dialogues.js';
 import { ICONES } from './icones.js';
-import { T } from './textes.js';
+import { T, texteErreur } from './textes.js';
 
 const X = T.explorateur;
 
@@ -32,9 +32,10 @@ export function telecharger(octets, nom, type = 'application/zip') {
 /**
  * @param {HTMLElement} racine  l'élément où s'installe l'explorateur
  * @param {Disque} disque
- * @param {object} options { auOuvrir(chemin) }
+ * @param {object} options { auOuvrir(chemin), racine : le dossier affiché comme racine (un projet ; « / » par défaut) }
  */
 export function creerExplorateur(racine, disque, options = {}) {
+  const base = options.racine ?? '/';
   const ouverts = new Set(); // dossiers dépliés
   let selection = null;
   let minuterieMessage = null;
@@ -47,7 +48,12 @@ export function creerExplorateur(racine, disque, options = {}) {
   barre.setAttribute('role', 'toolbar');
   barre.setAttribute('aria-label', T.fenetres.explorateur);
   const boutons = {};
-  function outil(id, icone, texte, action) {
+  // Deux groupes qui ne se coupent jamais : si la barre est étroite, le groupe « .zip » passe à la ligne
+  // d'un bloc, l'import et l'export restent côte à côte.
+  const groupeFichiers = el('div', 'groupe');
+  const groupeZip = el('div', 'groupe');
+  barre.append(groupeFichiers, groupeZip);
+  function outil(id, icone, texte, action, groupe = groupeFichiers) {
     const b = el('button', 'bouton-icone');
     b.type = 'button';
     b.innerHTML = icone;
@@ -56,15 +62,14 @@ export function creerExplorateur(racine, disque, options = {}) {
     b.dataset.action = id;
     b.addEventListener('click', action);
     boutons[id] = b;
-    barre.append(b);
+    groupe.append(b);
   }
   outil('nouveau-fichier', ICONES.nouveauFichier, X.nouveauFichier, () => nouveau('fichier'));
   outil('nouveau-dossier', ICONES.nouveauDossier, X.nouveauDossier, () => nouveau('dossier'));
   outil('renommer', ICONES.renommer, X.renommer, () => renommerSelection());
   outil('supprimer', ICONES.supprimer, X.supprimer, () => supprimerSelection());
-  barre.append(el('span', 'separateur'));
-  outil('importer', ICONES.importer, X.importer, () => champFichier.click());
-  outil('exporter', ICONES.exporter, X.exporter, () => exporter());
+  outil('importer', ICONES.importer, X.importer, () => champFichier.click(), groupeZip);
+  outil('exporter', ICONES.exporter, X.exporter, () => exporter(), groupeZip);
 
   const champFichier = el('input');
   champFichier.type = 'file';
@@ -102,13 +107,13 @@ export function creerExplorateur(racine, disque, options = {}) {
   }
 
   function direErreur(e) {
-    const texte = e instanceof ErreurDisque ? e.message : String(e?.message ?? e);
-    dire(e?.code === 'zip' || e?.code === 'taille' ? X.erreurZip(texte) : X.erreurDisque(texte), true);
+    const texte = texteErreur(e);
+    dire(e?.code === 'zip' || e?.details?.motif?.endsWith?.('archive') ? X.erreurImport(texte) : X.erreurAction(texte), true);
   }
 
   // --- Affichage ------------------------------------------------------------------------------
   /** Les éléments visibles, dans l'ordre d'affichage (pour la navigation au clavier). */
-  function visibles(dossier = '/', niveau = 1, sortie = []) {
+  function visibles(dossier = base, niveau = 1, sortie = []) {
     for (const n of disque.lister(dossier)) {
       sortie.push({ ...n, niveau });
       if (n.type === 'dossier' && ouverts.has(n.chemin)) visibles(n.chemin, niveau + 1, sortie);
@@ -157,7 +162,7 @@ export function creerExplorateur(racine, disque, options = {}) {
     const aSelection = selection !== null;
     boutons.renommer.disabled = !aSelection;
     boutons.supprimer.disabled = !aSelection;
-    boutons.exporter.disabled = disque.nombre() === 0;
+    boutons.exporter.disabled = disque.tout(base).length <= (base === '/' ? 0 : 1);
   }
 
   /**
@@ -191,14 +196,14 @@ export function creerExplorateur(racine, disque, options = {}) {
   // --- Actions --------------------------------------------------------------------------------
   /** Le dossier où créer : le dossier sélectionné, le parent du fichier sélectionné, ou la racine. */
   function dossierCible() {
-    if (!selection) return '/';
+    if (!selection) return base;
     return disque.type(selection) === 'dossier' ? selection : parent(selection);
   }
 
   function validerNom(dossier, ancienChemin = null) {
     return (nom) => {
       const probleme = problemeDeNom(nom);
-      if (probleme) return X.problemes[probleme] ?? X.problemes.vide;
+      if (probleme) return T.problemesDeNom[probleme] ?? T.problemesDeNom.vide;
       const chemin = joindre(dossier, nom);
       if (chemin !== ancienChemin && disque.existe(chemin)) return X.existeDeja(nom);
       return null;
@@ -268,7 +273,7 @@ export function creerExplorateur(racine, disque, options = {}) {
       const octets = new Uint8Array(await fichier.arrayBuffer());
       const entrees = await lireZip(octets);
       const nom = fichier.name.replace(/\.zip$/i, '');
-      const dossier = await disque.importer(entrees, nom);
+      const dossier = await disque.importer(entrees, nom, base);
       ouverts.add(dossier);
       selection = dossier;
       dessiner();
@@ -277,7 +282,7 @@ export function creerExplorateur(racine, disque, options = {}) {
   }
 
   async function exporter() {
-    const depuis = selection && disque.type(selection) === 'dossier' ? selection : '/';
+    const depuis = selection && disque.type(selection) === 'dossier' ? selection : base;
     const noeuds = disque.tout(depuis).filter((n) => n.chemin !== depuis);
     if (noeuds.length === 0) { dire(X.rienAExporter, true); return; }
     const prefixe = depuis === '/' ? '' : depuis;
@@ -338,10 +343,12 @@ export function creerExplorateur(racine, disque, options = {}) {
     }
   });
 
-  disque.surChangement(dessiner);
+  const arreter = disque.surChangement(dessiner);
   dessiner();
 
   return {
+    /** Détache l'explorateur du disque (quand on quitte le projet). */
+    detruire: () => { arreter(); clearTimeout(minuterieMessage); racine.replaceChildren(); racine.classList.remove('explorateur'); },
     selection: () => selection,
     choisir: (chemin) => choisir(chemin),
     deplier: (chemin) => { for (let p = chemin; p !== '/'; p = parent(p)) ouverts.add(p); dessiner(); },

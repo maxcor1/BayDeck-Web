@@ -67,13 +67,13 @@ async function decompresser(octets, tailleAttendue) {
       total += value.length;
       if (total > tailleAttendue) {
         await lecteur.cancel().catch(() => {});
-        throw new ErreurDisque('zip', 'archive invalide : un fichier est plus gros que sa taille annoncée');
+        throw new ErreurDisque('zip', 'archive invalide : un fichier est plus gros que sa taille annoncée', { motif: 'taille-annoncee' });
       }
       parties.push(value);
     }
   } catch (e) {
     if (e instanceof ErreurDisque) throw e;
-    throw new ErreurDisque('zip', 'archive invalide : données compressées abîmées');
+    throw new ErreurDisque('zip', 'archive invalide : données compressées abîmées', { motif: 'compression' });
   }
   await ecriture;
   const sortie = new Uint8Array(total);
@@ -165,14 +165,14 @@ export async function creerZip(entrees, { compression = true } = {}) {
 /** Nettoie un nom d'entrée d'archive : null = à ignorer ; erreur si dangereux. */
 function cheminSur(nomBrut) {
   const nom = nomBrut.replace(/\\/g, '/');
-  if (/^[a-zA-Z]:/.test(nom)) throw new ErreurDisque('zip', `archive refusée : chemin absolu « ${nomBrut} »`);
+  if (/^[a-zA-Z]:/.test(nom)) throw new ErreurDisque('zip', `archive refusée : chemin absolu « ${nomBrut} »`, { motif: 'chemin-absolu', nom: nomBrut });
   if (nom.split('/')[0] === '__MACOSX' || nom.endsWith('.DS_Store')) return null;
   try {
     const chemin = normaliser(nom);
     return chemin === '/' ? null : chemin;
   } catch (e) {
-    if (e.code === 'interdit') throw new ErreurDisque('zip', `archive refusée : chemin dangereux « ${nomBrut} »`);
-    throw new ErreurDisque('zip', `archive refusée : nom invalide « ${nomBrut} »`);
+    if (e.code === 'interdit') throw new ErreurDisque('zip', `archive refusée : chemin dangereux « ${nomBrut} »`, { motif: 'chemin-dangereux', nom: nomBrut });
+    throw new ErreurDisque('zip', `archive refusée : nom invalide « ${nomBrut} »`, { motif: 'nom-invalide', nom: nomBrut });
   }
 }
 
@@ -182,29 +182,29 @@ function cheminSur(nomBrut) {
  */
 export async function lireZip(octets, limites = LIMITES) {
   const vue = new DataView(octets.buffer, octets.byteOffset, octets.byteLength);
-  const invalide = (m) => new ErreurDisque('zip', `archive invalide : ${m}`);
-  if (octets.length < 22) throw invalide('fichier trop court');
+  const invalide = (m, motif, nom) => new ErreurDisque('zip', `archive invalide : ${m}`, { motif, nom });
+  if (octets.length < 22) throw invalide('fichier trop court', 'trop-court');
   // Fin de l'annuaire central : on la cherche en partant de la fin (un commentaire peut la suivre).
   let fin = -1;
   for (let i = octets.length - 22; i >= Math.max(0, octets.length - 22 - 65535); i--) {
     if (vue.getUint32(i, true) === 0x06054b50) { fin = i; break; }
   }
-  if (fin < 0) throw invalide('ce n’est pas un fichier .zip');
+  if (fin < 0) throw invalide('ce n’est pas un fichier .zip', 'pas-zip');
   const nombre = vue.getUint16(fin + 10, true);
   const tailleCentrale = vue.getUint32(fin + 12, true);
   const debutCentrale = vue.getUint32(fin + 16, true);
   if (nombre === 0xffff || tailleCentrale === 0xffffffff || debutCentrale === 0xffffffff) {
-    throw new ErreurDisque('zip', 'archive trop grosse (Zip64 non géré)');
+    throw new ErreurDisque('zip', 'archive trop grosse (Zip64 non géré)', { motif: 'zip64' });
   }
-  if (nombre > limites.nombre) throw new ErreurDisque('taille', 'trop de fichiers dans l’archive');
-  if (debutCentrale + tailleCentrale > fin) throw invalide('annuaire central hors du fichier');
+  if (nombre > limites.nombre) throw new ErreurDisque('taille', 'trop de fichiers dans l’archive', { motif: 'nombre-archive' });
+  if (debutCentrale + tailleCentrale > fin) throw invalide('annuaire central hors du fichier', 'annuaire');
 
   const entrees = [];
   const vus = new Set();
   let total = 0;
   let pos = debutCentrale;
   for (let i = 0; i < nombre; i++) {
-    if (pos + 46 > octets.length || vue.getUint32(pos, true) !== 0x02014b50) throw invalide('annuaire central abîmé');
+    if (pos + 46 > octets.length || vue.getUint32(pos, true) !== 0x02014b50) throw invalide('annuaire central abîmé', 'annuaire');
     const drapeaux = vue.getUint16(pos + 8, true);
     const methode = vue.getUint16(pos + 10, true);
     const heure = vue.getUint16(pos + 12, true);
@@ -216,35 +216,35 @@ export async function lireZip(octets, limites = LIMITES) {
     const longExtra = vue.getUint16(pos + 30, true);
     const longComm = vue.getUint16(pos + 32, true);
     const decalage = vue.getUint32(pos + 42, true);
-    if (pos + 46 + longNom > octets.length) throw invalide('nom hors du fichier');
+    if (pos + 46 + longNom > octets.length) throw invalide('nom hors du fichier', 'annuaire');
     const nomBrut = decodeur.decode(octets.subarray(pos + 46, pos + 46 + longNom));
     pos += 46 + longNom + longExtra + longComm;
 
-    if (drapeaux & 1) throw new ErreurDisque('zip', 'archive chiffrée : non prise en charge');
+    if (drapeaux & 1) throw new ErreurDisque('zip', 'archive chiffrée : non prise en charge', { motif: 'chiffree' });
     const dossier = nomBrut.endsWith('/');
     const chemin = cheminSur(nomBrut);
     if (chemin === null) continue;
-    if (vus.has(chemin)) throw invalide(`« ${nomBrut} » apparaît deux fois`);
+    if (vus.has(chemin)) throw invalide(`« ${nomBrut} » apparaît deux fois`, 'doublon', nomBrut);
     vus.add(chemin);
     if (dossier) { entrees.push({ chemin, type: 'dossier', contenu: null, modifie: msDeDos(date, heure) }); continue; }
 
-    if (methode !== 0 && methode !== 8) throw new ErreurDisque('zip', `méthode de compression non prise en charge (${methode})`);
-    if (taille > limites.octetsFichier) throw new ErreurDisque('taille', `fichier trop gros dans l’archive : ${nomBrut}`);
+    if (methode !== 0 && methode !== 8) throw new ErreurDisque('zip', `méthode de compression non prise en charge (${methode})`, { motif: 'methode', methode });
+    if (taille > limites.octetsFichier) throw new ErreurDisque('taille', `fichier trop gros dans l’archive : ${nomBrut}`, { motif: 'fichier-archive', nom: nomBrut });
     total += taille;
-    if (total > limites.octetsTotal) throw new ErreurDisque('taille', 'archive trop grosse une fois décompressée');
-    if (decalage + 30 > octets.length || vue.getUint32(decalage, true) !== 0x04034b50) throw invalide(`en-tête de « ${nomBrut} » abîmé`);
+    if (total > limites.octetsTotal) throw new ErreurDisque('taille', 'archive trop grosse une fois décompressée', { motif: 'total-archive' });
+    if (decalage + 30 > octets.length || vue.getUint32(decalage, true) !== 0x04034b50) throw invalide(`en-tête de « ${nomBrut} » abîmé`, 'entete', nomBrut);
     const debut = decalage + 30 + vue.getUint16(decalage + 26, true) + vue.getUint16(decalage + 28, true);
-    if (debut + compressee > octets.length) throw invalide(`données de « ${nomBrut} » hors du fichier`);
+    if (debut + compressee > octets.length) throw invalide(`données de « ${nomBrut} » hors du fichier`, 'entete', nomBrut);
     const donnees = octets.subarray(debut, debut + compressee);
     let contenu;
     if (methode === 0) {
-      if (compressee !== taille) throw invalide(`tailles incohérentes pour « ${nomBrut} »`);
+      if (compressee !== taille) throw invalide(`tailles incohérentes pour « ${nomBrut} »`, 'tailles', nomBrut);
       contenu = donnees.slice();
     } else {
       contenu = taille === 0 ? new Uint8Array(0) : await decompresser(donnees, taille);
-      if (contenu.length !== taille) throw invalide(`taille incohérente pour « ${nomBrut} »`);
+      if (contenu.length !== taille) throw invalide(`taille incohérente pour « ${nomBrut} »`, 'tailles', nomBrut);
     }
-    if (crc32(contenu) !== crc) throw invalide(`contrôle d’intégrité (CRC) faux pour « ${nomBrut} »`);
+    if (crc32(contenu) !== crc) throw invalide(`contrôle d’intégrité (CRC) faux pour « ${nomBrut} »`, 'crc', nomBrut);
     entrees.push({ chemin, type: 'fichier', contenu, modifie: msDeDos(date, heure) });
   }
   return entrees;

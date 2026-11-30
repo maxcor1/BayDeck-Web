@@ -21,5 +21,10 @@ export const ICONES = {
   supprimer: svg('<path d="M2.5 4.25h11M6.25 4.25V2.5h3.5v1.75M4 4.25l.6 9h6.8l.6-9M6.5 7v4M9.5 7v4"/>'),
   importer: svg('<path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 10v3.25h11V10"/>'),
   exporter: svg('<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10v3.25h11V10"/>'),
+  coche: svg('<path d="m3.5 8.5 3 3 6-7"/>', 14),
+  plus: svg('<path d="M8 3v10M3 8h10"/>', 14),
+  globe: svg('<circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c-2 2-2.75 4-2.75 6.25S6 12.25 8 14.25c2-2 2.75-4 2.75-6.25S10 3.75 8 1.75Z"/>', 18),
+  plus3: svg('<circle cx="3.5" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/>', 18),
+  logo: `<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true" focusable="false"><path d="M6 14 38 4 30 34Z" fill="#6bdcb7"/><path d="M30 34 38 4 58 24Z" fill="#85b1ff"/><path d="M6 14 30 34 22 58Z" fill="#46a98a"/></svg>`,
   aimant: svg('<path d="M3.5 2.5v6a4.5 4.5 0 0 0 9 0v-6"/><path d="M3.5 5h2.75M9.75 5h2.75" stroke-width="2.4"/>', 18),
 };

@@ -1,5 +1,6 @@
 // Les trois thèmes figés de DevStation (comme la version lite) : Menthe, Minuit, Clair.
 // Les couleurs viennent de la version native ; les nuances intermédiaires sont calculées.
+// Les noms et descriptions sont dans les textes (textes-fr.js / textes-en.js), selon la langue.
 
 /** Mélange deux couleurs [r, g, b] : `t` = 0 donne `a`, `t` = 1 donne `b`. */
 export function mix(a, b, t) {
@@ -9,9 +10,9 @@ export function mix(a, b, t) {
 export const css = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 
 /** Complète un thème décrit par ses couleurs de base (même méthode que la version native). */
-function build(id, nom, description, sombre, s) {
+function build(id, sombre, s) {
   return {
-    id, nom, description, sombre,
+    id, sombre,
     couleurs: {
       fond: s.fond,
       panneau: s.panneau,
@@ -34,20 +35,20 @@ function build(id, nom, description, sombre, s) {
 }
 
 export const THEMES = [
-  build('menthe', 'Menthe', "Le thème d'origine : sombre, avec un accent vert menthe.", true, {
+  build('menthe', true, {
     fond: [16, 20, 27], panneau: [25, 31, 41], surface: [32, 40, 52], releve: [37, 46, 59],
     survol: [43, 55, 69], bordure: [47, 57, 71], texte: [229, 234, 241], discret: [148, 160, 177],
     accent: [107, 220, 183], accentSombre: [32, 66, 59], bleu: [133, 177, 255],
     jaune: [239, 196, 119], danger: [255, 145, 145], fonction: [232, 160, 106],
     type: [121, 214, 226], attribut: [196, 160, 255],
   }),
-  build('minuit', 'Minuit', 'Bleu nuit profond, accent bleu vif.', true, {
+  build('minuit', true, {
     fond: [11, 16, 32], panneau: [17, 24, 46], surface: [24, 33, 62], bordure: [40, 53, 90],
     texte: [222, 229, 248], discret: [140, 154, 190], accent: [95, 155, 255], bleu: [150, 190, 255],
     jaune: [250, 208, 127], danger: [255, 138, 138], fonction: [255, 166, 112],
     type: [110, 220, 230], attribut: [190, 160, 255],
   }),
-  build('clair', 'Clair', 'Fond blanc et gris très clair, accent vert foncé.', false, {
+  build('clair', false, {
     fond: [244, 247, 250], panneau: [255, 255, 255], surface: [236, 241, 246], bordure: [206, 215, 226],
     texte: [28, 36, 48], discret: [88, 102, 122], accent: [10, 132, 98], bleu: [30, 90, 220],
     jaune: [150, 90, 0], danger: [194, 36, 36], fonction: [180, 80, 14],

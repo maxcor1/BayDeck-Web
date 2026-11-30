@@ -1,9 +1,8 @@
-# DevStation web
+# DevStation IDE (version web)
 
-DevStation dans le navigateur : l'espace de travail de la version lite de DevStation (fenêtres
-déplaçables et redimensionnables, aimantation, bordures, trois thèmes, dispositions prêtes à
-l'emploi), en HTML, CSS et JavaScript, **sans dépendance** et **sans serveur**. Tout reste dans ton
-navigateur.
+DevStation dans le navigateur : la version lite de DevStation (accueil avec les projets, fenêtres déplaçables et
+redimensionnables, aimantation, bordures, trois thèmes, dispositions prêtes à l'emploi, français et anglais), écrite
+en HTML, CSS et JavaScript, **sans dépendance** et **sans serveur**. Tout reste dans ton navigateur.
 
 > **État : étape 2 sur 7** (voir `reprise.md`). L'explorateur et le disque virtuel (enregistré dans le navigateur,
 > import et export en `.zip`) fonctionnent ; l'éditeur, les diagnostics, l'aperçu, le terminal simulé et Git

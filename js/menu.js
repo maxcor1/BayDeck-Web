@@ -1,0 +1,79 @@
+// Menu contextuel : une petite liste d'actions qui s'ouvre sous un bouton (cartes de projet, choix de
+// la langue). Clavier : flèches, Origine/Fin, Entrée, Échap (rend le focus au bouton) ; un clic ailleurs
+// ferme. Un seul menu ouvert à la fois.
+import { ICONES } from './icones.js';
+
+let ouvert = null;
+
+export function fermerMenu() {
+  if (!ouvert) return;
+  const { menu, ancre, nettoyer } = ouvert;
+  ouvert = null;
+  nettoyer();
+  menu.remove();
+  ancre.setAttribute('aria-expanded', 'false');
+}
+
+/**
+ * @param {HTMLElement} ancre  le bouton qui ouvre le menu
+ * @param {Array<{ texte, action, coche?, danger? }>} elements
+ */
+export function ouvrirMenu(ancre, elements) {
+  fermerMenu();
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.setAttribute('role', 'menu');
+  const boutons = elements.map((e) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `menu-element${e.danger ? ' danger' : ''}`;
+    b.setAttribute('role', e.coche === undefined ? 'menuitem' : 'menuitemradio');
+    if (e.coche !== undefined) b.setAttribute('aria-checked', String(e.coche));
+    const texte = document.createElement('span');
+    texte.textContent = e.texte;
+    if (e.coche !== undefined) {
+      // Menu à choix (la langue) : une coche devant l'élément actuel.
+      const marque = document.createElement('span');
+      marque.className = 'menu-marque';
+      marque.innerHTML = e.coche ? ICONES.coche : '';
+      b.append(marque);
+    }
+    b.append(texte);
+    b.addEventListener('click', () => { fermerMenu(); ancre.focus(); e.action(); });
+    menu.append(b);
+    return b;
+  });
+  document.body.append(menu);
+  ancre.setAttribute('aria-expanded', 'true');
+
+  // Sous le bouton, aligné à droite de celui-ci (reste dans la fenêtre).
+  const r = ancre.getBoundingClientRect();
+  const largeur = menu.offsetWidth;
+  const gauche = Math.min(Math.max(8, r.right - largeur), window.innerWidth - largeur - 8);
+  menu.style.left = `${gauche}px`;
+  menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+
+  const surClic = (e) => { if (!menu.contains(e.target) && !ancre.contains(e.target)) fermerMenu(); };
+  const surTouche = (e) => {
+    const i = boutons.indexOf(document.activeElement);
+    const aller = (n) => { boutons[(n + boutons.length) % boutons.length].focus(); e.preventDefault(); };
+    if (e.key === 'Escape') { fermerMenu(); ancre.focus(); e.preventDefault(); e.stopPropagation(); }
+    else if (e.key === 'ArrowDown') aller(i + 1);
+    else if (e.key === 'ArrowUp') aller(i < 0 ? -1 : i - 1);
+    else if (e.key === 'Home') aller(0);
+    else if (e.key === 'End') aller(-1);
+    else if (e.key === 'Tab') fermerMenu();
+  };
+  document.addEventListener('pointerdown', surClic, true);
+  document.addEventListener('keydown', surTouche, true);
+  window.addEventListener('resize', fermerMenu);
+  ouvert = {
+    menu, ancre,
+    nettoyer: () => {
+      document.removeEventListener('pointerdown', surClic, true);
+      document.removeEventListener('keydown', surTouche, true);
+      window.removeEventListener('resize', fermerMenu);
+    },
+  };
+  boutons[Math.max(0, elements.findIndex((e) => e.coche))]?.focus();
+}

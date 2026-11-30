@@ -12,10 +12,16 @@ export const LIMITES = {
 
 /** Erreur du disque : `code` ∈ existe, introuvable, nom, dossier, fichier, racine, profondeur, taille, interdit. */
 export class ErreurDisque extends Error {
-  constructor(code, message) {
+  /**
+   * @param code     la famille d'erreur (voir ci-dessus)
+   * @param message  texte FRANÇAIS pour les développeurs et les tests
+   * @param details  { motif?, chemin?, nom?… } : de quoi l'interface écrit le message dans la langue choisie
+   */
+  constructor(code, message, details = {}) {
     super(message);
     this.name = 'ErreurDisque';
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -40,9 +46,9 @@ export function normaliser(chemin) {
   const morceaux = [];
   for (const m of chemin.split('/')) {
     if (m === '' || m === '.') continue;
-    if (m === '..') throw new ErreurDisque('interdit', 'chemin avec « .. »');
+    if (m === '..') throw new ErreurDisque('interdit', 'chemin avec « .. »', { chemin });
     const probleme = problemeDeNom(m);
-    if (probleme) throw new ErreurDisque('nom', `nom invalide (${probleme}) : ${m}`);
+    if (probleme) throw new ErreurDisque('nom', `nom invalide (${probleme}) : ${m}`, { nom: m, motif: probleme });
     morceaux.push(m);
   }
   if (morceaux.length > LIMITES.profondeur) throw new ErreurDisque('profondeur', 'trop de niveaux de dossiers');
@@ -160,8 +166,8 @@ export class Disque {
   lire(chemin) {
     const c = normaliser(chemin);
     const n = this.noeuds.get(c);
-    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`);
-    if (n.type !== 'fichier') throw new ErreurDisque('dossier', `c'est un dossier : ${c}`);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
+    if (n.type !== 'fichier') throw new ErreurDisque('dossier', `c'est un dossier : ${c}`, { chemin: c });
     return n.contenu.slice();
   }
 
@@ -187,8 +193,8 @@ export class Disque {
   }
 
   #verifierLimites(ajoutOctets, ajoutNoeuds) {
-    if (this.noeuds.size + ajoutNoeuds > LIMITES.nombre) throw new ErreurDisque('taille', 'trop de fichiers');
-    if (this.octets + ajoutOctets > LIMITES.octetsTotal) throw new ErreurDisque('taille', 'le disque virtuel est plein');
+    if (this.noeuds.size + ajoutNoeuds > LIMITES.nombre) throw new ErreurDisque('taille', 'trop de fichiers', { motif: 'nombre' });
+    if (this.octets + ajoutOctets > LIMITES.octetsTotal) throw new ErreurDisque('taille', 'le disque virtuel est plein', { motif: 'disque-plein' });
   }
 
   /** Crée les dossiers manquants sur le chemin ; retourne la liste de ceux qui ont été créés. */
@@ -198,7 +204,7 @@ export class Disque {
     for (let p = parent(chemin); p !== '/'; p = parent(p)) manquants.unshift(p);
     for (const p of manquants) {
       const t = this.noeuds.get(p)?.type;
-      if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`);
+      if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`, { chemin: p });
       if (!t) crees.push(p);
     }
     return crees;
@@ -209,11 +215,11 @@ export class Disque {
     const c = normaliser(chemin);
     if (c === '/') throw new ErreurDisque('racine', 'impossible : la racine est un dossier');
     const contenu = typeof octets === 'string' ? encodeur.encode(octets) : new Uint8Array(octets);
-    if (contenu.length > LIMITES.octetsFichier) throw new ErreurDisque('taille', 'fichier trop gros');
+    if (contenu.length > LIMITES.octetsFichier) throw new ErreurDisque('taille', 'fichier trop gros', { motif: 'fichier', chemin: c });
     const existant = this.noeuds.get(c);
-    if (existant?.type === 'dossier') throw new ErreurDisque('dossier', `« ${c} » est un dossier`);
+    if (existant?.type === 'dossier') throw new ErreurDisque('dossier', `« ${c} » est un dossier`, { chemin: c });
     const crees = this.#creerParents(c);
-    if (crees.length && !creerParents) throw new ErreurDisque('introuvable', `dossier introuvable : ${parent(c)}`);
+    if (crees.length && !creerParents) throw new ErreurDisque('introuvable', `dossier introuvable : ${parent(c)}`, { chemin: parent(c) });
     this.#verifierLimites(contenu.length - (existant?.contenu.length ?? 0), crees.length + (existant ? 0 : 1));
     const maintenant = this.maintenant();
     for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
@@ -225,7 +231,7 @@ export class Disque {
   async creerDossier(chemin) {
     const c = normaliser(chemin);
     if (c === '/') throw new ErreurDisque('existe', 'la racine existe déjà');
-    if (this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${c} » existe déjà`);
+    if (this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${c} » existe déjà`, { chemin: c });
     const crees = this.#creerParents(c);
     this.#verifierLimites(0, crees.length + 1);
     const maintenant = this.maintenant();
@@ -236,7 +242,7 @@ export class Disque {
   async supprimer(chemin) {
     const c = normaliser(chemin);
     if (c === '/') throw new ErreurDisque('racine', 'impossible de supprimer la racine');
-    if (!this.noeuds.has(c)) throw new ErreurDisque('introuvable', `introuvable : ${c}`);
+    if (!this.noeuds.has(c)) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
     const prefixe = `${c}/`;
     const supprimes = [...this.noeuds.keys()].filter((k) => k === c || k.startsWith(prefixe));
     for (const k of supprimes) this.noeuds.delete(k);
@@ -249,10 +255,10 @@ export class Disque {
     const a = normaliser(ancien);
     const n = normaliser(nouveau);
     if (a === '/' || n === '/') throw new ErreurDisque('racine', 'la racine ne peut pas bouger');
-    if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`);
+    if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`, { chemin: a });
     if (a === n) return;
     if (n.startsWith(`${a}/`)) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
-    if (this.noeuds.has(n)) throw new ErreurDisque('existe', `« ${n} » existe déjà`);
+    if (this.noeuds.has(n)) throw new ErreurDisque('existe', `« ${n} » existe déjà`, { chemin: n });
     const crees = this.#creerParents(n);
     this.#verifierLimites(0, crees.length);
     const maintenant = this.maintenant();
@@ -279,12 +285,14 @@ export class Disque {
 
   /**
    * Ajoute des nœuds (import d'un .zip) sous `dossier`, sans rien écraser : retourne le chemin du
-   * dossier créé (« nom », « nom (2) »…) qui contient le tout.
+   * dossier créé (« nom », « nom (2) »…) qui contient le tout. `dossierParent` : où le créer (la racine par défaut).
    */
-  async importer(entrees, nomDossier) {
+  async importer(entrees, nomDossier, dossierParent = '/') {
     const base = nomDossier && problemeDeNom(nomDossier) === null ? nomDossier : 'import';
-    let racine = joindre('/', base);
-    for (let i = 2; this.noeuds.has(racine); i++) racine = joindre('/', `${base} (${i})`);
+    const parentNormal = normaliser(dossierParent);
+    if (this.type(parentNormal) !== 'dossier') throw new ErreurDisque('introuvable', `dossier introuvable : ${parentNormal}`, { chemin: parentNormal });
+    let racine = joindre(parentNormal, base);
+    for (let i = 2; this.noeuds.has(racine); i++) racine = joindre(parentNormal, `${base} (${i})`);
     // 1. Tout est préparé dans une table à part (rien n'est modifié si une entrée est mauvaise).
     const maintenant = this.maintenant();
     const neufs = new Map([[racine, { type: 'dossier', contenu: null, modifie: maintenant }]]);
@@ -292,19 +300,19 @@ export class Disque {
     for (const e of entrees) {
       const chemin = normaliser(racine + normaliser(e.chemin));
       if (e.type !== 'dossier' && e.contenu.length > LIMITES.octetsFichier) {
-        throw new ErreurDisque('taille', `fichier trop gros : ${e.chemin}`);
+        throw new ErreurDisque('taille', `fichier trop gros : ${e.chemin}`, { motif: 'fichier', chemin: e.chemin });
       }
       for (let p = parent(chemin); p !== racine && p !== '/'; p = parent(p)) {
         const t = neufs.get(p)?.type;
-        if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est à la fois un fichier et un dossier`);
+        if (t === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est à la fois un fichier et un dossier`, { chemin: p, motif: 'double' });
         if (!t) neufs.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
       }
       const deja = neufs.get(chemin);
       if (e.type === 'dossier') {
-        if (deja?.type === 'fichier') throw new ErreurDisque('fichier', `« ${chemin} » est à la fois un fichier et un dossier`);
+        if (deja?.type === 'fichier') throw new ErreurDisque('fichier', `« ${chemin} » est à la fois un fichier et un dossier`, { chemin, motif: 'double' });
         if (!deja) neufs.set(chemin, { type: 'dossier', contenu: null, modifie: e.modifie ?? maintenant });
       } else {
-        if (deja) throw new ErreurDisque('existe', `« ${chemin} » apparaît deux fois`);
+        if (deja) throw new ErreurDisque('existe', `« ${chemin} » apparaît deux fois`, { chemin, motif: 'doublon' });
         octets += e.contenu.length;
         neufs.set(chemin, { type: 'fichier', contenu: e.contenu, modifie: e.modifie ?? maintenant });
       }

@@ -20,15 +20,23 @@ body {
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Barre du haut */
-#barre {
+/* Barres du haut : l'accueil (titre centré) et l'espace de travail (titre à gauche) */
+.barre {
   display: flex; align-items: center; gap: 16px; height: var(--hauteur-barre); flex: none;
   padding: 0 10px; background: var(--panneau); border-bottom: 1px solid var(--bordure);
 }
-#titre { margin: 0; font-size: 18px; font-weight: 400; white-space: nowrap; }
-#titre sup { margin-left: 2px; color: var(--accent); font-size: 11px; vertical-align: super; line-height: 0; }
+.barre[hidden], main[hidden] { display: none; }
+#barre-accueil { height: 64px; background: var(--fond); border-bottom: 0; position: relative; justify-content: flex-end; }
+.barre-accueil-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+#logo-accueil svg { width: 34px; height: 34px; display: block; }
+#titre-accueil { margin: 0; font-size: 32px; font-weight: 400; }
+#titre-accueil sup { margin-left: 3px; color: var(--accent); font-size: 14px; vertical-align: super; line-height: 0; }
+.titre { display: inline-flex; align-items: center; gap: 8px; padding: 2px 6px; background: transparent; border: 1px solid transparent; font-size: 18px; white-space: nowrap; cursor: pointer; }
+.titre:hover { background: var(--survol); }
+.titre-logo svg { width: 22px; height: 22px; display: block; }
+.badge-ide { padding: 1px 7px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--accent); background: var(--accent-sombre); border: 1px solid var(--accent); }
 #fenetres-barre { display: flex; gap: 4px; flex: 1; justify-content: center; flex-wrap: wrap; min-width: 0; }
-#outils-barre { display: flex; gap: 4px; align-items: center; }
+.outils-droite { display: flex; gap: 4px; align-items: center; }
 
 .bouton-icone {
   display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
@@ -36,6 +44,7 @@ button { font: inherit; color: inherit; }
 }
 .bouton-icone:hover { background: var(--survol); color: var(--texte); }
 #bouton-aimant[aria-pressed="true"] { color: var(--accent); }
+.bouton-langue, .bouton-reglages { width: 32px; height: 32px; }
 
 .bouton-fenetre {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
@@ -125,12 +134,63 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .sans-js h2 { margin: 0 0 12px; font-weight: 400; }
 .sans-js code { padding: 1px 6px; background: var(--surface); border: 1px solid var(--bordure); }
 
+/* Accueil */
+#accueil { flex: 1; min-height: 0; overflow: auto; background: var(--fond); }
+.accueil-contenu { width: min(1140px, 100%); margin: 0 auto; padding: 22px 28px 40px; }
+.accueil-titre { margin: 0; font-size: 32px; font-weight: 400; }
+.accueil-soustitre { margin: 6px 0 20px; color: var(--discret); }
+.accueil-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.accueil-actions .bouton { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; }
+.bouton:disabled { opacity: .5; cursor: default; }
+.bouton-icone-texte { display: inline-flex; }
+.accueil-message { margin: 14px 0 0; padding: 8px 12px; background: var(--accent-sombre); border: 1px solid var(--bordure); }
+.accueil-message.erreur { background: color-mix(in srgb, var(--danger) 18%, var(--panneau)); }
+.accueil-ligne { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 26px 0 16px; }
+.accueil-compte { color: var(--discret); font-size: 13px; }
+.accueil-recherche { width: min(310px, 100%); padding: 9px 12px; text-align: center; font: inherit; color: var(--texte); background: var(--panneau); border: 1px solid var(--bordure); }
+.accueil-recherche::placeholder { color: var(--discret); }
+.projets-grille { display: grid; grid-template-columns: repeat(auto-fill, 240px); gap: 22px 22px; }
+.projets-grille[hidden], .accueil-exemples[hidden], .accueil-rien[hidden], .accueil-ligne[hidden], .accueil-message[hidden] { display: none; }
+.projet { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; background: var(--panneau); border: 1px solid var(--bordure); }
+.projet:hover { background: var(--releve); }
+.projet-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.projet-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; text-align: left; font-size: 15px; background: none; border: 0; cursor: pointer; }
+.projet-nom:hover { text-decoration: underline; }
+.projet-menu { width: 28px; height: 28px; flex: none; }
+.projet-vignette {
+  position: relative; display: grid; place-items: center; width: 180px; height: 180px; margin: 0 auto; padding: 0; overflow: hidden; cursor: pointer;
+  background: linear-gradient(135deg, hsl(var(--h1) 78% 58%), hsl(var(--h2) 72% 42%)); border: 0;
+}
+.projet-vignette::before, .projet-vignette::after { content: ""; position: absolute; border-radius: 50%; background: rgb(255 255 255 / .22); }
+.projet-vignette::before { width: 100px; height: 100px; right: -22px; top: -18px; }
+.projet-vignette::after { width: 90px; height: 90px; left: -26px; bottom: -22px; }
+.projet-lettre { position: relative; z-index: 1; font-size: 88px; font-weight: 300; line-height: 1; color: #fff; }
+.projet-infos { display: flex; flex-direction: column; gap: 1px; margin: 0; font-size: 12px; color: var(--discret); }
+.accueil-rien { color: var(--discret); }
+.accueil-exemples { margin-top: 30px; }
+.accueil-exemples h3 { margin: 0 0 4px; font-size: 18px; font-weight: 400; }
+.accueil-exemples .aide { margin: 0 0 14px; color: var(--discret); }
+.exemple { display: flex; flex-direction: column; gap: 3px; width: 280px; padding: 14px; text-align: left; background: var(--panneau); border: 1px solid var(--bordure); cursor: pointer; }
+.exemple:hover { background: var(--survol); border-color: var(--accent); }
+.exemple small { color: var(--discret); }
+.accueil-raccourcis { margin: 36px 0 0; font-size: 12px; color: var(--discret); }
+#accueil .sans-js { margin: 0 auto; }
+
+/* Menu contextuel */
+.menu { position: fixed; z-index: 1000; min-width: 190px; padding: 4px; background: var(--panneau); border: 1px solid var(--bordure); box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
+.menu-element { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; text-align: left; background: transparent; border: 0; cursor: pointer; }
+.menu-element:hover, .menu-element:focus-visible { background: var(--survol); outline: none; }
+.menu-element.danger { color: var(--danger); }
+.menu-marque { display: inline-flex; width: 14px; color: var(--accent); }
+
 /* Explorateur */
 .fenetre-contenu.sans-marge { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-.explorateur-outils { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--bordure); flex: none; flex-wrap: wrap; }
-.explorateur-outils .bouton-icone { width: 28px; height: 28px; }
+/* Deux groupes qui ne se coupent pas : à 180 px de large (taille minimale d'une fenêtre) tout tient sur une ligne ;
+   plus étroit, le groupe .zip passe à la ligne EN ENTIER (importer et exporter restent côte à côte). */
+.explorateur-outils { display: flex; align-items: center; justify-content: space-between; gap: 2px 6px; padding: 4px; border-bottom: 1px solid var(--bordure); flex: none; flex-wrap: wrap; }
+.groupe { display: flex; gap: 1px; flex: none; }
+.explorateur-outils .bouton-icone { width: 25px; height: 25px; }
 .explorateur-outils .bouton-icone:disabled { opacity: .4; cursor: default; background: transparent; color: var(--discret); }
-.separateur { width: 1px; height: 18px; margin: 0 4px; background: var(--bordure); }
 .explorateur-arbre { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
 .noeud { display: flex; align-items: center; gap: 4px; min-height: 26px; padding-right: 8px; cursor: default; white-space: nowrap; user-select: none; }
 .noeud:hover { background: var(--survol); }
@@ -167,8 +227,14 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .bouton.danger:hover { background: var(--danger); filter: brightness(1.08); }
 
 @media (max-width: 760px) {
-  #barre { gap: 8px; }
+  .barre { gap: 8px; }
   .bouton-fenetre span:not(.bouton-icone-fenetre) { display: none; }
+  .titre-nom { display: none; }
+  .accueil-contenu { padding: 18px 16px 30px; }
+  .projets-grille { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .projet-vignette { width: 100%; height: auto; aspect-ratio: 1; }
+  .projet-lettre { font-size: 56px; }
+  #titre-accueil { font-size: 24px; }
   .reglages-corps { flex-direction: column; }
   .reglages-menu { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--bordure); }
 }

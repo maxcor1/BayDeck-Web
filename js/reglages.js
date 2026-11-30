@@ -77,7 +77,8 @@ export function creerReglages(api) {
       carte.classList.toggle('actuelle', actuelle);
       carte.setAttribute('aria-pressed', String(actuelle));
       const pied = el('span', 'carte-pied');
-      pied.append(el('strong', '', d.nom), el('small', '', d.description),
+      const texte = T.disposition.liste[d.id];
+      pied.append(el('strong', '', texte.nom), el('small', '', texte.description),
         el('small', 'carte-etat', actuelle ? T.disposition.actuelle : T.disposition.pretesALemploi));
       carte.append(miniature(d), pied);
       carte.addEventListener('click', () => { api.choisirDisposition(d.id); dessiner(); });
@@ -108,7 +109,7 @@ export function creerReglages(api) {
         apercu.append(pastille);
       }
       const pied = el('span', 'carte-pied');
-      pied.append(el('strong', '', t.nom), el('small', '', t.description));
+      pied.append(el('strong', '', T.themes.liste[t.id].nom), el('small', '', T.themes.liste[t.id].description));
       if (actuel) pied.append(el('small', 'carte-etat', T.themes.actuel));
       carte.append(apercu, pied);
       carte.addEventListener('click', () => { api.choisirTheme(t.id); dessiner(); });
