@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DevStation web</title>
+  <meta name="description" content="DevStation dans le navigateur : fenêtres déplaçables, thèmes et dispositions, sans rien installer.">
+  <link rel="icon" href="icones/devstation.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="barre" role="banner">
+    <h1 id="titre"><span>DevStation</span><sup>web</sup></h1>
+    <nav id="fenetres-barre" aria-label="Fenêtres"></nav>
+    <div id="outils-barre">
+      <button type="button" id="bouton-aimant" class="bouton-icone" aria-pressed="true"></button>
+      <button type="button" id="bouton-reglages" class="bouton-icone" aria-haspopup="dialog"></button>
+    </div>
+  </header>
+  <main id="espace" aria-label="Espace de travail"></main>
+  <noscript><p class="sans-js">DevStation web a besoin de JavaScript.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
