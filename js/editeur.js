@@ -61,7 +61,10 @@ function remplacer(ta, r) {
  */
 export function creerEditeur(racine, disque, options = {}) {
   const onglets = []; // { chemin, nom, ... } dans l'ordre d'affichage
-  let actif = null;
+  let actif = null; // l'onglet du volet qui a le focus (barre d'état, diagnostics et recherche le suivent)
+  let divise = false; // deux fichiers côte à côte ?
+  let vues = [null, null]; // l'onglet affiché dans chaque volet
+  let volet = 0; // le volet qui a le focus
   let tabLibre = false; // Échap a été pressé : le prochain Tab déplace le focus au lieu d'indenter
   let minuterie = null;
   let largeurCar = 0; // largeur d'un caractère du code, mesurée à la demande
@@ -81,12 +84,22 @@ export function creerEditeur(racine, disque, options = {}) {
   boutonRecherche.innerHTML = ICONES.chercher;
   boutonRecherche.title = E.rechercher;
   boutonRecherche.setAttribute('aria-label', E.rechercher);
-  entete.append(barre, boutonRecherche);
+  const boutonDivision = el('button', 'bouton-icone editeur-division');
+  boutonDivision.type = 'button';
+  boutonDivision.innerHTML = ICONES.cote;
+  boutonDivision.setAttribute('aria-pressed', 'false');
+  entete.append(barre, boutonDivision, boutonRecherche);
   const bandeau = el('p', 'editeur-bandeau');
   bandeau.hidden = true;
   const corps = el('div', 'editeur-corps');
   const vide = el('div', 'editeur-vide');
   vide.append(el('p', 'titre', E.vide), el('p', 'aide', E.videAide));
+  const videDroite = el('div', 'editeur-vide editeur-volet-vide'); // le volet de droite quand il n'a pas encore de fichier
+  videDroite.append(el('p', 'titre', E.videDroite), el('p', 'aide', E.videDroiteAide));
+  videDroite.hidden = true;
+  videDroite.tabIndex = 0;
+  videDroite.addEventListener('click', () => { if (divise && volet !== 1) { volet = 1; actif = vues[1]; majVues(); majStatut(); majBandeau(); options.auDiagnostics?.(); recherche.actualiser(); } });
+  videDroite.addEventListener('focus', () => videDroite.click());
   const statut = el('div', 'editeur-statut');
   const statutGauche = el('span', 'statut-gauche');
   const statutDroite = el('span', 'statut-droite');
@@ -99,7 +112,7 @@ export function creerEditeur(racine, disque, options = {}) {
   const message = el('span', 'statut-message');
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
-  corps.append(vide);
+  corps.append(vide, videDroite);
   const recherche = creerRecherche({
     disque,
     racine: () => options.racine?.() ?? '/',
@@ -135,6 +148,7 @@ export function creerEditeur(racine, disque, options = {}) {
     const sale = modifie(o);
     o.element.classList.toggle('modifie', sale);
     o.element.classList.toggle('supprime', o.supprime);
+    o.element.classList.toggle('autre-volet', divise && o !== actif && vues.includes(o));
     o.element.setAttribute('aria-selected', String(o === actif));
     o.element.tabIndex = o === actif ? 0 : -1;
     o.titre.textContent = o.nom;
@@ -341,6 +355,8 @@ export function creerEditeur(racine, disque, options = {}) {
     };
     ta.addEventListener('keydown', (e) => touche(e, o));
     ta.addEventListener('blur', () => { tabLibre = false; fermerSuggestions(o); });
+    // Cliquer ou tabuler dans un volet lui donne le focus : la barre d'état, les diagnostics et la recherche le suivent.
+    zone.addEventListener('focusin', () => { if (divise && actif !== o && vues.includes(o)) activer(o); });
     // Saisie par méthode de saisie : le texte en cours de composition doit rester visible (le champ a un texte
     // transparent quand la couche colorée est affichée) : on montre le champ et on cache la couche pendant la composition.
     ta.addEventListener('compositionstart', () => zone.classList.add('composition'));
@@ -486,6 +502,26 @@ export function creerEditeur(racine, disque, options = {}) {
     }
   }
 
+  /** Deux fichiers côte à côte : le deuxième volet montre un autre onglet, ou attend qu'on lui en donne un. */
+  function basculerDivision(oui = !divise) {
+    if (oui === divise || (oui && onglets.length === 0)) return;
+    if (oui) {
+      divise = true;
+      const autre = onglets.find((x) => x !== vues[0]) ?? null;
+      vues = [vues[0] ?? onglets[0], autre];
+      volet = autre ? 0 : 1; // sans autre fichier, le volet vide a le focus : le prochain fichier ouvert y va
+    } else {
+      divise = false;
+      vues = [actif ?? vues[0] ?? vues[1], null];
+      volet = 0;
+    }
+    actif = vues[volet];
+    majVues();
+    majStatut(); majBandeau(); recherche.actualiser();
+    options.auDiagnostics?.();
+  }
+  boutonDivision.addEventListener('click', () => basculerDivision());
+
   /** Le texte sélectionné dans l'éditeur s'il tient sur une ligne (il devient le texte recherché). */
   function selectionUneLigne() {
     const ta = actif?.textarea;
@@ -564,14 +600,40 @@ export function creerEditeur(racine, disque, options = {}) {
   }
 
   // --- Ouverture, activation, fermeture -------------------------------------------------------
-  function activer(o, { focus = false } = {}) {
-    actif = o;
+  /** Montre les onglets des volets (un seul, ou deux côte à côte) et cache les autres. */
+  function majVues() {
     for (const autre of onglets) {
-      autre.zone?.toggleAttribute('hidden', autre !== o);
-      if (autre.panneau) autre.panneau.hidden = autre !== o;
+      const i = vues.indexOf(autre);
+      for (const e of [autre.zone, autre.panneau]) {
+        if (!e) continue;
+        e.hidden = i < 0;
+        e.style.order = String(Math.max(i, 0));
+        e.classList.toggle('volet-droit', divise && i === 1);
+        e.classList.toggle('volet-actif', divise && i === volet);
+        if (i >= 0) e.setAttribute('aria-label', divise ? E.volet(i + 1) : '');
+      }
       dessinerOnglet(autre);
     }
+    videDroite.hidden = !(divise && vues[1] === null);
+    videDroite.style.order = '1';
+    videDroite.classList.toggle('volet-droit', true);
+    videDroite.classList.toggle('volet-actif', divise && volet === 1);
+    corps.classList.toggle('divise', divise);
     vide.hidden = onglets.length > 0;
+    boutonDivision.setAttribute('aria-pressed', String(divise));
+    boutonDivision.title = divise ? E.fermerDivision : E.diviser;
+    boutonDivision.setAttribute('aria-label', boutonDivision.title);
+    boutonDivision.disabled = onglets.length === 0;
+    for (const v of vues) if (v?.textarea) v.afficher();
+  }
+
+  function activer(o, { focus = false } = {}) {
+    if (o && divise) {
+      const deja = vues.indexOf(o);
+      if (deja >= 0) volet = deja; else vues[volet] = o; // déjà affiché dans l'autre volet : on lui donne le focus
+    } else { vues = [o, null]; volet = 0; }
+    actif = vues[volet];
+    majVues();
     o?.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     recherche.actualiser();
     if (o?.textarea) { o.afficher(); if (focus) o.textarea.focus(); }
@@ -631,17 +693,25 @@ export function creerEditeur(racine, disque, options = {}) {
     const aLeFocus = o.textarea && document.activeElement === o.textarea;
     const i = onglets.indexOf(o);
     onglets.splice(i, 1);
+    const iVue = vues.indexOf(o);
     clearTimeout(o.minuterieAnalyse);
     clearTimeout(o.minuterieAuto);
     o.observateur?.disconnect();
     o.element.remove();
     o.zone?.remove();
     o.panneau?.remove();
-    if (actif === o) {
-      actif = null;
-      const voisin = onglets[Math.min(i, onglets.length - 1)];
-      if (voisin) activer(voisin, { focus: aLeFocus }); else { vide.hidden = false; majStatut(); majBandeau(); }
-    }
+    if (iVue >= 0) {
+      // Le volet qui montrait l'onglet prend le voisin qui n'est pas déjà affiché ailleurs ; sinon la division se referme.
+      const autre = divise ? vues[1 - iVue] : null;
+      const voisin = [onglets[Math.min(i, onglets.length - 1)], ...onglets].find((x) => x && x !== autre);
+      if (divise && !voisin && autre) { divise = false; vues = [autre, null]; volet = 0; }
+      else vues[iVue] = voisin ?? null;
+      if (!divise) vues = [vues[0] ?? null, null];
+      if (onglets.length === 0) { divise = false; vues = [null, null]; volet = 0; }
+      if (actif === o || iVue === volet) { volet = divise ? iVue : 0; actif = vues[volet]; }
+      majVues();
+      if (actif) activer(actif, { focus: aLeFocus }); else { vide.hidden = onglets.length > 0; majStatut(); majBandeau(); options.auDiagnostics?.(); }
+    } else majVues();
     prevenir();
     options.auDiagnostics?.();
   }
@@ -704,7 +774,11 @@ export function creerEditeur(racine, disque, options = {}) {
     enregistrerTout: async () => { for (const o of [...onglets]) if (modifie(o)) await enregistrer(o); },
     enregistrerActif: () => (actif ? enregistrer(actif) : Promise.resolve(true)),
     fermer: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? fermerOnglet(o) : Promise.resolve(true); },
-    afficher: (oui) => { conteneur.hidden = !oui; if (oui && actif?.textarea) actif.afficher(); },
+    afficher: (oui) => { conteneur.hidden = !oui; if (oui) for (const v of vues) if (v?.textarea) v.afficher(); },
+    /** Affiche deux fichiers côte à côte (oui) ou un seul (non). */
+    diviser: (oui) => basculerDivision(oui),
+    /** Les chemins affichés dans chaque volet et le volet qui a le focus. */
+    division: () => ({ divise, volets: vues.map((v) => v?.chemin ?? null), focus: volet }),
     detruire: () => {
       clearTimeout(minuterie);
       for (const o of onglets) { clearTimeout(o.minuterieAnalyse); clearTimeout(o.minuterieAuto); o.observateur?.disconnect(); }

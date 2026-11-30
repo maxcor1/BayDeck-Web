@@ -1494,6 +1494,104 @@ try {
     await evaluer('(async () => { const e = window.devstationWeb.editeurs.get("mon-site"); await e.enregistrerTout(); for (const f of e.ouverts()) { await e.fermer(f); } })()');
   });
 
+  // ------------------------------------------------------------------------------- éditeur : deux fichiers côte à côte
+  await essai('côte à côte : un deuxième volet attend un fichier ; le prochain fichier ouvert y va', async () => {
+    await ecrire('cote1.js', 'const premier = 1;\n');
+    await ecrire('cote2.css', 'a { color: red; }\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/cote1.js")`);
+    await pause(200);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-division").disabled'), false);
+    await cliquer('.editeur:not([hidden]) .editeur-division');
+    await pause(150);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-division").getAttribute("aria-pressed")'), 'true');
+    assert.equal(await evaluer('!document.querySelector(".editeur:not([hidden]) .editeur-volet-vide").hidden'), true, 'volet vide affiché');
+    assert.deepEqual(await evaluer(`${editeurMs}.division()`), { divise: true, volets: ['/mon-site/cote1.js', null], focus: 1 });
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/cote2.css")`);
+    await pause(250);
+    assert.deepEqual(await evaluer(`${editeurMs}.division()`), { divise: true, volets: ['/mon-site/cote1.js', '/mon-site/cote2.css'], focus: 1 });
+    const zones = await evaluer(`[...document.querySelectorAll('.editeur:not([hidden]) .editeur-zone:not([hidden])')].map((z) => { const r = z.getBoundingClientRect(); return { x: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), y: Math.round(r.top) }; })`);
+    assert.equal(zones.length, 2, 'deux zones visibles');
+    assert.equal(zones[0].y, zones[1].y, 'à la même hauteur');
+    assert.ok(zones[0].x + zones[0].w <= zones[1].x + 1, 'l’une à côté de l’autre, sans chevauchement');
+    assert.ok(Math.abs(zones[0].w - zones[1].w) <= 2, 'à largeur égale');
+    assert.ok(zones[0].h > 100 && zones[0].h === zones[1].h);
+    // Les deux sont colorés et alignés.
+    assert.equal(await evaluer(`document.querySelectorAll('.editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration-pre .t-motcle, .editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration-pre .t-propriete').length > 1`), true);
+    await capture('cote-a-cote');
+  });
+
+  await essai('côte à côte : le focus suit le volet cliqué (barre d’état, onglets, diagnostics) ; chacun garde son annulation', async () => {
+    // Le champ qui a le focus (et non le premier visible, qui est celui du volet de gauche).
+    const champActif = (expr) => evaluer(`(() => { const t = document.activeElement; return ${expr}; })()`);
+    await cliquer('.editeur:not([hidden]) .editeur-zone:nth-of-type(1) .editeur-champ, .editeur:not([hidden]) .editeur-corps > .editeur-zone[style*="order: 0"] .editeur-champ');
+    await pause(150);
+    assert.equal(await evaluer(`${editeurMs}.actif()`), '/mon-site/cote1.js', 'point 1');
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .onglet[data-chemin="/mon-site/cote1.js"]').getAttribute('aria-selected')`), 'true', 'point 2');
+    assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .onglet[data-chemin="/mon-site/cote2.css"]').classList.contains('autre-volet')`), true, 'l’onglet de l’autre volet est repéré', 'point 3');
+    await champActif('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('let z = (');
+    await pause(500);
+    assert.match(await texteDe('.diagnostics'), /parenthèse|Erreurs|« \( »|jamais fermée/i, 'les diagnostics suivent le volet de gauche', 'point 4');
+    await cliquer('.editeur:not([hidden]) .editeur-corps > .editeur-zone[style*="order: 1"] .editeur-champ');
+    await pause(150);
+    assert.equal(await evaluer(`${editeurMs}.actif()`), '/mon-site/cote2.css', 'point 5');
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-corps > .volet-actif").style.order'), '1', 'point 6');
+    await champActif('(t.setSelectionRange(0, 0), 0)');
+    await taper('/* x */ ');
+    assert.equal(await champActif('t.value.startsWith("/* x */ a {")'), true, 'point 7');
+    assert.equal(await evaluer(`${editeurMs}.modifies().length`), 2, 'point 8');
+    // L'annulation du volet de droite ne touche pas le volet de gauche.
+    await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
+    assert.equal(await champActif('t.value'), 'a { color: red; }\n', 'point 9');
+    await cliquer('.editeur:not([hidden]) .editeur-corps > .editeur-zone[style*="order: 0"] .editeur-champ');
+    assert.equal(await champActif('t.value.endsWith("let z = (")'), true, 'le volet de gauche garde sa saisie', 'point 10');
+  });
+
+  await essai('côte à côte : cliquer sur l’onglet de l’autre volet lui donne le focus ; un nouveau fichier remplace le volet actif', async () => {
+    await cliquer('.editeur:not([hidden]) .onglet[data-chemin="/mon-site/cote2.css"] .onglet-titre');
+    await pause(100);
+    assert.equal(await evaluer(`${editeurMs}.division().focus`), 1);
+    await ecrire('cote3.txt', 'troisième\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/cote3.txt")`);
+    await pause(200);
+    assert.deepEqual(await evaluer(`${editeurMs}.division().volets`), ['/mon-site/cote1.js', '/mon-site/cote3.txt'], 'le volet de droite montre le nouveau fichier');
+    assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .editeur-zone:not([hidden])").length'), 2);
+    // Un fichier ouvert dans un volet n'est jamais affiché deux fois.
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/cote1.js")`);
+    await pause(150);
+    assert.deepEqual(await evaluer(`${editeurMs}.division()`), { divise: true, volets: ['/mon-site/cote1.js', '/mon-site/cote3.txt'], focus: 0 });
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/cote2.css")`);
+    await pause(150);
+    assert.deepEqual(await evaluer(`${editeurMs}.division().volets`), ['/mon-site/cote2.css', '/mon-site/cote3.txt'], 'le volet de gauche (focus) a changé de fichier');
+  });
+
+  await essai('côte à côte : fermer le fichier d’un volet affiche un autre onglet ; sans autre onglet, la division se referme', async () => {
+    await evaluer(`${editeurMs}.enregistrerTout()`);
+    await evaluer(`${editeurMs}.fermer("/mon-site/cote3.txt")`);
+    await pause(200);
+    assert.deepEqual(await evaluer(`${editeurMs}.division().volets`), ['/mon-site/cote2.css', '/mon-site/cote1.js'], 'le volet reprend l’onglet qui n’était pas affiché');
+    await evaluer(`${editeurMs}.fermer("/mon-site/cote1.js")`);
+    await pause(200);
+    assert.deepEqual(await evaluer(`${editeurMs}.division()`), { divise: false, volets: ['/mon-site/cote2.css', null], focus: 0 });
+    assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .editeur-zone:not([hidden])").length'), 1);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-division").getAttribute("aria-pressed")'), 'false');
+  });
+
+  await essai('côte à côte : le bouton revient à un seul fichier (celui qui a le focus) ; plus de division sans onglet', async () => {
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/cote1.js")`);
+    await cliquer('.editeur:not([hidden]) .editeur-division');
+    await pause(150);
+    assert.deepEqual(await evaluer(`${editeurMs}.division().volets`), ['/mon-site/cote1.js', '/mon-site/cote2.css']);
+    await cliquer('.editeur:not([hidden]) .editeur-corps > .editeur-zone[style*="order: 1"] .editeur-champ');
+    await cliquer('.editeur:not([hidden]) .editeur-division');
+    await pause(150);
+    assert.deepEqual(await evaluer(`${editeurMs}.division()`), { divise: false, volets: ['/mon-site/cote2.css', null], focus: 0 }, 'on garde le fichier du volet qui avait le focus');
+    for (const f of await evaluer(`${editeurMs}.ouverts()`)) await evaluer(`${editeurMs}.fermer(${JSON.stringify(f)})`);
+    await pause(150);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-division").disabled'), true);
+    for (const f of ['cote1.js', 'cote2.css', 'cote3.txt']) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${f}")`);
+  });
+
   // ------------------------------------------------------------------------------- retour à l'accueil
   await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');

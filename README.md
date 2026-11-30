@@ -5,8 +5,9 @@ redimensionnables, aimantation, bordures, trois thèmes, dispositions prêtes à
 en HTML, CSS et JavaScript, **sans dépendance** et **sans serveur**. Tout reste dans ton navigateur.
 
 > **État : étape 4 sur 7** (voir `reprise.md`). Le disque virtuel (enregistré dans le navigateur, import et
-> export en `.zip`), l'explorateur, l'éditeur de texte (onglets, indentation, enregistrement), la coloration
-> syntaxique (HTML, CSS, JavaScript, JSON, Markdown) et les diagnostics de syntaxe fonctionnent ; l'aperçu, le
+> export en `.zip`), l'explorateur, l'éditeur de texte (onglets, deux fichiers côte à côte, recherche et remplacement, suggestions de code,
+> enregistrement manuel ou automatique), la coloration syntaxique (HTML, CSS, JavaScript, JSON, Markdown) et
+> les diagnostics de syntaxe fonctionnent ; l'aperçu, le
 > terminal simulé et Git arrivent aux étapes suivantes.
 
 ## Ouvrir

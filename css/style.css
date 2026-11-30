@@ -200,6 +200,13 @@ div.diagnostic:hover { background: transparent; }
 .editeur[hidden] { display: none; }
 .editeur-entete { display: flex; flex: none; align-items: center; border-bottom: 1px solid var(--bordure); background: var(--fond); }
 .editeur-onglets { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.editeur-recherche, .editeur-division { flex: none; width: 30px; height: 30px; margin: 0 2px; }
+.editeur-division[aria-pressed="true"] { color: var(--accent); background: var(--surface); }
+.editeur-division:disabled { opacity: .4; pointer-events: none; }
+.editeur-corps.divise > .volet-droit { border-left: 1px solid var(--bordure); }
+.editeur-corps.divise > .volet-actif { box-shadow: inset 0 2px 0 var(--accent); }
+.editeur-volet-vide { cursor: pointer; }
+.onglet.autre-volet { color: var(--texte); box-shadow: inset 0 -2px 0 var(--discret); }
 .editeur-recherche { flex: none; width: 30px; height: 30px; margin: 0 2px; }
 .recherche { flex: none; display: grid; gap: 6px; padding: 8px 10px; background: var(--panneau); border-bottom: 1px solid var(--bordure); }
 .recherche[hidden] { display: none; }

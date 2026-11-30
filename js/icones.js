@@ -21,6 +21,7 @@ export const ICONES = {
   supprimer: svg('<path d="M2.5 4.25h11M6.25 4.25V2.5h3.5v1.75M4 4.25l.6 9h6.8l.6-9M6.5 7v4M9.5 7v4"/>'),
   importer: svg('<path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 10v3.25h11V10"/>'),
   exporter: svg('<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10v3.25h11V10"/>'),
+  cote: svg('<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1"/><path d="M8 2.75v10.5"/>'),
   chercher: svg('<circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 4 4"/>'),
   haut: svg('<path d="m4 10 4-4 4 4"/>', 14),
   bas: svg('<path d="m4 6 4 4 4-4"/>', 14),
