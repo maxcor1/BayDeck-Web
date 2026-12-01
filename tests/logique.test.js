@@ -33,7 +33,7 @@ test('mix mélange deux couleurs', () => {
   assert.deepEqual(mix([10, 20, 30], [90, 90, 90], 0), [10, 20, 30]);
 });
 
-test('chaque disposition décrit les cinq fenêtres, dans [0, 1]', () => {
+test('chaque disposition décrit les six fenêtres, dans [0, 1]', () => {
   assert.equal(DISPOSITIONS.length, 5);
   for (const d of DISPOSITIONS) {
     const etat = etatDeDisposition(d.id);

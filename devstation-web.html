@@ -70,6 +70,7 @@ button { font: inherit; color: inherit; }
 .bouton-fenetre-diagnostics .bouton-icone-fenetre, .fenetre-diagnostics .fenetre-icone { color: var(--danger); }
 .bouton-fenetre-terminal .bouton-icone-fenetre, .fenetre-terminal .fenetre-icone { color: var(--jaune); }
 .bouton-fenetre-apercu .bouton-icone-fenetre, .fenetre-apercu .fenetre-icone { color: var(--bleu); }
+.bouton-fenetre-git .bouton-icone-fenetre, .fenetre-git .fenetre-icone { color: var(--danger); }
 
 /* Espace de travail et fenêtres */
 #espace { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--fond); }
@@ -134,7 +135,7 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .miniature { position: relative; aspect-ratio: 16 / 9; background: var(--fond); border: 1px solid var(--bordure); }
 .mini { position: absolute; overflow: hidden; padding: 1px 3px; font-size: 9px; line-height: 1.3; border: 1px solid var(--bordure); background: var(--surface); color: var(--texte); }
 .mini-explorateur { border-color: var(--accent); } .mini-editeur { border-color: var(--bleu); }
-.mini-diagnostics { border-color: var(--danger); } .mini-terminal { border-color: var(--jaune); } .mini-apercu { border-color: var(--bleu); }
+.mini-diagnostics, .mini-git { border-color: var(--danger); } .mini-terminal { border-color: var(--jaune); } .mini-apercu { border-color: var(--bleu); }
 .theme-apercu { display: flex; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 16 / 9; border: 1px solid var(--bordure); }
 .pastille { width: 22px; height: 22px; border: 1px solid; }
 .interrupteur { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--bordure); cursor: pointer; }
@@ -448,6 +449,31 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
   .reglages-corps { flex-direction: column; }
   .reglages-menu { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--bordure); }
 }
+
+/* --- Fenêtre Git ------------------------------------------------------------------------------ */
+.git { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; font-size: 13px; overflow: auto; height: 100%; box-sizing: border-box; }
+.git[hidden], .git [hidden] { display: none; }
+.git-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.git-vide { margin: 0; color: var(--discret); }
+.git-section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.git-titre { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--discret); }
+.git-outils { display: flex; gap: 6px; flex-wrap: wrap; }
+.git-fichiers, .git-historique { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.git-fichier-label { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.git-fichier-label:hover { background: var(--survol); }
+.git-chemin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.git-lettre { flex: none; width: 16px; text-align: center; font-family: var(--mono); font-weight: 600; }
+.git-modifie .git-lettre { color: var(--jaune); } .git-ajoute .git-lettre { color: var(--accent); }
+.git-supprime .git-lettre { color: var(--danger); } .git-nonSuivi .git-lettre { color: var(--bleu); }
+.git-commit { display: flex; flex-direction: column; gap: 6px; }
+.git-message-saisie { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 6px 8px; }
+.git-retour { margin: 0; min-height: 1.2em; }
+.git-retour.erreur { color: var(--danger); }
+.git-rien { color: var(--discret); padding: 3px 4px; }
+.git-commit-ligne { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 3px 4px; }
+.git-commit-id { color: var(--accent); }
+.git-commit-titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-commit-info { grid-column: 2; font-size: 12px; color: var(--discret); }
 </style>
 </head>
 <body>
@@ -3134,13 +3160,15 @@ function appliquerTheme(racine, theme) {
 return { mix, css, THEMES, THEME_PAR_DEFAUT, trouverTheme, luminance, contraste, appliquerTheme };
 };
 __defs['js/layouts.js'] = () => {
-// Les cinq fenêtres de DevStation et les dispositions prêtes à l'emploi (les mêmes que la version
+// Les six fenêtres de DevStation et les dispositions prêtes à l'emploi (les mêmes que la version
 // lite ; leurs noms sont dans les textes). Une disposition donne, pour chaque fenêtre, sa position et sa taille en FRACTIONS de
 // l'espace de travail [x, y, largeur, hauteur] : elle suit donc la taille de la page.
 
-const FENETRES = ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu'];
+const FENETRES = ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu', 'git'];
 
 const MASQUEE = [0, 0, 0, 0];
+// La fenêtre Git est fermée dans toutes les dispositions ; elle s'ouvre à droite, par-dessus le reste.
+const GIT = [[0.69, 0.1, 0.31, 0.8], false];
 
 /** Chaque fenêtre : [rectangle, visible]. */
 const DISPOSITIONS = [
@@ -3152,6 +3180,7 @@ const DISPOSITIONS = [
       diagnostics: [[0.69, 0, 0.31, 0.49], true],
       apercu: [[0.69, 0.49, 0.31, 0.51], true],
       terminal: [[0, 0.78, 0.69, 0.22], true],
+      git: GIT,
     },
   },
   {
@@ -3162,6 +3191,7 @@ const DISPOSITIONS = [
       terminal: [[0, 0.76, 1, 0.24], true],
       diagnostics: [[0.69, 0, 0.31, 0.49], false],
       apercu: [[0.69, 0.49, 0.31, 0.51], false],
+      git: GIT,
     },
   },
   {
@@ -3172,6 +3202,7 @@ const DISPOSITIONS = [
       apercu: [[0.55, 0, 0.45, 0.74], true],
       terminal: [[0, 0.74, 0.55, 0.26], true],
       diagnostics: [[0.55, 0.74, 0.45, 0.26], true],
+      git: GIT,
     },
   },
   {
@@ -3182,6 +3213,7 @@ const DISPOSITIONS = [
       diagnostics: [[0.7, 0, 0.3, 0.52], true],
       terminal: [[0, 0.52, 1, 0.48], true],
       apercu: [[0.69, 0.49, 0.31, 0.51], false],
+      git: GIT,
     },
   },
   {
@@ -3192,6 +3224,7 @@ const DISPOSITIONS = [
       explorateur: [[0, 0, 0.16, 0.78], false],
       terminal: [[0, 0.78, 0.69, 0.22], false],
       diagnostics: [[0.69, 0, 0.31, 0.49], false],
+      git: GIT,
     },
   },
 ];
@@ -3376,6 +3409,7 @@ const ICONES = {
   editeur: svg('<path d="m5.5 4.5-3.25 3.5 3.25 3.5M10.5 4.5l3.25 3.5-3.25 3.5M9 3.5 7 12.5"/>'),
   diagnostics: svg('<path d="M8 2 14.25 13h-12.5Z"/><path d="M8 6.25v3.25M8 11.5v.01"/>'),
   terminal: svg('<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="m4.5 6 2 1.75-2 1.75M8 10h3.25"/>'),
+  git: svg('<circle cx="4.5" cy="3.75" r="1.5"/><circle cx="4.5" cy="12.25" r="1.5"/><circle cx="11.5" cy="6.5" r="1.5"/><path d="M4.5 5.25v5.5M11.5 8c0 2.25-2.25 3.25-5.5 3.9"/>'),
   apercu: svg('<path d="M1.5 8S4 3.75 8 3.75 14.5 8 14.5 8 12 12.25 8 12.25 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/>'),
   fermer: svg('<path d="m4 4 8 8M12 4l-8 8"/>', 14),
   reglages: svg('<circle cx="8" cy="8" r="2.25"/><path d="M8 1.5v1.75M8 12.75v1.75M1.5 8h1.75M12.75 8h1.75M3.4 3.4l1.25 1.25M11.35 11.35l1.25 1.25M12.6 3.4l-1.25 1.25M4.65 11.35 3.4 12.6"/>', 18),
@@ -3804,13 +3838,14 @@ const fr = {
   app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Retour à l’accueil' },
   fenetres: {
     explorateur: 'Explorateur', editeur: 'Éditeur', diagnostics: 'Diagnostics',
-    terminal: 'Terminal', apercu: 'Aperçu',
+    terminal: 'Terminal', apercu: 'Aperçu', git: 'Git',
   },
   bientot: {
     explorateur: 'Chargement du disque…',
     diagnostics: "Les diagnostics arrivent à l'étape 4.",
     terminal: "Le terminal simulé arrive à l'étape 6.",
     apercu: "L'aperçu arrive à l'étape 5.",
+    git: 'Chargement…',
   },
   dialogues: { valider: 'Valider', annuler: 'Annuler' },
   accueil: {
@@ -3979,6 +4014,27 @@ const fr = {
       message: (n, q, r, nom) => `Remplacer ${n === 1 ? 'l’unique occurrence' : `les ${n} occurrences`} de « ${q} » ${r === '' ? 'par rien (elles seront supprimées)' : `par « ${r} »`} dans « ${nom} » ?`,
       bouton: 'Tout remplacer',
     },
+  },
+  git: {
+    aucunProjet: 'Ouvre un projet pour voir son dépôt Git.',
+    pasDepot: 'Ce projet n’est pas encore un dépôt Git.',
+    initialiser: 'Initialiser le dépôt',
+    initFait: 'Dépôt Git initialisé.',
+    actualiser: 'Actualiser',
+    branche: (nom) => `Branche : ${nom}`,
+    sansBranche: 'Aucune branche',
+    changements: (n) => (n === 0 ? 'Aucun changement' : n === 1 ? '1 changement' : `${n} changements`),
+    propre: 'Rien à valider : tout est à jour.',
+    toutAjouter: 'Tout ajouter',
+    toutRetirer: 'Tout retirer',
+    inclure: (chemin) => `Inclure ${chemin} dans le prochain commit`,
+    genres: { nonSuivi: 'Nouveau fichier, pas encore suivi', ajoute: 'Fichier ajouté', modifie: 'Fichier modifié', supprime: 'Fichier supprimé' },
+    messageEtiquette: 'Message du commit',
+    messageIndication: 'Décris ce que tu as changé',
+    valider: 'Valider (commit)',
+    commitFait: (court) => `Commit ${court} créé.`,
+    historique: 'Historique',
+    aucunCommit: 'Aucun commit pour le moment.',
   },
   diagnostics: {
     titre: 'Diagnostics',
@@ -4614,13 +4670,14 @@ const en = {
   app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Back to the home page' },
   fenetres: {
     explorateur: 'Explorer', editeur: 'Editor', diagnostics: 'Diagnostics',
-    terminal: 'Terminal', apercu: 'Preview',
+    terminal: 'Terminal', apercu: 'Preview', git: 'Git',
   },
   bientot: {
     explorateur: 'Loading the disk…',
     diagnostics: 'Diagnostics arrive in step 4.',
     terminal: 'The simulated terminal arrives in step 6.',
     apercu: 'The preview arrives in step 5.',
+    git: 'Loading…',
   },
   dialogues: { valider: 'OK', annuler: 'Cancel' },
   accueil: {
@@ -4789,6 +4846,27 @@ const en = {
       message: (n, q, r, nom) => `Replace ${n === 1 ? 'the only occurrence' : `all ${n} occurrences`} of “${q}” ${r === '' ? 'with nothing (they will be deleted)' : `with “${r}”`} in “${nom}”?`,
       bouton: 'Replace all',
     },
+  },
+  git: {
+    aucunProjet: 'Open a project to see its Git repository.',
+    pasDepot: 'This project is not a Git repository yet.',
+    initialiser: 'Initialize the repository',
+    initFait: 'Git repository initialized.',
+    actualiser: 'Refresh',
+    branche: (nom) => `Branch: ${nom}`,
+    sansBranche: 'No branch',
+    changements: (n) => (n === 0 ? 'No changes' : n === 1 ? '1 change' : `${n} changes`),
+    propre: 'Nothing to commit: everything is up to date.',
+    toutAjouter: 'Add all',
+    toutRetirer: 'Remove all',
+    inclure: (chemin) => `Include ${chemin} in the next commit`,
+    genres: { nonSuivi: 'New file, not tracked yet', ajoute: 'Added file', modifie: 'Modified file', supprime: 'Deleted file' },
+    messageEtiquette: 'Commit message',
+    messageIndication: 'Describe what you changed',
+    valider: 'Commit',
+    commitFait: (court) => `Commit ${court} created.`,
+    historique: 'History',
+    aucunCommit: 'No commits yet.',
   },
   diagnostics: {
     titre: 'Diagnostics',
@@ -12343,6 +12421,197 @@ function creerPanneauDiagnostics(racine, api) {
 }
 return { creerPanneauDiagnostics };
 };
+__defs['js/panneau-git.js'] = () => {
+// La fenêtre « Git » : un panneau simple pour le dépôt du projet ouvert. On y voit la branche, les fichiers changés
+// (cases à cocher pour choisir ce qui entre dans le prochain commit), on écrit un message et on valide,
+// puis l'historique des derniers commits. Rien n'est envoyé nulle part : pas de push ici (le réseau reste réservé au terminal).
+
+const { T } = __m('js/textes.js');
+
+const G = T.git;
+
+function el(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+const FORMAT_DATE = new Intl.DateTimeFormat(T.langue.code, { dateStyle: 'short', timeStyle: 'short' });
+
+/**
+ * @param racine  la zone de contenu de la fenêtre
+ * @param api { git (les opérations Git), dir() : '/projet' ou null, messageErreur(e) }
+ */
+function creerPanneauGit(racine, api) {
+  racine.replaceChildren();
+  racine.classList.add('sans-marge');
+  const panneau = el('div', 'git');
+  racine.append(panneau);
+
+  const entete = el('div', 'git-entete');
+  const branche = el('strong', 'git-branche');
+  const actualiser = el('button', 'bouton secondaire git-actualiser', G.actualiser);
+  actualiser.type = 'button';
+  entete.append(branche, actualiser);
+
+  const vide = el('p', 'git-vide');
+  const initialiser = el('button', 'bouton principal git-initialiser', G.initialiser);
+  initialiser.type = 'button';
+
+  const sectionChangements = el('section', 'git-section');
+  const titreChangements = el('h3', 'git-titre');
+  const outils = el('div', 'git-outils');
+  const toutAjouter = el('button', 'bouton secondaire', G.toutAjouter);
+  const toutRetirer = el('button', 'bouton secondaire', G.toutRetirer);
+  toutAjouter.type = 'button'; toutRetirer.type = 'button';
+  outils.append(toutAjouter, toutRetirer);
+  const listeChangements = el('ul', 'git-fichiers');
+  sectionChangements.append(titreChangements, outils, listeChangements);
+
+  const formulaire = el('form', 'git-commit');
+  const etiquette = el('label', 'git-etiquette', G.messageEtiquette);
+  const saisie = el('textarea', 'git-message-saisie');
+  saisie.rows = 3;
+  saisie.placeholder = G.messageIndication;
+  saisie.id = 'git-message-saisie';
+  etiquette.htmlFor = saisie.id;
+  const valider = el('button', 'bouton principal git-valider', G.valider);
+  valider.type = 'submit';
+  formulaire.append(etiquette, saisie, valider);
+
+  const retour = el('p', 'git-retour');
+  retour.setAttribute('role', 'status');
+
+  const sectionHistorique = el('section', 'git-section');
+  const titreHistorique = el('h3', 'git-titre', G.historique);
+  const listeHistorique = el('ol', 'git-historique');
+  sectionHistorique.append(titreHistorique, listeHistorique);
+
+  panneau.append(entete, vide, initialiser, sectionChangements, formulaire, retour, sectionHistorique);
+
+  function dire(texte, erreur = false) {
+    retour.textContent = texte;
+    retour.classList.toggle('erreur', erreur);
+  }
+
+  function montrerDepot(oui) {
+    entete.hidden = !oui;
+    sectionChangements.hidden = !oui;
+    formulaire.hidden = !oui;
+    sectionHistorique.hidden = !oui;
+  }
+
+  function sansDepot(texte, avecBouton) {
+    montrerDepot(false);
+    vide.textContent = texte;
+    vide.hidden = false;
+    initialiser.hidden = !avecBouton;
+  }
+
+  function ligneFichier(f, dir) {
+    const li = el('li', `git-fichier git-${f.genre}`);
+    const label = el('label', 'git-fichier-label');
+    const case_ = el('input');
+    case_.type = 'checkbox';
+    case_.checked = f.index !== ' ' && f.index !== '?';
+    case_.setAttribute('aria-label', G.inclure(f.chemin));
+    case_.addEventListener('change', async () => {
+      case_.disabled = true;
+      try {
+        if (case_.checked) await api.git.ajouter(dir, [f.chemin]); else await api.git.desindexer(dir, [f.chemin]);
+        dire('');
+      } catch (e) { dire(api.messageErreur(e), true); }
+      await rafraichir();
+    });
+    const lettre = el('span', 'git-lettre', f.genre === 'nonSuivi' ? '?' : f.genre === 'ajoute' ? 'A' : f.genre === 'supprime' ? 'D' : 'M');
+    lettre.title = G.genres[f.genre];
+    const nom = el('span', 'git-chemin', f.chemin);
+    nom.title = f.chemin;
+    label.append(case_, lettre, nom);
+    li.append(label);
+    return li;
+  }
+
+  let enCours = false;
+  let encore = false;
+
+  /** Relit l'état du dépôt du projet ouvert. Les appels qui se chevauchent sont regroupés. */
+  async function rafraichir() {
+    if (enCours) { encore = true; return; }
+    enCours = true;
+    try {
+      do {
+        encore = false;
+        await dessiner();
+      } while (encore);
+    } finally { enCours = false; }
+  }
+
+  async function dessiner() {
+    const dir = api.dir();
+    if (dir === null) { sansDepot(G.aucunProjet, false); return; }
+    if (api.git.racine(dir) !== dir) { sansDepot(G.pasDepot, true); return; }
+    let etat;
+    try { etat = await api.git.statut(dir); } catch (e) { sansDepot(api.messageErreur(e), false); return; }
+    vide.hidden = true;
+    initialiser.hidden = true;
+    montrerDepot(true);
+    branche.textContent = etat.branche ? G.branche(etat.branche) : G.sansBranche;
+    titreChangements.textContent = G.changements(etat.fichiers.length);
+    outils.hidden = etat.fichiers.length === 0;
+    listeChangements.replaceChildren(...etat.fichiers.map((f) => ligneFichier(f, dir)));
+    if (etat.fichiers.length === 0) listeChangements.append(el('li', 'git-rien', G.propre));
+    valider.disabled = !etat.fichiers.some((f) => f.index !== ' ' && f.index !== '?');
+    let commits = [];
+    try { commits = await api.git.journal(dir, { n: 20 }); } catch { commits = []; }
+    listeHistorique.replaceChildren(...(commits.length === 0 ? [el('li', 'git-rien', G.aucunCommit)] : commits.map((c) => {
+      const li = el('li', 'git-commit-ligne');
+      const t = el('span', 'git-commit-titre', c.titre);
+      t.title = c.message;
+      li.append(el('code', 'git-commit-id', c.court), t, el('span', 'git-commit-info', `${c.auteur} · ${FORMAT_DATE.format(c.date)}`));
+      return li;
+    })));
+  }
+
+  actualiser.addEventListener('click', () => { dire(''); rafraichir(); });
+  initialiser.addEventListener('click', async () => {
+    const dir = api.dir();
+    if (dir === null) return;
+    try { await api.git.init(dir); dire(G.initFait); } catch (e) { dire(api.messageErreur(e), true); }
+    await rafraichir();
+  });
+  toutAjouter.addEventListener('click', async () => {
+    const dir = api.dir();
+    if (dir === null) return;
+    try { await api.git.ajouter(dir, ['.']); dire(''); } catch (e) { dire(api.messageErreur(e), true); }
+    await rafraichir();
+  });
+  toutRetirer.addEventListener('click', async () => {
+    const dir = api.dir();
+    if (dir === null) return;
+    try { await api.git.desindexer(dir, []); dire(''); } catch (e) { dire(api.messageErreur(e), true); }
+    await rafraichir();
+  });
+  formulaire.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dir = api.dir();
+    if (dir === null) return;
+    valider.disabled = true;
+    try {
+      const r = await api.git.commit(dir, saisie.value);
+      saisie.value = '';
+      dire(G.commitFait(r.oid.slice(0, 7)));
+    } catch (erreur) { dire(api.messageErreur(erreur), true); }
+    await rafraichir();
+  });
+
+  sansDepot(G.aucunProjet, false);
+
+  return { rafraichir };
+}
+return { creerPanneauGit };
+};
 __defs['js/apercu.js'] = () => {
 // L'aperçu : fabrique UNE page HTML autonome à partir d'une page du disque virtuel. Les feuilles de style, les
 // scripts et les images locaux sont insérés dans la page (le cadre d'aperçu n'a pas d'adresse où les aller chercher) ;
@@ -14927,7 +15196,7 @@ function creerCommandeGit({ git, textes }) {
       }
     } catch (e) { err(`${messageErreur(e)}\n`); return e instanceof ErreurGit ? 1 : 128; }
   }
-  executer.messageErreur = messageErreur; // pour l'accueil (bouton « Cloner »)
+  executer.messageErreur = messageErreur; // pour la fenêtre Git
   return executer;
 }
 return { creerCommandeGit };
@@ -14999,6 +15268,7 @@ const { creerAccueil } = __m('js/accueil.js');
 const { creerExplorateur } = __m('js/explorateur.js');
 const { creerEditeur } = __m('js/editeur.js');
 const { creerPanneauDiagnostics } = __m('js/panneau-diagnostics.js');
+const { creerPanneauGit } = __m('js/panneau-git.js');
 const { creerApercu } = __m('js/apercu-ui.js');
 const { creerTerminal } = __m('js/terminal-ui.js');
 const { chargerGit } = __m('js/git-lib.js');
@@ -15063,6 +15333,15 @@ titre.addEventListener('click', () => { location.hash = ''; });
 
 // --- Fenêtres de l'espace de travail -----------------------------------------------------------
 const boutons = new Map();
+/** La fenêtre Git relit le dépôt quand on l'ouvre, quand on change de projet et quand le disque change (regroupé). */
+let panneauGit = null;
+let minuterieGit = null;
+let gitVisibleAvant = reglages.fenetres.git.visible;
+function majGit() {
+  if (panneauGit === null || !fenetres.visible('git')) return;
+  clearTimeout(minuterieGit);
+  minuterieGit = setTimeout(() => panneauGit.rafraichir(), 300);
+}
 function majBarre(etat) {
   for (const nom of FENETRES) boutons.get(nom).setAttribute('aria-pressed', String(etat[nom].visible));
 }
@@ -15074,6 +15353,8 @@ const fenetres = creerFenetres(espace, {
   auChangement(etat) {
     reglages.fenetres = structuredClone(etat);
     majBarre(etat);
+    if (etat.git.visible && !gitVisibleAvant) majGit();
+    gitVisibleAvant = etat.git.visible;
     sauver();
   },
 });
@@ -15280,6 +15561,7 @@ function quitterProjet() {
   if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
   projetCourant = null;
   majPanneau();
+  majGit();
 }
 
 function ouvrirProjetPage(nom) {
@@ -15297,6 +15579,7 @@ function ouvrirProjetPage(nom) {
     majPanneau();
     apercu?.definirRacine(`/${nom}`);
     terminal?.definirRacine(`/${nom}`);
+    majGit();
   }
   definirProjet(reglages, nom, Date.now());
   sauver();
@@ -15381,8 +15664,14 @@ async function demarrerDisque() {
   terminal = creerTerminal(fenetres.contenu('terminal'), {
     disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: commandeGit,
   });
-  // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient.
-  disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
+  panneauGit = creerPanneauGit(fenetres.contenu('git'), {
+    git: gitOps,
+    dir: () => (projetCourant === null ? null : `/${projetCourant}`),
+    messageErreur: (e) => commandeGit.messageErreur(e),
+  });
+  // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient (et la fenêtre Git aussi).
+  disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); majGit(); });
+  majGit();
   accueil = creerAccueil(accueilEl, {
     disque,
     meta: () => reglages.projets,

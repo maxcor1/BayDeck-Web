@@ -60,6 +60,7 @@ button { font: inherit; color: inherit; }
 .bouton-fenetre-diagnostics .bouton-icone-fenetre, .fenetre-diagnostics .fenetre-icone { color: var(--danger); }
 .bouton-fenetre-terminal .bouton-icone-fenetre, .fenetre-terminal .fenetre-icone { color: var(--jaune); }
 .bouton-fenetre-apercu .bouton-icone-fenetre, .fenetre-apercu .fenetre-icone { color: var(--bleu); }
+.bouton-fenetre-git .bouton-icone-fenetre, .fenetre-git .fenetre-icone { color: var(--danger); }
 
 /* Espace de travail et fenêtres */
 #espace { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--fond); }
@@ -124,7 +125,7 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .miniature { position: relative; aspect-ratio: 16 / 9; background: var(--fond); border: 1px solid var(--bordure); }
 .mini { position: absolute; overflow: hidden; padding: 1px 3px; font-size: 9px; line-height: 1.3; border: 1px solid var(--bordure); background: var(--surface); color: var(--texte); }
 .mini-explorateur { border-color: var(--accent); } .mini-editeur { border-color: var(--bleu); }
-.mini-diagnostics { border-color: var(--danger); } .mini-terminal { border-color: var(--jaune); } .mini-apercu { border-color: var(--bleu); }
+.mini-diagnostics, .mini-git { border-color: var(--danger); } .mini-terminal { border-color: var(--jaune); } .mini-apercu { border-color: var(--bleu); }
 .theme-apercu { display: flex; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 16 / 9; border: 1px solid var(--bordure); }
 .pastille { width: 22px; height: 22px; border: 1px solid; }
 .interrupteur { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--bordure); cursor: pointer; }
@@ -438,3 +439,28 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
   .reglages-corps { flex-direction: column; }
   .reglages-menu { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--bordure); }
 }
+
+/* --- Fenêtre Git ------------------------------------------------------------------------------ */
+.git { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; font-size: 13px; overflow: auto; height: 100%; box-sizing: border-box; }
+.git[hidden], .git [hidden] { display: none; }
+.git-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.git-vide { margin: 0; color: var(--discret); }
+.git-section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.git-titre { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--discret); }
+.git-outils { display: flex; gap: 6px; flex-wrap: wrap; }
+.git-fichiers, .git-historique { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.git-fichier-label { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.git-fichier-label:hover { background: var(--survol); }
+.git-chemin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.git-lettre { flex: none; width: 16px; text-align: center; font-family: var(--mono); font-weight: 600; }
+.git-modifie .git-lettre { color: var(--jaune); } .git-ajoute .git-lettre { color: var(--accent); }
+.git-supprime .git-lettre { color: var(--danger); } .git-nonSuivi .git-lettre { color: var(--bleu); }
+.git-commit { display: flex; flex-direction: column; gap: 6px; }
+.git-message-saisie { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 6px 8px; }
+.git-retour { margin: 0; min-height: 1.2em; }
+.git-retour.erreur { color: var(--danger); }
+.git-rien { color: var(--discret); padding: 3px 4px; }
+.git-commit-ligne { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 3px 4px; }
+.git-commit-id { color: var(--accent); }
+.git-commit-titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-commit-info { grid-column: 2; font-size: 12px; color: var(--discret); }

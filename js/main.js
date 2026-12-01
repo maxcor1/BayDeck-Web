@@ -13,6 +13,7 @@ import { creerAccueil } from './accueil.js';
 import { creerExplorateur } from './explorateur.js';
 import { creerEditeur } from './editeur.js';
 import { creerPanneauDiagnostics } from './panneau-diagnostics.js';
+import { creerPanneauGit } from './panneau-git.js';
 import { creerApercu } from './apercu-ui.js';
 import { creerTerminal } from './terminal-ui.js';
 import { chargerGit } from './git-lib.js';
@@ -77,6 +78,15 @@ titre.addEventListener('click', () => { location.hash = ''; });
 
 // --- Fenêtres de l'espace de travail -----------------------------------------------------------
 const boutons = new Map();
+/** La fenêtre Git relit le dépôt quand on l'ouvre, quand on change de projet et quand le disque change (regroupé). */
+let panneauGit = null;
+let minuterieGit = null;
+let gitVisibleAvant = reglages.fenetres.git.visible;
+function majGit() {
+  if (panneauGit === null || !fenetres.visible('git')) return;
+  clearTimeout(minuterieGit);
+  minuterieGit = setTimeout(() => panneauGit.rafraichir(), 300);
+}
 function majBarre(etat) {
   for (const nom of FENETRES) boutons.get(nom).setAttribute('aria-pressed', String(etat[nom].visible));
 }
@@ -88,6 +98,8 @@ const fenetres = creerFenetres(espace, {
   auChangement(etat) {
     reglages.fenetres = structuredClone(etat);
     majBarre(etat);
+    if (etat.git.visible && !gitVisibleAvant) majGit();
+    gitVisibleAvant = etat.git.visible;
     sauver();
   },
 });
@@ -294,6 +306,7 @@ function quitterProjet() {
   if (projetCourant !== null) editeurs.get(projetCourant)?.afficher(false);
   projetCourant = null;
   majPanneau();
+  majGit();
 }
 
 function ouvrirProjetPage(nom) {
@@ -311,6 +324,7 @@ function ouvrirProjetPage(nom) {
     majPanneau();
     apercu?.definirRacine(`/${nom}`);
     terminal?.definirRacine(`/${nom}`);
+    majGit();
   }
   definirProjet(reglages, nom, Date.now());
   sauver();
@@ -395,8 +409,14 @@ async function demarrerDisque() {
   terminal = creerTerminal(fenetres.contenu('terminal'), {
     disque, ouvrir: (chemin) => editeurs.get(projetCourant)?.ouvrir(chemin), git: commandeGit,
   });
-  // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient.
-  disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
+  panneauGit = creerPanneauGit(fenetres.contenu('git'), {
+    git: gitOps,
+    dir: () => (projetCourant === null ? null : `/${projetCourant}`),
+    messageErreur: (e) => commandeGit.messageErreur(e),
+  });
+  // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient (et la fenêtre Git aussi).
+  disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); majGit(); });
+  majGit();
   accueil = creerAccueil(accueilEl, {
     disque,
     meta: () => reglages.projets,

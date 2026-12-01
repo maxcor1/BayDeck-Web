@@ -200,6 +200,6 @@ export function creerCommandeGit({ git, textes }) {
       }
     } catch (e) { err(`${messageErreur(e)}\n`); return e instanceof ErreurGit ? 1 : 128; }
   }
-  executer.messageErreur = messageErreur; // pour l'accueil (bouton « Cloner »)
+  executer.messageErreur = messageErreur; // pour la fenêtre Git
   return executer;
 }

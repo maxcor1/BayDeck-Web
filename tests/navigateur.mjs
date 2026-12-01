@@ -177,7 +177,8 @@ try {
   });
 
   // ------------------------------------------------------------------------------- fenêtres
-  await essai('les cinq fenêtres sont visibles, thème Menthe', async () => {
+  await essai('les cinq fenêtres sont visibles (Git est fermée au départ), thème Menthe', async () => {
+    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("git")'), false);
     for (const n of ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu']) {
       assert.equal(await evaluer(`!document.querySelector('section[data-fenetre="${n}"]').hidden`), true, n);
     }
@@ -2030,6 +2031,77 @@ try {
     await evaluer('window.devstationWeb.disque.supprimer("/git-net-test")');
   });
 
+  // ------------------------------------------------------------------------------- fenêtre Git (simple, sans push)
+  const GIT = 'section[data-fenetre="git"]';
+  const texteGit = (sel) => evaluer(`document.querySelector('${GIT} ${sel}')?.textContent ?? null`);
+  const attendreGit = async (condition) => {
+    for (let i = 0; i < 60; i++) { if (await evaluer(condition)) return; await pause(150); }
+  };
+
+  await essai('fenêtre Git : un bouton de la barre l’ouvre ; un projet sans dépôt propose de l’initialiser', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/a.txt", "un\\n")');
+    await evaluer('location.hash = "#projet/git-panneau-test"');
+    await pause(500);
+    await cliquer('[data-bouton="git"]');
+    await pause(700);
+    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("git")'), true);
+    assert.match(await texteGit('.git-vide'), /pas encore un dépôt/);
+    assert.equal(await evaluer(`!document.querySelector('${GIT} .git-initialiser').hidden`), true);
+    await capture('git-sans-depot');
+    await cliquer(`${GIT} .git-initialiser`);
+    await attendreGit(`!!document.querySelector('${GIT} .git-fichier')`);
+    assert.match(await texteGit('.git-branche'), /main/);
+    assert.equal(await evaluer(`document.querySelectorAll('${GIT} .git-fichier').length`), 1);
+    assert.equal(await texteGit('.git-fichier .git-lettre'), '?');
+    assert.equal(await texteGit('.git-fichier .git-chemin'), 'a.txt');
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-valider').disabled`), true, 'rien d’indexé : pas de commit possible');
+  });
+
+  await essai('fenêtre Git : cocher un fichier l’indexe ; sans identité le commit explique quoi faire ; puis le commit apparaît dans l’historique', async () => {
+    await evaluer('window.devstationWeb.reglages.git.auteur = { name: "", email: "" }'); // le test réseau a pu en régler un
+    await cliquer(`${GIT} .git-fichier input[type=checkbox]`);
+    await attendreGit(`document.querySelector('${GIT} .git-valider').disabled === false`);
+    assert.equal(await texteGit('.git-fichier .git-lettre'), 'A');
+    await cliquer(`${GIT} .git-message-saisie`);
+    await taper('premier commit');
+    await cliquer(`${GIT} .git-valider`);
+    await pause(700);
+    assert.match(await texteGit('.git-retour'), /git config/, 'identité absente : le message dit comment la régler');
+    await evaluer('window.devstationWeb.reglages.git.auteur = { name: "Ada", email: "ada@example.org" }');
+    await cliquer(`${GIT} .git-valider`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-commit-ligne').length === 1`);
+    assert.match(await texteGit('.git-retour'), /Commit [0-9a-f]{7} créé/);
+    assert.equal(await texteGit('.git-commit-titre'), 'premier commit');
+    assert.match(await texteGit('.git-commit-info'), /Ada/);
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-message-saisie').value`), '');
+    assert.match(await texteGit('.git-fichiers'), /Rien à valider/);
+    await capture('git-historique');
+  });
+
+  await essai('fenêtre Git : un fichier modifié depuis l’éditeur ou le terminal apparaît tout seul ; « Tout ajouter » puis un second commit', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/a.txt", "deux\\n")');
+    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/b.txt", "neuf\\n")');
+    await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 2`);
+    assert.deepEqual(await evaluer(`[...document.querySelectorAll('${GIT} .git-fichier .git-lettre')].map((x) => x.textContent)`), ['M', '?']);
+    await cliquer(`${GIT} .git-outils button`);
+    await attendreGit(`document.querySelector('${GIT} .git-valider').disabled === false`);
+    await cliquer(`${GIT} .git-message-saisie`);
+    await taper('deuxième');
+    await cliquer(`${GIT} .git-valider`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-commit-ligne').length === 2`);
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-commit-titre').textContent`), 'deuxième');
+    const vraiJournal = await evaluer(`(async () => { const { git, fs } = await window.devstationWeb.gitBas(); return (await git.log({ fs, dir: '/git-panneau-test' })).map((c) => c.commit.message.trim()); })()`);
+    assert.deepEqual(vraiJournal, ['deuxième', 'premier commit']);
+  });
+
+  await essai('fenêtre Git : sans push (aucun bouton d’envoi) ; nettoyage', async () => {
+    assert.equal(await evaluer(`[...document.querySelectorAll('${GIT} button')].some((b) => /push|envoyer|push/i.test(b.textContent))`), false);
+    await evaluer('location.hash = ""');
+    await pause(500);
+    await evaluer('window.devstationWeb.fenetres.basculer("git")');
+    await evaluer('window.devstationWeb.disque.supprimer("/git-panneau-test")');
+  });
+
   // ------------------------------------------------------------------------------- retour à l'accueil
   await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');
@@ -2191,7 +2263,7 @@ try {
   await essai('langue : l’espace de travail, les réglages et les erreurs sont aussi en anglais', async () => {
     await cliquer('.projet[data-projet="site-v2"] .projet-nom');
     await pause(200);
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".bouton-fenetre")].map((b) => b.textContent)'), ['Explorer', 'Editor', 'Diagnostics', 'Terminal', 'Preview']);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".bouton-fenetre")].map((b) => b.textContent)'), ['Explorer', 'Editor', 'Diagnostics', 'Terminal', 'Preview', 'Git']);
     assert.equal(await texteDe('[data-fenetre="apercu"] .fenetre-titre'), 'Preview');
     assert.match(await evaluer('document.getElementById("bouton-aimant").title'), /Window magnet/);
     assert.equal(await evaluer('document.getElementById("titre").title'), 'Back to the home page');
