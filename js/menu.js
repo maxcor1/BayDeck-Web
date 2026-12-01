@@ -7,18 +7,20 @@ let ouvert = null;
 
 export function fermerMenu() {
   if (!ouvert) return;
-  const { menu, ancre, nettoyer } = ouvert;
+  const { menu, ancre, nettoyer, marquer } = ouvert;
   ouvert = null;
   nettoyer();
   menu.remove();
-  ancre.setAttribute('aria-expanded', 'false');
+  if (marquer) ancre.setAttribute('aria-expanded', 'false');
 }
 
 /**
  * @param {HTMLElement} ancre  le bouton qui ouvre le menu
  * @param {Array<{ texte, action, coche?, danger? }>} elements
+ * @param {{ x, y, marquerAncre? }} [position]  au lieu de sous le bouton : à cet endroit (clic droit) ; `marquerAncre: false`
+ *   quand l'ancre a déjà son propre aria-expanded (une ligne d'arbre)
  */
-export function ouvrirMenu(ancre, elements) {
+export function ouvrirMenu(ancre, elements, position = null) {
   fermerMenu();
   const menu = document.createElement('div');
   menu.className = 'menu';
@@ -44,14 +46,20 @@ export function ouvrirMenu(ancre, elements) {
     return b;
   });
   document.body.append(menu);
-  ancre.setAttribute('aria-expanded', 'true');
+  const marquer = position?.marquerAncre ?? true;
+  if (marquer) ancre.setAttribute('aria-expanded', 'true');
 
   // Sous le bouton, aligné à droite de celui-ci (reste dans la fenêtre).
   const r = ancre.getBoundingClientRect();
   const largeur = menu.offsetWidth;
-  const gauche = Math.min(Math.max(8, r.right - largeur), window.innerWidth - largeur - 8);
-  menu.style.left = `${gauche}px`;
-  menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+  if (position) {
+    menu.style.left = `${Math.max(8, Math.min(position.x, window.innerWidth - largeur - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(position.y, window.innerHeight - menu.offsetHeight - 8))}px`;
+  } else {
+    const gauche = Math.min(Math.max(8, r.right - largeur), window.innerWidth - largeur - 8);
+    menu.style.left = `${gauche}px`;
+    menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+  }
 
   const surClic = (e) => { if (!menu.contains(e.target) && !ancre.contains(e.target)) fermerMenu(); };
   const surTouche = (e) => {
@@ -68,7 +76,7 @@ export function ouvrirMenu(ancre, elements) {
   document.addEventListener('keydown', surTouche, true);
   window.addEventListener('resize', fermerMenu);
   ouvert = {
-    menu, ancre,
+    menu, ancre, marquer,
     nettoyer: () => {
       document.removeEventListener('pointerdown', surClic, true);
       document.removeEventListener('keydown', surTouche, true);

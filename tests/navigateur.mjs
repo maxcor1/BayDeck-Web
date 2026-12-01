@@ -510,6 +510,167 @@ try {
     await evaluer(etat(0.16 * 1270, 0.78)); // on remet la taille d'origine de la fenêtre
   });
 
+  // ------------------------------------------------------------------------------- explorateur : menu, presse-papiers, icônes, glisser-déposer
+  const EXPL = '.explorateur-arbre';
+  const ligneExpl = (chemin) => `${EXPL} .noeud[data-chemin="${chemin}"]`;
+  const clicDroit = (selecteur) => evaluer(`(() => { const e = document.querySelector(${JSON.stringify(selecteur)}); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + r.height / 2 })); })()`);
+  const elementsMenu = () => evaluer('[...document.querySelectorAll(".menu .menu-element")].map((b) => b.textContent)');
+  const choisirMenu = async (texte) => {
+    const i = (await elementsMenu()).indexOf(texte);
+    assert.ok(i >= 0, `« ${texte} » est dans le menu (${(await elementsMenu()).join(' | ')})`);
+    await cliquer(`.menu .menu-element:nth-child(${i + 1})`);
+    await pause(250);
+  };
+  const messageExpl = () => evaluer('document.querySelector(".explorateur-message[role=\\"status\\"]")?.textContent ?? ""');
+
+  await essai('explorateur : nom du projet en tête, icône par type de fichier, fichiers cachés (menu du vide, réglage gardé)', async () => {
+    await evaluer(`(async () => { const d = window.devstationWeb.disque; for (const [c, t] of Object.entries({ 'index.html': '<p>x</p>', 'style.css': 'a{}', 'app.js': 'let a;', 'data.json': '{}', 'README.md': '# x', 'logo.png': 'png', 'notes.txt': 'n', '.env': 'A=1', 'src/main.js': 'let b;' })) await d.ecrire('/exo-test/' + c, t); })()`);
+    await evaluer('location.hash = "#projet/exo-test"');
+    await pause(600);
+    assert.equal(await texteDe('.explorateur-projet'), 'exo-test');
+    assert.equal(await evaluer('getComputedStyle(document.querySelector(".explorateur-projet")).textTransform'), 'uppercase');
+    for (const [nom, genre] of [['index.html', 't-html'], ['style.css', 't-css'], ['app.js', 't-js'], ['data.json', 't-json'], ['README.md', 't-md'], ['logo.png', 't-image'], ['notes.txt', 't-texte']]) {
+      assert.equal(await evaluer(`document.querySelector('${ligneExpl('/exo-test/' + nom)} .noeud-icone').classList.contains('${genre}')`), true, `${nom} : ${genre}`);
+    }
+    assert.notEqual(await evaluer(`document.querySelector('${ligneExpl('/exo-test/index.html')} .noeud-icone').innerHTML`), await evaluer(`document.querySelector('${ligneExpl('/exo-test/style.css')} .noeud-icone').innerHTML`));
+    await capture('explorateur-icones');
+    assert.ok((await noeuds()).includes('/exo-test/.env'), 'par défaut les fichiers cachés sont visibles');
+    await clicDroit(EXPL); // le vide de l'arbre
+    assert.deepEqual(await elementsMenu(), ['Nouveau fichier à la racine', 'Nouveau dossier à la racine', 'Afficher les fichiers cachés']);
+    assert.equal(await evaluer('document.querySelector(".menu .menu-element[aria-checked]").getAttribute("aria-checked")'), 'true');
+    await choisirMenu('Afficher les fichiers cachés');
+    assert.equal((await noeuds()).includes('/exo-test/.env'), false, 'les fichiers dont le nom commence par un point sont masqués');
+    await pause(300);
+    assert.equal((await reglages()).explorateur.caches, false, 'le choix est enregistré');
+    await clicDroit(EXPL);
+    await choisirMenu('Afficher les fichiers cachés');
+    assert.ok((await noeuds()).includes('/exo-test/.env'));
+  });
+
+  await essai('explorateur : menu du clic droit sur un fichier ; copier, coller, dupliquer, couper (et Ctrl + C / X / V) ; un dossier ne se colle pas dans lui-même', async () => {
+    await clicDroit(ligneExpl('/exo-test/notes.txt'));
+    assert.deepEqual(await elementsMenu(), ['Ouvrir', 'Nouveau fichier ici', 'Nouveau dossier ici', 'Renommer', 'Copier', 'Couper', 'Dupliquer', 'Supprimer', 'Afficher les fichiers cachés']);
+    assert.equal(await evaluer(`document.querySelector('${ligneExpl('/exo-test/notes.txt')}').classList.contains('selectionne')`), true, 'le clic droit sélectionne la ligne');
+    await capture('explorateur-menu');
+    await choisirMenu('Dupliquer');
+    assert.ok((await noeuds()).includes('/exo-test/notes (copie).txt'));
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/notes (copie).txt")'), 'n');
+    await clicDroit(ligneExpl('/exo-test/notes.txt'));
+    await choisirMenu('Dupliquer');
+    assert.ok((await noeuds()).includes('/exo-test/notes (copie 2).txt'), 'les copies se numérotent');
+    // copier puis coller dans un dossier : l'original reste
+    await cliquer(ligneExpl('/exo-test/style.css'));
+    await clicDroit(ligneExpl('/exo-test/style.css'));
+    await choisirMenu('Copier');
+    assert.match(await messageExpl(), /« style\.css » copié/);
+    await clicDroit(ligneExpl('/exo-test/src'));
+    assert.ok((await elementsMenu()).includes('Coller ici'));
+    await choisirMenu('Coller ici');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/style.css")'), 'a{}');
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/style.css")'), true);
+    // Ctrl + C puis Ctrl + V sur un fichier de ce dossier : une copie à côté (le nom existe déjà)
+    await cliquer(ligneExpl('/exo-test/src/style.css'));
+    await touche('c', 'KeyC', 67, 2);
+    await touche('v', 'KeyV', 86, 2);
+    assert.ok((await noeuds()).includes('/exo-test/src/style (copie).css'));
+    // couper puis coller : le fichier change de dossier
+    await cliquer(ligneExpl('/exo-test/data.json'));
+    await touche('x', 'KeyX', 88, 2);
+    assert.match(await messageExpl(), /« data\.json » coupé/);
+    await cliquer(ligneExpl('/exo-test/src'));
+    await touche('v', 'KeyV', 86, 2);
+    await pause(200);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/data.json")'), false);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/data.json")'), '{}');
+    await touche('v', 'KeyV', 86, 2); // le presse-papiers est vide après un « couper »
+    assert.equal(await messageExpl(), 'Rien à coller : copie ou coupe d’abord un fichier ou un dossier.');
+    // un dossier dans lui-même est refusé
+    await cliquer(ligneExpl('/exo-test/src'));
+    await touche('c', 'KeyC', 67, 2);
+    await touche('v', 'KeyV', 86, 2);
+    assert.match(await messageExpl(), /lui-même/, 'coller un dossier dans lui-même est refusé et expliqué');
+    assert.equal((await noeuds()).some((n) => n.startsWith('/exo-test/src/src')), false);
+  });
+
+  await essai('explorateur : glisser un fichier dans un dossier le déplace ; refus dans lui-même ou au même endroit', async () => {
+    const glisserExpl = (source, cible) => evaluer(`(() => {
+      const dt = new DataTransfer();
+      const s = document.querySelector(${JSON.stringify(ligneExpl(source))});
+      const c = ${cible === null ? `document.querySelector('${EXPL}')` : `document.querySelector(${JSON.stringify(ligneExpl(cible))})`};
+      s.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const survol = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt });
+      c.dispatchEvent(survol);
+      const accepte = survol.defaultPrevented;
+      const marque = !!document.querySelector('.explorateur-arbre .depot, .explorateur-arbre.depot-racine');
+      c.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      s.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      return { accepte, marque };
+    })()`);
+    assert.equal(await evaluer(`document.querySelector('${ligneExpl('/exo-test/notes.txt')}').draggable`), true);
+    const r = await glisserExpl('/exo-test/notes.txt', '/exo-test/src');
+    assert.deepEqual(r, { accepte: true, marque: true });
+    await pause(300);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/src/notes.txt")'), true);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/notes.txt")'), false);
+    assert.equal(await evaluer(`!document.querySelector('${EXPL} .depot')`), true, 'la marque de dépôt disparaît');
+    // un dossier ne se dépose pas dans lui-même, ni un fichier dans son dossier actuel
+    assert.equal((await glisserExpl('/exo-test/src', '/exo-test/src')).accepte, false);
+    assert.equal((await glisserExpl('/exo-test/src/notes.txt', '/exo-test/src')).accepte, false);
+    // déposer sur le vide de l'arbre : retour à la racine du projet
+    const v = await glisserExpl('/exo-test/src/notes.txt', null);
+    assert.equal(v.accepte, true);
+    await pause(300);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/notes.txt")'), true);
+    // le dossier src est déplié et son contenu suit : un nouveau nom libre est cherché si besoin n'est pas nécessaire ici (jamais d'écrasement)
+    await evaluer('window.devstationWeb.disque.ecrire("/exo-test/src/notes.txt", "autre")');
+    const e = await glisserExpl('/exo-test/src/notes.txt', null);
+    await pause(300);
+    assert.match(await messageExpl(), /existe déjà/);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/notes.txt")'), 'n', 'rien n’est écrasé');
+    void e;
+  });
+
+  await essai('explorateur : déposer des fichiers ou un .zip de l’ordinateur (rien d’écrasé)', async () => {
+    const zip = Buffer.from(await creerZip([{ chemin: '/a.txt', type: 'fichier', contenu: new TextEncoder().encode('dans le zip'), modifie: 0 }])).toString('base64');
+    const deposer = (cible, script) => evaluer(`(() => {
+      const dt = new DataTransfer();
+      ${script}
+      const c = ${cible === null ? `document.querySelector('${EXPL}')` : `document.querySelector(${JSON.stringify(ligneExpl(cible))})`};
+      const survol = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt });
+      c.dispatchEvent(survol);
+      c.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      return survol.defaultPrevented;
+    })()`);
+    assert.equal(await deposer('/exo-test/src', `dt.items.add(new File(['bonjour'], 'depose.txt'));`), true);
+    await pause(400);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/depose.txt")'), 'bonjour');
+    assert.match(await messageExpl(), /1 élément déposé dans « src »/);
+    // même nom : une copie à côté, jamais d'écrasement
+    await evaluer('window.devstationWeb.disque.ecrire("/exo-test/src/depose.txt", "changé")');
+    await deposer('/exo-test/src', `dt.items.add(new File(['bonjour'], 'depose.txt'));`);
+    await pause(400);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/depose.txt")'), 'changé');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/depose (copie).txt")'), 'bonjour');
+    // un fichier déposé sur une ligne de fichier va dans le dossier de ce fichier ; sur le vide : la racine du projet
+    await deposer('/exo-test/logo.png', `dt.items.add(new File(['x'], 'a.bin'));`);
+    await pause(300);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/a.bin")'), true);
+    // un .zip déposé est importé comme dossier (comme le bouton « Importer »), ici dans le dossier visé
+    await deposer('/exo-test/src', `const o = Uint8Array.from(atob('${zip}'), (c) => c.charCodeAt(0)); dt.items.add(new File([o], 'pack.zip'));`);
+    await pause(500);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/pack/a.txt")'), 'dans le zip');
+    // le glisser venu d'ailleurs sans fichier (du texte par exemple) n'est pas accepté
+    assert.equal(await deposer(null, `dt.setData('text/plain', 'bonjour');`), false);
+    await capture('explorateur-depose');
+  });
+
+  await essai('explorateur : nettoyage du projet d’essai et retour à mon-site', async () => {
+    await evaluer('location.hash = "#projet/mon-site"');
+    await pause(500);
+    await evaluer('window.devstationWeb.disque.supprimer("/exo-test")');
+    await pause(200);
+  });
+
   // ------------------------------------------------------------------------------- éditeur
   const CHAMP = '.editeur:not([hidden]) .editeur-zone:not([hidden]) .editeur-champ';
   const champ = (expr) => evaluer(`(() => { const t = document.querySelector('${CHAMP}'); return ${expr}; })()`);
@@ -2553,6 +2714,29 @@ try {
     assert.deepEqual((await evaluer('window.devstationWeb.reglages.fenetres.editeur.rect')), [0.3, 0.2, 0.3, 0.3]);
     assert.equal(await evaluer('window.devstationWeb.disque.existe("/site-v2/projet-import/img/a.txt")'), true);
     assert.ok((await evaluer('window.devstationWeb.reglages.projets["site-v2"].ouvert')) > 0);
+  });
+
+  await essai('explorateur : les dossiers dépliés d’un projet sont retrouvés après un rechargement (et oubliés s’ils disparaissent)', async () => {
+    await evaluer(`(async () => { const d = window.devstationWeb.disque; await d.ecrire('/exo-memoire/src/js/a.js', 'x'); await d.ecrire('/exo-memoire/docs/b.md', 'y'); await d.ecrire('/exo-memoire/lisez.txt', 'z'); })()`);
+    await evaluer('location.hash = "#projet/exo-memoire"');
+    await pause(500);
+    assert.equal((await noeuds()).includes('/exo-memoire/src/js/a.js'), false, 'tout est replié au départ');
+    await cliquer('.explorateur-arbre .noeud[data-chemin="/exo-memoire/src"] .noeud-fleche');
+    await cliquer('.explorateur-arbre .noeud[data-chemin="/exo-memoire/src/js"] .noeud-fleche');
+    assert.ok((await noeuds()).includes('/exo-memoire/src/js/a.js'));
+    await pause(400);
+    assert.deepEqual((await reglages()).projets['exo-memoire'].deplies.sort(), ['src', 'src/js']);
+    await recharger();
+    assert.equal(await evaluer('location.hash'), '#projet/exo-memoire');
+    assert.ok((await noeuds()).includes('/exo-memoire/src/js/a.js'), 'src et src/js sont dépliés comme avant');
+    assert.equal((await noeuds()).includes('/exo-memoire/docs/b.md'), false, 'docs était replié et le reste');
+    // supprimer un dossier déplié l'oublie
+    await evaluer('window.devstationWeb.disque.supprimer("/exo-memoire/src")');
+    await pause(500);
+    assert.deepEqual((await reglages()).projets['exo-memoire'].deplies ?? [], []);
+    await evaluer('location.hash = ""');
+    await pause(300);
+    await evaluer('window.devstationWeb.disque.supprimer("/exo-memoire")');
   });
 
   await essai('sans IndexedDB, la page continue en mémoire et le dit (accueil et explorateur)', async () => {

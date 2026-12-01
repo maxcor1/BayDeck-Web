@@ -33,7 +33,7 @@ test('le fichier unique est autonome : aucun fichier, module ni adresse extérie
   assert.doesNotMatch(html, /^\s*import\s.+from\s/m, 'plus aucun « import » : tout est assemblé');
   assert.doesNotMatch(html, /\bhttps?:\/\/(?!www\.w3\.org)/, 'aucune adresse web (hors espace de noms SVG)');
   assert.match(html, /^<!doctype html>/i);
-  assert.ok(Buffer.byteLength(construire()) < 1100 * 1024, 'reste raisonnable (avec la bibliothèque Git)');
+  assert.ok(Buffer.byteLength(construire()) < 1200 * 1024, 'reste raisonnable (avec la bibliothèque Git)');
 });
 
 test('bibliothèques tierces : fichiers inchangés (empreintes) et embarquées telles quelles dans le fichier unique', () => {

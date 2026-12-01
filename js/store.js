@@ -54,6 +54,8 @@ export function reglagesParDefaut() {
     git: { auteur: { name: '', email: '' }, relais: '' },
     /** Enregistrement : « manuel » (par défaut) ou « auto » (une seconde après la dernière frappe). Global, sans variante par projet. */
     editeur: { enregistrement: 'manuel', suggestions: true },
+    /** Explorateur : afficher les fichiers cachés (dont le nom commence par un point). */
+    explorateur: { caches: true },
     fenetres: etatDeDisposition(DISPOSITION_PAR_DEFAUT),
   };
 }
@@ -66,7 +68,15 @@ export function definirProjet(reglages, nom, ouvert) {
   const ancien = Object.hasOwn(reglages.projets, nom) ? reglages.projets[nom] : null;
   const valeur = { ouvert };
   if (ancien?.diagnostics) valeur.diagnostics = ancien.diagnostics; // la date change, pas les réglages du projet
+  if (ancien?.deplies) valeur.deplies = ancien.deplies;
   Object.defineProperty(reglages.projets, nom, { value: valeur, enumerable: true, writable: true, configurable: true });
+}
+
+/** Les dossiers dépliés d'un projet (chemins RELATIFS au projet : « src », « src/js »), pour les retrouver au rechargement. */
+export function definirDeplies(reglages, nom, liste) {
+  if (!Object.hasOwn(reglages.projets, nom)) definirProjet(reglages, nom, 0);
+  const propres = [...new Set(liste.filter((c) => typeof c === 'string' && c.length > 0 && c.length <= 1000))].slice(0, 300);
+  if (propres.length === 0) delete reglages.projets[nom].deplies; else reglages.projets[nom].deplies = propres;
 }
 
 export function oublierProjet(reglages, nom) {
@@ -76,8 +86,10 @@ export function oublierProjet(reglages, nom) {
 export function renommerProjetReglages(reglages, ancien, nouveau) {
   if (!Object.hasOwn(reglages.projets, ancien)) return;
   const diag = reglages.projets[ancien].diagnostics;
+  const deplies = reglages.projets[ancien].deplies;
   definirProjet(reglages, nouveau, reglages.projets[ancien].ouvert);
   if (diag) reglages.projets[nouveau].diagnostics = diag;
+  if (deplies) reglages.projets[nouveau].deplies = deplies;
   delete reglages.projets[ancien];
 }
 
@@ -109,11 +121,13 @@ export function assainir(brut) {
     base.editeur.enregistrement = brut.editeur.enregistrement;
   }
   if (typeof brut.editeur === 'object' && brut.editeur !== null && typeof brut.editeur.suggestions === 'boolean') base.editeur.suggestions = brut.editeur.suggestions;
+  if (typeof brut.explorateur === 'object' && brut.explorateur !== null && typeof brut.explorateur.caches === 'boolean') base.explorateur.caches = brut.explorateur.caches;
   if (typeof brut.projets === 'object' && brut.projets !== null && !Array.isArray(brut.projets)) {
     for (const [nom, p] of Object.entries(brut.projets).slice(0, 500)) {
       if (p && nombreOk(p.ouvert) && p.ouvert >= 0) {
         definirProjet(base, nom, p.ouvert);
         if (typeof p.diagnostics === 'object' && p.diagnostics !== null) definirDiagnosticsProjet(base, nom, p.diagnostics);
+        if (Array.isArray(p.deplies)) definirDeplies(base, nom, p.deplies);
       }
     }
   }

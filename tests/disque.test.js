@@ -253,3 +253,30 @@ test('les erreurs portent des détails pour être traduites (code + motif + chem
   assert.throws(() => normaliser('/a/b\\c'), (e) => e.code === 'nom' && e.details.nom === 'b\\c');
   assert.throws(() => normaliser('/x/../y'), (e) => e.code === 'interdit' && typeof e.details.chemin === 'string');
 });
+
+test('copier : un fichier ou un dossier entier, sans rien écraser ni boucler, tout ou rien', async () => {
+  const d = new Disque(null, horloge()); await d.charger();
+  await d.ecrire('/p/a.txt', 'a'); await d.ecrire('/p/src/b.js', 'bb'); await d.ecrire('/p/src/sous/c.js', 'ccc');
+  await d.copier('/p/a.txt', '/p/a (copie).txt');
+  assert.equal(d.lireTexte('/p/a (copie).txt'), 'a');
+  await d.ecrire('/p/a (copie).txt', 'modifié');
+  assert.equal(d.lireTexte('/p/a.txt'), 'a', 'la copie est indépendante');
+  await d.copier('/p/src', '/p/lib');
+  assert.deepEqual(d.tout('/p/lib').map((n) => n.chemin), ['/p/lib', '/p/lib/b.js', '/p/lib/sous', '/p/lib/sous/c.js']);
+  assert.equal(d.lireTexte('/p/lib/sous/c.js'), 'ccc');
+  await d.copier('/p/src', '/autre/src'); // les dossiers manquants sont créés
+  assert.equal(d.lireTexte('/autre/src/b.js'), 'bb');
+  assert.equal(await code(d.copier('/p/src', '/p/lib')), 'existe');
+  assert.equal(await code(d.copier('/p/src', '/p/src/dedans')), 'interdit');
+  assert.equal(await code(d.copier('/p/src', '/p/src')), 'interdit');
+  assert.equal(await code(d.copier('/p/nexiste-pas', '/p/x')), 'introuvable');
+  assert.equal(await code(d.copier('/', '/x')), 'racine');
+  assert.equal(await code(d.copier('/p/a.txt', '/')), 'racine');
+  // tout ou rien : le disque plein ne garde rien de la copie
+  const petit = new Disque(null, horloge()); await petit.charger();
+  await petit.ecrire('/x/gros1.bin', new Uint8Array(LIMITES.octetsFichier)); await petit.ecrire('/x/gros2.bin', new Uint8Array(LIMITES.octetsFichier));
+  const avant = petit.nombre();
+  assert.equal(await code(petit.copier('/x', '/y')), 'taille');
+  assert.equal(petit.nombre(), avant);
+  assert.equal(petit.existe('/y'), false);
+});

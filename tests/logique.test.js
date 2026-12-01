@@ -214,3 +214,35 @@ test('indicateurs par projet : survivent à l’enregistrement et au chargement,
   assert.equal(Object.getPrototypeOf(relu.projets) === Object.prototype, true);
   assert.equal(relu.diagnostics.marge, true);
 });
+
+test('explorateur : fichiers cachés et dossiers dépliés (réglages assainis, gardés au renommage et à la réouverture)', async () => {
+  const { definirProjet, definirDeplies, renommerProjetReglages } = await import('../js/store.js');
+  const r = reglagesParDefaut();
+  assert.equal(r.explorateur.caches, true);
+  assert.equal(assainir({ explorateur: { caches: false } }).explorateur.caches, false);
+  assert.equal(assainir({ explorateur: { caches: 'non' } }).explorateur.caches, true);
+  definirDeplies(r, 'site', ['src', 'src/js', 'src', '', 42, 'x'.repeat(2000)]);
+  assert.deepEqual(r.projets.site.deplies, ['src', 'src/js']);
+  definirProjet(r, 'site', 123); // la date change, pas les dossiers dépliés
+  assert.deepEqual(r.projets.site.deplies, ['src', 'src/js']);
+  renommerProjetReglages(r, 'site', 'blog');
+  assert.deepEqual(r.projets.blog.deplies, ['src', 'src/js']);
+  assert.equal(Object.hasOwn(r.projets, 'site'), false);
+  definirDeplies(r, 'blog', []);
+  assert.equal(Object.hasOwn(r.projets.blog, 'deplies'), false);
+  const relu = assainir(JSON.parse(JSON.stringify({ projets: { a: { ouvert: 1, deplies: ['d', 5, 'd/e'] }, b: { ouvert: 2, deplies: 'non' } } })));
+  assert.deepEqual(relu.projets.a.deplies, ['d', 'd/e']);
+  assert.equal(Object.hasOwn(relu.projets.b, 'deplies'), false);
+  // un projet appelé __proto__ ne casse rien
+  definirDeplies(r, '__proto__', ['x']);
+  assert.deepEqual(Object.getOwnPropertyDescriptor(r.projets, '__proto__').value.deplies, ['x']);
+});
+
+test('icônes de fichier : un genre par extension, un dessin par genre', async () => {
+  const { iconeFichier } = await import('../js/icones.js');
+  const genres = { 'index.html': 'html', 'a.HTM': 'html', 'style.css': 'css', 'app.js': 'js', 'main.ts': 'js', 'p.json': 'json', 'README.md': 'md', 'logo.png': 'image', 'notes.txt': 'texte', 'run.py': 'python', 'go.sh': 'shell', 'Makefile': 'autre', '.gitignore': 'autre', 'x.inconnu': 'autre' };
+  for (const [nom, genre] of Object.entries(genres)) assert.equal(iconeFichier(nom).genre, genre, nom);
+  assert.notEqual(iconeFichier('a.html').svg, iconeFichier('a.css').svg);
+  assert.match(iconeFichier('a.html').svg, /^<svg /);
+  assert.equal(iconeFichier('Makefile').svg, iconeFichier('x.inconnu').svg);
+});

@@ -531,3 +531,12 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .git-diff-colonne > .git-blame { align-self: flex-start; }
 .git-fusionner-ligne { display: flex; gap: 6px; }
 .git-branche-fusion { flex: 1; min-width: 0; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
+
+/* --- Explorateur : en-tête du projet, icônes par type, dépôt --------------------------------- */
+.explorateur-projet { display: block; width: 100%; padding: 4px 10px; text-align: left; background: none; border: 0; color: var(--discret); font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; cursor: default; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explorateur-projet:hover { color: var(--texte); }
+.noeud-icone.t-html { color: #e8854a; } .noeud-icone.t-css { color: #4a9be8; } .noeud-icone.t-js { color: #e0b93c; }
+.noeud-icone.t-json { color: #c9a24a; } .noeud-icone.t-md { color: #5aa7c9; } .noeud-icone.t-image { color: #b07be0; }
+.noeud-icone.t-python { color: #4a8fd0; } .noeud-icone.t-shell { color: #6bdcb7; } .noeud-icone.t-texte { color: var(--discret); }
+.noeud.depot { background: var(--accent-sombre); outline: 1px dashed var(--accent); outline-offset: -1px; }
+.explorateur-arbre.depot-racine, .explorateur-vide.depot-racine { outline: 1px dashed var(--accent); outline-offset: -3px; }

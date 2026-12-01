@@ -35,3 +35,31 @@ export const ICONES = {
   logo: `<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true" focusable="false"><path d="M6 14 38 4 30 34Z" fill="#6bdcb7"/><path d="M30 34 38 4 58 24Z" fill="#85b1ff"/><path d="M6 14 30 34 22 58Z" fill="#46a98a"/></svg>`,
   aimant: svg('<path d="M3.5 2.5v6a4.5 4.5 0 0 0 9 0v-6"/><path d="M3.5 5h2.75M9.75 5h2.75" stroke-width="2.4"/>', 18),
 };
+
+// Icônes de fichier par type : le même feuillet, avec un petit signe dessiné dedans (la couleur est donnée par la classe CSS « t-genre »).
+const FEUILLET = '<path d="M3.75 1.75h5l3.5 3.5v9h-8.5Z"/><path d="M8.75 1.75v3.5h3.5"/>';
+const MARQUES = {
+  html: '<path d="m6.4 8.6-1.4 1.65 1.4 1.65M9.6 8.6l1.4 1.65-1.4 1.65"/>',
+  css: '<path d="M6.6 8.3v4M9.4 8.3v4M5.6 9.4h4.8M5.6 11.2h4.8"/>',
+  js: '<path d="M9.6 8v3.3a1.1 1.1 0 0 1-2.2 0"/>',
+  json: '<path d="M7 8.2c-.9 0-1 .5-1 1v.6c0 .4-.3.7-.8.7.5 0 .8.3.8.7v.6c0 .5.1 1 1 1M9 8.2c.9 0 1 .5 1 1v.6c0 .4.3.7.8.7-.5 0-.8.3-.8.7v.6c0 .5-.1 1-1 1"/>',
+  md: '<path d="M5.3 12V8.4l1.5 1.8 1.5-1.8V12M10.7 8.4v3.4m-1.1-1.1 1.1 1.1 1.1-1.1"/>',
+  image: '<path d="m5 12.3 2-2.4 1.5 1.7 1-1 1.6 1.7"/><circle cx="6.2" cy="8.7" r=".5"/>',
+  texte: '<path d="M5.6 9h4.8M5.6 11h3.4"/>',
+  python: '<path d="M6 8.5h3a1 1 0 0 1 1 1v.5H6.5a1 1 0 0 0-1 1v.5a1 1 0 0 0 1 1H10"/>',
+  shell: '<path d="m5.8 8.8 1.8 1.5-1.8 1.5M8.6 12h2.2"/>',
+};
+const EXTENSIONS = {
+  html: 'html', htm: 'html', css: 'css', scss: 'css', sass: 'css', less: 'css',
+  js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'js', tsx: 'js',
+  json: 'json', jsonc: 'json', md: 'md', markdown: 'md',
+  png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', svg: 'image', webp: 'image', ico: 'image', bmp: 'image',
+  txt: 'texte', log: 'texte', csv: 'texte', py: 'python', sh: 'shell', bash: 'shell',
+};
+
+/** L'icône d'un fichier d'après son nom : { svg, genre } (genre : html, css, js, json, md, image, texte, python, shell ou « autre »). */
+export function iconeFichier(nom) {
+  const point = nom.lastIndexOf('.');
+  const genre = point > 0 ? (EXTENSIONS[nom.slice(point + 1).toLowerCase()] ?? 'autre') : 'autre';
+  return { svg: svg(FEUILLET + (MARQUES[genre] ?? '')), genre };
+}

@@ -3,7 +3,7 @@
 // demandée par l'adresse (« #projet/nom » = un projet ; sinon l'accueil).
 
 import {
-  charger, enregistrer, definirProjet, oublierProjet, renommerProjetReglages, diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet,
+  charger, enregistrer, definirProjet, definirDeplies, oublierProjet, renommerProjetReglages, diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet,
 } from './store.js';
 import { appliquerTheme, trouverTheme } from './themes.js';
 import { FENETRES, etatDeDisposition } from './layouts.js';
@@ -320,6 +320,10 @@ function ouvrirProjetPage(nom) {
       auOuvrir: (chemin) => editeur.ouvrir(chemin),
       auRenommer: (ancien, nouveau) => editeur.renommer(ancien, nouveau),
       auSupprime: (chemin) => editeur.supprime(chemin),
+      cachesAffiches: () => reglages.explorateur.caches,
+      auChangementCaches: (oui) => { reglages.explorateur.caches = oui; sauver(); },
+      deplies: () => (Object.hasOwn(reglages.projets, nom) ? reglages.projets[nom].deplies ?? [] : []),
+      auChangementDeplies: (liste) => { definirDeplies(reglages, nom, liste); sauver(); },
     });
     majPanneau();
     apercu?.definirRacine(`/${nom}`);

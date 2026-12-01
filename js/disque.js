@@ -317,6 +317,36 @@ export class Disque {
     await this.#sauver(ecrire, deplaces);
   }
 
+  /**
+   * Copie un fichier ou un dossier (avec tout son contenu) vers un chemin qui n'existe pas encore. Jamais d'écrasement.
+   * Tout ou rien : si une limite est dépassée, rien n'est copié.
+   */
+  async copier(source, destination) {
+    const a = normaliser(source);
+    const n = normaliser(destination);
+    if (a === '/' || n === '/') throw new ErreurDisque('racine', 'la racine ne peut pas être copiée');
+    if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`, { chemin: a });
+    if (n === a || n.startsWith(`${a}/`)) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
+    if (this.noeuds.has(n)) throw new ErreurDisque('existe', `« ${n} » existe déjà`, { chemin: n });
+    const crees = this.#creerParents(n);
+    const prefixe = `${a}/`;
+    const sources = [...this.noeuds.keys()].filter((k) => k === a || k.startsWith(prefixe));
+    let octets = 0;
+    for (const k of sources) octets += this.noeuds.get(k).contenu?.length ?? 0;
+    this.#verifierLimites(octets, crees.length + sources.length);
+    const maintenant = this.maintenant();
+    for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
+    const ecrire = [...crees];
+    for (const k of sources) {
+      const cible = normaliser(k === a ? n : n + k.slice(a.length));
+      const x = this.noeuds.get(k);
+      this.noeuds.set(cible, { type: x.type, contenu: x.contenu ? x.contenu.slice() : null, modifie: maintenant });
+      ecrire.push(cible);
+    }
+    this.#recompter();
+    await this.#sauver(ecrire, []);
+  }
+
   /** Efface tout (le disque redevient vide). */
   async vider() {
     const tous = [...this.noeuds.keys()];
