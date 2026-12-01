@@ -292,8 +292,38 @@ test('dépôt d’exercice (faux distant) : envoyer, récupérer, tirer, cloner 
   await m.g.tirer('/q'); // q était en retard : il récupère d'abord
   await m.d.ecrire('/q/a.txt', 'version q\n'); await m.g.ajouter('/q', ['.']); await m.g.commit('/q', 'a par q'); await m.g.pousser('/q');
   await m.d.ecrire('/p/a.txt', 'version p\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'a par p');
-  await attendre(m.g.tirer(m.dir), 'conflitFusion');
+  await attendre(m.g.tirer(m.dir), 'conflitFusionEnCours');
+  assert.match(lire(m.d, '/p/a.txt'), /<<<<<<< [\s\S]*version p[\s\S]*=======[\s\S]*version q[\s\S]*>>>>>>> /);
+  // la fusion est « en cours » : commit refusé tant que le conflit n'est pas résolu ; garder ma version, puis commit de fusion
+  const fusion = await m.g.etatFusion(m.dir);
+  assert.deepEqual(fusion.conflits, ['a.txt']);
+  await attendre(m.g.commit(m.dir, 'x'), 'conflitsRestants');
+  await attendre(m.g.tirer(m.dir), 'fusionEnCours');
+  await attendre(m.g.verifierCorrige(m.dir, 'a.txt'), 'marquesRestantes');
+  await m.g.resoudreConflit(m.dir, 'a.txt', 'moi');
   assert.equal(lire(m.d, '/p/a.txt'), 'version p\n');
+  await m.g.verifierCorrige(m.dir, 'a.txt');
+  const r = await m.g.commit(m.dir, '');
+  assert.match(r.message, /^Merge origin\/main into main/);
+  assert.equal(await m.g.etatFusion(m.dir), null);
+  assert.equal(m.d.existe('/p/.git/MERGE_HEAD'), false);
+  const dernier = (await m.g.journal(m.dir))[0];
+  assert.equal(dernier.titre.startsWith('Merge origin/main'), true);
+  await m.g.pousser(m.dir); // la fusion est envoyée : le distant est à jour
+  assert.equal((await m.g.ecart(m.dir)).aEnvoyer, 0);
+  // même chose en « prenant l'autre version », et en annulant la fusion
+  await m.g.tirer('/q'); await m.d.ecrire('/q/a.txt', 'q encore\n'); await m.g.ajouter('/q', ['.']); await m.g.commit('/q', 'a q2'); await m.g.pousser('/q');
+  await m.d.ecrire('/p/a.txt', 'p encore\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'a p2');
+  await attendre(m.g.tirer(m.dir), 'conflitFusionEnCours');
+  await m.g.annulerFusion(m.dir);
+  assert.equal(lire(m.d, '/p/a.txt'), 'p encore\n'); assert.equal(m.d.existe('/p/.git/MERGE_HEAD'), false);
+  await attendre(m.g.annulerFusion(m.dir), 'pasDeFusion');
+  await attendre(m.g.tirer(m.dir), 'conflitFusionEnCours');
+  await m.g.resoudreConflit(m.dir, 'a.txt', 'autre');
+  assert.equal(lire(m.d, '/p/a.txt'), 'q encore\n');
+  await m.g.commit(m.dir, 'fusion à ma façon');
+  assert.equal((await m.g.journal(m.dir))[0].titre, 'fusion à ma façon');
+  assert.equal((await m.g.statut(m.dir)).propre, true);
   // dépôt vide
   await m.g.creerExercice('vide');
   await m.g.cloner('exercice://vide', '/v');
@@ -308,6 +338,43 @@ test('dépôt d’exercice (faux distant) : envoyer, récupérer, tirer, cloner 
       assert.match(git(tmp, path.join(tmp, 'demo.git'), 'log', '--format=%s', 'main'), /a par q[\s\S]*p2[\s\S]*q2|a par q/);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
+});
+
+test('mises de côté : ranger (nouveaux fichiers compris), retrouver un dossier propre, reprendre, supprimer', async () => {
+  const m = await depot({ 'a.txt': 'a\n', 'b.txt': 'b\n' });
+  await attendre(m.g.mettreDeCote(m.dir), 'rienAMettreDeCote');
+  await m.d.ecrire('/p/a.txt', 'a modifié\n'); await m.d.supprimer('/p/b.txt'); await m.d.ecrire('/p/neuf.txt', 'neuf\n');
+  assert.equal(await m.g.mettreDeCote(m.dir, 'brouillon'), 3);
+  assert.equal((await m.g.statut(m.dir)).propre, true);
+  assert.equal(lire(m.d, '/p/a.txt'), 'a\n'); assert.equal(lire(m.d, '/p/b.txt'), 'b\n'); assert.equal(m.d.existe('/p/neuf.txt'), false);
+  const liste = m.g.misesDeCote(m.dir);
+  assert.equal(liste.length, 1); assert.equal(liste[0].message, 'brouillon'); assert.deepEqual(liste[0].fichiers.sort(), ['a.txt', 'b.txt', 'neuf.txt']);
+  await m.d.ecrire('/p/a.txt', 'autre\n');
+  await attendre(m.g.reprendreMiseDeCote(m.dir, 0), 'modificationsEnCours');
+  await m.g.restaurer(m.dir, ['a.txt']);
+  assert.equal(await m.g.reprendreMiseDeCote(m.dir, 0), 3);
+  assert.equal(lire(m.d, '/p/a.txt'), 'a modifié\n'); assert.equal(m.d.existe('/p/b.txt'), false); assert.equal(lire(m.d, '/p/neuf.txt'), 'neuf\n');
+  assert.deepEqual(m.g.misesDeCote(m.dir), []);
+  await attendre(m.g.reprendreMiseDeCote(m.dir, 0), 'miseDeCoteInconnue');
+  await m.g.mettreDeCote(m.dir); await m.g.supprimerMiseDeCote(m.dir, 0);
+  assert.deepEqual(m.g.misesDeCote(m.dir), []);
+  await attendre(m.g.supprimerMiseDeCote(m.dir, 0), 'miseDeCoteInconnue');
+});
+
+test('blame : qui a écrit chaque ligne (commits successifs, lignes pas encore commitées)', async () => {
+  const m = await monde({ fichiers: { 'a.txt': 'un\ndeux\n' } });
+  await attendre(m.g.blame(m.dir, 'a.txt'), 'aucunCommit').catch(() => {});
+  await m.g.init(m.dir); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'premier');
+  m.reglages.auteur = { name: 'Bob', email: 'bob@example.org' };
+  await m.d.ecrire('/p/a.txt', 'un\nDEUX\ntrois\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'second');
+  await m.d.ecrire('/p/a.txt', 'zéro\nun\nDEUX\ntrois\n');
+  const b = await m.g.blame(m.dir, 'a.txt');
+  assert.deepEqual(b.map((x) => x.texte), ['zéro', 'un', 'DEUX', 'trois']);
+  assert.equal(b[0].oid, null, 'pas encore commitée');
+  assert.equal(b[1].titre, 'premier'); assert.equal(b[1].auteur, 'Ada Lovelace');
+  assert.equal(b[2].titre, 'second'); assert.equal(b[2].auteur, 'Bob');
+  assert.equal(b[3].titre, 'second');
+  await attendre(m.g.blame(m.dir, 'absent.txt'), 'introuvable');
 });
 
 test('« git commit -a » ajoute les fichiers suivis modifiés ou supprimés, pas les nouveaux', async () => {

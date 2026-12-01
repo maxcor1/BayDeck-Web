@@ -510,3 +510,22 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .git-formulaire-ligne { display: flex; gap: 6px; }
 .git-nom-exercice, .git-nom-distant, .git-url-distant { flex: 1; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
 .git-gauche.large { flex: 1; }
+
+.git-fusion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--jaune); border-radius: 6px; }
+.git-fusion-texte { margin: 0; flex: 1 1 100%; }
+.git-conflit .git-lettre { color: var(--danger); }
+.git-conflit-outils { display: flex; flex-wrap: wrap; gap: 6px; }
+.git-conflit-outils .git-aide { flex-basis: 100%; }
+.git-blame { font: 12px/1.5 var(--mono); }
+.git-blame-ligne { display: grid; grid-template-columns: 150px 34px 1fr; gap: 0 8px; }
+.git-blame-ligne.debut { border-top: 1px solid var(--bordure); }
+.git-blame-info { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-blame-num { color: var(--discret); text-align: right; }
+.git-blame-texte { white-space: pre; }
+.git-blame { overflow: auto; }
+.git-blame-bouton { align-self: flex-start; }
+.git-stash { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--bordure); padding-top: 12px; }
+.git-stash-ligne { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.git-stash-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-nom-stash { flex: 1; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
+.git-diff-colonne > .git-blame { align-self: flex-start; }

@@ -21,10 +21,11 @@ export function creerCommandeGit({ git, textes }) {
     switch (e.code) {
       case 'rienACommiter': return f(d.nonIndexes ?? 0);
       case 'introuvable': case 'ignore': case 'nonSuivi': return f(d.chemin);
-      case 'conflitBascule': case 'conflitFusion': case 'annulationImpossible': return f(d.fichiers ?? []);
+      case 'conflitBascule': case 'conflitFusion': case 'annulationImpossible': case 'conflitFusionEnCours': case 'conflitsRestants': return f(d.fichiers ?? []);
       case 'brancheExiste': case 'brancheInconnue': case 'nomInvalide': case 'distantExiste': case 'distantInconnu': case 'etiquetteExiste': case 'etiquetteInconnue': case 'brancheCourante': return f(d.nom);
       case 'dossierNonVide': return f(d.dir);
       case 'exerciceNomInvalide': case 'exerciceExiste': case 'aucuneBrancheDistante': return f(d.nom);
+      case 'marquesRestantes': case 'fichierBinaire': return f(d.chemin);
       case 'reseau': case 'depotIntrouvable': return f(d.url);
       case 'http': return f(d.statut);
       case 'pushRefuse': return f(d.raison);

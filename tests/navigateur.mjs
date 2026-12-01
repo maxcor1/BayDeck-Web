@@ -2205,12 +2205,103 @@ try {
     assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
   });
 
+  // Un dépôt préparé avec la bibliothèque (sans passer par l'écran) pour tester qui a écrit quoi, les mises de côté et les conflits.
+  const preparerDepot = (script) => evaluer(`(async () => {
+    const { git, fs } = await window.devstationWeb.gitBas();
+    const d = window.devstationWeb.disque;
+    const dir = '/git-suite-test';
+    const ada = { name: 'Ada', email: 'ada@example.org' }; const bob = { name: 'Bob', email: 'bob@example.org' };
+    const commiter = async (msg, auteur, fichiers) => { for (const [c, t] of Object.entries(fichiers)) await d.ecrire(dir + '/' + c, t); await git.add({ fs, dir, filepath: '.' }); return git.commit({ fs, dir, message: msg, author: auteur }); };
+    ${script}
+  })()`);
+
+  await essai('fenêtre Git : « qui a écrit chaque ligne » (par commit) et lignes pas encore commitées', async () => {
+    await preparerDepot(`
+      await d.creerDossier(dir);
+      await git.init({ fs, dir, defaultBranch: 'main' });
+      await commiter('premier', ada, { 'a.txt': 'un\\ndeux\\n' });
+      await commiter('second', bob, { 'a.txt': 'un\\nDEUX\\ntrois\\n' });
+      await d.ecrire(dir + '/a.txt', 'zéro\\nun\\nDEUX\\ntrois\\n');`);
+    await evaluer('location.hash = "#projet/git-suite-test"');
+    await pause(600);
+    await ongletGit('changements');
+    await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 1`);
+    await cliquer(`${GIT} .git-fichier .git-chemin`);
+    await attendreGit(`!!document.querySelector('${GIT} .git-blame-bouton')`);
+    await cliquer(`${GIT} .git-blame-bouton`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-blame-ligne').length === 4`);
+    assert.deepEqual(await evaluer(`[...document.querySelectorAll('${GIT} .git-blame-texte')].map((x) => x.textContent)`), ['zéro', 'un', 'DEUX', 'trois']);
+    assert.deepEqual(await evaluer(`[...document.querySelectorAll('${GIT} .git-blame-info')].map((x) => x.textContent.replace(/^[0-9a-f]{7} /, '#'))`), ['(pas encore commité)', '#Ada', '#Bob', '']);
+    await capture('git-blame');
+    await cliquer(`${GIT} .git-blame-bouton`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-ligne.ajout').length === 3`);
+  });
+
+  await essai('fenêtre Git : mettre de côté (nouveaux fichiers compris), dossier propre, puis reprendre', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/git-suite-test/neuf.txt", "n\\n")');
+    await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 2`);
+    await ongletGit('depot');
+    await cliquer(`${GIT} .git-nom-stash`); await taper('brouillon');
+    await cliquer(`${GIT} .git-mettre-de-cote`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-stash-ligne').length === 1`);
+    assert.match(await texteGit('.git-bandeau'), /2 fichier\(s\) mis de côté/);
+    assert.match(await texteGit('.git-stash-texte'), /brouillon · 2 fichier\(s\)/);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'un\nDEUX\ntrois\n');
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-suite-test/neuf.txt")'), false);
+    await cliquer(`${GIT} .git-supprimer-stash`);
+    await cliquer(`${GIT} .git-stash-ligne .bouton.secondaire`); // Non
+    assert.equal(await compterGit('.git-stash-ligne'), 1, 'répondre non ne supprime rien');
+    await cliquer(`${GIT} .git-reprendre`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-stash-ligne').length === 0`);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'zéro\nun\nDEUX\ntrois\n');
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-suite-test/neuf.txt")'), true);
+  });
+
+  await essai('fenêtre Git : fusion en conflit : marques, choisir une version, commit de fusion à deux parents', async () => {
+    await evaluer('window.devstationWeb.disque.supprimer("/git-suite-test/neuf.txt")');
+    // HEAD : « principal » ; l'autre branche (MERGE_HEAD) : « autre » ; le fichier contient les marques de conflit
+    await preparerDepot(`
+      const { fs: _f } = { fs };
+      await d.ecrire(dir + '/a.txt', 'un\\nDEUX\\ntrois\\n');
+      const c0 = await git.resolveRef({ fs, dir, ref: 'HEAD' });
+      const base = (await git.log({ fs, dir, depth: 2 }))[1].oid;
+      await git.checkout({ fs, dir, ref: 'main', force: true });
+      const autre = await commiter('autre côté', bob, { 'a.txt': 'un\\nDEUX AUTRE\\ntrois\\n' });
+      await git.writeRef({ fs, dir, ref: 'refs/heads/main', value: c0, force: true });
+      await git.checkout({ fs, dir, ref: 'main', force: true });
+      await d.ecrire(dir + '/.git/MERGE_HEAD', autre + '\\n');
+      await d.ecrire(dir + '/.git/MERGE_MSG', "Merge origin/main into main\\n");
+      await d.ecrire(dir + '/a.txt', 'un\\n<<<<<<< main\\nDEUX\\n=======\\nDEUX AUTRE\\n>>>>>>> origin/main\\ntrois\\n');`);
+    await evaluer('window.devstationWeb.fenetres.basculer("git"); window.devstationWeb.fenetres.basculer("git")');
+    await ongletGit('depot');
+    await ongletGit('changements');
+    await attendreGit(`!!document.querySelector('${GIT} .git-fusion')`);
+    assert.match(await texteGit('.git-fusion-texte'), /1 fichier\(s\) en conflit/);
+    assert.equal(await texteGit('.git-conflit .git-lettre'), 'C');
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-valider').disabled`), true, 'pas de commit tant qu’il reste un conflit');
+    await cliquer(`${GIT} .git-conflit .git-chemin`);
+    await attendreGit(`!!document.querySelector('${GIT} .git-garder-moi')`);
+    assert.match(await texteGit('.git-lignes'), /<<<<<<< main/);
+    await capture('git-conflit');
+    await cliquer(`${GIT} .git-prendre-autre`);
+    await attendreGit(`!document.querySelector('${GIT} .git-conflit')`);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'un\nDEUX AUTRE\ntrois\n');
+    assert.match(await texteGit('.git-fusion-texte'), /tous les conflits sont résolus/);
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-valider').disabled`), false);
+    await cliquer(`${GIT} .git-valider`);
+    await attendreGit(`!document.querySelector('${GIT} .git-fusion')`);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-suite-test/.git/MERGE_HEAD")'), false);
+    const parents = await evaluer(`(async () => { const { git, fs } = await window.devstationWeb.gitBas(); const [c] = await git.log({ fs, dir: '/git-suite-test', depth: 1 }); return { n: c.commit.parent.length, msg: c.commit.message.trim() }; })()`);
+    assert.deepEqual(parents, { n: 2, msg: 'Merge origin/main into main' });
+  });
+
   await essai('fenêtre Git : nettoyage', async () => {
     await evaluer('location.hash = ""');
     await pause(500);
     await evaluer('window.devstationWeb.fenetres.basculer("git")');
     await evaluer('window.devstationWeb.disque.supprimer("/git-panneau-test")');
     await evaluer('window.devstationWeb.disque.supprimer("/demo-web")');
+    await evaluer('window.devstationWeb.disque.supprimer("/git-suite-test")');
     await evaluer('window.devstationWeb.disque.supprimer("/.depots-exercice")');
   });
 

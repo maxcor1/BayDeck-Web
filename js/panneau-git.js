@@ -50,6 +50,9 @@ export function creerPanneauGit(racine, api) {
   let ecart = { distant: null };
   let distants = [];
   let exercices = [];
+  let fusion = null; // { theirs, message, conflits } pendant une fusion
+  let miseDeCote = [];
+  let blameOuvert = false;
 
   const dire = (texte, erreur = false) => { message = texte ? { texte, erreur } : null; };
   const echec = (e) => dire(api.messageErreur(e), true);
@@ -66,8 +69,12 @@ export function creerPanneauGit(racine, api) {
     } finally { enCours = false; }
   }
 
+  let dernierDir = null;
   async function lire() {
     const dir = api.dir();
+    if (dir !== dernierDir) { // autre projet : on repart d'un écran neuf
+      dernierDir = dir; message = null; selection = null; blameOuvert = false; confirmation = null; commitOuvert = null; decoches.clear(); brouillon = '';
+    }
     depot = dir !== null && api.git.racine(dir) === dir;
     if (!depot) return;
     try {
@@ -82,7 +89,9 @@ export function creerPanneauGit(racine, api) {
     identiteConnue = Boolean((nom && email) || (gn && ge));
     try { ecart = await api.git.ecart(dir); distants = await api.git.distants(dir); } catch { ecart = { distant: null }; distants = []; }
     exercices = api.git.exercices();
-    if (selection !== null && !fichiers.some((f) => f.chemin === selection)) selection = null;
+    try { fusion = await api.git.etatFusion(dir); } catch { fusion = null; }
+    miseDeCote = api.git.misesDeCote(dir);
+    if (selection !== null && !fichiers.some((f) => f.chemin === selection)) { selection = null; blameOuvert = false; }
     for (const c of [...decoches]) if (!fichiers.some((f) => f.chemin === c)) decoches.delete(c);
   }
 
@@ -197,6 +206,7 @@ export function creerPanneauGit(racine, api) {
   // --- Onglet Changements ----------------------------------------------------------------------------
   function changements() {
     const s = el('div', 'git-onglet-contenu');
+    if (fusion) s.append(blocFusion());
     if (fichiers.length === 0) s.append(el('p', 'git-vide git-propre', G.aucunChangement));
     else {
       const outils = el('div', 'git-outils');
@@ -215,11 +225,13 @@ export function creerPanneauGit(racine, api) {
     saisie.placeholder = G.indicationMessage;
     saisie.setAttribute('aria-label', G.indicationMessage);
     saisie.value = brouillon;
-    const valider = bouton('principal git-valider', G.commiter(coches.length), null, G.aideCommit);
-    const majValider = () => { valider.disabled = coches.length === 0 || saisie.value.trim() === ''; };
+    const valider = bouton('principal git-valider', fusion ? G.commiterFusion : G.commiter(coches.length), null, G.aideCommit);
+    if (fusion && brouillon === '') saisie.placeholder = fusion.message || G.indicationMessage;
+    const majValider = () => { valider.disabled = fusion ? fusion.conflits.length > 0 : coches.length === 0 || saisie.value.trim() === ''; };
     saisie.addEventListener('input', () => { brouillon = saisie.value; majValider(); });
     majValider();
     valider.addEventListener('click', () => agir(async (dir) => {
+      if (fusion) { const r = await api.git.commit(dir, saisie.value); brouillon = ''; return r; }
       await api.git.desindexer(dir, []);
       await api.git.ajouter(dir, coches.map((f) => f.chemin));
       const r = await api.git.commit(dir, saisie.value);
@@ -252,14 +264,25 @@ export function creerPanneauGit(racine, api) {
     c.checked = !decoches.has(f.chemin);
     c.setAttribute('aria-label', G.inclure(f.chemin));
     c.addEventListener('change', () => { if (c.checked) decoches.delete(f.chemin); else decoches.add(f.chemin); dessiner(); });
-    const lettre = el('span', 'git-lettre', LETTRES[f.genre]);
-    lettre.title = G.genres[f.genre];
+    const enConflit = Boolean(fusion?.conflits.includes(f.chemin));
+    if (enConflit) li.classList.add('git-conflit');
+    const lettre = el('span', 'git-lettre', enConflit ? 'C' : LETTRES[f.genre]);
+    lettre.title = enConflit ? G.genreConflit : G.genres[f.genre];
     const nom = el('button', 'git-chemin', f.chemin);
     nom.type = 'button';
     nom.title = f.chemin;
-    nom.addEventListener('click', () => { selection = f.chemin; confirmation = null; dessiner(); });
+    nom.addEventListener('click', () => { selection = f.chemin; blameOuvert = false; confirmation = null; dessiner(); });
     li.append(c, lettre, nom);
     return li;
+  }
+
+  function blocFusion() {
+    const b = el('div', 'git-fusion');
+    b.append(el('p', 'git-fusion-texte', fusion.conflits.length > 0 ? G.fusionConflits(fusion.conflits.length) : G.fusionResolue));
+    if (confirmation?.genre === 'annulerFusion') {
+      b.append(el('span', 'git-aide', G.confirmerAnnulerFusion), bouton('principal git-confirmer', G.confirmer, () => agir((dir) => api.git.annulerFusion(dir), G.fusionAnnulee)), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+    } else b.append(bouton('secondaire git-annuler-fusion', G.annulerFusion, () => { confirmation = { genre: 'annulerFusion', cible: null }; dessiner(); }));
+    return b;
   }
 
   // --- Colonne des différences -------------------------------------------------------------------------
@@ -269,7 +292,12 @@ export function creerPanneauGit(racine, api) {
     if (!f) { col.append(el('p', 'git-vide', G.cliqueFichier)); return col; }
     col.append(el('h3', 'git-diff-titre', f.chemin));
     const zone = el('div', 'git-diff');
+    if (fusion?.conflits.includes(f.chemin)) { col.append(outilsConflit(f), zone); chargerContenu(f, zone); return col; }
+    if (f.genre === 'modifie') {
+      col.append(bouton('secondaire git-blame-bouton', blameOuvert ? G.revenirModifs : G.quiAEcrit, () => { blameOuvert = !blameOuvert; dessiner(); }, G.aideBlame));
+    }
     col.append(zone);
+    if (blameOuvert && f.genre === 'modifie') { chargerBlame(f, zone); return col; }
     if (f.genre === 'nonSuivi') { zone.append(el('p', 'git-vide', G.nonSuivi)); return col; }
     const peutRetablir = f.arbre === 'M' || f.arbre === 'D';
     if (peutRetablir) {
@@ -283,6 +311,52 @@ export function creerPanneauGit(racine, api) {
     }
     chargerDiff(f, zone);
     return col;
+  }
+
+  function outilsConflit(f) {
+    const o = el('div', 'git-conflit-outils');
+    o.append(el('p', 'git-aide', G.conflitAide),
+      bouton('secondaire git-garder-moi', G.garderMaVersion, () => agir((dir) => api.git.resoudreConflit(dir, f.chemin, 'moi'), G.conflitResolu(f.chemin))),
+      bouton('secondaire git-prendre-autre', G.prendreAutre, () => agir((dir) => api.git.resoudreConflit(dir, f.chemin, 'autre'), G.conflitResolu(f.chemin))),
+      bouton('secondaire git-corrige', G.corrigeAMain, () => agir((dir) => api.git.verifierCorrige(dir, f.chemin), G.conflitResolu(f.chemin))));
+    return o;
+  }
+
+  /** Le texte d'un fichier en conflit, avec les marques colorées. */
+  function chargerContenu(f, zone) {
+    const dir = api.dir();
+    const pre = el('pre', 'git-lignes');
+    try {
+      for (const ligne of new TextDecoder().decode(api.lireFichier(`${dir}/${f.chemin}`)).split('\n')) {
+        const marque = /^(<{7}|={7}$|>{7})/.test(ligne);
+        pre.append(el('span', `git-ligne${marque ? ' bloc' : ''}`, `${ligne}\n`));
+      }
+    } catch (e) { pre.append(el('span', 'git-ligne', api.messageErreur(e))); }
+    zone.append(pre);
+  }
+
+  async function chargerBlame(f, zone) {
+    const dir = api.dir();
+    try {
+      const lignes = await api.git.blame(dir, f.chemin);
+      if (selection !== f.chemin || !blameOuvert) return;
+      const bloc = el('div', 'git-blame');
+      let precedent = Symbol('aucun');
+      for (const l of lignes) {
+        const ligne = el('div', 'git-blame-ligne');
+        const nouveau = l.oid !== precedent;
+        precedent = l.oid;
+        const info = el('span', 'git-blame-info');
+        if (nouveau) {
+          info.textContent = l.oid === null ? G.pasCommite : `${l.court} ${l.auteur}`;
+          if (l.oid !== null) info.title = `${l.titre} · ${FORMAT_DATE.format(l.date)}`;
+        }
+        ligne.append(info, el('span', 'git-blame-num', String(l.ligne)), el('code', 'git-blame-texte', l.texte));
+        if (nouveau) ligne.classList.add('debut');
+        bloc.append(ligne);
+      }
+      zone.append(bloc);
+    } catch (e) { zone.append(el('p', 'git-vide erreur', api.messageErreur(e))); }
   }
 
   async function chargerDiff(f, zone) {
@@ -347,7 +421,7 @@ export function creerPanneauGit(racine, api) {
   // --- Onglet Dépôt ----------------------------------------------------------------------------------------
   function depotOnglet() {
     const s = el('div', 'git-onglet-contenu');
-    s.append(formulaireIdentite(false), sectionDistant(), sectionSuppression());
+    s.append(formulaireIdentite(false), sectionMisesDeCote(), sectionDistant(), sectionSuppression());
     return s;
   }
 
@@ -388,6 +462,34 @@ export function creerPanneauGit(racine, api) {
       }, G.identiteEnregistree);
     });
     return f;
+  }
+
+  function sectionMisesDeCote() {
+    const s = el('section', 'git-stash');
+    s.append(el('h3', 'git-titre', G.misesDeCote), el('p', 'git-aide', G.aideStash));
+    const ligne = el('form', 'git-formulaire-ligne');
+    const nom = el('input', 'git-nom-stash'); nom.type = 'text'; nom.placeholder = G.nomFacultatif; nom.setAttribute('aria-label', G.nomFacultatif);
+    const aller = el('button', 'bouton secondaire git-mettre-de-cote', G.mettreDeCote);
+    aller.type = 'submit';
+    aller.disabled = fichiers.length === 0 || fusion !== null;
+    ligne.append(nom, aller);
+    ligne.addEventListener('submit', (ev) => { ev.preventDefault(); agir((dir) => api.git.mettreDeCote(dir, nom.value), (n) => G.misDeCote(n)); });
+    s.append(ligne);
+    if (miseDeCote.length === 0) s.append(el('p', 'git-aide', G.aucuneMiseDeCote));
+    for (const e of miseDeCote) {
+      const l = el('div', 'git-stash-ligne');
+      const texte = el('span', 'git-stash-texte', `${e.message} · ${G.fichiersN(e.fichiers.length)} · ${FORMAT_DATE.format(e.date)}`);
+      texte.title = e.fichiers.join(', ');
+      l.append(texte);
+      if (confirmation?.genre === 'supprimerStash' && confirmation.cible === e.index) {
+        l.append(bouton('principal git-confirmer-stash', G.ouiSupprimer, () => agir((dir) => api.git.supprimerMiseDeCote(dir, e.index), G.miseDeCoteSupprimee)), bouton('secondaire', G.non, () => { confirmation = null; dessiner(); }));
+      } else {
+        l.append(bouton('secondaire git-reprendre', G.reprendre, () => agir((dir) => api.git.reprendreMiseDeCote(dir, e.index), (n) => G.repris(n))),
+          bouton('secondaire git-supprimer-stash', G.supprimer, () => { confirmation = { genre: 'supprimerStash', cible: e.index }; dessiner(); }));
+      }
+      s.append(l);
+    }
+    return s;
   }
 
   function sectionDistant() {

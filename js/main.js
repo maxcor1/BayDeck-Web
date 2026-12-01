@@ -413,6 +413,7 @@ async function demarrerDisque() {
     git: gitOps,
     dir: () => (projetCourant === null ? null : `/${projetCourant}`),
     messageErreur: (e) => commandeGit.messageErreur(e),
+    lireFichier: (chemin) => disque.lire(chemin),
   });
   // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient (et la fenêtre Git aussi).
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); majGit(); });

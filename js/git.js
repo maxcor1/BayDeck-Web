@@ -7,7 +7,7 @@
 // et aucune donnée ne part tant que l'utilisateur n'en choisit pas un. Les jetons d'accès restent en mémoire, jamais enregistrés.
 
 import { creerSystemeDeFichiers } from './git-fs.js';
-import { diffUnifie } from './diff.js';
+import { diffUnifie, lignesDe, operations } from './diff.js';
 import { decoder } from './texte.js';
 
 /** Erreur de Git : `code` identifie le cas ; la couche de commandes écrit le message dans la langue choisie. */
@@ -161,6 +161,8 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
 
   async function commit(dir, message, { tout = false } = {}) {
     const { git } = await outils();
+    const fusion = await etatFusion(dir);
+    if (fusion) return commiterFusion(git, dir, fusion, message);
     if (!message || message.trim() === '') throw new ErreurGit('messageVide');
     if (tout) {
       const etat = await statut(dir);
@@ -483,6 +485,213 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
     await groupe(() => git.deleteRemote({ fs, dir, remote: nom }));
   }
 
+  // ---------------------------------------------------------------------------------------------- fusion en cours (conflits)
+  // Quand une fusion (récupérer) rencontre un conflit, les fichiers contiennent des marques « <<<<<<< ======= >>>>>>> » et un
+  // fichier .git/MERGE_HEAD garde l'autre branche (comme le vrai Git) : l'utilisateur choisit une version, corrige à la main,
+  // puis fait le commit de fusion (deux parents). « Annuler la fusion » remet tout comme avant.
+  const aMarques = (texte) => /^<{7} /m.test(texte) && /^>{7} /m.test(texte);
+  const FUSION_TETE = (dir) => `${dir}/.git/MERGE_HEAD`;
+  const FUSION_MSG = (dir) => `${dir}/.git/MERGE_MSG`;
+
+  async function etatFusion(dir) {
+    if (!disque.existe(FUSION_TETE(dir))) return null;
+    const theirs = disque.lireTexte(FUSION_TETE(dir)).trim();
+    const message = disque.existe(FUSION_MSG(dir)) ? disque.lireTexte(FUSION_MSG(dir)).trim() : '';
+    const conflits = [];
+    const etat = await statut(dir);
+    for (const f of etat.fichiers) {
+      if (f.genre === 'nonSuivi' || disque.type(`${dir}/${f.chemin}`) !== 'fichier') continue;
+      const lu = decoder(disque.lire(`${dir}/${f.chemin}`), 5 * 1024 * 1024);
+      if (!lu.binaire && aMarques(lu.texte)) conflits.push(f.chemin);
+    }
+    return { theirs, message, conflits };
+  }
+
+  async function nettoyerFusion(dir) {
+    for (const f of [FUSION_TETE(dir), FUSION_MSG(dir)]) if (disque.existe(f)) await disque.supprimer(f);
+  }
+
+  /** Une fusion a rencontré des conflits : on garde l'état « fusion en cours » (ou on remet tout si on ne sait pas le gérer). */
+  async function garderFusion(git, dir, e, brancheNous, theirsRef, message) {
+    if (e?.code !== 'MergeConflictError') throw e;
+    const d = e.data ?? {};
+    if ((d.bothModified?.length ?? 0) === 0 || (d.deleteByUs?.length ?? 0) + (d.deleteByTheirs?.length ?? 0) > 0) {
+      await groupe(async () => { await git.checkout({ fs, dir, ref: brancheNous, force: true }); });
+      throw new ErreurGit('conflitFusion', { fichiers: d.filepaths ?? [] });
+    }
+    const theirs = await git.resolveRef({ fs, dir, ref: theirsRef });
+    await groupe(async () => {
+      await disque.ecrire(FUSION_TETE(dir), new TextEncoder().encode(`${theirs}\n`));
+      await disque.ecrire(FUSION_MSG(dir), new TextEncoder().encode(`${message}\n`));
+    });
+    throw new ErreurGit('conflitFusionEnCours', { fichiers: d.bothModified });
+  }
+
+  async function commiterFusion(git, dir, fusion, message) {
+    if (fusion.conflits.length > 0) throw new ErreurGit('conflitsRestants', { fichiers: fusion.conflits });
+    const a = await identite(git, dir);
+    const etat = await statut(dir);
+    const aAjouter = etat.fichiers.filter((f) => f.genre !== 'nonSuivi').map((f) => f.chemin);
+    if (aAjouter.length > 0) await ajouter(dir, aAjouter);
+    const tete = await git.resolveRef({ fs, dir, ref: 'HEAD' });
+    const texte = message && message.trim() !== '' ? message.trim() : (fusion.message || 'Merge');
+    let oid;
+    await groupe(async () => {
+      oid = await git.commit({ fs, dir, message: texte, author: a, parent: [tete, fusion.theirs] });
+      await nettoyerFusion(dir);
+    });
+    return { oid, branche: await brancheCourante(git, dir), message: texte };
+  }
+
+  /** Garder ma version ('moi') ou prendre l'autre ('autre') d'un fichier en conflit. */
+  async function resoudreConflit(dir, chemin, cote) {
+    const { git } = await outils();
+    const fusion = await etatFusion(dir);
+    if (!fusion) throw new ErreurGit('pasDeFusion');
+    if (!fusion.conflits.includes(chemin)) throw new ErreurGit('introuvable', { chemin });
+    const oid = cote === 'moi' ? await git.resolveRef({ fs, dir, ref: 'HEAD' }) : fusion.theirs;
+    await groupe(async () => {
+      try {
+        const { blob } = await git.readBlob({ fs, dir, oid, filepath: chemin });
+        await disque.ecrire(`${dir}/${chemin}`, blob);
+      } catch (e) {
+        if (e?.code !== 'NotFoundError') throw e;
+        await disque.supprimer(`${dir}/${chemin}`);
+      }
+    });
+  }
+
+  /** « Je l'ai corrigé à la main » : vérifie qu'il ne reste aucune marque de conflit dans le fichier. */
+  async function verifierCorrige(dir, chemin) {
+    if (!disque.existe(`${dir}/${chemin}`)) return;
+    const lu = decoder(disque.lire(`${dir}/${chemin}`), 5 * 1024 * 1024);
+    if (!lu.binaire && aMarques(lu.texte)) throw new ErreurGit('marquesRestantes', { chemin });
+  }
+
+  async function annulerFusion(dir) {
+    const { git } = await outils();
+    if (!(await etatFusion(dir))) throw new ErreurGit('pasDeFusion');
+    const branche = await brancheCourante(git, dir);
+    await groupe(async () => {
+      await git.checkout({ fs, dir, ref: branche ?? 'HEAD', force: true });
+      await nettoyerFusion(dir);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------- mises de côté (stash)
+  // Rangées dans .git/devstation-stash.json (le vrai Git ne les voit pas) : les fichiers modifiés, supprimés ou nouveaux.
+  const FICHIER_STASH = (dir) => `${dir}/.git/devstation-stash.json`;
+  const versBase64 = (octets) => { let t = ''; for (let i = 0; i < octets.length; i += 0x8000) t += String.fromCharCode(...octets.subarray(i, i + 0x8000)); return btoa(t); };
+  const depuisBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const lireStash = (dir) => { try { return JSON.parse(disque.lireTexte(FICHIER_STASH(dir))); } catch { return []; } };
+  const ecrireStash = (dir, liste) => disque.ecrire(FICHIER_STASH(dir), new TextEncoder().encode(JSON.stringify(liste)));
+
+  function misesDeCote(dir) {
+    return lireStash(dir).map((e, i) => ({ index: i, message: e.message, date: new Date(e.date), branche: e.branche, fichiers: e.fichiers.map((f) => f.chemin) }));
+  }
+
+  async function mettreDeCote(dir, message = '') {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    if (await etatFusion(dir)) throw new ErreurGit('fusionEnCours');
+    const etat = await statut(dir);
+    if (etat.fichiers.length === 0) throw new ErreurGit('rienAMettreDeCote');
+    const fichiers = etat.fichiers.map((f) => ({
+      chemin: f.chemin, genre: f.genre,
+      contenu: disque.type(`${dir}/${f.chemin}`) === 'fichier' ? versBase64(disque.lire(`${dir}/${f.chemin}`)) : null,
+    }));
+    const branche = await brancheCourante(git, dir);
+    const liste = lireStash(dir);
+    liste.unshift({ message: message.trim() || `WIP on ${branche ?? 'HEAD'}`, date: Date.now(), branche, fichiers });
+    await groupe(async () => {
+      await ecrireStash(dir, liste);
+      await reinitialiserTout(dir);
+      for (const f of etat.fichiers) if (f.genre === 'nonSuivi' && disque.type(`${dir}/${f.chemin}`) === 'fichier') await disque.supprimer(`${dir}/${f.chemin}`);
+    });
+    return fichiers.length;
+  }
+
+  async function reprendreMiseDeCote(dir, index) {
+    await outils();
+    const liste = lireStash(dir);
+    const e = liste[index];
+    if (!e) throw new ErreurGit('miseDeCoteInconnue');
+    const etat = await statut(dir);
+    if (etat.fichiers.length > 0) throw new ErreurGit('modificationsEnCours');
+    await groupe(async () => {
+      for (const f of e.fichiers) {
+        if (f.contenu === null) { if (disque.type(`${dir}/${f.chemin}`) === 'fichier') await disque.supprimer(`${dir}/${f.chemin}`); } else await disque.ecrire(`${dir}/${f.chemin}`, depuisBase64(f.contenu));
+      }
+      liste.splice(index, 1);
+      await ecrireStash(dir, liste);
+    });
+    return e.fichiers.length;
+  }
+
+  async function supprimerMiseDeCote(dir, index) {
+    const liste = lireStash(dir);
+    if (!liste[index]) throw new ErreurGit('miseDeCoteInconnue');
+    liste.splice(index, 1);
+    await groupe(() => ecrireStash(dir, liste));
+  }
+
+  // ---------------------------------------------------------------------------------------------- qui a écrit chaque ligne (blame)
+  /** Pour chaque ligne du fichier tel qu'il est maintenant : le commit qui l'a écrite (oid null : pas encore commitée). */
+  async function blame(dir, chemin) {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    if (disque.type(`${dir}/${chemin}`) !== 'fichier') throw new ErreurGit('introuvable', { chemin });
+    const lu = decoder(disque.lire(`${dir}/${chemin}`), 5 * 1024 * 1024);
+    if (lu.binaire) throw new ErreurGit('fichierBinaire', { chemin });
+    const versionA = async (oid) => {
+      try { const { blob } = await git.readBlob({ fs, dir, oid, filepath: chemin }); const t = decoder(blob, 5 * 1024 * 1024); return t.binaire ? null : lignesDe(t.texte).lignes; } catch { return null; }
+    };
+    const actuel = lignesDe(lu.texte).lignes;
+    const auteur$ = new Array(actuel.length).fill(null);
+    // `suivi[k]` : l'indice dans la version examinée de la ligne k du fichier actuel (null : déjà attribuée)
+    let suivi = actuel.map((_, k) => k);
+    let oid = await git.resolveRef({ fs, dir, ref: 'HEAD' });
+    let version = await versionA(oid);
+    if (version === null) { return actuel.map((texte, k) => ({ ligne: k + 1, texte, oid: null })); }
+    // 1) le fichier actuel contre la version du dernier commit : les lignes changées ne sont pas encore commitées
+    const ops0 = operations(version, actuel);
+    if (ops0 === null) return actuel.map((texte, k) => ({ ligne: k + 1, texte, oid: null }));
+    const versHead = new Array(actuel.length).fill(null);
+    for (const o of ops0) if (o.t === '=') versHead[o.j] = o.i;
+    suivi = versHead;
+    for (let pas = 0; pas < 500 && suivi.some((x) => x !== null); pas++) {
+      const { commit } = await git.readCommit({ fs, dir, oid });
+      const parent = commit.parent[0];
+      const avant = parent ? await versionA(parent) : null;
+      const ops = operations(avant ?? [], version);
+      if (ops === null) { // trop différent : tout ce qui reste est attribué à ce commit
+        suivi.forEach((x, k) => { if (x !== null) { auteur$[k] = oid; suivi[k] = null; } });
+        break;
+      }
+      const versParent = new Map();
+      for (const o of ops) if (o.t === '=') versParent.set(o.j, o.i);
+      suivi = suivi.map((x, k) => {
+        if (x === null) return null;
+        if (versParent.has(x)) return versParent.get(x);
+        auteur$[k] = oid; // ligne ajoutée par ce commit
+        return null;
+      });
+      if (!parent || avant === null) { suivi.forEach((x, k) => { if (x !== null) { auteur$[k] = oid; suivi[k] = null; } }); break; }
+      oid = parent; version = avant;
+    }
+    const infos = new Map();
+    const resultat = [];
+    for (let k = 0; k < actuel.length; k++) {
+      const o = auteur$[k];
+      if (o !== null && !infos.has(o)) {
+        const { commit } = await git.readCommit({ fs, dir, oid: o });
+        infos.set(o, { oid: o, court: o.slice(0, 7), auteur: commit.author.name, date: new Date(commit.author.timestamp * 1000), titre: commit.message.split('\n')[0] });
+      }
+      resultat.push({ ligne: k + 1, texte: actuel[k], ...(o === null ? { oid: null } : infos.get(o)) });
+    }
+    return resultat;
+  }
+
   // ---------------------------------------------------------------------------------------------- dépôts d'exercice (faux distants)
   const gitdirLocal = (dir) => `${dir}/.git`;
   const gitdirExercice = (url) => `${RACINE_EXERCICE}/${nomExercice(url)}.git`;
@@ -573,6 +782,7 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
     const a = await identite(git, dir);
     const branche = await brancheCourante(git, dir);
     if (!branche) throw new ErreurGit('tetePerdue');
+    if (await etatFusion(dir)) throw new ErreurGit('fusionEnCours');
     const etat = await statut(dir);
     if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
     await recupererExercice(git, dir, remote, url);
@@ -585,13 +795,12 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
         if (nous === null) {
           await git.writeRef({ fs, gitdir: local, ref: `refs/heads/${branche}`, value: leur, force: true });
         } else {
-          await git.merge({ fs, dir, ours: branche, theirs: `refs/remotes/${remote}/${branche}`, author: a, message: `Merge ${remote}/${branche} into ${branche}` });
+          await git.merge({ fs, dir, ours: branche, theirs: `refs/remotes/${remote}/${branche}`, author: a, message: `Merge ${remote}/${branche} into ${branche}`, abortOnConflict: false });
         }
         await git.checkout({ fs, dir, ref: branche, force: true });
       });
     } catch (e) {
-      if (e?.code === 'MergeConflictError') throw new ErreurGit('conflitFusion', { fichiers: e.data?.filepaths ?? [] });
-      throw e;
+      await garderFusion(git, dir, e, branche, `refs/remotes/${remote}/${branche}`, `Merge ${remote}/${branche} into ${branche}`);
     }
   }
 
@@ -723,7 +932,7 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
 
   return {
     racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
-    reinitialiserTout, supprimerFichier, fusionner, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
+    reinitialiserTout, supprimerFichier, fusionner, etatFusion, resoudreConflit, verifierCorrige, annulerFusion, misesDeCote, mettreDeCote, reprendreMiseDeCote, supprimerMiseDeCote, blame, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
     distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser, exercices, creerExercice, ecart,
     /** Oublie les jetons gardés en mémoire. */
     oublierJetons: () => jetons.clear(),

@@ -520,6 +520,25 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .git-formulaire-ligne { display: flex; gap: 6px; }
 .git-nom-exercice, .git-nom-distant, .git-url-distant { flex: 1; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
 .git-gauche.large { flex: 1; }
+
+.git-fusion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--jaune); border-radius: 6px; }
+.git-fusion-texte { margin: 0; flex: 1 1 100%; }
+.git-conflit .git-lettre { color: var(--danger); }
+.git-conflit-outils { display: flex; flex-wrap: wrap; gap: 6px; }
+.git-conflit-outils .git-aide { flex-basis: 100%; }
+.git-blame { font: 12px/1.5 var(--mono); }
+.git-blame-ligne { display: grid; grid-template-columns: 150px 34px 1fr; gap: 0 8px; }
+.git-blame-ligne.debut { border-top: 1px solid var(--bordure); }
+.git-blame-info { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-blame-num { color: var(--discret); text-align: right; }
+.git-blame-texte { white-space: pre; }
+.git-blame { overflow: auto; }
+.git-blame-bouton { align-self: flex-start; }
+.git-stash { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--bordure); padding-top: 12px; }
+.git-stash-ligne { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.git-stash-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-nom-stash { flex: 1; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
+.git-diff-colonne > .git-blame { align-self: flex-start; }
 </style>
 </head>
 <body>
@@ -3848,6 +3867,14 @@ const terminalFr = {
       exerciceNomInvalide: (n) => `git : « ${n} » n’est pas un nom valable pour un dépôt d’exercice (lettres, chiffres, points, tirets)`,
       exerciceExiste: (n) => `git : le dépôt d’exercice « ${n} » existe déjà`,
       aucuneBrancheDistante: (n) => `git : la destination n’a pas encore de branche « ${n} » : envoie-la d’abord (git push)`,
+      conflitFusionEnCours: (f) => `git : fusion interrompue, conflit dans : ${[].concat(f).join(", ")}. Résous-le dans la fenêtre Git (onglet Changements) puis fais le commit de fusion`,
+      conflitsRestants: (f) => `git : il reste des conflits à résoudre : ${[].concat(f).join(", ")}`,
+      marquesRestantes: (c) => `git : ${c} contient encore des marques de conflit (<<<<<<<, =======, >>>>>>>)`,
+      fusionEnCours: 'git : une fusion est déjà en cours : termine-la ou annule-la d’abord',
+      pasDeFusion: 'git : aucune fusion en cours',
+      rienAMettreDeCote: 'git : aucune modification à mettre de côté',
+      miseDeCoteInconnue: 'git : cette mise de côté n’existe pas',
+      fichierBinaire: (c) => `git : ${c} est un fichier binaire`,
       commitInconnu: 'git : ce commit n’existe pas dans ce dépôt',
       annulationImpossible: (f) => (f.length > 0 ? `git : impossible d’annuler ce commit : ${[].concat(f).join(", ")} a changé depuis. Rien n’a été modifié` : 'git : impossible d’annuler ce commit (commit de fusion). Rien n’a été modifié'),
       modificationsEnCours: 'git : valide ou restaure d’abord tes modifications en cours',
@@ -4149,6 +4176,35 @@ const fr = {
     ajouterDestination: 'Ajouter la destination',
     adresseVide: 'Entre l’adresse de la destination.',
     destinationAjoutee: 'Destination ajoutée. Rien n’est envoyé tant que tu ne cliques pas sur « Envoyer ».',
+    genreConflit: 'Fichier en conflit',
+    fusionConflits: (n) => `Fusion en cours : ${n} fichier(s) en conflit à résoudre.`,
+    fusionResolue: 'Fusion en cours : tous les conflits sont résolus. Fais le commit de fusion.',
+    annulerFusion: 'Annuler la fusion',
+    confirmerAnnulerFusion: 'Les fichiers reviendront comme avant la fusion.',
+    fusionAnnulee: 'Fusion annulée : tout est comme avant.',
+    commiterFusion: 'Commiter la fusion',
+    conflitAide: 'Les deux versions ont changé les mêmes lignes. Choisis une version, ou corrige le texte à la main (retire les marques <<<<<<<, ======= et >>>>>>>).',
+    garderMaVersion: 'Garder ma version',
+    prendreAutre: 'Prendre l’autre version',
+    corrigeAMain: 'Je l’ai corrigé à la main',
+    conflitResolu: (c) => `${c} : conflit résolu.`,
+    quiAEcrit: 'Qui a écrit chaque ligne',
+    revenirModifs: 'Revenir aux modifications',
+    aideBlame: 'Montre, pour chaque ligne du fichier, le commit qui l’a écrite',
+    pasCommite: '(pas encore commité)',
+    misesDeCote: 'Mises de côté',
+    aideStash: 'Range tes modifications en cours (nouveaux fichiers compris) pour retrouver un dossier propre, puis reprends-les quand tu veux.',
+    nomFacultatif: 'Nom (facultatif)',
+    mettreDeCote: 'Mettre de côté',
+    aucuneMiseDeCote: 'Aucune mise de côté.',
+    reprendre: 'Reprendre',
+    supprimer: 'Supprimer',
+    ouiSupprimer: 'Oui, supprimer',
+    non: 'Non',
+    misDeCote: (n) => `${n} fichier(s) mis de côté : ton dossier est propre.`,
+    repris: (n) => `${n} fichier(s) repris.`,
+    miseDeCoteSupprimee: 'Mise de côté supprimée.',
+    fichiersN: (n) => `${n} fichier(s)`,
     quiEsTu: 'Qui es-tu pour Git ?',
     identiteTitre: 'Identité Git',
     aideIdentite: 'Git signe chaque commit d’un nom et d’un e-mail. Rien n’est envoyé nulle part.',
@@ -4766,6 +4822,14 @@ const terminalEn = {
       exerciceNomInvalide: (n) => `git: “${n}” is not a valid practice repository name (letters, digits, dots, dashes)`,
       exerciceExiste: (n) => `git: the practice repository “${n}” already exists`,
       aucuneBrancheDistante: (n) => `git: the remote has no branch “${n}” yet: push it first (git push)`,
+      conflitFusionEnCours: (f) => `git: merge interrupted, conflict in: ${[].concat(f).join(", ")}. Resolve it in the Git window (Changes tab), then make the merge commit`,
+      conflitsRestants: (f) => `git: conflicts are still to be resolved: ${[].concat(f).join(", ")}`,
+      marquesRestantes: (c) => `git: ${c} still contains conflict markers (<<<<<<<, =======, >>>>>>>)`,
+      fusionEnCours: 'git: a merge is already in progress: finish it or cancel it first',
+      pasDeFusion: 'git: no merge in progress',
+      rienAMettreDeCote: 'git: no changes to stash',
+      miseDeCoteInconnue: 'git: this stash does not exist',
+      fichierBinaire: (c) => `git: ${c} is a binary file`,
       commitInconnu: 'git: this commit does not exist in this repository',
       annulationImpossible: (f) => (f.length > 0 ? `git: cannot undo this commit: ${[].concat(f).join(", ")} has changed since. Nothing was changed` : 'git: cannot undo this commit (merge commit). Nothing was changed'),
       modificationsEnCours: 'git: commit or restore your current changes first',
@@ -5066,6 +5130,35 @@ const en = {
     ajouterDestination: 'Add the destination',
     adresseVide: 'Enter the destination address.',
     destinationAjoutee: 'Destination added. Nothing is sent until you click “Push”.',
+    genreConflit: 'File in conflict',
+    fusionConflits: (n) => `Merge in progress: ${n} file(s) in conflict to resolve.`,
+    fusionResolue: 'Merge in progress: all conflicts are resolved. Make the merge commit.',
+    annulerFusion: 'Cancel the merge',
+    confirmerAnnulerFusion: 'The files will go back to how they were before the merge.',
+    fusionAnnulee: 'Merge cancelled: everything is as before.',
+    commiterFusion: 'Commit the merge',
+    conflitAide: 'Both versions changed the same lines. Pick a version, or fix the text by hand (remove the <<<<<<<, ======= and >>>>>>> marks).',
+    garderMaVersion: 'Keep my version',
+    prendreAutre: 'Take the other version',
+    corrigeAMain: 'I fixed it by hand',
+    conflitResolu: (c) => `${c}: conflict resolved.`,
+    quiAEcrit: 'Who wrote each line',
+    revenirModifs: 'Back to the changes',
+    aideBlame: 'Shows, for each line of the file, the commit that wrote it',
+    pasCommite: '(not committed yet)',
+    misesDeCote: 'Stashes',
+    aideStash: 'Put your current changes (new files included) aside to get a clean folder, then take them back whenever you want.',
+    nomFacultatif: 'Name (optional)',
+    mettreDeCote: 'Stash',
+    aucuneMiseDeCote: 'No stashes.',
+    reprendre: 'Apply',
+    supprimer: 'Delete',
+    ouiSupprimer: 'Yes, delete',
+    non: 'No',
+    misDeCote: (n) => `${n} file(s) stashed: your folder is clean.`,
+    repris: (n) => `${n} file(s) applied.`,
+    miseDeCoteSupprimee: 'Stash deleted.',
+    fichiersN: (n) => `${n} file(s)`,
     quiEsTu: 'Who are you for Git?',
     identiteTitre: 'Git identity',
     aideIdentite: 'Git signs every commit with a name and an e-mail. Nothing is sent anywhere.',
@@ -12713,6 +12806,9 @@ function creerPanneauGit(racine, api) {
   let ecart = { distant: null };
   let distants = [];
   let exercices = [];
+  let fusion = null; // { theirs, message, conflits } pendant une fusion
+  let miseDeCote = [];
+  let blameOuvert = false;
 
   const dire = (texte, erreur = false) => { message = texte ? { texte, erreur } : null; };
   const echec = (e) => dire(api.messageErreur(e), true);
@@ -12729,8 +12825,12 @@ function creerPanneauGit(racine, api) {
     } finally { enCours = false; }
   }
 
+  let dernierDir = null;
   async function lire() {
     const dir = api.dir();
+    if (dir !== dernierDir) { // autre projet : on repart d'un écran neuf
+      dernierDir = dir; message = null; selection = null; blameOuvert = false; confirmation = null; commitOuvert = null; decoches.clear(); brouillon = '';
+    }
     depot = dir !== null && api.git.racine(dir) === dir;
     if (!depot) return;
     try {
@@ -12745,7 +12845,9 @@ function creerPanneauGit(racine, api) {
     identiteConnue = Boolean((nom && email) || (gn && ge));
     try { ecart = await api.git.ecart(dir); distants = await api.git.distants(dir); } catch { ecart = { distant: null }; distants = []; }
     exercices = api.git.exercices();
-    if (selection !== null && !fichiers.some((f) => f.chemin === selection)) selection = null;
+    try { fusion = await api.git.etatFusion(dir); } catch { fusion = null; }
+    miseDeCote = api.git.misesDeCote(dir);
+    if (selection !== null && !fichiers.some((f) => f.chemin === selection)) { selection = null; blameOuvert = false; }
     for (const c of [...decoches]) if (!fichiers.some((f) => f.chemin === c)) decoches.delete(c);
   }
 
@@ -12860,6 +12962,7 @@ function creerPanneauGit(racine, api) {
   // --- Onglet Changements ----------------------------------------------------------------------------
   function changements() {
     const s = el('div', 'git-onglet-contenu');
+    if (fusion) s.append(blocFusion());
     if (fichiers.length === 0) s.append(el('p', 'git-vide git-propre', G.aucunChangement));
     else {
       const outils = el('div', 'git-outils');
@@ -12878,11 +12981,13 @@ function creerPanneauGit(racine, api) {
     saisie.placeholder = G.indicationMessage;
     saisie.setAttribute('aria-label', G.indicationMessage);
     saisie.value = brouillon;
-    const valider = bouton('principal git-valider', G.commiter(coches.length), null, G.aideCommit);
-    const majValider = () => { valider.disabled = coches.length === 0 || saisie.value.trim() === ''; };
+    const valider = bouton('principal git-valider', fusion ? G.commiterFusion : G.commiter(coches.length), null, G.aideCommit);
+    if (fusion && brouillon === '') saisie.placeholder = fusion.message || G.indicationMessage;
+    const majValider = () => { valider.disabled = fusion ? fusion.conflits.length > 0 : coches.length === 0 || saisie.value.trim() === ''; };
     saisie.addEventListener('input', () => { brouillon = saisie.value; majValider(); });
     majValider();
     valider.addEventListener('click', () => agir(async (dir) => {
+      if (fusion) { const r = await api.git.commit(dir, saisie.value); brouillon = ''; return r; }
       await api.git.desindexer(dir, []);
       await api.git.ajouter(dir, coches.map((f) => f.chemin));
       const r = await api.git.commit(dir, saisie.value);
@@ -12915,14 +13020,25 @@ function creerPanneauGit(racine, api) {
     c.checked = !decoches.has(f.chemin);
     c.setAttribute('aria-label', G.inclure(f.chemin));
     c.addEventListener('change', () => { if (c.checked) decoches.delete(f.chemin); else decoches.add(f.chemin); dessiner(); });
-    const lettre = el('span', 'git-lettre', LETTRES[f.genre]);
-    lettre.title = G.genres[f.genre];
+    const enConflit = Boolean(fusion?.conflits.includes(f.chemin));
+    if (enConflit) li.classList.add('git-conflit');
+    const lettre = el('span', 'git-lettre', enConflit ? 'C' : LETTRES[f.genre]);
+    lettre.title = enConflit ? G.genreConflit : G.genres[f.genre];
     const nom = el('button', 'git-chemin', f.chemin);
     nom.type = 'button';
     nom.title = f.chemin;
-    nom.addEventListener('click', () => { selection = f.chemin; confirmation = null; dessiner(); });
+    nom.addEventListener('click', () => { selection = f.chemin; blameOuvert = false; confirmation = null; dessiner(); });
     li.append(c, lettre, nom);
     return li;
+  }
+
+  function blocFusion() {
+    const b = el('div', 'git-fusion');
+    b.append(el('p', 'git-fusion-texte', fusion.conflits.length > 0 ? G.fusionConflits(fusion.conflits.length) : G.fusionResolue));
+    if (confirmation?.genre === 'annulerFusion') {
+      b.append(el('span', 'git-aide', G.confirmerAnnulerFusion), bouton('principal git-confirmer', G.confirmer, () => agir((dir) => api.git.annulerFusion(dir), G.fusionAnnulee)), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+    } else b.append(bouton('secondaire git-annuler-fusion', G.annulerFusion, () => { confirmation = { genre: 'annulerFusion', cible: null }; dessiner(); }));
+    return b;
   }
 
   // --- Colonne des différences -------------------------------------------------------------------------
@@ -12932,7 +13048,12 @@ function creerPanneauGit(racine, api) {
     if (!f) { col.append(el('p', 'git-vide', G.cliqueFichier)); return col; }
     col.append(el('h3', 'git-diff-titre', f.chemin));
     const zone = el('div', 'git-diff');
+    if (fusion?.conflits.includes(f.chemin)) { col.append(outilsConflit(f), zone); chargerContenu(f, zone); return col; }
+    if (f.genre === 'modifie') {
+      col.append(bouton('secondaire git-blame-bouton', blameOuvert ? G.revenirModifs : G.quiAEcrit, () => { blameOuvert = !blameOuvert; dessiner(); }, G.aideBlame));
+    }
     col.append(zone);
+    if (blameOuvert && f.genre === 'modifie') { chargerBlame(f, zone); return col; }
     if (f.genre === 'nonSuivi') { zone.append(el('p', 'git-vide', G.nonSuivi)); return col; }
     const peutRetablir = f.arbre === 'M' || f.arbre === 'D';
     if (peutRetablir) {
@@ -12946,6 +13067,52 @@ function creerPanneauGit(racine, api) {
     }
     chargerDiff(f, zone);
     return col;
+  }
+
+  function outilsConflit(f) {
+    const o = el('div', 'git-conflit-outils');
+    o.append(el('p', 'git-aide', G.conflitAide),
+      bouton('secondaire git-garder-moi', G.garderMaVersion, () => agir((dir) => api.git.resoudreConflit(dir, f.chemin, 'moi'), G.conflitResolu(f.chemin))),
+      bouton('secondaire git-prendre-autre', G.prendreAutre, () => agir((dir) => api.git.resoudreConflit(dir, f.chemin, 'autre'), G.conflitResolu(f.chemin))),
+      bouton('secondaire git-corrige', G.corrigeAMain, () => agir((dir) => api.git.verifierCorrige(dir, f.chemin), G.conflitResolu(f.chemin))));
+    return o;
+  }
+
+  /** Le texte d'un fichier en conflit, avec les marques colorées. */
+  function chargerContenu(f, zone) {
+    const dir = api.dir();
+    const pre = el('pre', 'git-lignes');
+    try {
+      for (const ligne of new TextDecoder().decode(api.lireFichier(`${dir}/${f.chemin}`)).split('\n')) {
+        const marque = /^(<{7}|={7}$|>{7})/.test(ligne);
+        pre.append(el('span', `git-ligne${marque ? ' bloc' : ''}`, `${ligne}\n`));
+      }
+    } catch (e) { pre.append(el('span', 'git-ligne', api.messageErreur(e))); }
+    zone.append(pre);
+  }
+
+  async function chargerBlame(f, zone) {
+    const dir = api.dir();
+    try {
+      const lignes = await api.git.blame(dir, f.chemin);
+      if (selection !== f.chemin || !blameOuvert) return;
+      const bloc = el('div', 'git-blame');
+      let precedent = Symbol('aucun');
+      for (const l of lignes) {
+        const ligne = el('div', 'git-blame-ligne');
+        const nouveau = l.oid !== precedent;
+        precedent = l.oid;
+        const info = el('span', 'git-blame-info');
+        if (nouveau) {
+          info.textContent = l.oid === null ? G.pasCommite : `${l.court} ${l.auteur}`;
+          if (l.oid !== null) info.title = `${l.titre} · ${FORMAT_DATE.format(l.date)}`;
+        }
+        ligne.append(info, el('span', 'git-blame-num', String(l.ligne)), el('code', 'git-blame-texte', l.texte));
+        if (nouveau) ligne.classList.add('debut');
+        bloc.append(ligne);
+      }
+      zone.append(bloc);
+    } catch (e) { zone.append(el('p', 'git-vide erreur', api.messageErreur(e))); }
   }
 
   async function chargerDiff(f, zone) {
@@ -13010,7 +13177,7 @@ function creerPanneauGit(racine, api) {
   // --- Onglet Dépôt ----------------------------------------------------------------------------------------
   function depotOnglet() {
     const s = el('div', 'git-onglet-contenu');
-    s.append(formulaireIdentite(false), sectionDistant(), sectionSuppression());
+    s.append(formulaireIdentite(false), sectionMisesDeCote(), sectionDistant(), sectionSuppression());
     return s;
   }
 
@@ -13051,6 +13218,34 @@ function creerPanneauGit(racine, api) {
       }, G.identiteEnregistree);
     });
     return f;
+  }
+
+  function sectionMisesDeCote() {
+    const s = el('section', 'git-stash');
+    s.append(el('h3', 'git-titre', G.misesDeCote), el('p', 'git-aide', G.aideStash));
+    const ligne = el('form', 'git-formulaire-ligne');
+    const nom = el('input', 'git-nom-stash'); nom.type = 'text'; nom.placeholder = G.nomFacultatif; nom.setAttribute('aria-label', G.nomFacultatif);
+    const aller = el('button', 'bouton secondaire git-mettre-de-cote', G.mettreDeCote);
+    aller.type = 'submit';
+    aller.disabled = fichiers.length === 0 || fusion !== null;
+    ligne.append(nom, aller);
+    ligne.addEventListener('submit', (ev) => { ev.preventDefault(); agir((dir) => api.git.mettreDeCote(dir, nom.value), (n) => G.misDeCote(n)); });
+    s.append(ligne);
+    if (miseDeCote.length === 0) s.append(el('p', 'git-aide', G.aucuneMiseDeCote));
+    for (const e of miseDeCote) {
+      const l = el('div', 'git-stash-ligne');
+      const texte = el('span', 'git-stash-texte', `${e.message} · ${G.fichiersN(e.fichiers.length)} · ${FORMAT_DATE.format(e.date)}`);
+      texte.title = e.fichiers.join(', ');
+      l.append(texte);
+      if (confirmation?.genre === 'supprimerStash' && confirmation.cible === e.index) {
+        l.append(bouton('principal git-confirmer-stash', G.ouiSupprimer, () => agir((dir) => api.git.supprimerMiseDeCote(dir, e.index), G.miseDeCoteSupprimee)), bouton('secondaire', G.non, () => { confirmation = null; dessiner(); }));
+      } else {
+        l.append(bouton('secondaire git-reprendre', G.reprendre, () => agir((dir) => api.git.reprendreMiseDeCote(dir, e.index), (n) => G.repris(n))),
+          bouton('secondaire git-supprimer-stash', G.supprimer, () => { confirmation = { genre: 'supprimerStash', cible: e.index }; dessiner(); }));
+      }
+      s.append(l);
+    }
+    return s;
   }
 
   function sectionDistant() {
@@ -15022,7 +15217,7 @@ __defs['js/git.js'] = () => {
 // et aucune donnée ne part tant que l'utilisateur n'en choisit pas un. Les jetons d'accès restent en mémoire, jamais enregistrés.
 
 const { creerSystemeDeFichiers } = __m('js/git-fs.js');
-const { diffUnifie } = __m('js/diff.js');
+const { diffUnifie, lignesDe, operations } = __m('js/diff.js');
 const { decoder } = __m('js/texte.js');
 
 /** Erreur de Git : `code` identifie le cas ; la couche de commandes écrit le message dans la langue choisie. */
@@ -15176,6 +15371,8 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
 
   async function commit(dir, message, { tout = false } = {}) {
     const { git } = await outils();
+    const fusion = await etatFusion(dir);
+    if (fusion) return commiterFusion(git, dir, fusion, message);
     if (!message || message.trim() === '') throw new ErreurGit('messageVide');
     if (tout) {
       const etat = await statut(dir);
@@ -15498,6 +15695,213 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
     await groupe(() => git.deleteRemote({ fs, dir, remote: nom }));
   }
 
+  // ---------------------------------------------------------------------------------------------- fusion en cours (conflits)
+  // Quand une fusion (récupérer) rencontre un conflit, les fichiers contiennent des marques « <<<<<<< ======= >>>>>>> » et un
+  // fichier .git/MERGE_HEAD garde l'autre branche (comme le vrai Git) : l'utilisateur choisit une version, corrige à la main,
+  // puis fait le commit de fusion (deux parents). « Annuler la fusion » remet tout comme avant.
+  const aMarques = (texte) => /^<{7} /m.test(texte) && /^>{7} /m.test(texte);
+  const FUSION_TETE = (dir) => `${dir}/.git/MERGE_HEAD`;
+  const FUSION_MSG = (dir) => `${dir}/.git/MERGE_MSG`;
+
+  async function etatFusion(dir) {
+    if (!disque.existe(FUSION_TETE(dir))) return null;
+    const theirs = disque.lireTexte(FUSION_TETE(dir)).trim();
+    const message = disque.existe(FUSION_MSG(dir)) ? disque.lireTexte(FUSION_MSG(dir)).trim() : '';
+    const conflits = [];
+    const etat = await statut(dir);
+    for (const f of etat.fichiers) {
+      if (f.genre === 'nonSuivi' || disque.type(`${dir}/${f.chemin}`) !== 'fichier') continue;
+      const lu = decoder(disque.lire(`${dir}/${f.chemin}`), 5 * 1024 * 1024);
+      if (!lu.binaire && aMarques(lu.texte)) conflits.push(f.chemin);
+    }
+    return { theirs, message, conflits };
+  }
+
+  async function nettoyerFusion(dir) {
+    for (const f of [FUSION_TETE(dir), FUSION_MSG(dir)]) if (disque.existe(f)) await disque.supprimer(f);
+  }
+
+  /** Une fusion a rencontré des conflits : on garde l'état « fusion en cours » (ou on remet tout si on ne sait pas le gérer). */
+  async function garderFusion(git, dir, e, brancheNous, theirsRef, message) {
+    if (e?.code !== 'MergeConflictError') throw e;
+    const d = e.data ?? {};
+    if ((d.bothModified?.length ?? 0) === 0 || (d.deleteByUs?.length ?? 0) + (d.deleteByTheirs?.length ?? 0) > 0) {
+      await groupe(async () => { await git.checkout({ fs, dir, ref: brancheNous, force: true }); });
+      throw new ErreurGit('conflitFusion', { fichiers: d.filepaths ?? [] });
+    }
+    const theirs = await git.resolveRef({ fs, dir, ref: theirsRef });
+    await groupe(async () => {
+      await disque.ecrire(FUSION_TETE(dir), new TextEncoder().encode(`${theirs}\n`));
+      await disque.ecrire(FUSION_MSG(dir), new TextEncoder().encode(`${message}\n`));
+    });
+    throw new ErreurGit('conflitFusionEnCours', { fichiers: d.bothModified });
+  }
+
+  async function commiterFusion(git, dir, fusion, message) {
+    if (fusion.conflits.length > 0) throw new ErreurGit('conflitsRestants', { fichiers: fusion.conflits });
+    const a = await identite(git, dir);
+    const etat = await statut(dir);
+    const aAjouter = etat.fichiers.filter((f) => f.genre !== 'nonSuivi').map((f) => f.chemin);
+    if (aAjouter.length > 0) await ajouter(dir, aAjouter);
+    const tete = await git.resolveRef({ fs, dir, ref: 'HEAD' });
+    const texte = message && message.trim() !== '' ? message.trim() : (fusion.message || 'Merge');
+    let oid;
+    await groupe(async () => {
+      oid = await git.commit({ fs, dir, message: texte, author: a, parent: [tete, fusion.theirs] });
+      await nettoyerFusion(dir);
+    });
+    return { oid, branche: await brancheCourante(git, dir), message: texte };
+  }
+
+  /** Garder ma version ('moi') ou prendre l'autre ('autre') d'un fichier en conflit. */
+  async function resoudreConflit(dir, chemin, cote) {
+    const { git } = await outils();
+    const fusion = await etatFusion(dir);
+    if (!fusion) throw new ErreurGit('pasDeFusion');
+    if (!fusion.conflits.includes(chemin)) throw new ErreurGit('introuvable', { chemin });
+    const oid = cote === 'moi' ? await git.resolveRef({ fs, dir, ref: 'HEAD' }) : fusion.theirs;
+    await groupe(async () => {
+      try {
+        const { blob } = await git.readBlob({ fs, dir, oid, filepath: chemin });
+        await disque.ecrire(`${dir}/${chemin}`, blob);
+      } catch (e) {
+        if (e?.code !== 'NotFoundError') throw e;
+        await disque.supprimer(`${dir}/${chemin}`);
+      }
+    });
+  }
+
+  /** « Je l'ai corrigé à la main » : vérifie qu'il ne reste aucune marque de conflit dans le fichier. */
+  async function verifierCorrige(dir, chemin) {
+    if (!disque.existe(`${dir}/${chemin}`)) return;
+    const lu = decoder(disque.lire(`${dir}/${chemin}`), 5 * 1024 * 1024);
+    if (!lu.binaire && aMarques(lu.texte)) throw new ErreurGit('marquesRestantes', { chemin });
+  }
+
+  async function annulerFusion(dir) {
+    const { git } = await outils();
+    if (!(await etatFusion(dir))) throw new ErreurGit('pasDeFusion');
+    const branche = await brancheCourante(git, dir);
+    await groupe(async () => {
+      await git.checkout({ fs, dir, ref: branche ?? 'HEAD', force: true });
+      await nettoyerFusion(dir);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------- mises de côté (stash)
+  // Rangées dans .git/devstation-stash.json (le vrai Git ne les voit pas) : les fichiers modifiés, supprimés ou nouveaux.
+  const FICHIER_STASH = (dir) => `${dir}/.git/devstation-stash.json`;
+  const versBase64 = (octets) => { let t = ''; for (let i = 0; i < octets.length; i += 0x8000) t += String.fromCharCode(...octets.subarray(i, i + 0x8000)); return btoa(t); };
+  const depuisBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const lireStash = (dir) => { try { return JSON.parse(disque.lireTexte(FICHIER_STASH(dir))); } catch { return []; } };
+  const ecrireStash = (dir, liste) => disque.ecrire(FICHIER_STASH(dir), new TextEncoder().encode(JSON.stringify(liste)));
+
+  function misesDeCote(dir) {
+    return lireStash(dir).map((e, i) => ({ index: i, message: e.message, date: new Date(e.date), branche: e.branche, fichiers: e.fichiers.map((f) => f.chemin) }));
+  }
+
+  async function mettreDeCote(dir, message = '') {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    if (await etatFusion(dir)) throw new ErreurGit('fusionEnCours');
+    const etat = await statut(dir);
+    if (etat.fichiers.length === 0) throw new ErreurGit('rienAMettreDeCote');
+    const fichiers = etat.fichiers.map((f) => ({
+      chemin: f.chemin, genre: f.genre,
+      contenu: disque.type(`${dir}/${f.chemin}`) === 'fichier' ? versBase64(disque.lire(`${dir}/${f.chemin}`)) : null,
+    }));
+    const branche = await brancheCourante(git, dir);
+    const liste = lireStash(dir);
+    liste.unshift({ message: message.trim() || `WIP on ${branche ?? 'HEAD'}`, date: Date.now(), branche, fichiers });
+    await groupe(async () => {
+      await ecrireStash(dir, liste);
+      await reinitialiserTout(dir);
+      for (const f of etat.fichiers) if (f.genre === 'nonSuivi' && disque.type(`${dir}/${f.chemin}`) === 'fichier') await disque.supprimer(`${dir}/${f.chemin}`);
+    });
+    return fichiers.length;
+  }
+
+  async function reprendreMiseDeCote(dir, index) {
+    await outils();
+    const liste = lireStash(dir);
+    const e = liste[index];
+    if (!e) throw new ErreurGit('miseDeCoteInconnue');
+    const etat = await statut(dir);
+    if (etat.fichiers.length > 0) throw new ErreurGit('modificationsEnCours');
+    await groupe(async () => {
+      for (const f of e.fichiers) {
+        if (f.contenu === null) { if (disque.type(`${dir}/${f.chemin}`) === 'fichier') await disque.supprimer(`${dir}/${f.chemin}`); } else await disque.ecrire(`${dir}/${f.chemin}`, depuisBase64(f.contenu));
+      }
+      liste.splice(index, 1);
+      await ecrireStash(dir, liste);
+    });
+    return e.fichiers.length;
+  }
+
+  async function supprimerMiseDeCote(dir, index) {
+    const liste = lireStash(dir);
+    if (!liste[index]) throw new ErreurGit('miseDeCoteInconnue');
+    liste.splice(index, 1);
+    await groupe(() => ecrireStash(dir, liste));
+  }
+
+  // ---------------------------------------------------------------------------------------------- qui a écrit chaque ligne (blame)
+  /** Pour chaque ligne du fichier tel qu'il est maintenant : le commit qui l'a écrite (oid null : pas encore commitée). */
+  async function blame(dir, chemin) {
+    const { git } = await outils();
+    if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    if (disque.type(`${dir}/${chemin}`) !== 'fichier') throw new ErreurGit('introuvable', { chemin });
+    const lu = decoder(disque.lire(`${dir}/${chemin}`), 5 * 1024 * 1024);
+    if (lu.binaire) throw new ErreurGit('fichierBinaire', { chemin });
+    const versionA = async (oid) => {
+      try { const { blob } = await git.readBlob({ fs, dir, oid, filepath: chemin }); const t = decoder(blob, 5 * 1024 * 1024); return t.binaire ? null : lignesDe(t.texte).lignes; } catch { return null; }
+    };
+    const actuel = lignesDe(lu.texte).lignes;
+    const auteur$ = new Array(actuel.length).fill(null);
+    // `suivi[k]` : l'indice dans la version examinée de la ligne k du fichier actuel (null : déjà attribuée)
+    let suivi = actuel.map((_, k) => k);
+    let oid = await git.resolveRef({ fs, dir, ref: 'HEAD' });
+    let version = await versionA(oid);
+    if (version === null) { return actuel.map((texte, k) => ({ ligne: k + 1, texte, oid: null })); }
+    // 1) le fichier actuel contre la version du dernier commit : les lignes changées ne sont pas encore commitées
+    const ops0 = operations(version, actuel);
+    if (ops0 === null) return actuel.map((texte, k) => ({ ligne: k + 1, texte, oid: null }));
+    const versHead = new Array(actuel.length).fill(null);
+    for (const o of ops0) if (o.t === '=') versHead[o.j] = o.i;
+    suivi = versHead;
+    for (let pas = 0; pas < 500 && suivi.some((x) => x !== null); pas++) {
+      const { commit } = await git.readCommit({ fs, dir, oid });
+      const parent = commit.parent[0];
+      const avant = parent ? await versionA(parent) : null;
+      const ops = operations(avant ?? [], version);
+      if (ops === null) { // trop différent : tout ce qui reste est attribué à ce commit
+        suivi.forEach((x, k) => { if (x !== null) { auteur$[k] = oid; suivi[k] = null; } });
+        break;
+      }
+      const versParent = new Map();
+      for (const o of ops) if (o.t === '=') versParent.set(o.j, o.i);
+      suivi = suivi.map((x, k) => {
+        if (x === null) return null;
+        if (versParent.has(x)) return versParent.get(x);
+        auteur$[k] = oid; // ligne ajoutée par ce commit
+        return null;
+      });
+      if (!parent || avant === null) { suivi.forEach((x, k) => { if (x !== null) { auteur$[k] = oid; suivi[k] = null; } }); break; }
+      oid = parent; version = avant;
+    }
+    const infos = new Map();
+    const resultat = [];
+    for (let k = 0; k < actuel.length; k++) {
+      const o = auteur$[k];
+      if (o !== null && !infos.has(o)) {
+        const { commit } = await git.readCommit({ fs, dir, oid: o });
+        infos.set(o, { oid: o, court: o.slice(0, 7), auteur: commit.author.name, date: new Date(commit.author.timestamp * 1000), titre: commit.message.split('\n')[0] });
+      }
+      resultat.push({ ligne: k + 1, texte: actuel[k], ...(o === null ? { oid: null } : infos.get(o)) });
+    }
+    return resultat;
+  }
+
   // ---------------------------------------------------------------------------------------------- dépôts d'exercice (faux distants)
   const gitdirLocal = (dir) => `${dir}/.git`;
   const gitdirExercice = (url) => `${RACINE_EXERCICE}/${nomExercice(url)}.git`;
@@ -15588,6 +15992,7 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
     const a = await identite(git, dir);
     const branche = await brancheCourante(git, dir);
     if (!branche) throw new ErreurGit('tetePerdue');
+    if (await etatFusion(dir)) throw new ErreurGit('fusionEnCours');
     const etat = await statut(dir);
     if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
     await recupererExercice(git, dir, remote, url);
@@ -15600,13 +16005,12 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
         if (nous === null) {
           await git.writeRef({ fs, gitdir: local, ref: `refs/heads/${branche}`, value: leur, force: true });
         } else {
-          await git.merge({ fs, dir, ours: branche, theirs: `refs/remotes/${remote}/${branche}`, author: a, message: `Merge ${remote}/${branche} into ${branche}` });
+          await git.merge({ fs, dir, ours: branche, theirs: `refs/remotes/${remote}/${branche}`, author: a, message: `Merge ${remote}/${branche} into ${branche}`, abortOnConflict: false });
         }
         await git.checkout({ fs, dir, ref: branche, force: true });
       });
     } catch (e) {
-      if (e?.code === 'MergeConflictError') throw new ErreurGit('conflitFusion', { fichiers: e.data?.filepaths ?? [] });
-      throw e;
+      await garderFusion(git, dir, e, branche, `refs/remotes/${remote}/${branche}`, `Merge ${remote}/${branche} into ${branche}`);
     }
   }
 
@@ -15738,7 +16142,7 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
 
   return {
     racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
-    reinitialiserTout, supprimerFichier, fusionner, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
+    reinitialiserTout, supprimerFichier, fusionner, etatFusion, resoudreConflit, verifierCorrige, annulerFusion, misesDeCote, mettreDeCote, reprendreMiseDeCote, supprimerMiseDeCote, blame, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
     distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser, exercices, creerExercice, ecart,
     /** Oublie les jetons gardés en mémoire. */
     oublierJetons: () => jetons.clear(),
@@ -15770,10 +16174,11 @@ function creerCommandeGit({ git, textes }) {
     switch (e.code) {
       case 'rienACommiter': return f(d.nonIndexes ?? 0);
       case 'introuvable': case 'ignore': case 'nonSuivi': return f(d.chemin);
-      case 'conflitBascule': case 'conflitFusion': case 'annulationImpossible': return f(d.fichiers ?? []);
+      case 'conflitBascule': case 'conflitFusion': case 'annulationImpossible': case 'conflitFusionEnCours': case 'conflitsRestants': return f(d.fichiers ?? []);
       case 'brancheExiste': case 'brancheInconnue': case 'nomInvalide': case 'distantExiste': case 'distantInconnu': case 'etiquetteExiste': case 'etiquetteInconnue': case 'brancheCourante': return f(d.nom);
       case 'dossierNonVide': return f(d.dir);
       case 'exerciceNomInvalide': case 'exerciceExiste': case 'aucuneBrancheDistante': return f(d.nom);
+      case 'marquesRestantes': case 'fichierBinaire': return f(d.chemin);
       case 'reseau': case 'depotIntrouvable': return f(d.url);
       case 'http': return f(d.statut);
       case 'pushRefuse': return f(d.raison);
@@ -16422,6 +16827,7 @@ async function demarrerDisque() {
     git: gitOps,
     dir: () => (projetCourant === null ? null : `/${projetCourant}`),
     messageErreur: (e) => commandeGit.messageErreur(e),
+    lireFichier: (chemin) => disque.lire(chemin),
   });
   // Un fichier a pu être modifié ou supprimé depuis le terminal : les onglets le voient (et la fenêtre Git aussi).
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); majGit(); });
