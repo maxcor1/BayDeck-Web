@@ -538,6 +538,22 @@ try {
     await clicDroit(EXPL); // le vide de l'arbre
     assert.deepEqual(await elementsMenu(), ['Nouveau fichier à la racine', 'Nouveau dossier à la racine', 'Afficher les fichiers cachés']);
     assert.equal(await evaluer('document.querySelector(".menu .menu-element[aria-checked]").getAttribute("aria-checked")'), 'true');
+    // un clic gauche ailleurs ferme le menu, même dans le vide de l'arbre où il a été ouvert (ou sur une ligne)
+    // un point du vide de l'arbre (la cible du clic est l'arbre lui-même), à gauche du menu
+    const coin = await evaluer(`(() => { const arbre = document.querySelector('${EXPL}'); const r = arbre.getBoundingClientRect(); for (let y = r.bottom - 4; y > r.top; y -= 4) if (document.elementFromPoint(r.left + 8, y) === arbre) return { x: r.left + 8, y }; return null; })()`);
+    assert.ok(coin, 'le vide de l’arbre existe');
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: coin.x, y: coin.y });
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: coin.x, y: coin.y, button: 'left', clickCount: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coin.x, y: coin.y, button: 'left', clickCount: 1 });
+    await pause(200);
+    assert.equal(await evaluer('!!document.querySelector(".menu")'), false, 'clic gauche dans le vide : le menu se ferme');
+    await clicDroit(EXPL); // le menu s'ouvre au milieu de l'arbre : on clique sur une ligne du haut, hors du menu
+    await cliquer(ligneExpl('/exo-test/src'));
+    assert.equal(await evaluer('!!document.querySelector(".menu")'), false, 'clic gauche sur une ligne : le menu se ferme');
+    await clicDroit(ligneExpl('/exo-test/README.md'));
+    await cliquer(ligneExpl('/exo-test/src'));
+    assert.equal(await evaluer('!!document.querySelector(".menu")'), false, 'clic gauche sur une autre ligne : le menu se ferme');
+    await clicDroit(EXPL);
     await choisirMenu('Afficher les fichiers cachés');
     assert.equal((await noeuds()).includes('/exo-test/.env'), false, 'les fichiers dont le nom commence par un point sont masqués');
     await pause(300);

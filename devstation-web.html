@@ -6905,7 +6905,9 @@ function ouvrirMenu(ancre, elements, position = null) {
     menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
   }
 
-  const surClic = (e) => { if (!menu.contains(e.target) && !ancre.contains(e.target)) fermerMenu(); };
+  // Menu d'un bouton : cliquer sur le bouton ne le ferme pas ici (le bouton s'en charge). Menu du clic droit : tout clic dehors le ferme,
+  // même sur l'élément (arbre, ligne) qui l'a fait apparaître.
+  const surClic = (e) => { if (!menu.contains(e.target) && (position || !ancre.contains(e.target))) fermerMenu(); };
   const surTouche = (e) => {
     const i = boutons.indexOf(document.activeElement);
     const aller = (n) => { boutons[(n + boutons.length) % boutons.length].focus(); e.preventDefault(); };
