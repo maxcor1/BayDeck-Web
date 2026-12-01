@@ -5,7 +5,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
+import { demarrerServeurGit } from './serveur-git.mjs';
 import { fileURLToPath } from 'node:url';
 import { creerZip, lireZip } from '../js/zip.js';
 import assert from 'node:assert/strict';
@@ -1979,6 +1980,75 @@ try {
 
   await essai('git : nettoyage du dépôt d’essai', async () => {
     await evaluer('window.devstationWeb.disque.supprimer("/git-lib-test")');
+  });
+
+  // ------------------------------------------------------------------------------- git : réseau (relais local, vrai `git http-backend`)
+  let relaisGit = null;
+  let depotNu = null;
+  const hasGit = (() => { try { execFileSync('git', ['--version']); return true; } catch { return false; } })();
+  const envGit = { ...process.env, HOME: dossierTmp, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
+  const gitReel = (cwd, ...args) => execFileSync('git', args, { cwd, env: envGit, encoding: 'utf8' });
+
+  await essai('git réseau : un relais local est démarré avec un dépôt « distant » (vrai git)', async () => {
+    if (!hasGit) return;
+    const depots = path.join(dossierTmp, 'depots-git');
+    fs.mkdirSync(depots, { recursive: true });
+    depotNu = path.join(depots, 'depot.git');
+    gitReel(dossierTmp, 'init', '--bare', '-b', 'main', '-q', depotNu);
+    gitReel(dossierTmp, 'config', '-f', path.join(depotNu, 'config'), 'http.receivepack', 'true');
+    const travail = path.join(dossierTmp, 'travail-git');
+    gitReel(dossierTmp, 'clone', '-q', depotNu, travail);
+    gitReel(travail, 'config', 'user.name', 'Réel'); gitReel(travail, 'config', 'user.email', 'r@example.org');
+    fs.writeFileSync(path.join(travail, 'lisez.md'), '# Projet distant\n');
+    gitReel(travail, 'add', '.'); gitReel(travail, 'commit', '-q', '-m', 'premier'); gitReel(travail, 'push', '-q', 'origin', 'main');
+    relaisGit = await demarrerServeurGit({ dossierDepots: depots, env: envGit });
+  });
+
+  await essai('git réseau : « Cloner » depuis l’accueil avec le relais défini ouvre le projet cloné', async () => {
+    if (!relaisGit) return;
+    await evaluer('window.devstationWeb.disque.ecrire("/git-net-test/a.txt", "x\\n")');
+    await evaluer('location.hash = "#projet/git-net-test"');
+    await pause(500);
+    await termCmd(`git config --global devstation.relay http://127.0.0.1:${relaisGit.port}/relais`);
+    await evaluer('location.hash = ""');
+    await pause(500);
+    await cliquer('[data-action=cloner]');
+    await pause(300);
+    await taper(`http://127.0.0.1:${relaisGit.port}/depot.git`);
+    await entree();
+    for (let i = 0; i < 100 && (await evaluer('location.hash')) !== '#projet/depot'; i++) await pause(200);
+    assert.equal(await evaluer('location.hash'), '#projet/depot');
+    await pause(500);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/depot/lisez.md")'), '# Projet distant\n');
+    assert.equal(await evaluer('window.devstationWeb.disque.type("/depot/.git/HEAD")'), 'fichier');
+  });
+
+  await essai('git réseau : dans le terminal, log et status du clone, puis commit et push reçus par le vrai dépôt', async () => {
+    if (!relaisGit) return;
+    await termCmd('git log --oneline');
+    assert.match(await sortieTerm(), /premier/);
+    await termCmd('git status');
+    assert.match(await sortieTerm(), /main/);
+    await termCmd('git config --global user.name Testeur');
+    await termCmd('git config --global user.email testeur@example.org');
+    await termCmd('echo "depuis le navigateur" > neuf.txt');
+    await termCmd('git add .');
+    await termCmd('git commit -m "depuis le navigateur"');
+    await termCmd('git push');
+    await pause(1500);
+    const journal = gitReel(depotNu, 'log', '--format=%an|%s', 'main').trim().split('\n');
+    assert.deepEqual(journal, ['Testeur|depuis le navigateur', 'Réel|premier']);
+    assert.equal(gitReel(depotNu, 'fsck', '--strict').includes('error'), false);
+    assert.ok(relaisGit.requetes.some((r) => r.methode === 'POST' && /git-receive-pack/.test(r.chemin)), 'le push est passé par le relais');
+  });
+
+  await essai('git réseau : nettoyage (relais arrêté, projet cloné supprimé, relais oublié)', async () => {
+    if (relaisGit) await relaisGit.arreter();
+    await evaluer('location.hash = "#projet/git-net-test"');
+    await pause(500);
+    await termCmd('git config --global devstation.relay ""');
+    await evaluer('window.devstationWeb.disque.supprimer("/depot")');
+    await evaluer('window.devstationWeb.disque.supprimer("/git-net-test")');
   });
 
   // ------------------------------------------------------------------------------- retour à l'accueil
