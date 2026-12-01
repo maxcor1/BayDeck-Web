@@ -50,9 +50,32 @@ const echapperScript = (code) => code.replace(/<\/(script)/gi, '<\\/$1').replace
 const echapperStyle = (css) => css.replace(/<\/(style)/gi, '<\\/$1');
 const echapperAttribut = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
+/**
+ * Sépare une page construite en « squelette » (tout sauf le CSS des feuilles de style liées) et en textes CSS.
+ * Si deux versions d'une page ont le même squelette, seul leur CSS a changé : l'aperçu peut mettre les styles à jour
+ * sans recharger la page (ni perdre sa position de défilement ni l'état de ses scripts).
+ */
+export function extraireCss(html) {
+  const css = [];
+  const squelette = html
+    .replace(/(<style data-ds-css[^>]*>\n)([\s\S]*?)(\n<\/style>)/g, (tout, debut, contenu, fin) => {
+      css.push(contenu.replace(/<\\\/(style)/gi, '</$1')); // l'inverse de echapperStyle
+      return debut + fin;
+    })
+    // Le script d'exécution garde le texte des fichiers du projet (pour `fetch`) : les feuilles de style n'y comptent pas non plus.
+    .replace(/var D = (\{.*\});\n/, (tout, json) => {
+      try {
+        const d = JSON.parse(json);
+        for (const k of Object.keys(d.fichiers ?? {})) if (/\.css$/i.test(k)) delete d.fichiers[k];
+        return `var D = ${JSON.stringify(d)};\n`;
+      } catch { return tout; }
+    });
+  return { squelette, css };
+}
+
 /** Le script d'exécution inséré dans la page : console, erreurs, liens, formulaires, fetch. */
 function scriptDExecution(page, fichiers) {
-  const donnees = JSON.stringify({ page, fichiers })
+  const donnees = JSON.stringify({ defilement: null, page, fichiers })
     .replace(/</g, '\\u003c')
     .split(String.fromCharCode(0x2028)).join('\\u2028')
     .split(String.fromCharCode(0x2029)).join('\\u2029');
@@ -106,7 +129,24 @@ function scriptDExecution(page, fichiers) {
       return Promise.resolve(new Response('Fichier introuvable dans le projet : ' + k, { status: 404, statusText: 'Not Found' }));
     };
   }
-  window.addEventListener('load', function () { envoyer('charge', {}); });
+  // Défilement : retenu par l'aperçu, rendu après un rechargement ; mise à jour des feuilles de style sans recharger la page.
+  var attente = false;
+  window.addEventListener('scroll', function () {
+    if (attente) return;
+    attente = true;
+    requestAnimationFrame(function () { attente = false; envoyer('defilement', { x: window.scrollX, y: window.scrollY }); });
+  }, { passive: true });
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (e.source !== parent || !m || m.devstation !== 'css' || !Array.isArray(m.css)) return;
+    var s = document.querySelectorAll('style[data-ds-css]');
+    if (s.length !== m.css.length) { envoyer('recharger', {}); return; }
+    for (var i = 0; i < s.length; i++) if (s[i].textContent !== m.css[i]) s[i].textContent = m.css[i];
+  });
+  window.addEventListener('load', function () {
+    if (D.defilement && (D.defilement.x || D.defilement.y)) window.scrollTo(D.defilement.x, D.defilement.y);
+    envoyer('charge', {});
+  });
 })();</script>`;
 }
 
@@ -125,9 +165,10 @@ function remplacerAttribut(balise, nom, fonction) {
  * @param disque   le disque virtuel (`type`, `lire`, `lireTexte`, `fichiers`)
  * @param racine   le dossier du projet (« /mon-site »)
  * @param page     le chemin de la page HTML à montrer
+ * @param cache    une Map (gardée par l'appelant) : les adresses `data:` déjà calculées, pour ne pas recoder les images à chaque fois
  * @returns { html, manquants: [{ chemin, depuis }], inseres, trop }
  */
-export function construirePage({ disque, racine, page }) {
+export function construirePage({ disque, racine, page, cache = null }) {
   const manquants = [];
   const inseres = new Set();
   let total = 0;
@@ -140,12 +181,29 @@ export function construirePage({ disque, racine, page }) {
   function enDonnees(ref, depuis) {
     const chemin = resoudre(racine, depuis, ref);
     if (chemin === null) return null;
+    // Une image déjà codée (même fichier, même date, même taille) est reprise du cache : pas de relecture ni de nouveau codage.
+    let cle = null;
+    if (cache && typeof disque.info === 'function') {
+      try { const i = disque.info(chemin); if (i.type === 'fichier') cle = `${chemin}|${i.modifie}|${i.taille}`; } catch { cle = null; }
+      if (cle !== null && cache.has(cle)) {
+        const donnees = cache.get(cle);
+        if (donnees.taille > LIMITE_FICHIER || total + donnees.taille > LIMITE_TOTAL) { trop = true; return null; }
+        total += donnees.taille;
+        inseres.add(chemin);
+        return donnees.url;
+      }
+    }
     const octets = lire(chemin);
     if (octets === null) { manquants.push({ chemin, depuis }); return null; }
     if (octets.length > LIMITE_FICHIER || total + octets.length > LIMITE_TOTAL) { trop = true; return null; }
     total += octets.length;
     inseres.add(chemin);
-    return `data:${mimeDe(chemin)};base64,${versBase64(octets)}`;
+    const url = `data:${mimeDe(chemin)};base64,${versBase64(octets)}`;
+    if (cle !== null) {
+      if (cache.size > 200) cache.clear(); // le cache ne grossit pas sans fin
+      cache.set(cle, { url, taille: octets.length });
+    }
+    return url;
   }
 
   /** Le CSS d'une feuille : @import suivis, url(…) locales remplacées par des données. */
@@ -191,7 +249,7 @@ export function construirePage({ disque, racine, page }) {
           total += octets.length;
           inseres.add(chemin);
           const medias = attr('media')?.valeur;
-          edits.push({ d: b.d, f: b.f, texte: `<style${medias ? ` media="${echapperAttribut(medias)}"` : ''}>\n${echapperStyle(traiterCss(new TextDecoder().decode(octets), chemin))}\n</style>` });
+          edits.push({ d: b.d, f: b.f, texte: `<style data-ds-css${medias ? ` media="${echapperAttribut(medias)}"` : ''}>\n${echapperStyle(traiterCss(new TextDecoder().decode(octets), chemin))}\n</style>` });
         }
         continue;
       }
@@ -274,6 +332,17 @@ export function construirePage({ disque, racine, page }) {
   html = html.slice(0, position + decalage) + runtime + html.slice(position + decalage);
 
   return { html, manquants, inseres: [...inseres], trop };
+}
+
+/**
+ * Dit à la page où se trouvait le défilement avant son rechargement : le script d'exécution la rétablit au chargement.
+ * (Fait à part de la construction, pour que le défilement ne change pas le « squelette » de la page.)
+ */
+export function avecDefilement(html, defilement) {
+  const propre = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
+  const x = propre(defilement?.x); const y = propre(defilement?.y);
+  if (x === 0 && y === 0) return html; // en haut de la page : rien à rétablir
+  return html.replace('"defilement":null', () => `"defilement":${JSON.stringify({ x, y })}`);
 }
 
 /** Les pages HTML d'un projet (chemins relatifs à la racine) ; « index.html » en premier. */

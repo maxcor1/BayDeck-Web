@@ -39,7 +39,7 @@ test('page simple : feuille de style, script et image sont insérés dans la pag
   const r = construirePage({ disque: d, racine: '/p', page: '/p/index.html' });
   assert.deepEqual(r.manquants, []);
   assert.doesNotMatch(r.html, /<link rel="stylesheet"/, 'la feuille est remplacée par un bloc style');
-  assert.match(r.html, /<style>[\s\S]*body \{ color: red;/);
+  assert.match(r.html, /<style data-ds-css>[\s\S]*body \{ color: red;/);
   assert.match(r.html, /h1 \{ margin: 0 \}/, '@import suivi');
   assert.match(r.html, /url\("data:image\/png;base64,/, 'url() remplacée par des données');
   assert.match(r.html, /<img src="data:image\/png;base64,iVBORwECAw==" alt="x">/);
@@ -96,7 +96,7 @@ test('page dans un sous-dossier : les chemins relatifs partent de cette page', a
   const d = await projet({ '/p/pages/a.html': '<link rel="stylesheet" href="../css/s.css"><img src="/img/l.png">', '/p/css/s.css': 'x{}', '/p/img/l.png': PNG });
   const r = construirePage({ disque: d, racine: '/p', page: '/p/pages/a.html' });
   assert.deepEqual(r.manquants, []);
-  assert.match(r.html, /<style>[\s\S]*x\{\}/);
+  assert.match(r.html, /<style data-ds-css>[\s\S]*x\{\}/);
   assert.match(r.html, /<img src="data:image/);
 });
 
@@ -174,4 +174,49 @@ test('robustesse : entrées étranges, page absente, jamais d’exception', asyn
     const d2 = await projet({ '/p/index.html': texte });
     assert.doesNotThrow(() => construirePage({ disque: d2, racine: '/p', page: '/p/index.html' }), JSON.stringify(texte));
   }
+});
+
+test('extraireCss : le squelette ne change pas quand seul le CSS d’une feuille liée change', async () => {
+  const { extraireCss, avecDefilement } = await import('../js/apercu.js');
+  const page = '<!doctype html><html><head><link rel="stylesheet" href="a.css"><link rel="stylesheet" href="b.css" media="print"><style>inline { x: 1 }</style><script>fetch("data.json")</script></head><body>x</body></html>';
+  const d = await projet({ '/p/index.html': page, '/p/a.css': 'body { color: red; }', '/p/b.css': 'p { margin: 0; }', '/p/data.json': '{"a":1}' });
+  const un = construirePage({ disque: d, racine: '/p', page: '/p/index.html' });
+  const a = extraireCss(un.html);
+  assert.deepEqual(a.css, ['body { color: red; }', 'p { margin: 0; }'], 'deux feuilles liées, dans l’ordre ; le <style> du fichier n’en fait pas partie');
+  await d.ecrire('/p/a.css', 'body { color: blue; } /* </style> piège */');
+  const deux = extraireCss(construirePage({ disque: d, racine: '/p', page: '/p/index.html' }).html);
+  assert.equal(deux.squelette, a.squelette, 'seul le CSS a changé : même squelette');
+  assert.deepEqual(deux.css, ['body { color: blue; } /* </style> piège */', 'p { margin: 0; }'], 'le texte est rendu tel quel (le </style> protégé est rétabli)');
+  // Un autre changement : un fichier de données lu par fetch, le HTML ou une nouvelle feuille
+  await d.ecrire('/p/data.json', '{"a":2}');
+  assert.notEqual(extraireCss(construirePage({ disque: d, racine: '/p', page: '/p/index.html' }).html).squelette, a.squelette, 'un fichier de données change : rechargement nécessaire');
+  await d.ecrire('/p/data.json', '{"a":1}');
+  await d.ecrire('/p/index.html', page.replace('>x<', '>y<'));
+  assert.notEqual(extraireCss(construirePage({ disque: d, racine: '/p', page: '/p/index.html' }).html).squelette, a.squelette, 'le HTML change : rechargement nécessaire');
+  await d.ecrire('/p/index.html', page);
+  await d.ecrire('/p/b.css', 'p { margin: 1px; }');
+  assert.equal(extraireCss(construirePage({ disque: d, racine: '/p', page: '/p/index.html' }).html).squelette, a.squelette, 'un changement de CSS dans le fichier lié reste du CSS');
+  // Le défilement s'ajoute au chargement, hors du squelette de construction
+  assert.equal(avecDefilement('<script>var D = {"defilement":null,"page":"x"};</script>', { x: 0, y: 340.6 }), '<script>var D = {"defilement":{"x":0,"y":341},"page":"x"};</script>');
+  assert.equal(avecDefilement('"defilement":null', { x: 0, y: 0 }), '"defilement":null', 'en haut de la page : rien à rétablir');
+  assert.equal(avecDefilement('"defilement":null', null), '"defilement":null');
+  assert.equal(avecDefilement('"defilement":null', { x: 'a', y: -5 }), '"defilement":null', 'valeur invalide ignorée');
+});
+
+test('construirePage : le cache évite de relire et de recoder une image qui n’a pas changé', async () => {
+  const d = await projet({ '/p/index.html': '<img src="a.png"><img src="b.png">', '/p/a.png': PNG, '/p/b.png': PNG });
+  let lectures = 0;
+  const lire = d.lire.bind(d);
+  d.lire = (c) => { if (c.endsWith('.png')) lectures++; return lire(c); };
+  const cache = new Map();
+  const un = construirePage({ disque: d, racine: '/p', page: '/p/index.html', cache });
+  assert.equal(lectures, 2);
+  const deux = construirePage({ disque: d, racine: '/p', page: '/p/index.html', cache });
+  assert.equal(lectures, 2, 'deuxième construction : tout vient du cache');
+  assert.equal(deux.html, un.html, 'même page');
+  assert.deepEqual(deux.inseres.sort(), ['/p/a.png', '/p/b.png'], 'les fichiers sont comptés comme insérés');
+  await d.ecrire('/p/a.png', new Uint8Array([9, 9, 9]));
+  const trois = construirePage({ disque: d, racine: '/p', page: '/p/index.html', cache });
+  assert.equal(lectures, 3, 'une image modifiée est relue (et seulement elle)');
+  assert.notEqual(trois.html, un.html);
 });

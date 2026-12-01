@@ -4,10 +4,13 @@
 
 import { ICONES } from './icones.js';
 import { T } from './textes.js';
-import { construirePage, pagesDuProjet, resoudre, estPageHtml } from './apercu.js';
+import { construirePage, extraireCss, avecDefilement, pagesDuProjet, resoudre, estPageHtml } from './apercu.js';
 
 const A = T.apercu;
 const MAX_MESSAGES = 500;
+
+/** Attente entre un changement du disque et la mise à jour de l'aperçu : juste de quoi regrouper les changements d'un même geste. */
+const DELAI_RECONSTRUCTION = 60;
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -70,6 +73,13 @@ export function creerApercu(racineEl, { disque }) {
   let sale = false;
   let minuterie = null;
   let erreurs = 0;
+  // Mise à jour sans rechargement : si seul le CSS des feuilles de style a changé, on envoie les nouveaux styles à la page.
+  let dernierSquelette = null; // la page construite, sans le CSS des feuilles liées
+  let dernierManquants = ''; // les fichiers manquants (un changement demande un rechargement : on le dit dans la console)
+  let derniereCle = ''; // projet et page montrés
+  let cadreCharge = false; // la page du cadre est chargée (elle peut recevoir des styles)
+  let defilement = null; // la position de défilement de la page, rendue après un rechargement
+  const cacheDonnees = new Map(); // les images déjà codées en `data:`
 
   const relatif = (chemin) => (racine && chemin.startsWith(`${racine}/`) ? chemin.slice(racine.length + 1) : chemin);
 
@@ -102,8 +112,8 @@ export function creerApercu(racineEl, { disque }) {
   }
   boutonConsole.addEventListener('click', () => basculerConsole());
   boutonEffacer.addEventListener('click', effacer);
-  boutonRecharger.addEventListener('click', () => reconstruire());
-  selecteur.addEventListener('change', () => { if (racine) { pageParProjet.set(racine, selecteur.value); reconstruire(); } });
+  boutonRecharger.addEventListener('click', () => reconstruire({ force: true }));
+  selecteur.addEventListener('change', () => { if (racine) { pageParProjet.set(racine, selecteur.value); reconstruire({ force: true }); } });
 
   // --- Construction -----------------------------------------------------------------------------
   const visible = () => racineEl.clientWidth > 0 && racineEl.clientHeight > 0;
@@ -111,6 +121,7 @@ export function creerApercu(racineEl, { disque }) {
   function montrerVide(texte) {
     effacer();
     cadre.hidden = true;
+    cadreCharge = false; derniereCle = '';
     cadre.removeAttribute('srcdoc');
     vide.textContent = texte;
     vide.hidden = false;
@@ -119,7 +130,8 @@ export function creerApercu(racineEl, { disque }) {
     boutonRecharger.disabled = true;
   }
 
-  function reconstruire() {
+  /** @param {{ force?: boolean }} [options]  `force` : toujours recharger la page (bouton « recharger », autre page…) */
+  function reconstruire({ force = false } = {}) {
     clearTimeout(minuterie);
     sale = false;
     if (racine === null || disque.type(racine) !== 'dossier') { montrerVide(A.aucunProjet); return; }
@@ -132,13 +144,24 @@ export function creerApercu(racineEl, { disque }) {
     selecteur.value = page;
     selecteur.disabled = false;
     boutonRecharger.disabled = false;
-    effacer();
     try {
-      const r = construirePage({ disque, racine, page });
+      const r = construirePage({ disque, racine, page, cache: cacheDonnees });
+      const cle = `${racine}|${page}`;
+      if (cle !== derniereCle) defilement = null; // une autre page : on repart du haut
+      const { squelette, css } = extraireCss(r.html);
+      const manquants = `${r.manquants.map((m) => `${m.chemin}<${m.depuis}`).sort().join('|')}#${r.trop}`;
+      // Seul le CSS a changé : les styles sont mis à jour dans la page, sans la recharger (ni la faire clignoter, ni perdre son état).
+      if (!force && cadreCharge && !cadre.hidden && cle === derniereCle && squelette === dernierSquelette && manquants === dernierManquants && css.length > 0) {
+        cadre.contentWindow?.postMessage({ devstation: 'css', css }, '*');
+        return;
+      }
+      effacer();
       for (const m of r.manquants) ajouterMessage('warn', A.manquant(relatif(m.chemin), relatif(m.depuis)));
       if (r.trop) ajouterMessage('warn', A.tropGros);
       cadre.title = A.cadre(relatif(page));
-      cadre.srcdoc = r.html;
+      cadreCharge = false;
+      dernierSquelette = squelette; dernierManquants = manquants; derniereCle = cle;
+      cadre.srcdoc = avecDefilement(r.html, defilement);
       cadre.hidden = false;
       vide.hidden = true;
     } catch (e) {
@@ -151,7 +174,7 @@ export function creerApercu(racineEl, { disque }) {
     if (racine === null) return;
     sale = true;
     clearTimeout(minuterie);
-    minuterie = setTimeout(() => { if (visible()) reconstruire(); }, 250);
+    minuterie = setTimeout(() => { if (visible()) reconstruire(); }, DELAI_RECONSTRUCTION);
   }
   const retirerEcoute = disque.surChangement(planifier);
   const observateur = new ResizeObserver(() => { if (sale && visible()) reconstruire(); });
@@ -167,13 +190,19 @@ export function creerApercu(racineEl, { disque }) {
     } else if (m.type === 'erreur' && typeof m.message === 'string') {
       ajouterMessage('error', A.erreur(m.message.slice(0, 1000)));
       basculerConsole(true);
+    } else if (m.type === 'charge') {
+      cadreCharge = true;
+    } else if (m.type === 'defilement' && Number.isFinite(m.x) && Number.isFinite(m.y)) {
+      defilement = { x: m.x, y: m.y };
+    } else if (m.type === 'recharger') {
+      reconstruire({ force: true }); // la page n'a plus les mêmes feuilles de style qu'à sa construction
     } else if (m.type === 'naviguer' && typeof m.href === 'string') {
       const courante = pageParProjet.get(racine);
       let chemin = null;
       try { chemin = courante ? resoudre(racine, courante, m.href) : null; if (chemin !== null && disque.type(chemin) !== 'fichier') chemin = null; } catch { chemin = null; } // chemin invalide (nul, trop profond…)
       if (chemin === null) ajouterMessage('warn', A.lienIntrouvable(m.href.slice(0, 200)));
       else if (!estPageHtml(chemin)) ajouterMessage('info', A.lienAutre(relatif(chemin)));
-      else { pageParProjet.set(racine, chemin); reconstruire(); }
+      else { pageParProjet.set(racine, chemin); reconstruire({ force: true }); }
     }
   }
   window.addEventListener('message', surMessage);
@@ -186,6 +215,7 @@ export function creerApercu(racineEl, { disque }) {
     /** Le projet ouvert (ou null). */
     definirRacine(nouvelle) {
       racine = nouvelle;
+      derniereCle = ''; defilement = null; cadreCharge = false;
       if (visible() || nouvelle === null) reconstruire(); else sale = true;
     },
     /** Remplace le dossier racine quand le projet est renommé. */
@@ -197,7 +227,8 @@ export function creerApercu(racineEl, { disque }) {
       }
       if (racine === ancien) racine = nouveau;
     },
-    reconstruire,
+    /** Recharge la page de l'aperçu (même si rien n'a changé). */
+    reconstruire: () => reconstruire({ force: true }),
     /** Pour les tests. */
     etat: () => ({ racine, page: racine ? pageParProjet.get(racine) ?? null : null, messages: liste.querySelectorAll('.apercu-message').length, erreurs }),
     detruire() {

@@ -1355,7 +1355,7 @@ try {
     assert.equal(await evaluer(`${editeurMs}.modifies().length`), 1);
   });
 
-  await essai('enregistrement automatique : une seconde après la dernière frappe ; réglage gardé ; global', async () => {
+  await essai('enregistrement automatique : une demi-seconde après la dernière frappe ; réglage gardé ; global', async () => {
     await ouvrirReglages('editeur');
     await cliquer('input[name=enregistrement][value=auto]');
     await echap();
@@ -1365,7 +1365,7 @@ try {
     assert.equal((await reglages()).editeur.enregistrement, 'auto');
     await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.txt")`);
     await taper('y');
-    await pause(400);
+    await pause(200);
     assert.equal(await lireTexte('auto.txt'), 'xun\n', 'pas avant le délai');
     await taper('z');
     await pause(1500);
@@ -2360,6 +2360,42 @@ try {
     assert.match(await texteDe('.apercu-vide'), /Ouvre un projet/);
   });
 
+  await essai('aperçu rapide : le CSS se met à jour sans recharger la page, un changement de HTML recharge en gardant le défilement', async () => {
+    const page1 = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body style="margin:0"><div style="height:3000px">haut</div><p>bas</p>'
+      + '<script>console.log("boot"); new MutationObserver(function () { console.log("couleur " + getComputedStyle(document.body).color); }).observe(document.head, { childList: true, subtree: true, characterData: true });</script>'
+      + '<script>setTimeout(function () { scrollTo(0, 400); }, 50);</script></body></html>';
+    await evaluer(`(async () => {
+      const d = window.devstationWeb.disque;
+      await d.ecrire('/apercu-rapide/index.html', ${JSON.stringify(page1)});
+      await d.ecrire('/apercu-rapide/style.css', 'body { color: rgb(1, 2, 3); }');
+    })()`);
+    await evaluer('location.hash = "#projet/apercu-rapide"');
+    await pause(600);
+    assert.equal(await attendreMessage(/^boot$/), true);
+    await pause(500); // la page défile à 400 et l'aperçu le retient
+    const compter = async (re) => (await messagesApercu()).filter((m) => re.test(m)).length;
+    assert.equal(await compter(/^boot$/), 1);
+    // Un changement de couleur : mis à jour dans la page, SANS recharger (« boot » n'est pas relu), et vite
+    const t0 = Date.now();
+    await evaluer('window.devstationWeb.disque.ecrire("/apercu-rapide/style.css", "body { color: rgb(4, 5, 6); }")');
+    await attendreMessage(/^couleur rgb\(4, 5, 6\)$/, 40);
+    const delai = Date.now() - t0;
+    assert.ok(delai < 600, `mise à jour en ${delai} ms`);
+    assert.equal(await compter(/^boot$/), 1, 'la page n’a pas été rechargée');
+    // Un changement du HTML : la page est rechargée, à la même position de défilement
+    const page2 = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body style="margin:0"><div style="height:3000px">haut</div><p>bas</p>'
+      + '<script>console.log("boot2"); window.addEventListener("load", function () { console.log("defil " + Math.round(scrollY)); });</script></body></html>';
+    await evaluer(`window.devstationWeb.disque.ecrire("/apercu-rapide/index.html", ${JSON.stringify(page2)})`);
+    assert.equal(await attendreMessage(/^boot2$/, 40), true, 'le HTML a changé : la page est rechargée');
+    assert.equal(await attendreMessage(/^defil 400$/, 40), true, 'la position de défilement est rétablie');
+    // « Recharger » recharge toujours
+    await cliquer('.apercu-recharger');
+    await pause(400);
+    assert.equal(await compter(/^boot2$/), 1, 'la console est vidée puis reçoit le message de la page rechargée');
+    await evaluer('location.hash = ""');
+    await pause(300);
+    await evaluer('window.devstationWeb.disque.supprimer("/apercu-rapide")');
+  });
   await essai('aperçu : nettoyage (supprime le projet de test)', async () => {
     await evaluer('window.devstationWeb.editeurs.get("apercu-test")?.enregistrerTout()');
     await evaluer('window.devstationWeb.disque.supprimer("/apercu-test")');

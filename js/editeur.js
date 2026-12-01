@@ -158,7 +158,7 @@ export function creerEditeur(racine, disque, options = {}) {
   racine.append(conteneur);
 
   // --- Aides ----------------------------------------------------------------------------------
-  /** Le mode d'enregistrement : « manuel » (Ctrl + S), « auto » (une seconde après la frappe) ou « focus » (en quittant la page). */
+  /** Le mode d'enregistrement : « manuel » (Ctrl + S), « auto » (une demi-seconde après la frappe) ou « focus » (en quittant la page). */
   const mode = () => options.modeEnregistrement?.() ?? 'manuel';
   const modifie = (o) => o.textarea !== undefined && o.textarea.value !== o.base;
 
@@ -412,7 +412,7 @@ export function creerEditeur(racine, disque, options = {}) {
   }
 
   // --- Enregistrement automatique (réglage global : manuel par défaut) -------------------------------
-  const DELAI_AUTO = 1000;
+  const DELAI_AUTO = 500; // une demi-seconde : l'aperçu suit vite, sans enregistrer à chaque lettre
   function programmerAuto(o) {
     clearTimeout(o.minuterieAuto);
     if (mode() !== 'auto' || o.supprime || !o.textarea) return;

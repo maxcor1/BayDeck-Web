@@ -52,7 +52,7 @@ export function reglagesParDefaut() {
     diagnostics: diagnosticsParDefaut(),
     /** Git : identité par défaut des commits et adresse du serveur relais pour le réseau (vide : aucun réseau). */
     git: { auteur: { name: '', email: '' }, relais: '' },
-    /** Enregistrement : « manuel » (par défaut) ou « auto » (une seconde après la dernière frappe). Global, sans variante par projet. */
+    /** Enregistrement : « manuel » (par défaut) ou « auto » (une demi-seconde après la dernière frappe). Global, sans variante par projet. */
     editeur: { enregistrement: 'manuel', suggestions: true },
     /** Explorateur : afficher les fichiers cachés (dont le nom commence par un point). */
     explorateur: { caches: true },
