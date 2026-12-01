@@ -5,8 +5,8 @@
 import {
   charger, enregistrer, definirProjet, definirDeplies, oublierProjet, renommerProjetReglages, diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet,
 } from './store.js';
-import { appliquerTheme, trouverTheme } from './themes.js';
-import { FENETRES, etatDeDisposition } from './layouts.js';
+import { appliquerTheme, trouverTheme, THEMES } from './themes.js';
+import { FENETRES, DISPOSITIONS, etatDeDisposition } from './layouts.js';
 import { creerFenetres } from './fenetres.js';
 import { creerReglages } from './reglages.js';
 import { creerAccueil } from './accueil.js';
@@ -25,6 +25,7 @@ import { ICONES } from './icones.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
 import { Disque } from './disque.js';
 import { choisir, demanderNom } from './dialogues.js';
+import { ouvrirPalette } from './palette.js';
 import { ouvrirBase } from './persistance.js';
 
 const reglages = charger();
@@ -131,17 +132,20 @@ boutonAimant.addEventListener('click', () => {
 });
 
 // --- Langue et réglages (présents dans les deux barres) ---------------------------------------
+function appliquerDispositionChoisie(id) {
+  reglages.disposition = id;
+  fenetres.appliquerEtat(etatDeDisposition(id));
+}
+function appliquerThemeChoisi(id) {
+  reglages.theme = id;
+  appliquerTheme(document.documentElement, trouverTheme(id));
+  sauver();
+}
+
 const dialogueReglages = creerReglages({
   lireReglages: () => reglages,
-  choisirDisposition(id) {
-    reglages.disposition = id;
-    fenetres.appliquerEtat(etatDeDisposition(id));
-  },
-  choisirTheme(id) {
-    reglages.theme = id;
-    appliquerTheme(document.documentElement, trouverTheme(id));
-    sauver();
-  },
+  choisirDisposition: (id) => appliquerDispositionChoisie(id),
+  choisirTheme: (id) => appliquerThemeChoisi(id),
   definirBordures(valeur) {
     reglages.bordures = valeur;
     fenetres.definirBordures(valeur);
@@ -209,7 +213,15 @@ for (const outils of document.querySelectorAll('[data-outils]')) {
   bReglages.setAttribute('aria-label', T.reglages);
   bReglages.setAttribute('aria-haspopup', 'dialog');
   bReglages.addEventListener('click', () => dialogueReglages.ouvrir());
-  outils.append(bLangue, bReglages);
+  const bPalette = document.createElement('button');
+  bPalette.type = 'button';
+  bPalette.className = 'bouton-icone bouton-palette';
+  bPalette.innerHTML = ICONES.chercher;
+  bPalette.title = `${T.palette.commandes.titre} (Ctrl + Maj + P)`;
+  bPalette.setAttribute('aria-label', T.palette.commandes.titre);
+  bPalette.setAttribute('aria-haspopup', 'dialog');
+  bPalette.addEventListener('click', () => ouvrirCommandes());
+  outils.append(bPalette, bLangue, bReglages);
 }
 
 // Raccourcis : Ctrl + virgule ouvre les réglages (comme DevStation) ; Ctrl + S enregistre le fichier actif
@@ -222,6 +234,83 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key.toLowerCase() === 's' && projetCourant !== null && !document.querySelector('dialog[open]')) {
     e.preventDefault();
     editeurs.get(projetCourant)?.enregistrerActif();
+  }
+});
+
+// --- Palette de commandes, ouverture rapide, plan du fichier -----------------------------------
+// Ctrl + Maj + P : toutes les commandes ; Ctrl + P : un fichier par son nom ; Ctrl + Maj + L : le plan du fichier.
+// Alt + W ferme le fichier, Alt + Page suivante / précédente change de fichier (Ctrl + W et Ctrl + Tab sont gardés par le navigateur).
+async function ouvrirCommandes() {
+  const projet = projetCourant !== null;
+  const ed = projet ? editeurs.get(projetCourant) : null;
+  const C = T.palette.commande;
+  const liste = [];
+  const ajouter = (libelle, indice, action) => liste.push({ libelle, indice, action });
+  ajouter(C.reglages, 'Ctrl+,', () => dialogueReglages.ouvrir());
+  if (projet) {
+    ajouter(C.accueil, '', () => { location.hash = ''; });
+    ajouter(C.enregistrer, 'Ctrl+S', () => ed.enregistrerActif());
+    ajouter(C.enregistrerTout, '', () => ed.enregistrerTout());
+    ajouter(C.rechercher, 'Ctrl+F', () => ed.rechercher());
+    ajouter(C.ouvrirRapide, 'Ctrl+P', () => ouvrirFichiers());
+    ajouter(C.plan, 'Ctrl+Maj+L', () => ouvrirPlan());
+    ajouter(C.allerLigne, 'Ctrl+G', () => ed.executer('allerLigne'));
+    ajouter(C.commenter, 'Ctrl+/', () => ed.executer('commenter'));
+    ajouter(C.dupliquer, 'Alt+Maj+Bas', () => ed.executer('dupliquer'));
+    ajouter(C.monter, 'Alt+Haut', () => ed.executer('monter'));
+    ajouter(C.descendre, 'Alt+Bas', () => ed.executer('descendre'));
+    ajouter(C.supprimerLigne, 'Ctrl+Maj+K', () => ed.executer('supprimerLigne'));
+    ajouter(C.crochet, 'Ctrl+Maj+B', () => ed.executer('crochet'));
+    ajouter(C.deuxFichiers, '', () => ed.diviser(!ed.division().divise));
+    ajouter(C.fermerOnglet, 'Alt+W', () => ed.fermerActif());
+    ajouter(C.ongletSuivant, 'Alt+Page suiv.', () => ed.changerOnglet(1));
+    ajouter(C.ongletPrecedent, 'Alt+Page préc.', () => ed.changerOnglet(-1));
+    ajouter(C.nouveauFichier, '', () => explorateur?.nouveau('fichier'));
+    ajouter(C.nouveauDossier, '', () => explorateur?.nouveau('dossier'));
+    ajouter(C.caches, '', () => explorateur?.basculerCaches());
+    for (const nom of FENETRES) ajouter(C.fenetre(T.fenetres[nom]), '', () => fenetres.basculer(nom));
+    ajouter(C.aimant, '', () => boutonAimant.click());
+    for (const d of DISPOSITIONS) ajouter(C.disposition(T.disposition.liste[d.id].nom), C.categorieDisposition, () => appliquerDispositionChoisie(d.id));
+  }
+  for (const t of THEMES) ajouter(C.theme(T.themes.liste[t.id].nom), C.categorieTheme, () => appliquerThemeChoisi(t.id));
+  for (const l of Object.values(LANGUES)) ajouter(C.langue(l.langue.nom), C.categorieLangue, () => changerLangue(l.langue.code));
+  const choix = await ouvrirPalette({ titre: T.palette.commandes.titre, indication: T.palette.commandes.indication, elements: liste });
+  if (choix) choix.action();
+}
+
+async function ouvrirFichiers() {
+  if (projetCourant === null) return;
+  const racine = `/${projetCourant}`;
+  const elements = disque.fichiers(racine)
+    .map((f) => ({ libelle: f.chemin.slice(racine.length + 1), chemin: f.chemin }))
+    .filter((f) => !f.libelle.startsWith('.git/') && !f.libelle.split('/').includes('node_modules'))
+    .sort((a, b) => (a.libelle < b.libelle ? -1 : 1));
+  const choix = await ouvrirPalette({ titre: T.palette.fichiers.titre, indication: T.palette.fichiers.indication, elements, vide: T.palette.fichiers.aucun });
+  if (choix) editeurs.get(projetCourant)?.ouvrir(choix.chemin);
+}
+
+async function ouvrirPlan() {
+  const ed = projetCourant === null ? null : editeurs.get(projetCourant);
+  if (!ed?.aFichierTexte()) return;
+  const elements = ed.plan().map((p) => ({ libelle: p.titre, indice: T.palette.plan.ligne(p.ligne), ligne: p.ligne }));
+  const choix = await ouvrirPalette({ titre: T.palette.plan.titre, indication: T.palette.plan.indication, elements, vide: T.palette.plan.aucun });
+  if (choix) ed.allerLigne(choix.ligne);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || document.querySelector('dialog[open]')) return;
+  const mod = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if (mod && !e.altKey && k === 'p') {
+    e.preventDefault();
+    if (e.shiftKey) ouvrirCommandes(); else if (projetCourant !== null) ouvrirFichiers();
+  } else if (mod && !e.altKey && e.shiftKey && k === 'l' && projetCourant !== null) {
+    e.preventDefault();
+    ouvrirPlan();
+  } else if (!mod && e.altKey && !e.shiftKey && projetCourant !== null) {
+    const ed = editeurs.get(projetCourant);
+    if (k === 'w') { e.preventDefault(); ed?.fermerActif(); }
+    else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); ed?.changerOnglet(e.key === 'PageDown' ? 1 : -1); }
   }
 });
 

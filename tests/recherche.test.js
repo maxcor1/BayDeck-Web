@@ -103,3 +103,25 @@ test('estCache', () => {
   assert.equal(estCache('a/b.c'), false);
   assert.equal(estCache('.gitignore'), true);
 });
+
+test('regex : trouver, groupes, ignorer le vide, casse, invalide, motif coûteux', async () => {
+  const { trouver, appliquer, developper, compilerRegex } = await import('../js/recherche.js');
+  const t = 'a1 b22 c333\nA9';
+  assert.deepEqual(trouver(t, '[0-9]+', { regex: true }).map((o) => [o.d, o.f]), [[1, 2], [4, 6], [8, 11], [13, 14]]);
+  assert.deepEqual(trouver(t, '^[a-c]', { regex: true, casse: true }).map((o) => o.d), [0], '^ vaut pour chaque ligne ; casse respectée');
+  assert.deepEqual(trouver(t, '^a', { regex: true }).map((o) => o.d), [0, 12], 'sans casse : « A » aussi');
+  assert.deepEqual(trouver('abc', 'x*', { regex: true }), [], 'une correspondance vide n’est pas une occurrence');
+  assert.deepEqual(trouver('abc', '(', { regex: true }), [], 'invalide : rien, sans erreur levée');
+  assert.deepEqual(trouver('a.c abc', 'a.c', { regex: false }).map((o) => o.d), [0], 'sans regex : texte tel quel');
+  assert.deepEqual(trouver('a.c abc', 'a.c', { regex: true }).map((o) => o.d), [0, 4]);
+  assert.ok(compilerRegex('(').erreur);
+  assert.equal(compilerRegex('(a+)+').erreur, 'imbriquee');
+  assert.equal(compilerRegex('(a*)*b').erreur, 'imbriquee');
+  assert.equal(compilerRegex('(a|b)+').erreur, undefined, 'une répétition simple d’un groupe est permise');
+  assert.equal(compilerRegex('[(a+)]+').erreur, undefined, 'les crochets ne sont pas des groupes… mais ce motif est jugé sans danger');
+  const occ = trouver('nom: Ada, nom: Alan', '(\\w+): (\\w+)', { regex: true });
+  assert.equal(appliquer('nom: Ada, nom: Alan', occ, '$2 ($1)').texte, 'Ada (nom), Alan (nom)');
+  assert.equal(developper('[$&] $$ $9 $0', occ[0].m), '[nom: Ada] $ $9 $0', 'groupe absent : le texte reste tel quel');
+  assert.equal(developper('$<x>', { 0: 'z', length: 1, groups: { x: 'iks' } }), 'iks');
+  assert.equal(appliquer('abc', trouver('abc', 'b', { regex: true }), '$1').texte, 'a$1c', 'pas de groupe 1 : « $1 » reste');
+});

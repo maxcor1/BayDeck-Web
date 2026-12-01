@@ -59,3 +59,45 @@ test('effacer une paire vide d’un coup ; aller à une ligne', () => {
   assert.equal(positionDeLigne('a', 0), null);
   assert.equal(positionDeLigne('a', 1.5), null);
 });
+
+test('fermeture d’une balise : « > » après une balise ouverte écrit la fermante', async () => {
+  const { fermetureBalise } = await import('../js/edition.js');
+  let t = '<div class="a"';
+  assert.equal(appliquer(t, fermetureBalise(t, t.length, t.length, 'html')), '<div class="a"></div>');
+  const r = fermetureBalise(t, t.length, t.length, 'html');
+  assert.equal(r.debut, t.length + 1, 'le curseur reste entre les deux balises');
+  assert.equal(fermetureBalise('<br', 3, 3, 'html'), null, 'balise vide');
+  assert.equal(appliquer('<br', fermetureBalise('<br', 3, 3, 'xml')), '<br></br>', 'XML : toute balise se ferme');
+  assert.equal(fermetureBalise('<img src="a" /', 15, 15, 'html'), null, 'auto-fermante');
+  assert.equal(fermetureBalise('<div>', 5, 5, 'html'), null, 'balise déjà terminée');
+  assert.equal(fermetureBalise('a <', 3, 3, 'html'), null, 'pas de nom');
+  assert.equal(fermetureBalise('</div', 5, 5, 'html'), null, 'fermante');
+  assert.equal(fermetureBalise('x > y', 3, 3, 'html'), null, 'comparaison hors balise');
+  assert.equal(fermetureBalise('<div', 4, 4, 'js'), null, 'seulement HTML et XML');
+  t = '<a>';
+  assert.equal(fermetureBalise(t, 1, 3, 'html'), null, 'avec une sélection : rien');
+});
+
+test('guillemets en HTML : seulement dans une balise', () => {
+  assert.equal(fermetureAuto('<p>', 3, 3, '"', 'html'), null);
+  assert.equal(appliquer('<a href=', fermetureAuto('<a href=', 8, 8, '"', 'html')), '<a href=""');
+  assert.equal(fermetureAuto('<p>', 3, 3, "'", 'html'), null);
+});
+
+test('crochet correspondant : dans les deux sens, imbriqué, hors chaînes et commentaires', async () => {
+  const { crochetCorrespondant } = await import('../js/edition.js');
+  const t = 'f(a, [b, {c}])';
+  assert.deepEqual(crochetCorrespondant(t, 1), { a: 1, b: 13 }, 'curseur avant « ( »');
+  assert.deepEqual(crochetCorrespondant(t, 2), { a: 1, b: 13 }, 'curseur après « ( »');
+  assert.deepEqual(crochetCorrespondant(t, 14), { a: 13, b: 1 }, 'curseur après « ) »');
+  assert.deepEqual(crochetCorrespondant(t, 9), { a: 9, b: 11 }, 'imbriqué : { avec }');
+  assert.equal(crochetCorrespondant(t, 0), null, 'ni signe devant ni derrière');
+  assert.equal(crochetCorrespondant('f(a', 1), null, 'sans correspondant');
+  assert.equal(crochetCorrespondant('a)', 2), null, 'fermant sans ouvrant');
+  // Un « ) » dans une chaîne ne compte pas.
+  const s = 'f(")")';
+  assert.deepEqual(crochetCorrespondant(s, 1, [{ d: 2, f: 5, t: 'chaine' }]), { a: 1, b: 5 });
+  assert.equal(crochetCorrespondant(s, 4, [{ d: 2, f: 5, t: 'chaine' }]), null, 'le signe est lui-même dans une chaîne');
+  assert.deepEqual(crochetCorrespondant('(a // )\n)', 0, [{ d: 3, f: 7, t: 'commentaire' }]), { a: 0, b: 8 });
+  assert.deepEqual(crochetCorrespondant('(x)', 3), { a: 2, b: 0 }, 'curseur en fin de texte');
+});

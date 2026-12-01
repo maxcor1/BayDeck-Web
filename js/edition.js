@@ -3,6 +3,8 @@
 // { de, a, par, debut, fin } (remplacer texte[de, a) par `par`, puis sélectionner [debut, fin)), ou null si rien à faire.
 // Testées avec `node --test`.
 
+import { baliseOuverte, nomDeBalise, BALISES_VIDES } from './texte.js';
+
 const COMMENTAIRES = {
   js: '//', ts: '//', jsx: '//', tsx: '//', rs: '//', go: '//', c: '//', cpp: '//', cs: '//', java: '//', kt: '//', swift: '//', dart: '//', php: '//', scss: '//', less: '//',
   py: '#', rb: '#', sh: '#', yaml: '#', toml: '#', ini: '#', dockerfile: '#', make: '#', sql: '--', lua: '--',
@@ -100,11 +102,23 @@ export function fermetureAuto(t, d, f, signe, langue) {
   if (d !== f) { const sel = t.slice(d, f); return { de: d, a: f, par: `${signe}${sel}${ferme}`, debut: d + 1, fin: f + 1 }; } // entoure la sélection
   const guillemet = signe === '"' || signe === "'" || signe === '`';
   if (guillemet) {
+    if ((langue === 'html' || langue === 'xml') && (signe !== '"' || baliseOuverte(t, d) === null)) return null; // en HTML, seuls les guillemets d'une balise se ferment
     if (/\w/.test(avant) || (apres !== '' && /\w/.test(apres))) return null; // « l'arbre », « don't »
     if (signe === "'" && ['md', 'brut', undefined, null, 'txt'].includes(langue)) return null; // apostrophes du texte courant
     if (signe === '`' && !['js', 'ts', 'jsx', 'tsx', 'md', 'sh', 'sql', 'kt', 'go'].includes(langue)) return null;
   } else if (apres !== '' && /\w/.test(apres)) return null; // devant un mot : pas de fermant automatique
   return { de: d, a: f, par: `${signe}${ferme}`, debut: d + 1, fin: d + 1 };
+}
+
+/** On tape « > » après « <div class="a" » : écrit aussi la balise fermante (« </div> »). Pas pour les balises vides du HTML ni pour « /> ». */
+export function fermetureBalise(t, d, f, langue) {
+  if (d !== f || (langue !== 'html' && langue !== 'xml') || t[d - 1] === '/') return null;
+  const ouverte = baliseOuverte(t, d);
+  if (ouverte === null) return null;
+  const nom = nomDeBalise(ouverte);
+  if (!nom) return null;
+  if (langue === 'html' && BALISES_VIDES.has(nom.toLowerCase())) return null;
+  return { de: d, a: d, par: `></${nom}>`, debut: d + 1, fin: d + 1 };
 }
 
 /** Efface un ouvrant juste suivi de son fermant d'un seul coup (Retour arrière entre « ( » et « ) »). */
@@ -120,4 +134,83 @@ export function positionDeLigne(t, n) {
   let pos = 0;
   for (let i = 1; i < n; i++) { const k = t.indexOf('\n', pos); if (k < 0) return t.length; pos = k + 1; }
   return pos;
+}
+
+const OUVRANTS = { '(': ')', '[': ']', '{': '}' };
+const FERMANTS = { ')': '(', ']': '[', '}': '{' };
+const TYPES_IGNORES = new Set(['commentaire', 'chaine', 'bloc', 'regex', 'code', 'interpolation']);
+const PORTEE_CROCHETS = 50000;
+
+/**
+ * La parenthèse, le crochet ou l'accolade qui correspond à celui qui est sous le curseur ou juste avant lui.
+ * Les signes dans les chaînes et les commentaires (`jetons`, facultatifs) ne comptent pas.
+ * Retourne { a, b } (position du signe trouvé près du curseur, position de son correspondant) ou null.
+ */
+export function crochetCorrespondant(t, curseur, jetons = []) {
+  const ignore = (pos) => {
+    let x = 0; let y = jetons.length;
+    while (x < y) { const m = (x + y) >> 1; if (jetons[m].f > pos) y = m; else x = m + 1; }
+    return x < jetons.length && jetons[x].d <= pos && TYPES_IGNORES.has(jetons[x].t);
+  };
+  for (const a of [curseur, curseur - 1]) {
+    const c = t[a];
+    if (c === undefined || !(c in OUVRANTS || c in FERMANTS) || ignore(a)) continue;
+    const avant = c in OUVRANTS;
+    const ouvre = avant ? c : FERMANTS[c];
+    const ferme = avant ? OUVRANTS[c] : c;
+    let profondeur = 0;
+    if (avant) {
+      for (let i = a, fin = Math.min(t.length, a + PORTEE_CROCHETS); i < fin; i++) {
+        const x = t[i];
+        if ((x !== ouvre && x !== ferme) || ignore(i)) continue;
+        profondeur += x === ouvre ? 1 : -1;
+        if (profondeur === 0) return { a, b: i };
+      }
+    } else {
+      for (let i = a, fin = Math.max(0, a - PORTEE_CROCHETS); i >= fin; i--) {
+        const x = t[i];
+        if ((x !== ouvre && x !== ferme) || ignore(i)) continue;
+        profondeur += x === ferme ? 1 : -1;
+        if (profondeur === 0) return { a, b: i };
+      }
+    }
+    return null;
+  }
+  return null;
+}
+
+const MOTS_PLAN = new Set(['fn', 'struct', 'enum', 'trait', 'impl', 'mod', 'def', 'class', 'function', 'interface', 'type', 'func', 'sub', 'module', 'object', 'protocol', 'extension', 'fun', 'defp', 'defmodule', 'namespace', 'record']);
+const MODIFICATEURS_PLAN = /^(?:(?:pub(?:\([^)]*\))?|async|export|default|public|private|protected|static|abstract|final|unsafe|const|extern)\s+)+/;
+const SANS_PLAN = new Set(['html', 'xml', 'json', 'ini', 'toml', 'yaml', 'sql', 'make', 'dockerfile', 'css', 'scss', 'less', 'sh']);
+const ARROW = /^(?:export\s+)?(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[\p{L}\p{N}_$]+\s*=>)/u;
+
+/**
+ * Le plan d'un fichier : les titres en Markdown (décalés selon leur niveau), les définitions (fonctions, types, classes,
+ * modules…) pour le code. Repérage simple par le début de la ligne, sans analyse complète du langage.
+ * Retourne [{ ligne (à partir de 1), titre }].
+ */
+export function plan(texte, langue) {
+  const sortie = [];
+  if (langue !== 'md' && (!langue || SANS_PLAN.has(langue))) return sortie;
+  let bloc = false;
+  texte.split('\n').forEach((brute, i) => {
+    const ligne = brute.trimStart();
+    if (langue === 'md') {
+      if (ligne.startsWith('```') || ligne.startsWith('~~~')) { bloc = !bloc; return; }
+      const m = bloc ? null : /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?\s*$/.exec(ligne);
+      if (m && m[2] !== '') sortie.push({ ligne: i + 1, titre: `${'  '.repeat(m[1].length - 1)}${m[2]}` });
+      return;
+    }
+    if (ligne.startsWith('//') || ligne.startsWith('#') || ligne.startsWith('*') || ligne.startsWith('--')) return; // commentaire
+    const fleche = ['js', 'ts', 'jsx', 'tsx'].includes(langue) ? ARROW.exec(ligne) : null;
+    if (fleche) { sortie.push({ ligne: i + 1, titre: `function ${fleche[1]}` }); return; }
+    const reste = ligne.replace(MODIFICATEURS_PLAN, '');
+    const m = /^([a-z]+)\s+(.*)$/s.exec(reste) ?? /^(impl)$/.exec(reste);
+    if (!m || !MOTS_PLAN.has(m[1])) return;
+    const suite = m[2] ?? '';
+    if (m[1] === 'impl') { sortie.push({ ligne: i + 1, titre: `impl ${suite.replace(/\{\s*$/, '').trim()}`.trimEnd() }); return; }
+    const nom = /^[\p{L}\p{N}_:.<>$]+/u.exec(suite);
+    if (nom) sortie.push({ ligne: i + 1, titre: `${m[1]} ${nom[0].replace(/[:.]+$/, '')}` });
+  });
+  return sortie;
 }

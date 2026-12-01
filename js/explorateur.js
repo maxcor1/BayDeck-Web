@@ -574,6 +574,9 @@ export function creerExplorateur(racine, disque, options = {}) {
     /** Détache l'explorateur du disque (quand on quitte le projet). */
     detruire: () => { arreter(); clearTimeout(minuterieMessage); racine.replaceChildren(); racine.classList.remove('explorateur'); },
     selection: () => selection,
+    /** Crée un fichier ou un dossier (demande son nom) dans le dossier choisi. */
+    nouveau: (genre) => nouveau(genre),
+    basculerCaches: () => basculerCaches(),
     choisir: (chemin) => choisir(chemin),
     deplier: (chemin) => { for (let p = chemin; p !== '/'; p = parent(p)) ouverts.add(p); dessiner(); },
   };

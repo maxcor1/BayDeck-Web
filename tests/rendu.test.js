@@ -68,3 +68,11 @@ test('invariant : le texte affiché est toujours EXACTEMENT celui du fichier, po
     }
   }
 });
+
+test('htmlDeCoupe : les deux signes d’une paire sont marqués, le texte reste identique', () => {
+  const texte = 'f(a)';
+  const html = htmlDeCoupe(texte, [], 0, texte.length, [], [], [1, 3]);
+  assert.equal(html, 'f<span class="crochet">(</span>a<span class="crochet">)</span>');
+  assert.equal(htmlDeCoupe(texte, [], 2, 4, [], [], [1, 3]), 'a<span class="crochet">)</span>', 'une portion qui ne contient pas le premier signe');
+  assert.equal(htmlDeCoupe(texte, [{ d: 1, f: 2, t: 'motcle' }], 0, 4, [], [], [1]), 'f<span class="t-motcle crochet">(</span>a)');
+});

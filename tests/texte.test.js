@@ -198,3 +198,41 @@ test('entree : remplace la sélection', () => {
   const r = entree(t, 2, 4, '  ');
   assert.equal(appliquer(t, r), 'ab\nef');
 });
+
+test('entree : Python et YAML ouvrent un bloc après « : »', () => {
+  assert.equal(appliquer('if x:', entree('if x:', 5, 5, '    ', 'py')), 'if x:\n    ');
+  assert.equal(appliquer('  def f():', entree('  def f():', 10, 10, '  ', 'py')), '  def f():\n    ');
+  assert.equal(appliquer('a = {', entree('a = {', 5, 5, '    ', 'py')), 'a = {\n', 'sans « : » ni délimiteur : seulement l’indentation de la ligne');
+  assert.equal(appliquer('cle:', entree('cle:', 4, 4, '  ', 'yaml')), 'cle:\n  ');
+  assert.equal(appliquer('x = 1', entree('x = 1', 5, 5, '  ', 'py')), 'x = 1\n');
+});
+
+test('entree : HTML, un cran après une balise ouvrante, et le contenu entre <div> et </div> sur sa ligne', () => {
+  assert.equal(appliquer('<ul>', entree('<ul>', 4, 4, '  ', 'html')), '<ul>\n  ');
+  assert.equal(appliquer('<br>', entree('<br>', 4, 4, '  ', 'html')), '<br>\n', 'balise vide : pas de cran');
+  assert.equal(appliquer('</div>', entree('</div>', 6, 6, '  ', 'html')), '</div>\n', 'balise fermante : pas de cran');
+  assert.equal(appliquer('<a href="x" />', entree('<a href="x" />', 14, 14, '  ', 'xml')), '<a href="x" />\n');
+  const t = '  <div></div>';
+  const r = entree(t, 7, 7, '  ', 'html');
+  assert.equal(appliquer(t, r), '  <div>\n    \n  </div>');
+  assert.equal(r.debut, 7 + 1 + 4, 'curseur sur la ligne du milieu');
+  assert.equal(appliquer('<br>', entree('<br>', 4, 4, '  ', 'xml')), '<br>\n  ', 'en XML toute balise ouvrante ouvre un bloc');
+});
+
+test('entree : Markdown continue une liste, numérote, et termine la liste sur un élément vide', () => {
+  assert.equal(appliquer('- un', entree('- un', 4, 4, '  ', 'md')), '- un\n- ');
+  assert.equal(appliquer('  * deux', entree('  * deux', 8, 8, '  ', 'md')), '  * deux\n  * ');
+  assert.equal(appliquer('9. neuf', entree('9. neuf', 7, 7, '  ', 'md')), '9. neuf\n10. ');
+  assert.equal(appliquer('1) a', entree('1) a', 4, 4, '  ', 'md')), '1) a\n2) ');
+  assert.equal(appliquer('a\n- ', entree('a\n- ', 4, 4, '  ', 'md')), 'a\n', 'élément vide : le marqueur disparaît');
+  assert.equal(appliquer('texte', entree('texte', 5, 5, '  ', 'md')), 'texte\n');
+  assert.equal(appliquer('-tiret', entree('-tiret', 6, 6, '  ', 'md')), '-tiret\n', 'sans espace : pas une liste');
+});
+
+test('entree : Ruby et Lua ouvrent un bloc après def, do, then, function', () => {
+  assert.equal(appliquer('def f', entree('def f', 5, 5, '  ', 'rb')), 'def f\n  ');
+  assert.equal(appliquer('items.each do |x|', entree('items.each do |x|', 17, 17, '  ', 'rb')), 'items.each do |x|\n  ');
+  assert.equal(appliquer('x = 1', entree('x = 1', 5, 5, '  ', 'rb')), 'x = 1\n');
+  assert.equal(appliquer('if a then', entree('if a then', 9, 9, '  ', 'lua')), 'if a then\n  ');
+  assert.equal(appliquer('local function f()', entree('local function f()', 18, 18, '  ', 'lua')), 'local function f()\n  ');
+});

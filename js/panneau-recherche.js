@@ -6,7 +6,7 @@
 import { ICONES } from './icones.js';
 import { T } from './textes.js';
 import { confirmer } from './dialogues.js';
-import { trouver, decrire, appliquer, rechercherProjet, MAX_OCCURRENCES } from './recherche.js';
+import { trouver, decrire, appliquer, rechercherProjet, compilerRegex, MAX_OCCURRENCES } from './recherche.js';
 
 const R = T.recherche;
 const AFFICHAGE_MAX = 400;
@@ -42,6 +42,9 @@ export function creerRecherche(api) {
   const bCasse = el('button', 'recherche-bascule', R.casseCourt);
   bCasse.type = 'button'; bCasse.dataset.bascule = 'casse'; bCasse.title = R.casse;
   bCasse.setAttribute('aria-label', R.casse); bCasse.setAttribute('aria-pressed', 'false');
+  const bRegex = el('button', 'recherche-bascule', '.*');
+  bRegex.type = 'button'; bRegex.dataset.bascule = 'regex'; bRegex.title = R.regex;
+  bRegex.setAttribute('aria-label', R.regex); bRegex.setAttribute('aria-pressed', 'false');
   const portee = el('select', 'recherche-portee');
   portee.dataset.champ = 'portee'; portee.setAttribute('aria-label', R.portee);
   for (const [v, t] of [['fichier', R.porteeFichier], ['projet', R.porteeProjet]]) { const o = el('option', '', t); o.value = v; portee.append(o); }
@@ -49,7 +52,7 @@ export function creerRecherche(api) {
   const bSuivant = iconeBouton('recherche-suivant', ICONES.bas, R.suivant);
   const bFermer = iconeBouton('recherche-fermer', ICONES.fermer, R.fermer);
   const ligne1 = el('div', 'recherche-ligne');
-  ligne1.append(champRequete, bCasse, portee, bPrecedent, bSuivant, bFermer);
+  ligne1.append(champRequete, bCasse, bRegex, portee, bPrecedent, bSuivant, bFermer);
 
   const champRemplacement = el('input', 'recherche-champ');
   champRemplacement.type = 'text'; champRemplacement.dataset.champ = 'remplacement';
@@ -73,6 +76,8 @@ export function creerRecherche(api) {
   racine.append(ligne1, ligne2, options, resume, liste);
 
   let casse = false;
+  let regex = false;
+  let erreurRegex = null; // message d'une expression régulière refusée
   let resultats = { fichiers: [], total: 0, tronque: false };
   let decoches = new Set(); // occurrences du fichier affiché que l'utilisateur a décochées (clé = début)
   let minuterie = null;
@@ -90,16 +95,19 @@ export function creerRecherche(api) {
     const requete = champRequete.value;
     const ouverts = api.fichiers();
     const actif = fichierActif();
-    if (portee.value === 'fichier') {
+    erreurRegex = regex && requete !== '' ? (compilerRegex(requete, casse).erreur ?? null) : null;
+    if (erreurRegex !== null) {
+      resultats = { fichiers: [], total: 0, tronque: false };
+    } else if (portee.value === 'fichier') {
       const texte = actif ? ouverts.get(actif) : undefined;
-      const occ = texte === undefined ? [] : trouver(texte, requete, { casse });
+      const occ = texte === undefined ? [] : trouver(texte, requete, { casse, regex });
       resultats = {
         fichiers: occ.length > 0 ? [{ chemin: actif, relatif: api.nomDe(actif), occurrences: decrire(texte, occ) }] : [],
         total: occ.length, tronque: occ.length >= MAX_OCCURRENCES,
       };
     } else {
       resultats = rechercherProjet({
-        disque: api.disque, racine: api.racine(), requete, casse, cache: cCache.checked, ignorer: !cIgnores.checked, ouverts,
+        disque: api.disque, racine: api.racine(), requete, casse, regex, cache: cCache.checked, ignorer: !cIgnores.checked, ouverts,
       });
     }
     decoches = new Set();
@@ -119,6 +127,7 @@ export function creerRecherche(api) {
     options.hidden = portee.value !== 'projet';
     let t;
     if (champRequete.value === '') t = '';
+    else if (erreurRegex !== null) t = erreurRegex === 'imbriquee' ? R.regexCout : R.regexInvalide(erreurRegex);
     else if (portee.value === 'fichier' && !actif) t = R.aucunFichier;
     else if (resultats.total === 0) t = R.aucunResultat;
     else t = R.resume(resultats.total, resultats.fichiers.length) + (resultats.tronque ? ` ${R.tronque(MAX_OCCURRENCES)}` : '');
@@ -193,7 +202,7 @@ export function creerRecherche(api) {
     const chemin = fichierActif();
     const texte = api.fichiers().get(chemin);
     if (chemin === null || texte === undefined || occurrences.length === 0) return;
-    const r = appliquer(texte, occurrences.map((o) => ({ d: o.d, f: o.f })), champRemplacement.value);
+    const r = appliquer(texte, occurrences.map((o) => ({ d: o.d, f: o.f, m: o.m })), champRemplacement.value);
     api.remplacer(chemin, r.de, r.a, r.par);
     message = R.remplacees(r.n);
     chercher();
@@ -216,6 +225,7 @@ export function creerRecherche(api) {
   champRequete.addEventListener('input', () => { message = ''; planifier(); });
   champRemplacement.addEventListener('input', () => {});
   bCasse.addEventListener('click', () => { casse = !casse; bCasse.setAttribute('aria-pressed', String(casse)); chercher(); });
+  bRegex.addEventListener('click', () => { regex = !regex; bRegex.setAttribute('aria-pressed', String(regex)); chercher(); });
   portee.addEventListener('change', chercher);
   cCache.addEventListener('change', chercher);
   cIgnores.addEventListener('change', chercher);

@@ -19,8 +19,9 @@ function premierApres(jetons, position) {
  * @param de, a     la portion à rendre : texte[de, a)
  * @param soulignes [{ d, f, severite }] : les problèmes à souligner (triés par début)
  * @param marques   [{ d, f, courante }] : les résultats de la recherche (triés, sans chevauchement)
+ * @param crochets  [position] : les deux signes d'une paire (parenthèse, crochet, accolade) à mettre en valeur
  */
-export function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) {
+export function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = [], crochets = []) {
   if (a <= de) return '';
   const points = new Set([de, a]);
   const dansCoupe = [];
@@ -43,6 +44,8 @@ export function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) 
     points.add(Math.max(m.d, de));
     points.add(Math.min(m.f, a));
   }
+  const paire = crochets.filter((p) => p >= de && p < a);
+  for (const p of paire) { points.add(p); points.add(p + 1); }
   const bornes = [...points].sort((x, y) => x - y);
   let sortie = '';
   let tk = 0;
@@ -54,8 +57,9 @@ export function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) 
     for (const p of problemes) if (p.d <= x && p.f >= y && p.f > p.d) { if (gravite !== 'erreur') gravite = p.severite; }
     const texteSegment = echapper(texte.slice(x, y));
     const marque = trouvees.find((m) => m.d <= x && m.f >= y);
-    if (!jeton && !gravite && !marque) { sortie += texteSegment; continue; }
-    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : '', marque ? (marque.courante ? 'rech rech-courante' : 'rech') : ''].filter(Boolean).join(' ');
+    const crochet = paire.includes(x);
+    if (!jeton && !gravite && !marque && !crochet) { sortie += texteSegment; continue; }
+    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : '', marque ? (marque.courante ? 'rech rech-courante' : 'rech') : '', crochet ? 'crochet' : ''].filter(Boolean).join(' ');
     sortie += `<span class="${classes}">${texteSegment}</span>`;
   }
   return sortie;

@@ -144,22 +144,90 @@ export function desindenter(texte, debut, fin, unite) {
 
 const PAIRES = { '{': '}', '[': ']', '(': ')' };
 
-/**
- * Entrée : nouvelle ligne avec l'indentation de la ligne courante ; plus un niveau après « { [ ( » ;
- * entre deux signes d'une paire (« {|} »), la fermeture passe sur sa propre ligne.
- */
-export function entree(texte, debut, fin, unite) {
-  const base = indentationDeLigne(texte, debut);
-  const avant = texte.slice(debutDeLigne(texte, debut), debut).trimEnd();
+/** Balises HTML qui n'ont jamais de fermante (`<br>`, `<img>`…). */
+export const BALISES_VIDES = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+
+/** Le nom de la balise qui commence une chaîne (« div class="a" » donne « div »), ou null. */
+export function nomDeBalise(texte) {
+  const m = /^[A-Za-z][\w:-]*/.exec(texte);
+  return m ? m[0] : null;
+}
+
+/** Le texte d'une balise ouverte non terminée juste avant `d` (« <div class="a" » donne « div class="a" »), ou null. */
+export function baliseOuverte(texte, d) {
+  for (let i = d - 1, n = 0; i >= 0 && n < 400; i--, n++) {
+    const c = texte[i];
+    if (c === '>') return null;
+    if (c === '<') return texte.slice(i + 1, d);
+  }
+  return null;
+}
+
+/** Liste Markdown : le début de la ligne suivante (« - », « 3. »), '' pour un élément vide (la liste se termine), null si ce n'est pas une liste. */
+export function continuationListe(ligneAvant) {
+  const m = /^([ \t]*)([-*+]|\d+[.)])([ \t]+)(.*)$/.exec(ligneAvant);
+  if (!m) return null;
+  if (m[4].trim() === '') return '';
+  const marque = /^\d+[.)]$/.test(m[2]) ? `${Number.parseInt(m[2], 10) + 1}${m[2].slice(-1)}` : m[2];
+  return `${m[1]}${marque} `;
+}
+
+const MOTS_RUBY = new Set(['def', 'class', 'module', 'if', 'unless', 'while', 'until', 'for', 'case', 'begin', 'function', 'repeat']);
+
+/** Après cette ligne, faut-il un cran de plus ? Et, entre deux délimiteurs, faut-il ouvrir un bloc sur trois lignes ? */
+function ouvertureDeBloc(avant, apres, langue) {
   const dernier = avant.at(-1);
-  const apres = texte[fin];
-  const ouvre = dernier !== undefined && Object.hasOwn(PAIRES, dernier);
-  if (ouvre && apres === PAIRES[dernier]) {
+  switch (langue) {
+    case 'py': return { plus: dernier === ':', coupe: false };
+    case 'yaml': return { plus: dernier === ':', coupe: false };
+    case 'rb': case 'lua': {
+      const sansBarres = avant.endsWith('|') && avant.lastIndexOf('|', avant.length - 2) >= 0 ? avant.slice(0, avant.lastIndexOf('|', avant.length - 2)).trimEnd() : avant;
+      const mots = sansBarres.split(/\s+/).filter(Boolean);
+      const premier = mots[0] ?? ''; const dernierMot = mots.at(-1) ?? '';
+      const plus = MOTS_RUBY.has(premier) || ['do', 'then', 'else'].includes(dernierMot)
+        || (langue === 'lua' && /\bfunction\b[^)]*\)$/.test(avant)) || dernier === '{' || dernier === '(';
+      return { plus, coupe: false };
+    }
+    case 'html': case 'xml': {
+      if (dernier !== '>') return { plus: false, coupe: false };
+      const debut = avant.lastIndexOf('<');
+      if (debut < 0) return { plus: false, coupe: false };
+      const balise = avant.slice(debut + 1, -1);
+      const nom = nomDeBalise(balise);
+      if (!nom || balise.endsWith('/')) return { plus: false, coupe: false };
+      if (langue === 'html' && BALISES_VIDES.has(nom.toLowerCase())) return { plus: false, coupe: false };
+      return { plus: true, coupe: apres.startsWith('</') };
+    }
+    default: {
+      const ouvre = dernier !== undefined && Object.hasOwn(PAIRES, dernier);
+      return { plus: ouvre, coupe: ouvre && apres[0] === PAIRES[dernier] };
+    }
+  }
+}
+
+/**
+ * Entrée : nouvelle ligne avec l'indentation de la ligne courante, plus un cran après l'ouverture d'un bloc
+ * (« { [ ( », « : » en Python et YAML, une balise ouvrante en HTML, « do » / « then » en Ruby et Lua) ;
+ * entre deux délimiteurs (« {|} », « <div>|</div> »), la fermeture passe sur sa propre ligne.
+ * En Markdown, Entrée continue la liste ; sur un élément vide, elle la termine.
+ */
+export function entree(texte, debut, fin, unite, langue = null) {
+  const base = indentationDeLigne(texte, debut);
+  const debutLigne = debutDeLigne(texte, debut);
+  const ligneAvant = texte.slice(debutLigne, debut);
+  if (langue === 'md' && debut === fin) {
+    const suite = continuationListe(ligneAvant);
+    if (suite === '') return { de: debutLigne, a: fin, par: '', debut: debutLigne, fin: debutLigne };
+    if (suite !== null) { const par = `\n${suite}`; return { de: debut, a: fin, par, debut: debut + par.length, fin: debut + par.length }; }
+  }
+  const avant = ligneAvant.trimEnd();
+  const { plus, coupe } = ouvertureDeBloc(avant, texte.slice(fin, fin + 2), langue);
+  if (plus && coupe) {
     const par = `\n${base}${unite}\n${base}`;
     const curseur = debut + 1 + base.length + unite.length;
     return { de: debut, a: fin, par, debut: curseur, fin: curseur };
   }
-  const retrait = ouvre ? base + unite : base;
+  const retrait = plus ? base + unite : base;
   const par = `\n${retrait}`;
   return { de: debut, a: fin, par, debut: debut + par.length, fin: debut + par.length };
 }

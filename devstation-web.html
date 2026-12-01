@@ -171,6 +171,7 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .t-code { color: var(--jaune); }
 .t-lien { color: var(--bleu); text-decoration: underline; }
 .t-citation { color: var(--discret); }
+.coloration-pre .crochet { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
 .diag-erreur { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .diag-avertissement { text-decoration: underline wavy var(--jaune); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .g-erreur { color: var(--danger); font-weight: 700; }
@@ -310,8 +311,11 @@ div.diagnostic:hover { background: transparent; }
 .onglet-etat { display: inline-flex; color: var(--accent); }
 .onglet-etat[hidden] { display: none; }
 .onglet-fermer { width: 22px; height: 22px; margin: 0 4px; }
-.editeur-bandeau { margin: 0; padding: 6px 12px; font-size: 12.5px; background: color-mix(in srgb, var(--jaune) 16%, var(--panneau)); border-bottom: 1px solid var(--bordure); flex: none; }
+.editeur-bandeau { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 6px 12px; font-size: 12.5px; background: color-mix(in srgb, var(--jaune) 16%, var(--panneau)); border-bottom: 1px solid var(--bordure); flex: none; }
 .editeur-bandeau[hidden] { display: none; }
+.editeur-bandeau-actions { display: inline-flex; gap: 6px; }
+.editeur-bandeau-actions[hidden] { display: none; }
+.editeur-bandeau .bouton { padding: 3px 10px; font-size: 12.5px; }
 .editeur-corps { position: relative; display: flex; flex: 1; min-height: 0; }
 .editeur-vide { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 20px; text-align: center; color: var(--discret); }
 .editeur-vide[hidden] { display: none; }
@@ -553,6 +557,19 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Les messages d'état vide et la barre d'état ne sont pas du texte à copier : glisser la souris dessus ne les sélectionne pas. */
 .editeur-vide, .editeur-statut, .apercu-vide, .diagnostics-vide, .explorateur-vide, .terminal-vide, .git-vide, .git-aide, .bientot { user-select: none; cursor: default; }
+
+/* Palette : commandes, ouverture rapide, plan du fichier */
+dialog.palette { width: min(560px, 94vw); margin: 12vh auto auto; padding: 0; font: inherit; background: var(--panneau); color: var(--texte); border: 1px solid var(--bordure); }
+dialog.palette[open] { display: flex; flex-direction: column; max-height: 70vh; }
+dialog.palette::backdrop { background: rgb(0 0 0 / .45); }
+.palette-champ { flex: none; margin: 10px; padding: 8px 10px; font: inherit; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+.palette-champ:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.palette-liste { flex: 1; min-height: 0; margin: 0; padding: 0 0 4px; overflow-y: auto; list-style: none; }
+.palette-element { display: flex; justify-content: space-between; gap: 16px; padding: 6px 14px; cursor: pointer; }
+.palette-element[aria-selected="true"] { background: var(--survol); box-shadow: inset 3px 0 0 var(--accent); }
+.palette-libelle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.palette-indice { flex: none; color: var(--discret); font-size: 12.5px; }
+.palette-etat { flex: none; margin: 0; padding: 6px 14px; color: var(--discret); font-size: 12.5px; border-top: 1px solid var(--bordure); }
 </style>
 </head>
 <body>
@@ -4110,6 +4127,11 @@ const fr = {
     videDroiteAide: 'Clique sur un onglet ou ouvre un fichier depuis l’explorateur pour l’afficher ici.',
     volet: (n) => (n === 1 ? 'Volet de gauche' : 'Volet de droite'),
     erreurEnregistrement: (m) => `Enregistrement impossible : ${m}`,
+    pasDeCrochet: 'Aucune parenthèse, aucun crochet ni aucune accolade à cet endroit, ou son correspondant est introuvable.',
+    conflit: {
+      message: (nom) => `« ${nom} » a été modifié ailleurs (par exemple depuis le terminal) alors que tu as des modifications non enregistrées. Rien n’a été écrasé : choisis la version à garder.`,
+      recharger: 'Recharger', garder: 'Garder mes modifications',
+    },
     pasModifie: 'Aucune modification à enregistrer.',
     bandeauSupprime: 'Ce fichier a été supprimé du disque. Enregistrer le recréera.',
     bandeauMixte: 'Ce fichier mélangeait deux types de fins de ligne : elles seront uniformisées à l’enregistrement.',
@@ -4139,6 +4161,29 @@ const fr = {
     quitter: 'Des fichiers ont des modifications non enregistrées.',
     taille: { octets: (n) => `${n} o`, ko: (n) => `${n} Ko`, mo: (n) => `${n} Mo` },
   },
+  palette: {
+    aucun: 'Aucun résultat.',
+    resultats: (n) => `${n} résultat${n > 1 ? 's' : ''}.`,
+    commandes: { titre: 'Palette de commandes', indication: 'Tape le nom d’une commande…' },
+    fichiers: { titre: 'Ouvrir un fichier', indication: 'Nom du fichier…', aucun: 'Aucun fichier dans ce projet.' },
+    plan: {
+      titre: 'Plan du fichier', indication: 'Chercher dans le plan…', ligne: (n) => `ligne ${n}`,
+      aucun: 'Ce fichier n’a ni titre ni définition reconnus (fonctions, classes, types…).',
+    },
+    commande: {
+      reglages: 'Ouvrir les réglages', accueil: 'Aller à mes projets', enregistrer: 'Enregistrer le fichier', enregistrerTout: 'Tout enregistrer',
+      rechercher: 'Rechercher dans le fichier ou le projet', ouvrirRapide: 'Ouvrir un fichier par son nom', plan: 'Plan du fichier',
+      palette: 'Palette de commandes', allerLigne: 'Aller à la ligne…', commenter: 'Commenter ou décommenter les lignes',
+      dupliquer: 'Dupliquer la ligne', monter: 'Déplacer la ligne vers le haut', descendre: 'Déplacer la ligne vers le bas',
+      supprimerLigne: 'Supprimer la ligne', crochet: 'Aller à la parenthèse correspondante', deuxFichiers: 'Afficher ou fermer le côte à côte',
+      fermerOnglet: 'Fermer le fichier', ongletSuivant: 'Fichier suivant', ongletPrecedent: 'Fichier précédent',
+      nouveauFichier: 'Nouveau fichier', nouveauDossier: 'Nouveau dossier', caches: 'Afficher ou masquer les fichiers cachés',
+      aimant: 'Activer ou désactiver l’aimantation des fenêtres',
+      fenetre: (nom) => `Afficher ou masquer la fenêtre ${nom}`,
+      theme: (nom) => `Thème : ${nom}`, disposition: (nom) => `Disposition : ${nom}`, langue: (nom) => `Langue : ${nom}`,
+      categorieTheme: 'Thème', categorieDisposition: 'Disposition', categorieLangue: 'Langue',
+    },
+  },
   suggestions: {
     liste: 'Suggestions de code',
     genres: {
@@ -4153,6 +4198,9 @@ const fr = {
     remplacerPar: 'Remplacer par',
     casse: 'Respecter les majuscules et minuscules',
     casseCourt: 'Aa',
+    regex: 'Expression régulière (un motif, comme « [0-9]+ » ; $1 reprend un groupe dans le remplacement)',
+    regexInvalide: (m) => `Expression régulière invalide : ${m}`,
+    regexCout: 'Ce motif répète une répétition (comme « (a+)+ ») : il pourrait bloquer le navigateur. Simplifie-le.',
     portee: 'Où chercher',
     porteeFichier: 'Ce fichier',
     porteeProjet: 'Tout le projet',
@@ -4535,6 +4583,7 @@ const fr = {
       'Le bouton aimant colle les fenêtres entre elles et aux bords quand tu les déplaces ; sans lui, elles se placent librement.',
       'Les boutons de la barre du haut ouvrent ou ferment chaque fenêtre.',
       'Éditeur : double-clique un fichier (ou Entrée) pour l’ouvrir dans un onglet ; Ctrl + S enregistre. Tab indente, Maj + Tab désindente ; Échap puis Tab sort de l’éditeur sans indenter.',
+      'Raccourcis : Ctrl + P ouvre un fichier par son nom, Ctrl + Maj + L montre le plan du fichier, Ctrl + Maj + P (ou la loupe de la barre du haut) ouvre la palette de toutes les commandes. Ctrl + G va à une ligne, Ctrl + / commente, Alt + Haut / Bas déplace une ligne, Ctrl + Maj + K la supprime, Ctrl + Maj + B saute à la parenthèse correspondante. Alt + W ferme le fichier, Alt + Page suivante / précédente change de fichier.',
       'Tes projets et réglages sont gardés dans ce navigateur, sur cet ordinateur : exporte un projet en .zip pour en garder une copie.',
     ],
   },
@@ -5091,6 +5140,11 @@ const en = {
     videDroiteAide: 'Click a tab or open a file from the explorer to show it here.',
     volet: (n) => (n === 1 ? 'Left pane' : 'Right pane'),
     erreurEnregistrement: (m) => `Could not save: ${m}`,
+    pasDeCrochet: 'No parenthesis, bracket or brace here, or its match could not be found.',
+    conflit: {
+      message: (nom) => `“${nom}” was changed elsewhere (for example from the terminal) while you have unsaved changes. Nothing was overwritten: choose which version to keep.`,
+      recharger: 'Reload', garder: 'Keep my changes',
+    },
     pasModifie: 'No changes to save.',
     bandeauSupprime: 'This file was deleted from the disk. Saving will recreate it.',
     bandeauMixte: 'This file mixed two kinds of line endings: they will be made uniform when saved.',
@@ -5120,6 +5174,29 @@ const en = {
     quitter: 'Some files have unsaved changes.',
     taille: { octets: (n) => `${n} B`, ko: (n) => `${n} KB`, mo: (n) => `${n} MB` },
   },
+  palette: {
+    aucun: 'No results.',
+    resultats: (n) => `${n} result${n > 1 ? 's' : ''}.`,
+    commandes: { titre: 'Command palette', indication: 'Type the name of a command…' },
+    fichiers: { titre: 'Open a file', indication: 'File name…', aucun: 'No files in this project.' },
+    plan: {
+      titre: 'File outline', indication: 'Search the outline…', ligne: (n) => `line ${n}`,
+      aucun: 'This file has no recognised headings or definitions (functions, classes, types…).',
+    },
+    commande: {
+      reglages: 'Open settings', accueil: 'Go to my projects', enregistrer: 'Save the file', enregistrerTout: 'Save all',
+      rechercher: 'Search in the file or the project', ouvrirRapide: 'Open a file by name', plan: 'File outline',
+      palette: 'Command palette', allerLigne: 'Go to line…', commenter: 'Comment or uncomment lines',
+      dupliquer: 'Duplicate the line', monter: 'Move the line up', descendre: 'Move the line down',
+      supprimerLigne: 'Delete the line', crochet: 'Go to the matching bracket', deuxFichiers: 'Show or close side by side',
+      fermerOnglet: 'Close the file', ongletSuivant: 'Next file', ongletPrecedent: 'Previous file',
+      nouveauFichier: 'New file', nouveauDossier: 'New folder', caches: 'Show or hide hidden files',
+      aimant: 'Turn window snapping on or off',
+      fenetre: (nom) => `Show or hide the ${nom} window`,
+      theme: (nom) => `Theme: ${nom}`, disposition: (nom) => `Layout: ${nom}`, langue: (nom) => `Language: ${nom}`,
+      categorieTheme: 'Theme', categorieDisposition: 'Layout', categorieLangue: 'Language',
+    },
+  },
   suggestions: {
     liste: 'Code suggestions',
     genres: {
@@ -5134,6 +5211,9 @@ const en = {
     remplacerPar: 'Replace with',
     casse: 'Match upper and lower case',
     casseCourt: 'Aa',
+    regex: 'Regular expression (a pattern like “[0-9]+”; $1 inserts a group in the replacement)',
+    regexInvalide: (m) => `Invalid regular expression: ${m}`,
+    regexCout: 'This pattern repeats a repetition (like “(a+)+”): it could freeze the browser. Simplify it.',
     portee: 'Where to search',
     porteeFichier: 'This file',
     porteeProjet: 'Whole project',
@@ -5515,6 +5595,7 @@ const en = {
       'The magnet button snaps windows to each other and to the edges as you move them; without it, they move freely.',
       'The buttons in the top bar open or close each window.',
       'Editor: double-click a file (or press Enter) to open it in a tab; Ctrl + S saves. Tab indents, Shift + Tab unindents; Escape then Tab leaves the editor without indenting.',
+      'Shortcuts: Ctrl + P opens a file by name, Ctrl + Shift + L shows the file outline, Ctrl + Shift + P (or the magnifier in the top bar) opens the palette of all commands. Ctrl + G goes to a line, Ctrl + / comments, Alt + Up / Down moves a line, Ctrl + Shift + K deletes it, Ctrl + Shift + B jumps to the matching bracket. Alt + W closes the file, Alt + Page Down / Page Up switches file.',
       'Your projects and settings are kept in this browser, on this computer: export a project as a .zip to keep a copy.',
     ],
   },
@@ -7513,6 +7594,9 @@ function creerExplorateur(racine, disque, options = {}) {
     /** Détache l'explorateur du disque (quand on quitte le projet). */
     detruire: () => { arreter(); clearTimeout(minuterieMessage); racine.replaceChildren(); racine.classList.remove('explorateur'); },
     selection: () => selection,
+    /** Crée un fichier ou un dossier (demande son nom) dans le dossier choisi. */
+    nouveau: (genre) => nouveau(genre),
+    basculerCaches: () => basculerCaches(),
     choisir: (chemin) => choisir(chemin),
     deplier: (chemin) => { for (let p = chemin; p !== '/'; p = parent(p)) ouverts.add(p); dessiner(); },
   };
@@ -7960,11 +8044,254 @@ function creerAccueil(racine, api) {
 }
 return { creerAccueil };
 };
+__defs['js/texte.js'] = () => {
+// Les fonctions pures de l'éditeur : décodage et encodage des fichiers texte, position du curseur,
+// indentation. Aucune page : testées avec `node --test`.
+//
+// Dans l'éditeur, le texte n'a QUE des « \n » (c'est ce que fait un <textarea>) ; les fins de ligne
+// d'origine (\r\n) sont retenues à part et remises à l'enregistrement.
+
+/** Au-delà, l'éditeur refuse d'ouvrir le fichier (le champ de texte deviendrait trop lent). */
+const LIMITE_EDITION = 1024 * 1024;
+
+const decodeurStrict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const encodeur = new TextEncoder();
+
+/**
+ * Lit les octets d'un fichier comme du texte UTF-8.
+ * @returns { binaire: true, raison } si ce n'est pas du texte éditable (octets nuls, UTF-8 invalide, trop gros),
+ *          sinon { texte, finDeLigne: 'lf' | 'crlf', mixte, bom }
+ */
+function decoder(octets, limite = LIMITE_EDITION) {
+  if (octets.length > limite) return { binaire: true, raison: 'trop-gros', taille: octets.length };
+  // Un octet nul dans le début du fichier : c'est du binaire (image, archive, programme…).
+  for (let i = 0, n = Math.min(octets.length, 8192); i < n; i++) if (octets[i] === 0) return { binaire: true, raison: 'binaire' };
+  const bom = octets.length >= 3 && octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf;
+  let texte;
+  try { texte = decodeurStrict.decode(bom ? octets.subarray(3) : octets); } catch { return { binaire: true, raison: 'encodage' }; }
+  let crlf = 0; let lf = 0; let cr = 0;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte.charCodeAt(i);
+    if (c === 13) { if (texte.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; }
+    else if (c === 10) lf++;
+  }
+  const types = [crlf, lf, cr].filter((n) => n > 0).length;
+  const finDeLigne = crlf > lf && crlf >= cr ? 'crlf' : 'lf';
+  const normalise = crlf + cr > 0 ? texte.replace(/\r\n?/g, '\n') : texte;
+  return { binaire: false, texte: normalise, finDeLigne, mixte: types > 1, bom };
+}
+
+/** Remet les fins de ligne d'origine (et le BOM) et code en UTF-8. */
+function encoder(texte, { finDeLigne = 'lf', bom = false } = {}) {
+  const corps = encodeur.encode(finDeLigne === 'crlf' ? texte.replace(/\n/g, '\r\n') : texte);
+  if (!bom) return corps;
+  const sortie = new Uint8Array(corps.length + 3);
+  sortie.set([0xef, 0xbb, 0xbf]);
+  sortie.set(corps, 3);
+  return sortie;
+}
+
+/** Position (ligne, colonne, à partir de 1) d'un décalage dans le texte. La colonne compte les unités UTF-16. */
+function positionCurseur(texte, decalage) {
+  const d = Math.max(0, Math.min(decalage, texte.length));
+  let ligne = 1;
+  let debut = 0;
+  for (let i = texte.indexOf('\n'); i !== -1 && i < d; i = texte.indexOf('\n', i + 1)) { ligne++; debut = i + 1; }
+  return { ligne, colonne: d - debut + 1 };
+}
+
+function nombreDeLignes(texte) {
+  let n = 1;
+  for (let i = texte.indexOf('\n'); i !== -1; i = texte.indexOf('\n', i + 1)) n++;
+  return n;
+}
+
+/** Début de la ligne qui contient le décalage `d`. */
+const debutDeLigne = (texte, d) => texte.lastIndexOf('\n', d - 1) + 1;
+/** Fin de la ligne (position du « \n » ou fin du texte). */
+function finDeLigneDe(texte, d) {
+  const i = texte.indexOf('\n', d);
+  return i === -1 ? texte.length : i;
+}
+
+/**
+ * Devine l'indentation du fichier : « \t » ou un nombre d'espaces (2 par défaut). On regarde les
+ * lignes indentées : majorité de tabulations, sinon le plus grand commun écart d'espaces le plus fréquent.
+ */
+function detecterIndentation(texte) {
+  let tabs = 0;
+  const ecarts = new Map();
+  let precedente = 0;
+  let vues = 0;
+  for (const ligne of texte.split('\n', 2000)) {
+    if (ligne.trim() === '') continue;
+    const m = ligne.match(/^( +|\t+)/);
+    if (m && m[1][0] === '\t') { tabs++; vues++; precedente = 0; continue; }
+    const espaces = m ? m[1].length : 0;
+    if (espaces > precedente) { ecarts.set(espaces - precedente, (ecarts.get(espaces - precedente) ?? 0) + 1); vues++; }
+    precedente = espaces;
+  }
+  if (tabs > 0 && tabs >= vues - tabs) return '\t';
+  let meilleur = 2; let n = 0;
+  for (const [ecart, compte] of ecarts) if ([2, 3, 4, 8].includes(ecart) && compte > n) { meilleur = ecart; n = compte; }
+  return ' '.repeat(meilleur);
+}
+
+/** Les espaces ou tabulations au début de la ligne qui contient `d`. */
+function indentationDeLigne(texte, d) {
+  const debut = debutDeLigne(texte, d);
+  return texte.slice(debut).match(/^[ \t]*/)[0];
+}
+
+// Chaque fonction d'édition retourne UN remplacement : { de, a, par, debut, fin } = remplacer texte[de, a)
+// par `par`, puis placer la sélection en [debut, fin) (positions dans le NOUVEAU texte). Un seul
+// remplacement = une seule étape d'annulation dans le champ de texte.
+
+/** Tabulation : insère l'indentation au curseur, ou indente toutes les lignes touchées par la sélection. */
+function indenter(texte, debut, fin, unite) {
+  if (debut === fin) {
+    // Sans sélection : avance jusqu'au prochain taquet (espaces) ou insère une tabulation.
+    if (unite === '\t') return { de: debut, a: fin, par: '\t', debut: debut + 1, fin: debut + 1 };
+    const colonne = debut - debutDeLigne(texte, debut);
+    const n = unite.length - (colonne % unite.length);
+    return { de: debut, a: fin, par: ' '.repeat(n), debut: debut + n, fin: debut + n };
+  }
+  const de = debutDeLigne(texte, debut);
+  // Une sélection qui finit en début de ligne ne touche pas cette dernière ligne.
+  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
+  const a = finDeLigneDe(texte, finEffective);
+  const lignes = texte.slice(de, a).split('\n');
+  const par = lignes.map((l) => (l === '' ? l : unite + l)).join('\n');
+  const ajoutPremiere = lignes[0] === '' ? 0 : unite.length;
+  // La sélection garde les mêmes caractères : début et fin avancent de tout ce qui a été ajouté avant eux.
+  return { de, a, par, debut: debut + ajoutPremiere, fin: fin + (par.length - (a - de)) };
+}
+
+/** Maj+Tab : retire une indentation au début de chaque ligne touchée. */
+function desindenter(texte, debut, fin, unite) {
+  const de = debutDeLigne(texte, debut);
+  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
+  const a = finDeLigneDe(texte, finEffective);
+  const largeur = unite === '\t' ? 1 : unite.length;
+  let retireDebut = 0; let retireTotal = 0;
+  const lignes = texte.slice(de, a).split('\n').map((l, i) => {
+    let n = 0;
+    if (l[0] === '\t') n = 1;
+    else while (n < largeur && l[n] === ' ') n++;
+    if (i === 0) retireDebut = n;
+    retireTotal += n;
+    return l.slice(n);
+  });
+  if (retireTotal === 0) return null; // rien à retirer
+  const par = lignes.join('\n');
+  // Le curseur de début ne recule pas avant le début de sa ligne.
+  const nouveauDebut = Math.max(de, debut - Math.min(retireDebut, debut - de));
+  return { de, a, par, debut: nouveauDebut, fin: Math.max(nouveauDebut, fin - retireTotal) };
+}
+
+const PAIRES = { '{': '}', '[': ']', '(': ')' };
+
+/** Balises HTML qui n'ont jamais de fermante (`<br>`, `<img>`…). */
+const BALISES_VIDES = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+
+/** Le nom de la balise qui commence une chaîne (« div class="a" » donne « div »), ou null. */
+function nomDeBalise(texte) {
+  const m = /^[A-Za-z][\w:-]*/.exec(texte);
+  return m ? m[0] : null;
+}
+
+/** Le texte d'une balise ouverte non terminée juste avant `d` (« <div class="a" » donne « div class="a" »), ou null. */
+function baliseOuverte(texte, d) {
+  for (let i = d - 1, n = 0; i >= 0 && n < 400; i--, n++) {
+    const c = texte[i];
+    if (c === '>') return null;
+    if (c === '<') return texte.slice(i + 1, d);
+  }
+  return null;
+}
+
+/** Liste Markdown : le début de la ligne suivante (« - », « 3. »), '' pour un élément vide (la liste se termine), null si ce n'est pas une liste. */
+function continuationListe(ligneAvant) {
+  const m = /^([ \t]*)([-*+]|\d+[.)])([ \t]+)(.*)$/.exec(ligneAvant);
+  if (!m) return null;
+  if (m[4].trim() === '') return '';
+  const marque = /^\d+[.)]$/.test(m[2]) ? `${Number.parseInt(m[2], 10) + 1}${m[2].slice(-1)}` : m[2];
+  return `${m[1]}${marque} `;
+}
+
+const MOTS_RUBY = new Set(['def', 'class', 'module', 'if', 'unless', 'while', 'until', 'for', 'case', 'begin', 'function', 'repeat']);
+
+/** Après cette ligne, faut-il un cran de plus ? Et, entre deux délimiteurs, faut-il ouvrir un bloc sur trois lignes ? */
+function ouvertureDeBloc(avant, apres, langue) {
+  const dernier = avant.at(-1);
+  switch (langue) {
+    case 'py': return { plus: dernier === ':', coupe: false };
+    case 'yaml': return { plus: dernier === ':', coupe: false };
+    case 'rb': case 'lua': {
+      const sansBarres = avant.endsWith('|') && avant.lastIndexOf('|', avant.length - 2) >= 0 ? avant.slice(0, avant.lastIndexOf('|', avant.length - 2)).trimEnd() : avant;
+      const mots = sansBarres.split(/\s+/).filter(Boolean);
+      const premier = mots[0] ?? ''; const dernierMot = mots.at(-1) ?? '';
+      const plus = MOTS_RUBY.has(premier) || ['do', 'then', 'else'].includes(dernierMot)
+        || (langue === 'lua' && /\bfunction\b[^)]*\)$/.test(avant)) || dernier === '{' || dernier === '(';
+      return { plus, coupe: false };
+    }
+    case 'html': case 'xml': {
+      if (dernier !== '>') return { plus: false, coupe: false };
+      const debut = avant.lastIndexOf('<');
+      if (debut < 0) return { plus: false, coupe: false };
+      const balise = avant.slice(debut + 1, -1);
+      const nom = nomDeBalise(balise);
+      if (!nom || balise.endsWith('/')) return { plus: false, coupe: false };
+      if (langue === 'html' && BALISES_VIDES.has(nom.toLowerCase())) return { plus: false, coupe: false };
+      return { plus: true, coupe: apres.startsWith('</') };
+    }
+    default: {
+      const ouvre = dernier !== undefined && Object.hasOwn(PAIRES, dernier);
+      return { plus: ouvre, coupe: ouvre && apres[0] === PAIRES[dernier] };
+    }
+  }
+}
+
+/**
+ * Entrée : nouvelle ligne avec l'indentation de la ligne courante, plus un cran après l'ouverture d'un bloc
+ * (« { [ ( », « : » en Python et YAML, une balise ouvrante en HTML, « do » / « then » en Ruby et Lua) ;
+ * entre deux délimiteurs (« {|} », « <div>|</div> »), la fermeture passe sur sa propre ligne.
+ * En Markdown, Entrée continue la liste ; sur un élément vide, elle la termine.
+ */
+function entree(texte, debut, fin, unite, langue = null) {
+  const base = indentationDeLigne(texte, debut);
+  const debutLigne = debutDeLigne(texte, debut);
+  const ligneAvant = texte.slice(debutLigne, debut);
+  if (langue === 'md' && debut === fin) {
+    const suite = continuationListe(ligneAvant);
+    if (suite === '') return { de: debutLigne, a: fin, par: '', debut: debutLigne, fin: debutLigne };
+    if (suite !== null) { const par = `\n${suite}`; return { de: debut, a: fin, par, debut: debut + par.length, fin: debut + par.length }; }
+  }
+  const avant = ligneAvant.trimEnd();
+  const { plus, coupe } = ouvertureDeBloc(avant, texte.slice(fin, fin + 2), langue);
+  if (plus && coupe) {
+    const par = `\n${base}${unite}\n${base}`;
+    const curseur = debut + 1 + base.length + unite.length;
+    return { de: debut, a: fin, par, debut: curseur, fin: curseur };
+  }
+  const retrait = plus ? base + unite : base;
+  const par = `\n${retrait}`;
+  return { de: debut, a: fin, par, debut: debut + par.length, fin: debut + par.length };
+}
+
+/** Applique un remplacement à un texte (pour les tests et les contrôles). */
+function appliquer(texte, r) {
+  return texte.slice(0, r.de) + r.par + texte.slice(r.a);
+}
+return { LIMITE_EDITION, decoder, encoder, positionCurseur, nombreDeLignes, debutDeLigne, finDeLigneDe, detecterIndentation, indentationDeLigne, indenter, desindenter, BALISES_VIDES, nomDeBalise, baliseOuverte, continuationListe, entree, appliquer };
+};
 __defs['js/edition.js'] = () => {
 // Fonctions pures d'édition (comme dans les éditeurs de code) : commenter une ligne, dupliquer, déplacer, supprimer une ligne,
 // fermeture automatique des paires, aller à une ligne. Chaque fonction reçoit le texte et la sélection et retourne
 // { de, a, par, debut, fin } (remplacer texte[de, a) par `par`, puis sélectionner [debut, fin)), ou null si rien à faire.
 // Testées avec `node --test`.
+
+const { baliseOuverte, nomDeBalise, BALISES_VIDES } = __m('js/texte.js');
 
 const COMMENTAIRES = {
   js: '//', ts: '//', jsx: '//', tsx: '//', rs: '//', go: '//', c: '//', cpp: '//', cs: '//', java: '//', kt: '//', swift: '//', dart: '//', php: '//', scss: '//', less: '//',
@@ -8063,11 +8390,23 @@ function fermetureAuto(t, d, f, signe, langue) {
   if (d !== f) { const sel = t.slice(d, f); return { de: d, a: f, par: `${signe}${sel}${ferme}`, debut: d + 1, fin: f + 1 }; } // entoure la sélection
   const guillemet = signe === '"' || signe === "'" || signe === '`';
   if (guillemet) {
+    if ((langue === 'html' || langue === 'xml') && (signe !== '"' || baliseOuverte(t, d) === null)) return null; // en HTML, seuls les guillemets d'une balise se ferment
     if (/\w/.test(avant) || (apres !== '' && /\w/.test(apres))) return null; // « l'arbre », « don't »
     if (signe === "'" && ['md', 'brut', undefined, null, 'txt'].includes(langue)) return null; // apostrophes du texte courant
     if (signe === '`' && !['js', 'ts', 'jsx', 'tsx', 'md', 'sh', 'sql', 'kt', 'go'].includes(langue)) return null;
   } else if (apres !== '' && /\w/.test(apres)) return null; // devant un mot : pas de fermant automatique
   return { de: d, a: f, par: `${signe}${ferme}`, debut: d + 1, fin: d + 1 };
+}
+
+/** On tape « > » après « <div class="a" » : écrit aussi la balise fermante (« </div> »). Pas pour les balises vides du HTML ni pour « /> ». */
+function fermetureBalise(t, d, f, langue) {
+  if (d !== f || (langue !== 'html' && langue !== 'xml') || t[d - 1] === '/') return null;
+  const ouverte = baliseOuverte(t, d);
+  if (ouverte === null) return null;
+  const nom = nomDeBalise(ouverte);
+  if (!nom) return null;
+  if (langue === 'html' && BALISES_VIDES.has(nom.toLowerCase())) return null;
+  return { de: d, a: d, par: `></${nom}>`, debut: d + 1, fin: d + 1 };
 }
 
 /** Efface un ouvrant juste suivi de son fermant d'un seul coup (Retour arrière entre « ( » et « ) »). */
@@ -8084,7 +8423,86 @@ function positionDeLigne(t, n) {
   for (let i = 1; i < n; i++) { const k = t.indexOf('\n', pos); if (k < 0) return t.length; pos = k + 1; }
   return pos;
 }
-return { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, effacementPaire, positionDeLigne };
+
+const OUVRANTS = { '(': ')', '[': ']', '{': '}' };
+const FERMANTS = { ')': '(', ']': '[', '}': '{' };
+const TYPES_IGNORES = new Set(['commentaire', 'chaine', 'bloc', 'regex', 'code', 'interpolation']);
+const PORTEE_CROCHETS = 50000;
+
+/**
+ * La parenthèse, le crochet ou l'accolade qui correspond à celui qui est sous le curseur ou juste avant lui.
+ * Les signes dans les chaînes et les commentaires (`jetons`, facultatifs) ne comptent pas.
+ * Retourne { a, b } (position du signe trouvé près du curseur, position de son correspondant) ou null.
+ */
+function crochetCorrespondant(t, curseur, jetons = []) {
+  const ignore = (pos) => {
+    let x = 0; let y = jetons.length;
+    while (x < y) { const m = (x + y) >> 1; if (jetons[m].f > pos) y = m; else x = m + 1; }
+    return x < jetons.length && jetons[x].d <= pos && TYPES_IGNORES.has(jetons[x].t);
+  };
+  for (const a of [curseur, curseur - 1]) {
+    const c = t[a];
+    if (c === undefined || !(c in OUVRANTS || c in FERMANTS) || ignore(a)) continue;
+    const avant = c in OUVRANTS;
+    const ouvre = avant ? c : FERMANTS[c];
+    const ferme = avant ? OUVRANTS[c] : c;
+    let profondeur = 0;
+    if (avant) {
+      for (let i = a, fin = Math.min(t.length, a + PORTEE_CROCHETS); i < fin; i++) {
+        const x = t[i];
+        if ((x !== ouvre && x !== ferme) || ignore(i)) continue;
+        profondeur += x === ouvre ? 1 : -1;
+        if (profondeur === 0) return { a, b: i };
+      }
+    } else {
+      for (let i = a, fin = Math.max(0, a - PORTEE_CROCHETS); i >= fin; i--) {
+        const x = t[i];
+        if ((x !== ouvre && x !== ferme) || ignore(i)) continue;
+        profondeur += x === ferme ? 1 : -1;
+        if (profondeur === 0) return { a, b: i };
+      }
+    }
+    return null;
+  }
+  return null;
+}
+
+const MOTS_PLAN = new Set(['fn', 'struct', 'enum', 'trait', 'impl', 'mod', 'def', 'class', 'function', 'interface', 'type', 'func', 'sub', 'module', 'object', 'protocol', 'extension', 'fun', 'defp', 'defmodule', 'namespace', 'record']);
+const MODIFICATEURS_PLAN = /^(?:(?:pub(?:\([^)]*\))?|async|export|default|public|private|protected|static|abstract|final|unsafe|const|extern)\s+)+/;
+const SANS_PLAN = new Set(['html', 'xml', 'json', 'ini', 'toml', 'yaml', 'sql', 'make', 'dockerfile', 'css', 'scss', 'less', 'sh']);
+const ARROW = /^(?:export\s+)?(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[\p{L}\p{N}_$]+\s*=>)/u;
+
+/**
+ * Le plan d'un fichier : les titres en Markdown (décalés selon leur niveau), les définitions (fonctions, types, classes,
+ * modules…) pour le code. Repérage simple par le début de la ligne, sans analyse complète du langage.
+ * Retourne [{ ligne (à partir de 1), titre }].
+ */
+function plan(texte, langue) {
+  const sortie = [];
+  if (langue !== 'md' && (!langue || SANS_PLAN.has(langue))) return sortie;
+  let bloc = false;
+  texte.split('\n').forEach((brute, i) => {
+    const ligne = brute.trimStart();
+    if (langue === 'md') {
+      if (ligne.startsWith('```') || ligne.startsWith('~~~')) { bloc = !bloc; return; }
+      const m = bloc ? null : /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?\s*$/.exec(ligne);
+      if (m && m[2] !== '') sortie.push({ ligne: i + 1, titre: `${'  '.repeat(m[1].length - 1)}${m[2]}` });
+      return;
+    }
+    if (ligne.startsWith('//') || ligne.startsWith('#') || ligne.startsWith('*') || ligne.startsWith('--')) return; // commentaire
+    const fleche = ['js', 'ts', 'jsx', 'tsx'].includes(langue) ? ARROW.exec(ligne) : null;
+    if (fleche) { sortie.push({ ligne: i + 1, titre: `function ${fleche[1]}` }); return; }
+    const reste = ligne.replace(MODIFICATEURS_PLAN, '');
+    const m = /^([a-z]+)\s+(.*)$/s.exec(reste) ?? /^(impl)$/.exec(reste);
+    if (!m || !MOTS_PLAN.has(m[1])) return;
+    const suite = m[2] ?? '';
+    if (m[1] === 'impl') { sortie.push({ ligne: i + 1, titre: `impl ${suite.replace(/\{\s*$/, '').trim()}`.trimEnd() }); return; }
+    const nom = /^[\p{L}\p{N}_:.<>$]+/u.exec(suite);
+    if (nom) sortie.push({ ligne: i + 1, titre: `${m[1]} ${nom[0].replace(/[:.]+$/, '')}` });
+  });
+  return sortie;
+}
+return { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, fermetureBalise, effacementPaire, positionDeLigne, crochetCorrespondant, plan };
 };
 __defs['js/lexiques.js'] = () => {
 // Les « lexiques » des langages pris en charge par le découpeur générique (coloration) : commentaires,
@@ -10736,8 +11154,9 @@ function premierApres(jetons, position) {
  * @param de, a     la portion à rendre : texte[de, a)
  * @param soulignes [{ d, f, severite }] : les problèmes à souligner (triés par début)
  * @param marques   [{ d, f, courante }] : les résultats de la recherche (triés, sans chevauchement)
+ * @param crochets  [position] : les deux signes d'une paire (parenthèse, crochet, accolade) à mettre en valeur
  */
-function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) {
+function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = [], crochets = []) {
   if (a <= de) return '';
   const points = new Set([de, a]);
   const dansCoupe = [];
@@ -10760,6 +11179,8 @@ function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) {
     points.add(Math.max(m.d, de));
     points.add(Math.min(m.f, a));
   }
+  const paire = crochets.filter((p) => p >= de && p < a);
+  for (const p of paire) { points.add(p); points.add(p + 1); }
   const bornes = [...points].sort((x, y) => x - y);
   let sortie = '';
   let tk = 0;
@@ -10771,186 +11192,14 @@ function htmlDeCoupe(texte, jetons, de, a, soulignes = [], marques = []) {
     for (const p of problemes) if (p.d <= x && p.f >= y && p.f > p.d) { if (gravite !== 'erreur') gravite = p.severite; }
     const texteSegment = echapper(texte.slice(x, y));
     const marque = trouvees.find((m) => m.d <= x && m.f >= y);
-    if (!jeton && !gravite && !marque) { sortie += texteSegment; continue; }
-    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : '', marque ? (marque.courante ? 'rech rech-courante' : 'rech') : ''].filter(Boolean).join(' ');
+    const crochet = paire.includes(x);
+    if (!jeton && !gravite && !marque && !crochet) { sortie += texteSegment; continue; }
+    const classes = [jeton ? `t-${jeton.t}` : '', gravite ? `diag-${gravite}` : '', marque ? (marque.courante ? 'rech rech-courante' : 'rech') : '', crochet ? 'crochet' : ''].filter(Boolean).join(' ');
     sortie += `<span class="${classes}">${texteSegment}</span>`;
   }
   return sortie;
 }
 return { echapper, htmlDeCoupe };
-};
-__defs['js/texte.js'] = () => {
-// Les fonctions pures de l'éditeur : décodage et encodage des fichiers texte, position du curseur,
-// indentation. Aucune page : testées avec `node --test`.
-//
-// Dans l'éditeur, le texte n'a QUE des « \n » (c'est ce que fait un <textarea>) ; les fins de ligne
-// d'origine (\r\n) sont retenues à part et remises à l'enregistrement.
-
-/** Au-delà, l'éditeur refuse d'ouvrir le fichier (le champ de texte deviendrait trop lent). */
-const LIMITE_EDITION = 1024 * 1024;
-
-const decodeurStrict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const encodeur = new TextEncoder();
-
-/**
- * Lit les octets d'un fichier comme du texte UTF-8.
- * @returns { binaire: true, raison } si ce n'est pas du texte éditable (octets nuls, UTF-8 invalide, trop gros),
- *          sinon { texte, finDeLigne: 'lf' | 'crlf', mixte, bom }
- */
-function decoder(octets, limite = LIMITE_EDITION) {
-  if (octets.length > limite) return { binaire: true, raison: 'trop-gros', taille: octets.length };
-  // Un octet nul dans le début du fichier : c'est du binaire (image, archive, programme…).
-  for (let i = 0, n = Math.min(octets.length, 8192); i < n; i++) if (octets[i] === 0) return { binaire: true, raison: 'binaire' };
-  const bom = octets.length >= 3 && octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf;
-  let texte;
-  try { texte = decodeurStrict.decode(bom ? octets.subarray(3) : octets); } catch { return { binaire: true, raison: 'encodage' }; }
-  let crlf = 0; let lf = 0; let cr = 0;
-  for (let i = 0; i < texte.length; i++) {
-    const c = texte.charCodeAt(i);
-    if (c === 13) { if (texte.charCodeAt(i + 1) === 10) { crlf++; i++; } else cr++; }
-    else if (c === 10) lf++;
-  }
-  const types = [crlf, lf, cr].filter((n) => n > 0).length;
-  const finDeLigne = crlf > lf && crlf >= cr ? 'crlf' : 'lf';
-  const normalise = crlf + cr > 0 ? texte.replace(/\r\n?/g, '\n') : texte;
-  return { binaire: false, texte: normalise, finDeLigne, mixte: types > 1, bom };
-}
-
-/** Remet les fins de ligne d'origine (et le BOM) et code en UTF-8. */
-function encoder(texte, { finDeLigne = 'lf', bom = false } = {}) {
-  const corps = encodeur.encode(finDeLigne === 'crlf' ? texte.replace(/\n/g, '\r\n') : texte);
-  if (!bom) return corps;
-  const sortie = new Uint8Array(corps.length + 3);
-  sortie.set([0xef, 0xbb, 0xbf]);
-  sortie.set(corps, 3);
-  return sortie;
-}
-
-/** Position (ligne, colonne, à partir de 1) d'un décalage dans le texte. La colonne compte les unités UTF-16. */
-function positionCurseur(texte, decalage) {
-  const d = Math.max(0, Math.min(decalage, texte.length));
-  let ligne = 1;
-  let debut = 0;
-  for (let i = texte.indexOf('\n'); i !== -1 && i < d; i = texte.indexOf('\n', i + 1)) { ligne++; debut = i + 1; }
-  return { ligne, colonne: d - debut + 1 };
-}
-
-function nombreDeLignes(texte) {
-  let n = 1;
-  for (let i = texte.indexOf('\n'); i !== -1; i = texte.indexOf('\n', i + 1)) n++;
-  return n;
-}
-
-/** Début de la ligne qui contient le décalage `d`. */
-const debutDeLigne = (texte, d) => texte.lastIndexOf('\n', d - 1) + 1;
-/** Fin de la ligne (position du « \n » ou fin du texte). */
-function finDeLigneDe(texte, d) {
-  const i = texte.indexOf('\n', d);
-  return i === -1 ? texte.length : i;
-}
-
-/**
- * Devine l'indentation du fichier : « \t » ou un nombre d'espaces (2 par défaut). On regarde les
- * lignes indentées : majorité de tabulations, sinon le plus grand commun écart d'espaces le plus fréquent.
- */
-function detecterIndentation(texte) {
-  let tabs = 0;
-  const ecarts = new Map();
-  let precedente = 0;
-  let vues = 0;
-  for (const ligne of texte.split('\n', 2000)) {
-    if (ligne.trim() === '') continue;
-    const m = ligne.match(/^( +|\t+)/);
-    if (m && m[1][0] === '\t') { tabs++; vues++; precedente = 0; continue; }
-    const espaces = m ? m[1].length : 0;
-    if (espaces > precedente) { ecarts.set(espaces - precedente, (ecarts.get(espaces - precedente) ?? 0) + 1); vues++; }
-    precedente = espaces;
-  }
-  if (tabs > 0 && tabs >= vues - tabs) return '\t';
-  let meilleur = 2; let n = 0;
-  for (const [ecart, compte] of ecarts) if ([2, 3, 4, 8].includes(ecart) && compte > n) { meilleur = ecart; n = compte; }
-  return ' '.repeat(meilleur);
-}
-
-/** Les espaces ou tabulations au début de la ligne qui contient `d`. */
-function indentationDeLigne(texte, d) {
-  const debut = debutDeLigne(texte, d);
-  return texte.slice(debut).match(/^[ \t]*/)[0];
-}
-
-// Chaque fonction d'édition retourne UN remplacement : { de, a, par, debut, fin } = remplacer texte[de, a)
-// par `par`, puis placer la sélection en [debut, fin) (positions dans le NOUVEAU texte). Un seul
-// remplacement = une seule étape d'annulation dans le champ de texte.
-
-/** Tabulation : insère l'indentation au curseur, ou indente toutes les lignes touchées par la sélection. */
-function indenter(texte, debut, fin, unite) {
-  if (debut === fin) {
-    // Sans sélection : avance jusqu'au prochain taquet (espaces) ou insère une tabulation.
-    if (unite === '\t') return { de: debut, a: fin, par: '\t', debut: debut + 1, fin: debut + 1 };
-    const colonne = debut - debutDeLigne(texte, debut);
-    const n = unite.length - (colonne % unite.length);
-    return { de: debut, a: fin, par: ' '.repeat(n), debut: debut + n, fin: debut + n };
-  }
-  const de = debutDeLigne(texte, debut);
-  // Une sélection qui finit en début de ligne ne touche pas cette dernière ligne.
-  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
-  const a = finDeLigneDe(texte, finEffective);
-  const lignes = texte.slice(de, a).split('\n');
-  const par = lignes.map((l) => (l === '' ? l : unite + l)).join('\n');
-  const ajoutPremiere = lignes[0] === '' ? 0 : unite.length;
-  // La sélection garde les mêmes caractères : début et fin avancent de tout ce qui a été ajouté avant eux.
-  return { de, a, par, debut: debut + ajoutPremiere, fin: fin + (par.length - (a - de)) };
-}
-
-/** Maj+Tab : retire une indentation au début de chaque ligne touchée. */
-function desindenter(texte, debut, fin, unite) {
-  const de = debutDeLigne(texte, debut);
-  const finEffective = fin > debut && texte[fin - 1] === '\n' ? fin - 1 : fin;
-  const a = finDeLigneDe(texte, finEffective);
-  const largeur = unite === '\t' ? 1 : unite.length;
-  let retireDebut = 0; let retireTotal = 0;
-  const lignes = texte.slice(de, a).split('\n').map((l, i) => {
-    let n = 0;
-    if (l[0] === '\t') n = 1;
-    else while (n < largeur && l[n] === ' ') n++;
-    if (i === 0) retireDebut = n;
-    retireTotal += n;
-    return l.slice(n);
-  });
-  if (retireTotal === 0) return null; // rien à retirer
-  const par = lignes.join('\n');
-  // Le curseur de début ne recule pas avant le début de sa ligne.
-  const nouveauDebut = Math.max(de, debut - Math.min(retireDebut, debut - de));
-  return { de, a, par, debut: nouveauDebut, fin: Math.max(nouveauDebut, fin - retireTotal) };
-}
-
-const PAIRES = { '{': '}', '[': ']', '(': ')' };
-
-/**
- * Entrée : nouvelle ligne avec l'indentation de la ligne courante ; plus un niveau après « { [ ( » ;
- * entre deux signes d'une paire (« {|} »), la fermeture passe sur sa propre ligne.
- */
-function entree(texte, debut, fin, unite) {
-  const base = indentationDeLigne(texte, debut);
-  const avant = texte.slice(debutDeLigne(texte, debut), debut).trimEnd();
-  const dernier = avant.at(-1);
-  const apres = texte[fin];
-  const ouvre = dernier !== undefined && Object.hasOwn(PAIRES, dernier);
-  if (ouvre && apres === PAIRES[dernier]) {
-    const par = `\n${base}${unite}\n${base}`;
-    const curseur = debut + 1 + base.length + unite.length;
-    return { de: debut, a: fin, par, debut: curseur, fin: curseur };
-  }
-  const retrait = ouvre ? base + unite : base;
-  const par = `\n${retrait}`;
-  return { de: debut, a: fin, par, debut: debut + par.length, fin: debut + par.length };
-}
-
-/** Applique un remplacement à un texte (pour les tests et les contrôles). */
-function appliquer(texte, r) {
-  return texte.slice(0, r.de) + r.par + texte.slice(r.a);
-}
-return { LIMITE_EDITION, decoder, encoder, positionCurseur, nombreDeLignes, debutDeLigne, finDeLigneDe, detecterIndentation, indentationDeLigne, indenter, desindenter, entree, appliquer };
 };
 __defs['js/gitignore.js'] = () => {
 // Les règles d'un fichier .gitignore : quels fichiers et dossiers un projet Git laisse de côté. Sert à la
@@ -11057,8 +11306,8 @@ return { lireRegles, creerIgnoreur };
 };
 __defs['js/recherche.js'] = () => {
 // La recherche dans le texte : trouver, remplacer, parcourir un projet. Fonctions pures (sans page),
-// testées avec `node --test`. Pas d'expressions régulières ni de « mots entiers » dans cette version
-// (décision du cahier des charges) : on cherche le texte tel quel, avec ou sans distinction de la casse.
+// testées avec `node --test`. On cherche le texte tel quel, avec ou sans distinction de la casse, ou avec une
+// expression régulière (comme la version native ; pas de « mots entiers »).
 
 const { decoder } = __m('js/texte.js');
 const { creerIgnoreur } = __m('js/gitignore.js');
@@ -11082,12 +11331,37 @@ function minuscules(texte) {
   return { bas: s, carte };
 }
 
+/** Une répétition qui contient elle-même une répétition, comme « (a+)+ » : le navigateur peut y passer un temps infini. */
+const REPETITION_IMBRIQUEE = /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\d*,\d*\})/;
+
+/**
+ * Compile une expression régulière de recherche (JavaScript ; `^` et `$` valent pour chaque ligne).
+ * Retourne { re } ou { erreur } (message du navigateur, ou « imbriquee » pour un motif jugé trop coûteux).
+ */
+function compilerRegex(requete, casse = false) {
+  if (REPETITION_IMBRIQUEE.test(requete)) return { erreur: 'imbriquee' };
+  try { return { re: new RegExp(requete, `gm${casse ? '' : 'i'}`) }; } catch (e) { return { erreur: String(e.message ?? e).replace(/^Invalid regular expression: /, '') }; }
+}
+
+/** Les occurrences d'une expression régulière (les correspondances vides sont ignorées) ; `m` garde les groupes pour le remplacement. */
+function trouverRegex(texte, requete, casse, max) {
+  const { re } = compilerRegex(requete, casse);
+  if (!re) return [];
+  const sortie = [];
+  for (let m = re.exec(texte); m !== null && sortie.length < max; m = re.exec(texte)) {
+    if (m[0] === '') { re.lastIndex++; continue; }
+    sortie.push({ d: m.index, f: m.index + m[0].length, m });
+  }
+  return sortie;
+}
+
 /**
  * Les occurrences de `requete` dans `texte` : [{ d, f }], de gauche à droite, sans chevauchement.
- * Une requête vide ne trouve rien.
+ * Une requête vide ne trouve rien. Avec `regex`, la requête est une expression régulière (invalide : rien).
  */
-function trouver(texte, requete, { casse = false, max = MAX_OCCURRENCES } = {}) {
+function trouver(texte, requete, { casse = false, max = MAX_OCCURRENCES, regex = false } = {}) {
   if (requete === '' || texte === '') return [];
+  if (regex) return trouverRegex(texte, requete, casse, max);
   const sortie = [];
   if (casse) {
     for (let i = texte.indexOf(requete); i !== -1 && sortie.length < max; i = texte.indexOf(requete, i + requete.length)) {
@@ -11112,13 +11386,25 @@ function trouver(texte, requete, { casse = false, max = MAX_OCCURRENCES } = {}) 
  * Remplace les occurrences données (triées, sans chevauchement) : retourne la plus petite zone à remplacer
  * ({ de, a, par }) pour que l'éditeur n'ait qu'UN changement (donc une seule étape d'annulation), et le texte obtenu.
  */
+/** Le texte de remplacement d'une occurrence d'expression régulière : « $1 », « $& », « $<nom> » et « $$ » comme en JavaScript. */
+function developper(remplacement, m) {
+  return remplacement.replace(/\$(\$|&|\d{1,2}|<[^>]*>)/g, (tout, c) => {
+    if (c === '$') return '$';
+    if (c === '&') return m[0];
+    if (c[0] === '<') return m.groups && Object.hasOwn(m.groups, c.slice(1, -1)) ? (m.groups[c.slice(1, -1)] ?? '') : tout;
+    const n = Number(c);
+    if (n >= 1 && n < m.length) return m[n] ?? '';
+    return c.length === 2 && Number(c[0]) >= 1 && Number(c[0]) < m.length ? (m[Number(c[0])] ?? '') + c[1] : tout; // « $12 » sans douzième groupe : le groupe 1 puis « 2 »
+  });
+}
+
 function appliquer(texte, occurrences, remplacement) {
   if (occurrences.length === 0) return { de: 0, a: 0, par: '', texte, n: 0 };
   const de = occurrences[0].d;
   const a = occurrences.at(-1).f;
   let par = '';
   let pos = de;
-  for (const o of occurrences) { par += texte.slice(pos, o.d) + remplacement; pos = o.f; }
+  for (const o of occurrences) { par += texte.slice(pos, o.d) + (o.m ? developper(remplacement, o.m) : remplacement); pos = o.f; }
   return { de, a, par, texte: texte.slice(0, de) + par + texte.slice(a), n: occurrences.length };
 }
 
@@ -11153,7 +11439,7 @@ const estCache = (relatif) => relatif.split('/').some((m) => m.startsWith('.'));
  * @param ouverts  Map chemin → texte actuel des fichiers ouverts dans l'éditeur (modifications non enregistrées comprises)
  * @returns { fichiers: [{ chemin, relatif, occurrences }], total, tronque, ignores }
  */
-function rechercherProjet({ disque, racine, requete, casse = false, cache = false, ignorer = true, ouverts = new Map() }) {
+function rechercherProjet({ disque, racine, requete, casse = false, regex = false, cache = false, ignorer = true, ouverts = new Map() }) {
   const sortie = { fichiers: [], total: 0, tronque: false };
   if (requete === '') return sortie;
   const prefixe = `${racine}/`;
@@ -11175,7 +11461,7 @@ function rechercherProjet({ disque, racine, requete, casse = false, cache = fals
       texte = lu.texte;
     }
     const restant = MAX_OCCURRENCES - sortie.total;
-    const trouvees = trouver(texte, requete, { casse, max: restant });
+    const trouvees = trouver(texte, requete, { casse, regex, max: restant });
     if (trouvees.length === 0) continue;
     sortie.fichiers.push({ chemin: f.chemin, relatif, occurrences: decrire(texte, trouvees) });
     sortie.total += trouvees.length;
@@ -11183,7 +11469,7 @@ function rechercherProjet({ disque, racine, requete, casse = false, cache = fals
   }
   return sortie;
 }
-return { MAX_OCCURRENCES, trouver, appliquer, decrire, estCache, rechercherProjet };
+return { MAX_OCCURRENCES, compilerRegex, trouver, developper, appliquer, decrire, estCache, rechercherProjet };
 };
 __defs['js/panneau-recherche.js'] = () => {
 // Le panneau de recherche et de remplacement de l'éditeur. Cherche dans le fichier affiché (par défaut)
@@ -11194,7 +11480,7 @@ __defs['js/panneau-recherche.js'] = () => {
 const { ICONES } = __m('js/icones.js');
 const { T } = __m('js/textes.js');
 const { confirmer } = __m('js/dialogues.js');
-const { trouver, decrire, appliquer, rechercherProjet, MAX_OCCURRENCES } = __m('js/recherche.js');
+const { trouver, decrire, appliquer, rechercherProjet, compilerRegex, MAX_OCCURRENCES } = __m('js/recherche.js');
 
 const R = T.recherche;
 const AFFICHAGE_MAX = 400;
@@ -11230,6 +11516,9 @@ function creerRecherche(api) {
   const bCasse = el('button', 'recherche-bascule', R.casseCourt);
   bCasse.type = 'button'; bCasse.dataset.bascule = 'casse'; bCasse.title = R.casse;
   bCasse.setAttribute('aria-label', R.casse); bCasse.setAttribute('aria-pressed', 'false');
+  const bRegex = el('button', 'recherche-bascule', '.*');
+  bRegex.type = 'button'; bRegex.dataset.bascule = 'regex'; bRegex.title = R.regex;
+  bRegex.setAttribute('aria-label', R.regex); bRegex.setAttribute('aria-pressed', 'false');
   const portee = el('select', 'recherche-portee');
   portee.dataset.champ = 'portee'; portee.setAttribute('aria-label', R.portee);
   for (const [v, t] of [['fichier', R.porteeFichier], ['projet', R.porteeProjet]]) { const o = el('option', '', t); o.value = v; portee.append(o); }
@@ -11237,7 +11526,7 @@ function creerRecherche(api) {
   const bSuivant = iconeBouton('recherche-suivant', ICONES.bas, R.suivant);
   const bFermer = iconeBouton('recherche-fermer', ICONES.fermer, R.fermer);
   const ligne1 = el('div', 'recherche-ligne');
-  ligne1.append(champRequete, bCasse, portee, bPrecedent, bSuivant, bFermer);
+  ligne1.append(champRequete, bCasse, bRegex, portee, bPrecedent, bSuivant, bFermer);
 
   const champRemplacement = el('input', 'recherche-champ');
   champRemplacement.type = 'text'; champRemplacement.dataset.champ = 'remplacement';
@@ -11261,6 +11550,8 @@ function creerRecherche(api) {
   racine.append(ligne1, ligne2, options, resume, liste);
 
   let casse = false;
+  let regex = false;
+  let erreurRegex = null; // message d'une expression régulière refusée
   let resultats = { fichiers: [], total: 0, tronque: false };
   let decoches = new Set(); // occurrences du fichier affiché que l'utilisateur a décochées (clé = début)
   let minuterie = null;
@@ -11278,16 +11569,19 @@ function creerRecherche(api) {
     const requete = champRequete.value;
     const ouverts = api.fichiers();
     const actif = fichierActif();
-    if (portee.value === 'fichier') {
+    erreurRegex = regex && requete !== '' ? (compilerRegex(requete, casse).erreur ?? null) : null;
+    if (erreurRegex !== null) {
+      resultats = { fichiers: [], total: 0, tronque: false };
+    } else if (portee.value === 'fichier') {
       const texte = actif ? ouverts.get(actif) : undefined;
-      const occ = texte === undefined ? [] : trouver(texte, requete, { casse });
+      const occ = texte === undefined ? [] : trouver(texte, requete, { casse, regex });
       resultats = {
         fichiers: occ.length > 0 ? [{ chemin: actif, relatif: api.nomDe(actif), occurrences: decrire(texte, occ) }] : [],
         total: occ.length, tronque: occ.length >= MAX_OCCURRENCES,
       };
     } else {
       resultats = rechercherProjet({
-        disque: api.disque, racine: api.racine(), requete, casse, cache: cCache.checked, ignorer: !cIgnores.checked, ouverts,
+        disque: api.disque, racine: api.racine(), requete, casse, regex, cache: cCache.checked, ignorer: !cIgnores.checked, ouverts,
       });
     }
     decoches = new Set();
@@ -11307,6 +11601,7 @@ function creerRecherche(api) {
     options.hidden = portee.value !== 'projet';
     let t;
     if (champRequete.value === '') t = '';
+    else if (erreurRegex !== null) t = erreurRegex === 'imbriquee' ? R.regexCout : R.regexInvalide(erreurRegex);
     else if (portee.value === 'fichier' && !actif) t = R.aucunFichier;
     else if (resultats.total === 0) t = R.aucunResultat;
     else t = R.resume(resultats.total, resultats.fichiers.length) + (resultats.tronque ? ` ${R.tronque(MAX_OCCURRENCES)}` : '');
@@ -11381,7 +11676,7 @@ function creerRecherche(api) {
     const chemin = fichierActif();
     const texte = api.fichiers().get(chemin);
     if (chemin === null || texte === undefined || occurrences.length === 0) return;
-    const r = appliquer(texte, occurrences.map((o) => ({ d: o.d, f: o.f })), champRemplacement.value);
+    const r = appliquer(texte, occurrences.map((o) => ({ d: o.d, f: o.f, m: o.m })), champRemplacement.value);
     api.remplacer(chemin, r.de, r.a, r.par);
     message = R.remplacees(r.n);
     chercher();
@@ -11404,6 +11699,7 @@ function creerRecherche(api) {
   champRequete.addEventListener('input', () => { message = ''; planifier(); });
   champRemplacement.addEventListener('input', () => {});
   bCasse.addEventListener('click', () => { casse = !casse; bCasse.setAttribute('aria-pressed', String(casse)); chercher(); });
+  bRegex.addEventListener('click', () => { regex = !regex; bRegex.setAttribute('aria-pressed', String(regex)); chercher(); });
   portee.addEventListener('change', chercher);
   cCache.addEventListener('change', chercher);
   cIgnores.addEventListener('change', chercher);
@@ -12115,7 +12411,7 @@ __defs['js/editeur.js'] = () => {
 
 const { ICONES } = __m('js/icones.js');
 const { choisir, demanderNom } = __m('js/dialogues.js');
-const { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, effacementPaire, positionDeLigne } = __m('js/edition.js');
+const { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, fermetureBalise, effacementPaire, positionDeLigne, crochetCorrespondant, plan } = __m('js/edition.js');
 const { texteErreur, T } = __m('js/textes.js');
 const { nomDe } = __m('js/disque.js');
 const { detecterLangue, colorer, LIMITE_COLORATION } = __m('js/coloration.js');
@@ -12196,8 +12492,18 @@ function creerEditeur(racine, disque, options = {}) {
   boutonDivision.innerHTML = ICONES.cote;
   boutonDivision.setAttribute('aria-pressed', 'false');
   entete.append(barre, boutonDivision, boutonRecherche);
-  const bandeau = el('p', 'editeur-bandeau');
+  const bandeau = el('div', 'editeur-bandeau');
   bandeau.hidden = true;
+  const bandeauTexte = el('span', 'editeur-bandeau-texte');
+  const bandeauActions = el('span', 'editeur-bandeau-actions');
+  const boutonRecharger = el('button', 'bouton secondaire', E.conflit.recharger);
+  boutonRecharger.type = 'button';
+  const boutonGarder = el('button', 'bouton secondaire', E.conflit.garder);
+  boutonGarder.type = 'button';
+  bandeauActions.append(boutonRecharger, boutonGarder);
+  bandeau.append(bandeauTexte, bandeauActions);
+  boutonRecharger.addEventListener('click', () => { if (actif?.conflit) resoudreConflit(actif, 'recharger'); });
+  boutonGarder.addEventListener('click', () => { if (actif?.conflit) resoudreConflit(actif, 'garder'); });
   const corps = el('div', 'editeur-corps');
   const vide = el('div', 'editeur-vide');
   vide.append(el('p', 'titre-vide', E.vide), el('p', 'aide', E.videAide));
@@ -12334,7 +12640,7 @@ function creerEditeur(racine, disque, options = {}) {
     if (force || !couvre) {
       const de = o.debuts[premiere] ?? ta.value.length;
       const a = derniere >= o.debuts.length ? ta.value.length : o.debuts[derniere] - 1;
-      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes, o.marques);
+      o.pre.innerHTML = htmlDeCoupe(ta.value, o.tokens, de, Math.max(de, a), o.soulignes, o.marques, o.crochets);
       o.rendue = { premiere, derniere };
     }
     // Même décalage que le champ : son remplissage (8 px, 12 px) moins son défilement.
@@ -12414,7 +12720,7 @@ function creerEditeur(racine, disque, options = {}) {
     zone.append(gouttiere, saisie);
     Object.assign(o, {
       zone, gouttiere, gouttiereTexte, ligneCourante, couche, pre, popup, sugg: null, textarea: ta, lignes: 0,
-      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], marques: [], coloree: false, rendue: null,
+      tokens: [], balises: [], debuts: [0], diags: [], soulignes: [], marques: [], crochets: [], coloree: false, rendue: null,
     });
 
     const majGouttiere = () => {
@@ -12431,9 +12737,18 @@ function creerEditeur(racine, disque, options = {}) {
       majLigneCourante();
       rendre(o);
     };
+    /** Met en valeur la paire de signes (parenthèses, crochets, accolades) près du curseur. */
+    const majCrochets = () => {
+      const paire = ta.selectionStart === ta.selectionEnd && o.coloree ? crochetCorrespondant(ta.value, ta.selectionStart, o.tokens) : null;
+      const nouveaux = paire ? [paire.a, paire.b].sort((x, y) => x - y) : [];
+      if (nouveaux.length === o.crochets.length && nouveaux.every((p, i) => p === o.crochets[i])) return;
+      o.crochets = nouveaux;
+      rendre(o, { force: true });
+    };
     const majLigneCourante = () => {
       const vide = ta.selectionStart !== ta.selectionEnd;
       ligneCourante.hidden = vide;
+      majCrochets();
       if (vide) return;
       const { ligne } = positionCurseur(ta.value, ta.selectionStart);
       ligneCourante.style.transform = `translateY(${(ligne - 1) * HAUTEUR_LIGNE - ta.scrollTop}px)`;
@@ -12484,7 +12799,8 @@ function creerEditeur(racine, disque, options = {}) {
   function programmerAuto(o) {
     clearTimeout(o.minuterieAuto);
     if (!options.enregistrementAuto?.() || o.supprime || !o.textarea) return;
-    o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime) enregistrer(o); }, DELAI_AUTO);
+    // Un fichier modifié ailleurs attend le choix de l'utilisateur : l'enregistrement automatique ne l'écrase pas.
+    o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime && !o.conflit) enregistrer(o); }, DELAI_AUTO);
   }
 
   // --- Suggestions de code (sans IA) ------------------------------------------------------------
@@ -12614,8 +12930,29 @@ function creerEditeur(racine, disque, options = {}) {
     if (editionLignes(e, o)) return;
     if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey) {
       e.preventDefault();
-      remplacer(ta, entree(ta.value, ta.selectionStart, ta.selectionEnd, o.indent));
+      remplacer(ta, entree(ta.value, ta.selectionStart, ta.selectionEnd, o.indent, o.langue));
     }
+  }
+
+  /** Les actions d'édition de lignes : chacune retourne un remplacement (ou null s'il n'y a rien à faire). */
+  const ACTIONS = {
+    commenter: (ta, o) => basculerCommentaire(ta.value, ta.selectionStart, ta.selectionEnd, o.langue),
+    supprimerLigne: (ta) => supprimerLignes(ta.value, ta.selectionStart, ta.selectionEnd),
+    dupliquer: (ta) => dupliquerLignes(ta.value, ta.selectionStart, ta.selectionEnd),
+    monter: (ta) => deplacerLignes(ta.value, ta.selectionStart, ta.selectionEnd, -1),
+    descendre: (ta) => deplacerLignes(ta.value, ta.selectionStart, ta.selectionEnd, 1),
+  };
+
+  /** Lance une action d'édition sur le fichier actif (depuis la palette). Retourne false s'il n'y a pas de fichier modifiable. */
+  function executer(nom) {
+    const o = actif;
+    if (!o?.textarea) return false;
+    if (nom === 'crochet') { allerAuCrochet(o); o.textarea.focus(); return true; }
+    if (nom === 'allerLigne') { allerALaLigne(o); return true; }
+    const r = ACTIONS[nom]?.(o.textarea, o);
+    o.textarea.focus();
+    if (r) remplacer(o.textarea, r);
+    return true;
   }
 
   /** Fonctions d'édition courantes. Retourne true si la touche a été prise en charge. */
@@ -12626,17 +12963,34 @@ function creerEditeur(racine, disque, options = {}) {
     const d = ta.selectionStart; const f = ta.selectionEnd;
     let r = null;
     let pris = false;
-    if (mod && !e.altKey && !e.shiftKey && k === '/') { pris = true; r = basculerCommentaire(ta.value, d, f, o.langue); }
-    else if (mod && !e.altKey && e.shiftKey && k === 'k') { pris = true; r = supprimerLignes(ta.value, d, f); }
-    else if (!mod && e.altKey && e.shiftKey && k === 'ArrowDown') { pris = true; r = dupliquerLignes(ta.value, d, f); }
-    else if (!mod && e.altKey && !e.shiftKey && (k === 'ArrowUp' || k === 'ArrowDown')) { pris = true; r = deplacerLignes(ta.value, d, f, k === 'ArrowUp' ? -1 : 1); }
+    const action = (nom) => { pris = true; r = ACTIONS[nom](ta, o); };
+    if (mod && !e.altKey && !e.shiftKey && k === '/') action('commenter');
+    else if (mod && !e.altKey && e.shiftKey && k === 'k') action('supprimerLigne');
+    else if (!mod && e.altKey && e.shiftKey && k === 'ArrowDown') action('dupliquer');
+    else if (!mod && e.altKey && !e.shiftKey && k === 'ArrowUp') action('monter');
+    else if (!mod && e.altKey && !e.shiftKey && k === 'ArrowDown') action('descendre');
+    else if (mod && !e.altKey && e.shiftKey && k === 'b') { e.preventDefault(); allerAuCrochet(o); return true; }
     else if (mod && !e.altKey && !e.shiftKey && k === 'g') { e.preventDefault(); allerALaLigne(o); return true; }
     else if (!mod && !e.altKey && k === 'Backspace') { r = effacementPaire(ta.value, d, f); pris = r !== null; }
+    else if (!mod && !e.altKey && e.key === '>') { r = fermetureBalise(ta.value, d, f, o.langue); pris = r !== null; }
     else if (!mod && !e.altKey && e.key.length === 1 && '([{)]}"\'`'.includes(e.key)) { r = fermetureAuto(ta.value, d, f, e.key, o.langue); pris = r !== null; }
     if (!pris) return false;
     e.preventDefault();
     if (r) remplacer(ta, r);
     return true;
+  }
+
+  /** Ctrl + Maj + B : saute à la parenthèse, au crochet ou à l'accolade qui correspond à celui du curseur. */
+  function allerAuCrochet(o) {
+    const ta = o.textarea;
+    const paire = ta.selectionStart === ta.selectionEnd && o.coloree ? crochetCorrespondant(ta.value, ta.selectionStart, o.tokens) : null;
+    if (!paire) { dire(E.pasDeCrochet); return; }
+    const place = paire.b > paire.a ? paire.b + 1 : paire.b; // vers l'avant : après le signe fermant ; vers l'arrière : avant le signe ouvrant
+    ta.setSelectionRange(place, place);
+    const hauteur = HAUTEUR_LIGNE;
+    const { ligne } = positionCurseur(ta.value, place);
+    if ((ligne - 1) * hauteur < ta.scrollTop || ligne * hauteur > ta.scrollTop + ta.clientHeight) ta.scrollTop = Math.max(0, (ligne - 1) * hauteur - ta.clientHeight / 2);
+    o.surSelection();
   }
 
   /** Ctrl + G : demande un numéro de ligne et y place le curseur. */
@@ -12753,9 +13107,32 @@ function creerEditeur(racine, disque, options = {}) {
   function majBandeau() {
     let texte = '';
     if (actif?.supprime) texte = E.bandeauSupprime;
+    else if (actif?.conflit) texte = E.conflit.message(actif.nom);
     else if (actif?.mixte && !actif.mixteVu) texte = E.bandeauMixte;
-    bandeau.textContent = texte;
+    bandeauTexte.textContent = texte;
+    bandeauActions.hidden = !(actif?.conflit && !actif.supprime);
     bandeau.hidden = texte === '';
+  }
+
+  /**
+   * Le fichier a changé sur le disque alors qu'il a des modifications non enregistrées dans l'éditeur.
+   * « recharger » prend la version du disque (Ctrl + Z rend la nôtre) ; « garder » garde la nôtre : l'enregistrement remplacera celle du disque.
+   */
+  function resoudreConflit(o, choix) {
+    const lu = o.conflit;
+    if (!lu || !o.textarea) return;
+    const ta = o.textarea;
+    delete o.conflit;
+    if (choix === 'recharger') {
+      const d = Math.min(ta.selectionStart, lu.texte.length); const f = Math.min(ta.selectionEnd, lu.texte.length);
+      remplacer(ta, { de: 0, a: ta.value.length, par: lu.texte, debut: d, fin: f });
+      Object.assign(o, { finDeLigne: lu.finDeLigne, bom: lu.bom, mixte: lu.mixte });
+    }
+    o.base = lu.texte;
+    dessinerOnglet(o);
+    majBandeau();
+    prevenir();
+    ta.focus();
   }
 
   // --- Ouverture, activation, fermeture -------------------------------------------------------
@@ -12888,6 +13265,7 @@ function creerEditeur(racine, disque, options = {}) {
     }
     o.base = texte;
     o.supprime = false;
+    delete o.conflit; // on a choisi d'écrire notre version
     o.mixteVu = true; // les fins de ligne sont uniformisées : l'avertissement n'a plus lieu d'être
     dessinerOnglet(o);
     if (o === actif) { majBandeau(); dire(E.enregistre(o.nom)); }
@@ -12926,6 +13304,8 @@ function creerEditeur(racine, disque, options = {}) {
     renommer,
     renommerRacine,
     supprime,
+    /** Les chemins des onglets modifiés sur le disque pendant qu'ils avaient des modifications non enregistrées. */
+    conflits: () => onglets.filter((o) => o.conflit).map((o) => o.chemin),
     /** Les onglets avec des modifications non enregistrées. */
     modifies: () => onglets.filter(modifie).map((o) => o.chemin),
     ouverts: () => onglets.map((o) => o.chemin),
@@ -12962,9 +13342,15 @@ function creerEditeur(racine, disque, options = {}) {
       for (const o of onglets) {
         if (disque.type(o.chemin) !== 'fichier') { if (!o.supprime) { o.supprime = true; dessinerOnglet(o); } continue; }
         if (o.supprime) { o.supprime = false; dessinerOnglet(o); } // le fichier existe de nouveau
-        if (!o.textarea || modifie(o)) continue;
+        if (!o.textarea) continue;
         const lu = decoder(disque.lire(o.chemin));
-        if (lu.binaire || lu.texte === o.base) continue;
+        if (lu.binaire) continue;
+        if (modifie(o)) {
+          // Modifié dans l'éditeur ET sur le disque (autrement que par notre propre enregistrement) : on ne touche à rien, on demande.
+          if (lu.texte !== o.base && lu.texte !== o.textarea.value) o.conflit = lu; else delete o.conflit;
+          continue;
+        }
+        if (lu.texte === o.base) continue;
         const ta = o.textarea;
         const d = Math.min(ta.selectionStart, lu.texte.length); const f = Math.min(ta.selectionEnd, lu.texte.length);
         Object.assign(o, { base: lu.texte, finDeLigne: lu.finDeLigne, bom: lu.bom, mixte: lu.mixte });
@@ -12983,6 +13369,28 @@ function creerEditeur(racine, disque, options = {}) {
     langue: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? { id: o.langue, manuelle: o.langueManuelle !== undefined } : null; },
     /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
     aller: (chemin, d, f, opt) => aller(chemin, d, f, opt),
+    /** Lance une action d'édition sur le fichier actif : commenter, dupliquer, monter, descendre, supprimerLigne, crochet, allerLigne. */
+    executer,
+    /** Le plan du fichier actif : [{ ligne, titre }] (vide s'il n'y a pas de fichier texte actif). */
+    plan: () => (actif?.textarea ? plan(actif.textarea.value, actif.langue) : []),
+    /** Place le curseur au début d'une ligne (à partir de 1) du fichier actif et la montre. */
+    allerLigne(ligne) {
+      const o = actif;
+      if (!o?.textarea) return;
+      const pos = positionDeLigne(o.textarea.value, ligne);
+      if (pos !== null) aller(o.chemin, pos, pos);
+    },
+    /** Passe au fichier suivant (sens = 1) ou précédent (sens = -1) de la barre d'onglets. */
+    changerOnglet(sens) {
+      if (onglets.length < 2 || !actif) return;
+      const i = onglets.indexOf(actif);
+      const o = onglets[(i + sens + onglets.length) % onglets.length];
+      activer(o, { focus: true });
+    },
+    /** Ferme le fichier actif (avec la question habituelle s'il est modifié). */
+    fermerActif: () => (actif ? fermerOnglet(actif) : Promise.resolve(true)),
+    /** Le fichier actif est-il un fichier texte ? */
+    aFichierTexte: () => actif?.textarea !== undefined && actif !== null,
     /** Ouvre le panneau de recherche (avec un texte à chercher si on en donne un). */
     rechercher: (texte = '') => recherche.ouvrir(texte),
     rechercheOuverte: () => recherche.estOuvert(),
@@ -16754,6 +17162,155 @@ function creerCommandeGit({ git, textes }) {
 }
 return { creerCommandeGit };
 };
+__defs['js/palette.js'] = () => {
+// La palette : une boîte avec un champ de saisie qui filtre une liste et en fait choisir un élément au clavier.
+// Elle sert à trois choses : les commandes (Ctrl + Maj + P), l'ouverture rapide d'un fichier (Ctrl + P) et le plan
+// du fichier (Ctrl + Maj + L). La recherche floue est une fonction pure, testée.
+
+const { T } = __m('js/textes.js');
+
+/** Minuscules sans accents, pour comparer « theme » et « Thème ». */
+function plier(texte) {
+  return texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/**
+ * Score d'un texte pour une saisie (plus grand = meilleur), null s'il ne correspond pas. Chaque mot saisi doit
+ * apparaître : tel quel (mieux en début de mot), sinon comme suite de lettres dans l'ordre (« nfi » trouve « Nouveau fichier »).
+ */
+function scoreFlou(requete, texte) {
+  const t = plier(texte);
+  let total = 0;
+  for (const mot of plier(requete).split(/\s+/).filter(Boolean)) {
+    const position = t.indexOf(mot);
+    if (position >= 0) {
+      const debutDeMot = position === 0 || !/[\p{L}\p{N}]/u.test(t[position - 1]);
+      total += 100 + (debutDeMot ? 40 : 0) - Math.min(position, 60);
+      continue;
+    }
+    let dernier = -1; let score = 30; let depart = 0;
+    for (const lettre of mot) {
+      const i = t.indexOf(lettre, depart);
+      if (i < 0) return null;
+      if (dernier >= 0) score -= Math.min(i - dernier - 1, 10);
+      dernier = i; depart = i + 1;
+    }
+    total += Math.max(score, 1);
+  }
+  return total;
+}
+
+/** Les éléments qui correspondent à la saisie, les meilleurs d'abord (tous, dans l'ordre d'origine, si elle est vide). */
+function filtrer(requete, elements) {
+  if (requete.trim() === '') return [...elements];
+  return elements
+    .map((e, i) => ({ e, i, s: scoreFlou(requete, e.libelle) }))
+    .filter((x) => x.s !== null)
+    .sort((x, y) => y.s - x.s || x.i - y.i)
+    .map((x) => x.e);
+}
+
+const MAX_AFFICHES = 200;
+let compteur = 0;
+
+/**
+ * Ouvre la palette.
+ * @param {object} p { titre, indication (texte du champ), elements: [{ libelle, indice? }], vide (texte quand il n'y a rien à proposer) }
+ * @returns l'élément choisi, ou null si on ferme
+ */
+function ouvrirPalette({ titre, indication, elements, vide = T.palette.aucun }) {
+  return new Promise((fini) => {
+    const id = `palette-${++compteur}`;
+    const dialogue = document.createElement('dialog');
+    dialogue.className = 'palette';
+    dialogue.setAttribute('aria-label', titre);
+    const champ = document.createElement('input');
+    champ.type = 'text';
+    champ.className = 'palette-champ';
+    champ.placeholder = indication;
+    champ.setAttribute('aria-label', titre);
+    champ.setAttribute('role', 'combobox');
+    champ.setAttribute('aria-expanded', 'true');
+    champ.setAttribute('aria-controls', `${id}-liste`);
+    champ.setAttribute('aria-autocomplete', 'list');
+    champ.autocomplete = 'off';
+    champ.spellcheck = false;
+    const liste = document.createElement('ul');
+    liste.className = 'palette-liste';
+    liste.id = `${id}-liste`;
+    liste.setAttribute('role', 'listbox');
+    liste.setAttribute('aria-label', titre);
+    const etat = document.createElement('p');
+    etat.className = 'palette-etat';
+    etat.setAttribute('role', 'status');
+    dialogue.append(champ, liste, etat);
+    document.body.append(dialogue);
+
+    let trouves = [];
+    let index = 0;
+    let resultat = null;
+    let fait = false;
+    const terminer = () => { if (fait) return; fait = true; dialogue.remove(); fini(resultat); };
+
+    function marquer() {
+      [...liste.children].forEach((li, i) => {
+        li.setAttribute('aria-selected', String(i === index));
+        if (i === index) { li.scrollIntoView?.({ block: 'nearest' }); champ.setAttribute('aria-activedescendant', li.id); }
+      });
+      if (liste.children.length === 0) champ.removeAttribute('aria-activedescendant');
+    }
+    function dessiner() {
+      trouves = filtrer(champ.value, elements);
+      index = Math.min(index, Math.max(0, trouves.length - 1));
+      liste.replaceChildren();
+      trouves.slice(0, MAX_AFFICHES).forEach((e, i) => {
+        const li = document.createElement('li');
+        li.id = `${id}-${i}`;
+        li.className = 'palette-element';
+        li.setAttribute('role', 'option');
+        const nom = document.createElement('span');
+        nom.className = 'palette-libelle';
+        nom.textContent = e.libelle;
+        li.append(nom);
+        if (e.indice) { const x = document.createElement('span'); x.className = 'palette-indice'; x.textContent = e.indice; li.append(x); }
+        li.addEventListener('mousemove', () => { if (index !== i) { index = i; marquer(); } });
+        li.addEventListener('click', () => choisir(i));
+        liste.append(li);
+      });
+      etat.textContent = trouves.length === 0 ? (elements.length === 0 ? vide : T.palette.aucun) : T.palette.resultats(trouves.length); // « vide » : il n'y a rien du tout à proposer ; sinon, la saisie ne correspond à rien
+      marquer();
+    }
+    function choisir(i) {
+      if (!trouves[i]) return;
+      resultat = trouves[i];
+      dialogue.close();
+      terminer();
+    }
+
+    champ.addEventListener('input', () => { index = 0; dessiner(); });
+    champ.addEventListener('keydown', (e) => {
+      const n = Math.min(trouves.length, MAX_AFFICHES);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (n > 0) { index = (index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; marquer(); }
+        e.preventDefault();
+      } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+        if (n > 0) { index = Math.max(0, Math.min(n - 1, index + (e.key === 'PageDown' ? 8 : -8))); marquer(); }
+        e.preventDefault();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        choisir(index);
+      }
+    });
+    dialogue.addEventListener('mousedown', (e) => { if (e.target === dialogue) { dialogue.close(); terminer(); } }); // un clic à côté ferme
+    dialogue.addEventListener('close', terminer);
+    dialogue.addEventListener('cancel', () => setTimeout(terminer, 0)); // Échap : on attend la fermeture native (elle rend le focus)
+    dessiner();
+    dialogue.showModal();
+    champ.focus();
+  });
+}
+return { plier, scoreFlou, filtrer, ouvrirPalette };
+};
 __defs['js/persistance.js'] = () => {
 // Enregistrement du disque virtuel dans IndexedDB (la base du navigateur). Un seul « magasin » :
 // un enregistrement par fichier ou dossier, rangé par chemin. Si IndexedDB n'existe pas ou refuse
@@ -16813,8 +17370,8 @@ __defs['js/main.js'] = () => {
 // demandée par l'adresse (« #projet/nom » = un projet ; sinon l'accueil).
 
 const { charger, enregistrer, definirProjet, definirDeplies, oublierProjet, renommerProjetReglages, diagnosticsDe, aDiagnosticsProjet, definirDiagnosticsProjet } = __m('js/store.js');
-const { appliquerTheme, trouverTheme } = __m('js/themes.js');
-const { FENETRES, etatDeDisposition } = __m('js/layouts.js');
+const { appliquerTheme, trouverTheme, THEMES } = __m('js/themes.js');
+const { FENETRES, DISPOSITIONS, etatDeDisposition } = __m('js/layouts.js');
 const { creerFenetres } = __m('js/fenetres.js');
 const { creerReglages } = __m('js/reglages.js');
 const { creerAccueil } = __m('js/accueil.js');
@@ -16833,6 +17390,7 @@ const { ICONES } = __m('js/icones.js');
 const { T, LANGUES, langue, memoriserLangue } = __m('js/textes.js');
 const { Disque } = __m('js/disque.js');
 const { choisir, demanderNom } = __m('js/dialogues.js');
+const { ouvrirPalette } = __m('js/palette.js');
 const { ouvrirBase } = __m('js/persistance.js');
 
 const reglages = charger();
@@ -16939,17 +17497,20 @@ boutonAimant.addEventListener('click', () => {
 });
 
 // --- Langue et réglages (présents dans les deux barres) ---------------------------------------
+function appliquerDispositionChoisie(id) {
+  reglages.disposition = id;
+  fenetres.appliquerEtat(etatDeDisposition(id));
+}
+function appliquerThemeChoisi(id) {
+  reglages.theme = id;
+  appliquerTheme(document.documentElement, trouverTheme(id));
+  sauver();
+}
+
 const dialogueReglages = creerReglages({
   lireReglages: () => reglages,
-  choisirDisposition(id) {
-    reglages.disposition = id;
-    fenetres.appliquerEtat(etatDeDisposition(id));
-  },
-  choisirTheme(id) {
-    reglages.theme = id;
-    appliquerTheme(document.documentElement, trouverTheme(id));
-    sauver();
-  },
+  choisirDisposition: (id) => appliquerDispositionChoisie(id),
+  choisirTheme: (id) => appliquerThemeChoisi(id),
   definirBordures(valeur) {
     reglages.bordures = valeur;
     fenetres.definirBordures(valeur);
@@ -17017,7 +17578,15 @@ for (const outils of document.querySelectorAll('[data-outils]')) {
   bReglages.setAttribute('aria-label', T.reglages);
   bReglages.setAttribute('aria-haspopup', 'dialog');
   bReglages.addEventListener('click', () => dialogueReglages.ouvrir());
-  outils.append(bLangue, bReglages);
+  const bPalette = document.createElement('button');
+  bPalette.type = 'button';
+  bPalette.className = 'bouton-icone bouton-palette';
+  bPalette.innerHTML = ICONES.chercher;
+  bPalette.title = `${T.palette.commandes.titre} (Ctrl + Maj + P)`;
+  bPalette.setAttribute('aria-label', T.palette.commandes.titre);
+  bPalette.setAttribute('aria-haspopup', 'dialog');
+  bPalette.addEventListener('click', () => ouvrirCommandes());
+  outils.append(bPalette, bLangue, bReglages);
 }
 
 // Raccourcis : Ctrl + virgule ouvre les réglages (comme DevStation) ; Ctrl + S enregistre le fichier actif
@@ -17030,6 +17599,83 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key.toLowerCase() === 's' && projetCourant !== null && !document.querySelector('dialog[open]')) {
     e.preventDefault();
     editeurs.get(projetCourant)?.enregistrerActif();
+  }
+});
+
+// --- Palette de commandes, ouverture rapide, plan du fichier -----------------------------------
+// Ctrl + Maj + P : toutes les commandes ; Ctrl + P : un fichier par son nom ; Ctrl + Maj + L : le plan du fichier.
+// Alt + W ferme le fichier, Alt + Page suivante / précédente change de fichier (Ctrl + W et Ctrl + Tab sont gardés par le navigateur).
+async function ouvrirCommandes() {
+  const projet = projetCourant !== null;
+  const ed = projet ? editeurs.get(projetCourant) : null;
+  const C = T.palette.commande;
+  const liste = [];
+  const ajouter = (libelle, indice, action) => liste.push({ libelle, indice, action });
+  ajouter(C.reglages, 'Ctrl+,', () => dialogueReglages.ouvrir());
+  if (projet) {
+    ajouter(C.accueil, '', () => { location.hash = ''; });
+    ajouter(C.enregistrer, 'Ctrl+S', () => ed.enregistrerActif());
+    ajouter(C.enregistrerTout, '', () => ed.enregistrerTout());
+    ajouter(C.rechercher, 'Ctrl+F', () => ed.rechercher());
+    ajouter(C.ouvrirRapide, 'Ctrl+P', () => ouvrirFichiers());
+    ajouter(C.plan, 'Ctrl+Maj+L', () => ouvrirPlan());
+    ajouter(C.allerLigne, 'Ctrl+G', () => ed.executer('allerLigne'));
+    ajouter(C.commenter, 'Ctrl+/', () => ed.executer('commenter'));
+    ajouter(C.dupliquer, 'Alt+Maj+Bas', () => ed.executer('dupliquer'));
+    ajouter(C.monter, 'Alt+Haut', () => ed.executer('monter'));
+    ajouter(C.descendre, 'Alt+Bas', () => ed.executer('descendre'));
+    ajouter(C.supprimerLigne, 'Ctrl+Maj+K', () => ed.executer('supprimerLigne'));
+    ajouter(C.crochet, 'Ctrl+Maj+B', () => ed.executer('crochet'));
+    ajouter(C.deuxFichiers, '', () => ed.diviser(!ed.division().divise));
+    ajouter(C.fermerOnglet, 'Alt+W', () => ed.fermerActif());
+    ajouter(C.ongletSuivant, 'Alt+Page suiv.', () => ed.changerOnglet(1));
+    ajouter(C.ongletPrecedent, 'Alt+Page préc.', () => ed.changerOnglet(-1));
+    ajouter(C.nouveauFichier, '', () => explorateur?.nouveau('fichier'));
+    ajouter(C.nouveauDossier, '', () => explorateur?.nouveau('dossier'));
+    ajouter(C.caches, '', () => explorateur?.basculerCaches());
+    for (const nom of FENETRES) ajouter(C.fenetre(T.fenetres[nom]), '', () => fenetres.basculer(nom));
+    ajouter(C.aimant, '', () => boutonAimant.click());
+    for (const d of DISPOSITIONS) ajouter(C.disposition(T.disposition.liste[d.id].nom), C.categorieDisposition, () => appliquerDispositionChoisie(d.id));
+  }
+  for (const t of THEMES) ajouter(C.theme(T.themes.liste[t.id].nom), C.categorieTheme, () => appliquerThemeChoisi(t.id));
+  for (const l of Object.values(LANGUES)) ajouter(C.langue(l.langue.nom), C.categorieLangue, () => changerLangue(l.langue.code));
+  const choix = await ouvrirPalette({ titre: T.palette.commandes.titre, indication: T.palette.commandes.indication, elements: liste });
+  if (choix) choix.action();
+}
+
+async function ouvrirFichiers() {
+  if (projetCourant === null) return;
+  const racine = `/${projetCourant}`;
+  const elements = disque.fichiers(racine)
+    .map((f) => ({ libelle: f.chemin.slice(racine.length + 1), chemin: f.chemin }))
+    .filter((f) => !f.libelle.startsWith('.git/') && !f.libelle.split('/').includes('node_modules'))
+    .sort((a, b) => (a.libelle < b.libelle ? -1 : 1));
+  const choix = await ouvrirPalette({ titre: T.palette.fichiers.titre, indication: T.palette.fichiers.indication, elements, vide: T.palette.fichiers.aucun });
+  if (choix) editeurs.get(projetCourant)?.ouvrir(choix.chemin);
+}
+
+async function ouvrirPlan() {
+  const ed = projetCourant === null ? null : editeurs.get(projetCourant);
+  if (!ed?.aFichierTexte()) return;
+  const elements = ed.plan().map((p) => ({ libelle: p.titre, indice: T.palette.plan.ligne(p.ligne), ligne: p.ligne }));
+  const choix = await ouvrirPalette({ titre: T.palette.plan.titre, indication: T.palette.plan.indication, elements, vide: T.palette.plan.aucun });
+  if (choix) ed.allerLigne(choix.ligne);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || document.querySelector('dialog[open]')) return;
+  const mod = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if (mod && !e.altKey && k === 'p') {
+    e.preventDefault();
+    if (e.shiftKey) ouvrirCommandes(); else if (projetCourant !== null) ouvrirFichiers();
+  } else if (mod && !e.altKey && e.shiftKey && k === 'l' && projetCourant !== null) {
+    e.preventDefault();
+    ouvrirPlan();
+  } else if (!mod && e.altKey && !e.shiftKey && projetCourant !== null) {
+    const ed = editeurs.get(projetCourant);
+    if (k === 'w') { e.preventDefault(); ed?.fermerActif(); }
+    else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); ed?.changerOnglet(e.key === 'PageDown' ? 1 : -1); }
   }
 });
 

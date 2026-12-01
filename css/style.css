@@ -161,6 +161,7 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .t-code { color: var(--jaune); }
 .t-lien { color: var(--bleu); text-decoration: underline; }
 .t-citation { color: var(--discret); }
+.coloration-pre .crochet { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
 .diag-erreur { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .diag-avertissement { text-decoration: underline wavy var(--jaune); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .g-erreur { color: var(--danger); font-weight: 700; }
@@ -300,8 +301,11 @@ div.diagnostic:hover { background: transparent; }
 .onglet-etat { display: inline-flex; color: var(--accent); }
 .onglet-etat[hidden] { display: none; }
 .onglet-fermer { width: 22px; height: 22px; margin: 0 4px; }
-.editeur-bandeau { margin: 0; padding: 6px 12px; font-size: 12.5px; background: color-mix(in srgb, var(--jaune) 16%, var(--panneau)); border-bottom: 1px solid var(--bordure); flex: none; }
+.editeur-bandeau { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 6px 12px; font-size: 12.5px; background: color-mix(in srgb, var(--jaune) 16%, var(--panneau)); border-bottom: 1px solid var(--bordure); flex: none; }
 .editeur-bandeau[hidden] { display: none; }
+.editeur-bandeau-actions { display: inline-flex; gap: 6px; }
+.editeur-bandeau-actions[hidden] { display: none; }
+.editeur-bandeau .bouton { padding: 3px 10px; font-size: 12.5px; }
 .editeur-corps { position: relative; display: flex; flex: 1; min-height: 0; }
 .editeur-vide { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 20px; text-align: center; color: var(--discret); }
 .editeur-vide[hidden] { display: none; }
@@ -543,3 +547,16 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Les messages d'état vide et la barre d'état ne sont pas du texte à copier : glisser la souris dessus ne les sélectionne pas. */
 .editeur-vide, .editeur-statut, .apercu-vide, .diagnostics-vide, .explorateur-vide, .terminal-vide, .git-vide, .git-aide, .bientot { user-select: none; cursor: default; }
+
+/* Palette : commandes, ouverture rapide, plan du fichier */
+dialog.palette { width: min(560px, 94vw); margin: 12vh auto auto; padding: 0; font: inherit; background: var(--panneau); color: var(--texte); border: 1px solid var(--bordure); }
+dialog.palette[open] { display: flex; flex-direction: column; max-height: 70vh; }
+dialog.palette::backdrop { background: rgb(0 0 0 / .45); }
+.palette-champ { flex: none; margin: 10px; padding: 8px 10px; font: inherit; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+.palette-champ:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.palette-liste { flex: 1; min-height: 0; margin: 0; padding: 0 0 4px; overflow-y: auto; list-style: none; }
+.palette-element { display: flex; justify-content: space-between; gap: 16px; padding: 6px 14px; cursor: pointer; }
+.palette-element[aria-selected="true"] { background: var(--survol); box-shadow: inset 3px 0 0 var(--accent); }
+.palette-libelle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.palette-indice { flex: none; color: var(--discret); font-size: 12.5px; }
+.palette-etat { flex: none; margin: 0; padding: 6px 14px; color: var(--discret); font-size: 12.5px; border-top: 1px solid var(--bordure); }

@@ -1896,6 +1896,232 @@ try {
     await evaluer('window.devstationWeb.disque.supprimer("/mon-site/essai.py")');
   });
 
+  // ------------------------------------------------------------------------------- éditeur : comme la version lite
+  const finDeTexte = () => champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
+  const nettoyerEssai = async (...noms) => {
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => Promise.all(${JSON.stringify(noms)}.map((n) => ${editeurMs}.fermer("/mon-site/" + n))))`);
+    await pause(100);
+    for (const n of noms) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${n}")`);
+  };
+
+  await essai('éditeur : Entrée ouvre un bloc (Python, HTML), continue une liste Markdown ; « > » écrit la balise fermante', async () => {
+    await ecrire('blocs.py', 'if x:');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/blocs.py")`);
+    await pause(300);
+    await finDeTexte();
+    await entree();
+    assert.equal(await champ('t.value'), 'if x:\n  ', 'Python : un cran après « : »');
+    await ecrire('blocs.html', '<ul');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/blocs.html")`);
+    await pause(300);
+    await finDeTexte();
+    await touche('>', 'Period', 190, 8, '>');
+    assert.equal(await champ('t.value'), '<ul></ul>', 'la balise fermante est écrite');
+    assert.equal(await champ('t.selectionStart'), 4, 'le curseur reste entre les deux balises');
+    await entree();
+    assert.equal(await champ('t.value'), '<ul>\n  \n</ul>', 'le contenu passe sur sa ligne');
+    await ecrire('blocs.md', '- un');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/blocs.md")`);
+    await pause(300);
+    await finDeTexte();
+    await entree();
+    assert.equal(await champ('t.value'), '- un\n- ', 'la liste continue');
+    await entree();
+    assert.equal(await champ('t.value'), '- un\n', 'un élément vide termine la liste');
+    await nettoyerEssai('blocs.py', 'blocs.html', 'blocs.md');
+  });
+
+  await essai('éditeur : la paire de signes est surlignée ; Ctrl+Maj+B saute à la correspondante', async () => {
+    await ecrire('paire.js', 'f(a, [b])\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/paire.js")`);
+    await pause(300);
+    await champ('(t.setSelectionRange(2, 2), t.dispatchEvent(new Event("select")), 0)');
+    await pause(150);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .crochet').length`), 2, 'les deux signes sont surlignés');
+    assert.equal(await evaluer(`[...document.querySelectorAll('${COUCHE} .crochet')].map((e) => e.textContent).join('')`), '()');
+    await touche('B', 'KeyB', 66, 10);
+    assert.equal(await champ('t.selectionStart'), 9, 'après la parenthèse fermante');
+    await champ('(t.setSelectionRange(0, 0), t.dispatchEvent(new Event("select")), 0)');
+    await pause(150);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .crochet').length`), 0, 'plus de surlignage loin des signes');
+    await champ('(t.setSelectionRange(2, 2), 0)');
+    await touche('B', 'KeyB', 66, 10);
+    await touche('B', 'KeyB', 66, 10);
+    assert.equal(await champ('t.selectionStart'), 1, 'et retour avant la parenthèse ouvrante');
+    await champ('(t.setSelectionRange(3, 3), 0)');
+    await touche('B', 'KeyB', 66, 10);
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-message'), /Aucune parenthèse/);
+    await nettoyerEssai('paire.js');
+  });
+
+  const palette = () => evaluer(`(() => { const d = document.querySelector('dialog.palette[open]'); return d ? { champ: d.querySelector('.palette-champ').getAttribute('aria-label'), elements: [...d.querySelectorAll('.palette-libelle')].map((e) => e.textContent), choisi: d.querySelector('[aria-selected=true] .palette-libelle')?.textContent ?? null } : null; })()`);
+
+  await essai('plan du fichier : Ctrl+Maj+L liste les définitions, la saisie filtre, Entrée va à la ligne', async () => {
+    await ecrire('plan.js', 'function alpha() {}\n\nconst beta = (x) => x;\nclass Gamma {}\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/plan.js")`);
+    await pause(300);
+    await touche('L', 'KeyL', 76, 10);
+    const p = await palette();
+    assert.ok(p, 'la palette est ouverte');
+    assert.deepEqual(p.elements, ['function alpha', 'function beta', 'class Gamma']);
+    assert.equal(await evaluer('document.activeElement.className'), 'palette-champ', 'le focus est dans le champ');
+    await capture('plan');
+    await taper('gam');
+    assert.deepEqual((await palette()).elements, ['class Gamma']);
+    await entree();
+    assert.equal(await evaluer('!!document.querySelector("dialog.palette")'), false, 'la palette est fermée');
+    assert.equal(await champ('t.selectionStart'), 'function alpha() {}\n\nconst beta = (x) => x;\n'.length, 'le curseur est au début de la ligne 4');
+    await touche('L', 'KeyL', 76, 10);
+    await touche('ArrowDown', 'ArrowDown', 40);
+    assert.equal((await palette()).choisi, 'function beta', 'la flèche descend');
+    await echap();
+    assert.equal(await evaluer('!!document.querySelector("dialog.palette")'), false, 'Échap ferme');
+    await nettoyerEssai('plan.js');
+  });
+
+  await essai('ouverture rapide : Ctrl+P liste les fichiers du projet (sans .git), filtre, Entrée ouvre', async () => {
+    await ecrire('rapide-un.txt', 'un');
+    await ecrire('rapide-deux.txt', 'deux');
+    await touche('p', 'KeyP', 80, 2);
+    const p = await palette();
+    assert.ok(p?.elements.includes('rapide-un.txt') && p.elements.includes('rapide-deux.txt'), JSON.stringify(p));
+    assert.ok(!p.elements.some((e) => e.startsWith('.git/')), 'rien de .git');
+    await taper('rapide-de');
+    assert.deepEqual((await palette()).elements, ['rapide-deux.txt']);
+    await entree();
+    await pause(200);
+    assert.equal(await evaluer(`${editeurMs}.actif()`), '/mon-site/rapide-deux.txt');
+    assert.equal(await evaluer('document.activeElement.className'), 'editeur-champ', 'le focus revient dans l’éditeur');
+    await touche('p', 'KeyP', 80, 2);
+    await taper('zzzzzz');
+    assert.equal((await palette()).elements.length, 0);
+    assert.match(await texteDe('dialog.palette .palette-etat'), /Aucun résultat/);
+    await echap();
+    await nettoyerEssai('rapide-un.txt', 'rapide-deux.txt');
+  });
+
+  await essai('palette de commandes : Ctrl+Maj+P, bouton de la barre, commandes de l’éditeur, thèmes ; l’accent ne compte pas', async () => {
+    const themeAvant = (await reglages()).theme;
+    await touche('P', 'KeyP', 80, 10);
+    let p = await palette();
+    assert.ok(p?.elements.includes('Aller à la ligne…') && p.elements.includes('Thème : Minuit') && p.elements.includes('Disposition : Web'), JSON.stringify(p?.elements.slice(0, 5)));
+    await taper('theme minuit');
+    assert.equal((await palette()).elements[0], 'Thème : Minuit');
+    await entree();
+    await pause(150);
+    assert.equal((await reglages()).theme, 'minuit', 'le thème est appliqué et gardé');
+    assert.equal(await evaluer('document.documentElement.dataset.theme'), 'minuit');
+    // Retour au thème d'avant par le bouton de la barre
+    await cliquer('#barre .bouton-palette');
+    assert.ok(await palette(), 'le bouton ouvre la palette');
+    await taper(`theme ${themeAvant}`);
+    await entree();
+    await pause(150);
+    assert.equal((await reglages()).theme, themeAvant, 'le thème d’avant est rétabli');
+    // Une commande de l'éditeur : « Aller à la ligne… » ouvre sa question
+    await ecrire('cmd.txt', 'a\nb\nc\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/cmd.txt")`);
+    await pause(200);
+    await touche('P', 'KeyP', 80, 10);
+    await taper('aller ligne');
+    await entree();
+    await pause(200);
+    assert.equal(await evaluer('!!document.querySelector("dialog.petite[open]")'), true, 'la question « Aller à la ligne » est posée');
+    await echap();
+    await pause(150);
+    await nettoyerEssai('cmd.txt');
+  });
+
+  await essai('onglets au clavier : Alt+Page suivante / précédente changent de fichier, Alt+W ferme', async () => {
+    await ecrire('t1.txt', 'un');
+    await ecrire('t2.txt', 'deux');
+    await ecrire('t3.txt', 'trois');
+    for (const n of ['t1.txt', 't2.txt', 't3.txt']) { await evaluer(`${editeurMs}.ouvrir("/mon-site/${n}")`); await pause(150); }
+    assert.equal(await evaluer(`${editeurMs}.actif()`), '/mon-site/t3.txt');
+    await touche('PageDown', 'PageDown', 34, 1);
+    assert.equal(await evaluer(`${editeurMs}.actif()`), '/mon-site/t1.txt', 'après le dernier, le premier');
+    await touche('PageUp', 'PageUp', 33, 1);
+    assert.equal(await evaluer(`${editeurMs}.actif()`), '/mon-site/t3.txt', 'avant le premier, le dernier');
+    await touche('w', 'KeyW', 87, 1);
+    await pause(150);
+    assert.deepEqual(await evaluer(`${editeurMs}.ouverts().filter((c) => /t[123]\\.txt$/.test(c))`), ['/mon-site/t1.txt', '/mon-site/t2.txt']);
+    // Un fichier modifié : Alt+W pose la question, Annuler le garde
+    await champ('(t.focus(), 0)');
+    await taper('x');
+    await touche('w', 'KeyW', 87, 1);
+    await pause(200);
+    assert.equal(await evaluer('!!document.querySelector("dialog[open]")'), true, 'la question « Fermer le fichier » est posée');
+    await cliquer('dialog[open] .secondaire:last-child');
+    await pause(150);
+    assert.equal(await evaluer(`${editeurMs}.ouverts().includes("/mon-site/t2.txt")`), true, 'annulé : toujours ouvert');
+    await nettoyerEssai('t1.txt', 't2.txt', 't3.txt');
+  });
+
+  await essai('recherche : « .* » cherche une expression régulière ; un motif invalide ou coûteux est expliqué ; $1 dans le remplacement', async () => {
+    await ecrire('regex.txt', 'nom: Ada\nnom: Alan\nage 12\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/regex.txt")`);
+    await pause(250);
+    await touche('f', 'KeyF', 70, 2);
+    await cliquer('.editeur:not([hidden]) [data-bascule=regex]');
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) [data-bascule=regex]").getAttribute("aria-pressed")'), 'true');
+    await evaluer('document.querySelector(".editeur:not([hidden]) [data-champ=requete]").focus()');
+    await taper('[0-9]+');
+    await pause(400);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /1 résultat dans 1 fichier/);
+    await evaluer('(() => { const c = document.querySelector(".editeur:not([hidden]) [data-champ=requete]"); c.value = ""; c.dispatchEvent(new Event("input")); })()');
+    await taper('(');
+    await pause(400);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /Expression régulière invalide/);
+    await evaluer('(() => { const c = document.querySelector(".editeur:not([hidden]) [data-champ=requete]"); c.value = "(a+)+"; c.dispatchEvent(new Event("input")); })()');
+    await pause(400);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /pourrait bloquer/);
+    await evaluer('(() => { const c = document.querySelector(".editeur:not([hidden]) [data-champ=requete]"); c.value = "nom: (\\\\w+)"; c.dispatchEvent(new Event("input")); })()');
+    await pause(400);
+    assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /2 résultats/);
+    await evaluer('(() => { const c = document.querySelector(".editeur:not([hidden]) [data-champ=remplacement]"); c.focus(); })()');
+    await taper('$1 !');
+    await cliquer('.editeur:not([hidden]) [data-action=remplacer-selection]');
+    await pause(300);
+    assert.equal(await champ('t.value'), 'Ada !\nAlan !\nage 12\n', '« $1 » reprend le groupe capturé');
+    await champ('(t.focus(), 0)');
+    await echap();
+    await evaluer(`${editeurMs}.rechercher && 0`);
+    await nettoyerEssai('regex.txt');
+  });
+
+  await essai('fichier modifié ailleurs : un bandeau propose Recharger ou Garder mes modifications ; rien n’est écrasé', async () => {
+    await ecrire('ailleurs.txt', 'origine');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/ailleurs.txt")`);
+    await pause(250);
+    await champ('(t.focus(), t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper(' + mien');
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-bandeau").hidden'), true, 'pas de bandeau tant que le disque n’a pas changé');
+    await ecrire('ailleurs.txt', 'version du terminal');
+    await pause(250);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-bandeau").hidden'), false);
+    assert.match(await texteDe('.editeur:not([hidden]) .editeur-bandeau-texte'), /modifié ailleurs/);
+    assert.equal(await champ('t.value'), 'origine + mien', 'le texte de l’éditeur n’a pas bougé');
+    assert.deepEqual(await evaluer(`${editeurMs}.conflits()`), ['/mon-site/ailleurs.txt']);
+    await capture('modifie-ailleurs');
+    // Garder : la version du disque devient la référence ; le fichier reste « modifié »
+    await cliquer('.editeur:not([hidden]) .editeur-bandeau-actions .bouton:last-child');
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-bandeau").hidden'), true);
+    assert.equal(await champ('t.value'), 'origine + mien');
+    assert.equal(await evaluer(`${editeurMs}.modifies().includes("/mon-site/ailleurs.txt")`), true, 'toujours non enregistré');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/ailleurs.txt")'), 'version du terminal', 'le disque n’a pas été touché');
+    // Recharger : la version du disque remplace la nôtre, et Ctrl+Z rend la nôtre
+    await ecrire('ailleurs.txt', 'seconde version');
+    await pause(250);
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-bandeau").hidden'), false);
+    await cliquer('.editeur:not([hidden]) .editeur-bandeau-actions .bouton:first-child');
+    assert.equal(await champ('t.value'), 'seconde version');
+    assert.equal(await evaluer(`${editeurMs}.modifies().includes("/mon-site/ailleurs.txt")`), false, 'rien à enregistrer');
+    await champ('(t.focus(), 0)');
+    await touche('z', 'KeyZ', 90, 2);
+    assert.equal(await champ('t.value'), 'origine + mien', 'Ctrl+Z rend notre version');
+    await nettoyerEssai('ailleurs.txt');
+  });
+
   // ------------------------------------------------------------------------------- aperçu en direct
   const messagesApercu = () => evaluer('[...document.querySelectorAll(".apercu-message .apercu-texte")].map((e) => e.textContent)');
   const attendreMessage = async (regex, essais = 40) => {
