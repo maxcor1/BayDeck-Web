@@ -327,18 +327,19 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
     if (!nous) throw new ErreurGit('tetePerdue');
     if (!(await git.listBranches({ fs, dir })).includes(theirs)) throw new ErreurGit('brancheInconnue', { nom: theirs });
     if (nous === theirs) throw new ErreurGit('fusionSoi', { nom: theirs });
+    if (await etatFusion(dir)) throw new ErreurGit('fusionEnCours');
     const etat = await statut(dir);
     if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
     const a = await identite(git, dir);
     let resultat;
     try {
       await groupe(async () => {
-        resultat = await git.merge({ fs, dir, ours: nous, theirs, author: a, message: `Merge branch '${theirs}' into ${nous}` });
+        resultat = await git.merge({ fs, dir, ours: nous, theirs, author: a, message: `Merge branch '${theirs}' into ${nous}`, abortOnConflict: false });
         await git.checkout({ fs, dir, ref: nous, force: true });
       });
     } catch (e) {
-      if (e?.code === 'MergeConflictError') throw new ErreurGit('conflitFusion', { fichiers: e.data?.filepaths ?? [] });
-      throw e;
+      // Conflit : la fusion reste « en cours » (marques dans les fichiers) ; elle se termine dans la fenêtre Git.
+      await garderFusion(git, dir, e, nous, `refs/heads/${theirs}`, `Merge branch '${theirs}' into ${nous}`);
     }
     return { dejaFusionnee: Boolean(resultat?.alreadyMerged), avanceRapide: Boolean(resultat?.fastForward), oid: resultat?.oid };
   }

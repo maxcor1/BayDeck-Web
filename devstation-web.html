@@ -539,6 +539,8 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .git-stash-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-nom-stash { flex: 1; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
 .git-diff-colonne > .git-blame { align-self: flex-start; }
+.git-fusionner-ligne { display: flex; gap: 6px; }
+.git-branche-fusion { flex: 1; min-width: 0; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
 </style>
 </head>
 <body>
@@ -4205,6 +4207,12 @@ const fr = {
     repris: (n) => `${n} fichier(s) repris.`,
     miseDeCoteSupprimee: 'Mise de côté supprimée.',
     fichiersN: (n) => `${n} fichier(s)`,
+    brancheAFusionner: 'Branche à fusionner',
+    fusionnerDans: 'Fusionner dans la branche actuelle',
+    aideFusionner: 'Rapporte dans la branche où tu es les commits de la branche choisie',
+    dejaFusionnee: (n) => `Rien à fusionner : ${n} est déjà dans cette branche.`,
+    fusionAvance: (n) => `Fusion de ${n} terminée : la branche a simplement avancé.`,
+    fusionFaite: (n) => `Fusion de ${n} terminée : un commit de fusion a été créé.`,
     quiEsTu: 'Qui es-tu pour Git ?',
     identiteTitre: 'Identité Git',
     aideIdentite: 'Git signe chaque commit d’un nom et d’un e-mail. Rien n’est envoyé nulle part.',
@@ -5159,6 +5167,12 @@ const en = {
     repris: (n) => `${n} file(s) applied.`,
     miseDeCoteSupprimee: 'Stash deleted.',
     fichiersN: (n) => `${n} file(s)`,
+    brancheAFusionner: 'Branch to merge',
+    fusionnerDans: 'Merge into the current branch',
+    aideFusionner: 'Brings the commits of the chosen branch into the branch you are on',
+    dejaFusionnee: (n) => `Nothing to merge: ${n} is already in this branch.`,
+    fusionAvance: (n) => `Merge of ${n} done: the branch simply moved forward.`,
+    fusionFaite: (n) => `Merge of ${n} done: a merge commit was created.`,
     quiEsTu: 'Who are you for Git?',
     identiteTitre: 'Git identity',
     aideIdentite: 'Git signs every commit with a name and an e-mail. Nothing is sent anywhere.',
@@ -12809,6 +12823,7 @@ function creerPanneauGit(racine, api) {
   let fusion = null; // { theirs, message, conflits } pendant une fusion
   let miseDeCote = [];
   let blameOuvert = false;
+  let brancheFusion = '';
 
   const dire = (texte, erreur = false) => { message = texte ? { texte, erreur } : null; };
   const echec = (e) => dire(api.messageErreur(e), true);
@@ -12870,6 +12885,8 @@ function creerPanneauGit(racine, api) {
     const dir = api.dir();
     const actif = panneau.contains(document.activeElement) ? document.activeElement : null;
     const focus = actif?.className ? { classe: actif.className, debut: actif.selectionStart ?? null } : null;
+    // La position de défilement des zones qui défilent est gardée : sinon un clic en bas de page ramènerait tout en haut.
+    const defilement = new Map([...panneau.querySelectorAll('.git-onglet-contenu, .git-fichiers, .git-historique, .git-diff')].map((z) => [z.className, z.scrollTop]));
     panneau.replaceChildren();
     if (dir === null) { panneau.append(el('p', 'git-vide', G.aucunProjet)); return; }
     if (!depot) { panneau.append(carteInit()); return; }
@@ -12877,6 +12894,11 @@ function creerPanneauGit(racine, api) {
     for (const champ of panneau.querySelectorAll('.git-nom-branche, .git-nom, .git-email, .git-nom-distant, .git-url-distant')) {
       if (saisies[champ.className] !== undefined) champ.value = saisies[champ.className];
     }
+    for (const zone of panneau.querySelectorAll('.git-onglet-contenu, .git-fichiers, .git-historique, .git-diff')) {
+      if (defilement.has(zone.className)) zone.scrollTop = defilement.get(zone.className);
+    }
+    // Une confirmation qui vient d'apparaître doit rester visible.
+    panneau.querySelector('.git-confirmer-suppression, .git-confirmer-stash, .git-confirmer, .git-confirmation, .git-fusion .git-confirmer')?.scrollIntoView?.({ block: 'nearest' });
     if (focus) {
       const nouveau = [...panneau.querySelectorAll('input, textarea, button, select')].find((x) => x.className === focus.classe);
       if (nouveau) {
@@ -13008,6 +13030,20 @@ function creerPanneauGit(racine, api) {
     });
     nouvelle.append(nom, creer);
     bas.append(nouvelle);
+    // Fusionner une autre branche dans la branche actuelle
+    const autres = branches.liste.filter((n) => n !== branches.courante);
+    const fusionner = el('div', 'git-fusionner-ligne');
+    const choix = el('select', 'git-branche-fusion');
+    choix.setAttribute('aria-label', G.brancheAFusionner);
+    for (const n of autres) { const o = el('option', '', n); o.value = n; o.selected = n === brancheFusion; choix.append(o); }
+    if (!autres.includes(brancheFusion)) brancheFusion = autres[0] ?? '';
+    choix.value = brancheFusion;
+    choix.addEventListener('change', () => { brancheFusion = choix.value; });
+    const bFusionner = bouton('secondaire git-fusionner', G.fusionnerDans, () => agir((dir) => api.git.fusionner(dir, choix.value), (r) => (r.dejaFusionnee ? G.dejaFusionnee(choix.value) : r.avanceRapide ? G.fusionAvance(choix.value) : G.fusionFaite(choix.value))), G.aideFusionner);
+    bFusionner.disabled = autres.length === 0 || fusion !== null;
+    choix.disabled = autres.length === 0;
+    fusionner.append(choix, bFusionner);
+    bas.append(fusionner);
     s.append(bas);
     return s;
   }
@@ -15537,18 +15573,19 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
     if (!nous) throw new ErreurGit('tetePerdue');
     if (!(await git.listBranches({ fs, dir })).includes(theirs)) throw new ErreurGit('brancheInconnue', { nom: theirs });
     if (nous === theirs) throw new ErreurGit('fusionSoi', { nom: theirs });
+    if (await etatFusion(dir)) throw new ErreurGit('fusionEnCours');
     const etat = await statut(dir);
     if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
     const a = await identite(git, dir);
     let resultat;
     try {
       await groupe(async () => {
-        resultat = await git.merge({ fs, dir, ours: nous, theirs, author: a, message: `Merge branch '${theirs}' into ${nous}` });
+        resultat = await git.merge({ fs, dir, ours: nous, theirs, author: a, message: `Merge branch '${theirs}' into ${nous}`, abortOnConflict: false });
         await git.checkout({ fs, dir, ref: nous, force: true });
       });
     } catch (e) {
-      if (e?.code === 'MergeConflictError') throw new ErreurGit('conflitFusion', { fichiers: e.data?.filepaths ?? [] });
-      throw e;
+      // Conflit : la fusion reste « en cours » (marques dans les fichiers) ; elle se termine dans la fenêtre Git.
+      await garderFusion(git, dir, e, nous, `refs/heads/${theirs}`, `Merge branch '${theirs}' into ${nous}`);
     }
     return { dejaFusionnee: Boolean(resultat?.alreadyMerged), avanceRapide: Boolean(resultat?.fastForward), oid: resultat?.oid };
   }

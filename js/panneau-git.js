@@ -53,6 +53,7 @@ export function creerPanneauGit(racine, api) {
   let fusion = null; // { theirs, message, conflits } pendant une fusion
   let miseDeCote = [];
   let blameOuvert = false;
+  let brancheFusion = '';
 
   const dire = (texte, erreur = false) => { message = texte ? { texte, erreur } : null; };
   const echec = (e) => dire(api.messageErreur(e), true);
@@ -114,6 +115,8 @@ export function creerPanneauGit(racine, api) {
     const dir = api.dir();
     const actif = panneau.contains(document.activeElement) ? document.activeElement : null;
     const focus = actif?.className ? { classe: actif.className, debut: actif.selectionStart ?? null } : null;
+    // La position de défilement des zones qui défilent est gardée : sinon un clic en bas de page ramènerait tout en haut.
+    const defilement = new Map([...panneau.querySelectorAll('.git-onglet-contenu, .git-fichiers, .git-historique, .git-diff')].map((z) => [z.className, z.scrollTop]));
     panneau.replaceChildren();
     if (dir === null) { panneau.append(el('p', 'git-vide', G.aucunProjet)); return; }
     if (!depot) { panneau.append(carteInit()); return; }
@@ -121,6 +124,11 @@ export function creerPanneauGit(racine, api) {
     for (const champ of panneau.querySelectorAll('.git-nom-branche, .git-nom, .git-email, .git-nom-distant, .git-url-distant')) {
       if (saisies[champ.className] !== undefined) champ.value = saisies[champ.className];
     }
+    for (const zone of panneau.querySelectorAll('.git-onglet-contenu, .git-fichiers, .git-historique, .git-diff')) {
+      if (defilement.has(zone.className)) zone.scrollTop = defilement.get(zone.className);
+    }
+    // Une confirmation qui vient d'apparaître doit rester visible.
+    panneau.querySelector('.git-confirmer-suppression, .git-confirmer-stash, .git-confirmer, .git-confirmation, .git-fusion .git-confirmer')?.scrollIntoView?.({ block: 'nearest' });
     if (focus) {
       const nouveau = [...panneau.querySelectorAll('input, textarea, button, select')].find((x) => x.className === focus.classe);
       if (nouveau) {
@@ -252,6 +260,20 @@ export function creerPanneauGit(racine, api) {
     });
     nouvelle.append(nom, creer);
     bas.append(nouvelle);
+    // Fusionner une autre branche dans la branche actuelle
+    const autres = branches.liste.filter((n) => n !== branches.courante);
+    const fusionner = el('div', 'git-fusionner-ligne');
+    const choix = el('select', 'git-branche-fusion');
+    choix.setAttribute('aria-label', G.brancheAFusionner);
+    for (const n of autres) { const o = el('option', '', n); o.value = n; o.selected = n === brancheFusion; choix.append(o); }
+    if (!autres.includes(brancheFusion)) brancheFusion = autres[0] ?? '';
+    choix.value = brancheFusion;
+    choix.addEventListener('change', () => { brancheFusion = choix.value; });
+    const bFusionner = bouton('secondaire git-fusionner', G.fusionnerDans, () => agir((dir) => api.git.fusionner(dir, choix.value), (r) => (r.dejaFusionnee ? G.dejaFusionnee(choix.value) : r.avanceRapide ? G.fusionAvance(choix.value) : G.fusionFaite(choix.value))), G.aideFusionner);
+    bFusionner.disabled = autres.length === 0 || fusion !== null;
+    choix.disabled = autres.length === 0;
+    fusionner.append(choix, bFusionner);
+    bas.append(fusionner);
     s.append(bas);
     return s;
   }

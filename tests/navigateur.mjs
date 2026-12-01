@@ -2191,11 +2191,33 @@ try {
     await pause(500);
   });
 
+  await essai('fenêtre Git : fusionner une autre branche dans la branche actuelle (avance rapide, puis « déjà à jour »)', async () => {
+    await ongletGit('changements');
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-branches').value`), 'main');
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-branche-fusion').value`), 'essai');
+    await cliquer(`${GIT} .git-fusionner`);
+    await attendreGit(`!!document.querySelector('${GIT} .git-bandeau')?.textContent.includes('Fusion de essai terminée')`);
+    assert.match(await texteGit('.git-bandeau'), /simplement avancé/);
+    await ongletGit('historique');
+    assert.equal(await compterGit('.git-commit-ligne'), 3, 'main a rattrapé les commits de essai');
+    await ongletGit('changements');
+    await cliquer(`${GIT} .git-fusionner`);
+    await attendreGit(`!!document.querySelector('${GIT} .git-bandeau')?.textContent.includes('Rien à fusionner')`);
+    await capture('git-fusionner');
+  });
+
   await essai('fenêtre Git : onglet Dépôt (identité) et suppression du dépôt avec confirmation ; les fichiers restent', async () => {
     await ongletGit('depot');
     assert.match(await texteGit('.git-valeurs'), /Ada Lovelace/);
+    // Le bouton est tout en bas d'une page qui défile : demander la confirmation ne doit pas ramener en haut.
+    await evaluer(`(() => { const z = document.querySelector('${GIT} .git-onglet-contenu'); z.scrollTop = z.scrollHeight; })()`);
+    const avant = await evaluer(`document.querySelector('${GIT} .git-onglet-contenu').scrollTop`);
+    assert.ok(avant > 0, 'la page de l’onglet Dépôt défile');
     await cliquer(`${GIT} .git-supprimer-depot`);
     assert.match(await texteGit('.git-suppression .erreur'), /irréversible/);
+    const apres = await evaluer(`document.querySelector('${GIT} .git-onglet-contenu').scrollTop`);
+    assert.ok(apres > 0, `le défilement est gardé (avant ${avant}, après ${apres})`);
+    assert.equal(await evaluer(`(() => { const b = document.querySelector('${GIT} .git-confirmer-suppression').getBoundingClientRect(); const z = document.querySelector('${GIT} .git-onglet-contenu').getBoundingClientRect(); return b.top >= z.top && b.bottom <= z.bottom + 1; })()`), true, 'la confirmation est visible sans défiler');
     await cliquer(`${GIT} .git-suppression .bouton.secondaire`);
     assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-panneau-test/.git")'), true, 'annuler ne supprime rien');
     await cliquer(`${GIT} .git-supprimer-depot`);

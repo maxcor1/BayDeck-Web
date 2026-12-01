@@ -163,9 +163,18 @@ test('fusion : avance rapide, vraie fusion, conflit refusé, déjà fusionnée, 
   await m.d.ecrire('/p/a.txt', 'a-f3\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'f3');
   await m.g.basculer(m.dir, 'main');
   await m.d.ecrire('/p/a.txt', 'a-main2\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'main2');
-  await attendre(m.g.fusionner(m.dir, 'f3'), 'conflitFusion');
+  await attendre(m.g.fusionner(m.dir, 'f3'), 'conflitFusionEnCours');
+  assert.match(lire(m.d, '/p/a.txt'), /<<<<<<< [\s\S]*a-main2[\s\S]*a-f3[\s\S]*>>>>>>> /);
+  assert.deepEqual((await m.g.etatFusion(m.dir)).conflits, ['a.txt']);
+  await attendre(m.g.fusionner(m.dir, 'f2'), 'fusionEnCours');
+  await m.g.annulerFusion(m.dir); // « annuler la fusion » remet tout comme avant
   assert.equal(lire(m.d, '/p/a.txt'), 'a-main2\n', 'rien n’a été abîmé');
   assert.equal((await m.g.statut(m.dir)).propre, true);
+  await attendre(m.g.fusionner(m.dir, 'f3'), 'conflitFusionEnCours');
+  await m.g.resoudreConflit(m.dir, 'a.txt', 'autre');
+  await m.g.commit(m.dir, '');
+  assert.equal(lire(m.d, '/p/a.txt'), 'a-f3\n');
+  assert.match((await m.g.journal(m.dir))[0].titre, /^Merge branch 'f3' into main/);
   await m.d.ecrire('/p/a.txt', 'non enregistré\n');
   await attendre(m.g.fusionner(m.dir, 'f2'), 'modificationsEnCours');
   await attendre(m.g.fusionner(m.dir, 'main'), 'fusionSoi');

@@ -529,3 +529,5 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .git-stash-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-nom-stash { flex: 1; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
 .git-diff-colonne > .git-blame { align-self: flex-start; }
+.git-fusionner-ligne { display: flex; gap: 6px; }
+.git-branche-fusion { flex: 1; min-width: 0; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
