@@ -15,6 +15,11 @@ import {
   analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni,
   analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus, analyserLatex, analyserCmake,
 } from './diag-langages.js';
+import {
+  analyserObjc, analyserHaskell, analyserOcaml, analyserElixir, analyserErlang, analyserClojure, analyserJulia, analyserPerl, analyserSolidity,
+  analyserBatch, analyserAsm, analyserGraphql, analyserProto, analyserTerraform, analyserNix, analyserVim, analyserDiff, analyserIgnore,
+  analyserLatexPlus, analyserCmakePlus, analyserTabulations, affectationSansParentheses,
+} from './diag-langages-plus.js';
 
 export const MAX_DIAGNOSTICS = 200;
 
@@ -322,8 +327,12 @@ export function analyser(texte, langue, coloration = null) {
     const { tokens } = coloration ?? colorer(texte, langue);
     let sans = ''; let pos = 0;
     for (const j of tokens) if (j.t === 'commentaire') { sans += texte.slice(pos, j.d) + texte.slice(j.d, j.f).replace(/[^\n]/g, ' '); pos = j.f; }
-    sans = (sans + texte.slice(pos)).replace(/,(\s*[}\]])/g, ' $1');
+    sans = sans + texte.slice(pos);
+    const virgules = [];
+    for (const r of sans.matchAll(/,(?=\s*[}\]])/g)) if (!tokens.some((j) => j.t === 'chaine' && j.d <= r.index && r.index < j.f)) virgules.push(r.index);
+    sans = sans.replace(/,(\s*[}\]])/g, ' $1');
     problemes = analyserJson(sans);
+    for (const d of virgules) problemes.push(creer('jsonc-virgule-finale', 'avertissement', d, d + 1));
     analyserNonTermines(texte, tokens.filter((j) => j.t === 'commentaire'), [], langue, problemes);
     commentairesAFaire(texte, tokens, problemes);
   } else if (LANGUES_ANALYSEES.has(langue)) {
@@ -368,8 +377,28 @@ export function analyser(texte, langue, coloration = null) {
     else if (langue === 'xml') analyserXml(texte, m, balises, problemes);
     else if (langue === 'css') analyserCss(texte, m, problemes);
     else if (langue === 'md') analyserMarkdownPlus(texte, m, problemes);
-    else if (langue === 'tex') analyserLatex(texte, tokens, problemes);
-    else if (langue === 'cmake') analyserCmake(m, problemes);
+    else if (langue === 'tex') { analyserLatex(texte, tokens, problemes); analyserLatexPlus(texte, m, tokens, problemes); }
+    else if (langue === 'cmake') { analyserCmake(m, problemes); analyserCmakePlus(m, problemes); }
+    else if (langue === 'objc') analyserObjc(m, problemes);
+    else if (langue === 'hs') analyserHaskell(texte, m, tokens, problemes);
+    else if (langue === 'ml') analyserOcaml(m, problemes);
+    else if (langue === 'fs') analyserTabulations(texte, tokens, 'fs-tabulation', 'erreur', problemes);
+    else if (langue === 'nim') { analyserTabulations(texte, tokens, 'nim-tabulation', 'erreur', problemes); affectationSansParentheses(m, problemes, ['if', 'elif', 'while']); }
+    else if (langue === 'ex') analyserElixir(m, problemes);
+    else if (langue === 'erl') analyserErlang(m, problemes);
+    else if (langue === 'clj') analyserClojure(m, problemes);
+    else if (langue === 'jl') { analyserJulia(m, problemes); affectationSansParentheses(m, problemes, ['if', 'elseif', 'while']); }
+    else if (langue === 'pl') analyserPerl(texte, m, problemes);
+    else if (langue === 'sol') analyserSolidity(texte, m, problemes);
+    else if (langue === 'bat') analyserBatch(m, problemes);
+    else if (langue === 'asm') analyserAsm(m, problemes);
+    else if (langue === 'graphql') analyserGraphql(m, problemes);
+    else if (langue === 'proto') analyserProto(texte, m, problemes);
+    else if (langue === 'tf') analyserTerraform(texte, m, tokens, problemes);
+    else if (langue === 'nix') analyserNix(m, problemes);
+    else if (langue === 'vim') analyserVim(m, problemes);
+    else if (langue === 'diff') analyserDiff(texte, problemes);
+    else if (langue === 'ignore') analyserIgnore(texte, tokens, problemes);
   }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
@@ -388,7 +417,7 @@ export const LANGUES_ANALYSEES = new Set([
   'dart', 'php', 'rb', 'lua', 'sh', 'sql', 'dockerfile', 'make',
   // Ajoutés pour être au niveau de la version native : coloration, signes, textes non terminés ; LaTeX et CMake vérifient aussi leurs blocs.
   'jsonc', 'tex', 'objc', 'scala', 'groovy', 'zig', 'nim', 'hs', 'ml', 'fs', 'ex', 'erl', 'clj', 'jl', 'r', 'pl', 'sol', 'ps1', 'bat', 'asm',
-  'graphql', 'proto', 'tf', 'nix', 'cmake', 'vim',
+  'graphql', 'proto', 'tf', 'nix', 'cmake', 'vim', 'diff', 'ignore',
 ]);
 /** Les langues où l'on vérifie parenthèses, crochets et accolades (là où ces signes sont toujours appariés). */
 const VERIFIE_LES_SIGNES = new Set(['js', 'ts', 'css', 'scss', 'less', ...Object.keys(DEFINITIONS).filter((k) => DEFINITIONS[k].signes)]);

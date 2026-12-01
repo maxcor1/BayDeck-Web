@@ -123,7 +123,7 @@ test('diff, fichier ignore et LaTeX : découpeurs dédiés', () => {
 });
 
 test('analyse : chaîne non fermée, signe oublié, bloc non fermé — et rien à tort dans les langages tolérants', () => {
-  const codes = (t, l) => analyser(t, l).map((p) => p.code);
+  const codes = (t, l) => analyser(t, l).map((p) => p.code).filter((c) => !/^(?:sol|pl|tex)-/.test(c)); // seuls les signes et les textes non fermés nous intéressent ici
   assert.deepEqual(codes('contract A { function f() public { }', 'sol'), ['ouvert-non-ferme']);
   assert.ok(codes('let s = "abc\nlet t = 1', 'hs').includes('chaine-non-terminee'));
   assert.ok(codes('{- jamais fermé', 'hs').includes('commentaire-non-termine'));
@@ -139,7 +139,8 @@ test('analyse : chaîne non fermée, signe oublié, bloc non fermé — et rien 
 
 test('JSONC : commentaires et virgules finales permis, le reste vérifié comme du JSON', () => {
   const codes = (t) => analyser(t, 'jsonc').map((p) => p.code);
-  assert.deepEqual(codes('{\n  // c\n  "a": 1, /* b */\n  "l": [1, 2,],\n}\n'), []);
+  assert.deepEqual(codes('{\n  // c\n  "a": 1, /* b */\n  "l": [1, 2,],\n}\n'), ['jsonc-virgule-finale', 'jsonc-virgule-finale'], 'permises, mais signalées (avertissement)');
+  assert.deepEqual(codes('{\n  // c\n  "a": 1, /* b */\n  "l": [1, 2]\n}\n'), []);
   assert.ok(codes('{ "a": 1 "b": 2 }').length > 0, 'une virgule oubliée est signalée');
   assert.ok(codes('{ "a": 1, "a": 2 }').includes('json-cle-en-double'));
   assert.ok(codes('{ "a": 1 /* jamais fermé').includes('commentaire-non-termine'));
@@ -147,7 +148,7 @@ test('JSONC : commentaires et virgules finales permis, le reste vérifié comme 
 });
 
 test('LaTeX : environnements et accolades', () => {
-  const codes = (t) => analyser(t, 'tex').map((p) => p.code);
+  const codes = (t) => analyser(t, 'tex').map((p) => p.code).filter((c) => c !== 'tex-classe-manquante');
   assert.deepEqual(codes('\\begin{a}\\begin{b}\\end{b}\\end{a}'), []);
   assert.deepEqual(codes('\\begin{document}\n\\textbf{ok}'), ['tex-environnement-non-ferme']);
   assert.deepEqual(codes('texte \\end{document}'), ['tex-fin-sans-debut']);

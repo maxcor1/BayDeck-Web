@@ -81,6 +81,155 @@ const REGLES = {
   ],
 };
 
+// --- Langages ajoutés pour être au niveau de la version native -----------------------------------------------
+const DANGEREUSE_C = { code: 'c-fonction-dangereuse', severite: A, re: /(?<![.\w>])(gets|strcpy|strcat|sprintf|vsprintf)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) };
+Object.assign(REGLES, {
+  objc: [
+    { code: 'objc-nslog', severite: A, re: /(?<![\w])(NSLog)\s*\(/gd, groupe: 1 },
+    { code: 'objc-egalite-chaine', severite: A, re: /@"[^"\n]*"\s*[=!]=(?!=)|(?<![=!<>])[=!]=\s*@"/gd, groupe: 0 },
+    DANGEREUSE_C,
+  ],
+  scala: [
+    { code: 'scala-null', severite: A, re: /(?<![\w.])(null)\b/gd, groupe: 1 },
+    { code: 'scala-var', severite: A, re: /(?<![\w.])(var)\s+[\w`]/gd, groupe: 1 },
+    { code: 'scala-return', severite: A, re: /(?<![\w.])(return)\b/gd, groupe: 1 },
+    { code: 'scala-get-option', severite: A, re: /\.(get)(?![\w(])/gd, groupe: 1 },
+  ],
+  groovy: [
+    { code: 'groovy-eval', severite: A, re: /(?<![\w.])(Eval\.\w+|evaluate)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'groovy-catch-throwable', severite: A, re: /\bcatch\s*\(\s*(?:final\s+)?(Throwable)\b/gd, groupe: 1 },
+    { code: 'groovy-systeme-exit', severite: A, re: /\b(System\.exit)\s*\(/gd, groupe: 1 },
+    CATCH_VIDE,
+  ],
+  zig: [
+    { code: 'zig-catch-unreachable', severite: A, re: /\b(catch\s+unreachable)\b/gd, groupe: 1 },
+    { code: 'zig-debug-print', severite: A, re: /\b(std\.debug\.print)\s*\(/gd, groupe: 1 },
+    { code: 'zig-egalite-chaine', severite: A, re: /"[^"\n]*"\s*(?:==|!=)(?!=)|(?<![=!<>])(?:==|!=)\s*"/gd, groupe: 0 },
+  ],
+  nim: [
+    { code: 'nim-cast', severite: A, re: /(?<![\w.])(cast)\s*\[/gd, groupe: 1 },
+  ],
+  hs: [
+    { code: 'hs-fonction-partielle', severite: A, re: /(?<![\w'.])(head|tail|init|last|fromJust)(?![\w':])(?!\s*::)/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'hs-trace', severite: A, re: /(?<![\w'.])(trace(?:Show|ShowId|M|Id)?)(?![\w'])(?!\s*::)/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'hs-undefined', severite: A, re: /(?<![\w'.])(undefined)(?![\w'])/gd, groupe: 1 },
+  ],
+  ml: [
+    { code: 'ml-egalite-physique', severite: A, re: /(?<![=!<>:|&$%@^+\-*/.~?])(==|!=)(?![=>])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'ml-obj-magic', severite: A, re: /\b(Obj\.magic)\b/gd, groupe: 1 },
+  ],
+  fs: [
+    { code: 'fs-egalite-invalide', severite: E, re: /(?<![=!<>:|&$%@^+\-*/.~?])(==|!=)(?![=>])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'fs-null', severite: A, re: /(?<![\w.'])(null)\b/gd, groupe: 1 },
+    { code: 'fs-mutable', severite: A, re: /(?<![\w.'])(mutable)\b/gd, groupe: 1 },
+  ],
+  ex: [
+    { code: 'ex-io-inspect', severite: A, re: /\b(IO\.inspect)\b/gd, groupe: 1 },
+    { code: 'ex-dbg', severite: A, re: /(?<![\w.:])(dbg)\s*\(/gd, groupe: 1 },
+    { code: 'ex-concatenation-plus', severite: E, re: /"[^"\n]*"\s*\+(?!\+)|(?<!\+)\+\s*"[^"\n]*"/gd, groupe: 0 },
+  ],
+  erl: [
+    { code: 'erl-operateur-invalide', severite: E, re: /(?<![=!<>/:])(!==|===|!=|&&)(?![=])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+  ],
+  clj: [
+    { code: 'clj-prn', severite: A, re: /\(\s*(prn|pprint|tap>)(?=[\s)])/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  jl: [
+    { code: 'jl-at-show', severite: A, re: /(@show)\b/gd, groupe: 1 },
+    { code: 'jl-eval', severite: A, re: /(?<![\w.!])(eval)\s*\(/gd, groupe: 1 },
+  ],
+  r: [
+    { code: 'r-t-f', severite: A, re: /(?<![\w.$@`])([TF])(?![\w.(`])(?!\s*(?:<-|=(?!=)|->))/gd, groupe: 1, params: (m) => ({ nom: m[1], vrai: m[1] === 'T' ? 'TRUE' : 'FALSE' }) },
+    { code: 'r-egalite-na', severite: A, re: /[=!]=\s*NA\b|\bNA\s*[=!]=/gd, groupe: 0 },
+    { code: 'r-setwd', severite: A, re: /(?<![\w.])(setwd)\s*\(/gd, groupe: 1 },
+    { code: 'r-attach', severite: A, re: /(?<![\w.])(attach)\s*\(/gd, groupe: 1 },
+    { code: 'r-seq-length', severite: A, re: /(?<![\w.])(1:(?:length|nrow|ncol))\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'r-rm-list', severite: A, re: /(?<![\w.])rm\s*\(\s*list\s*=\s*ls\s*\(\s*\)\s*\)/gd, groupe: 0 },
+  ],
+  pl: [
+    { code: 'pl-egalite-chaine', severite: A, re: /(==|!=)\s*(?:"[^"\n]*"|'[^'\n]*')|(?:"[^"\n]*"|'[^'\n]*')\s*(==|!=)/gd, groupe: 0, params: (m) => ({ op: m[1] ?? m[2] }) },
+    { code: 'pl-open-deux-arguments', severite: A, re: /(?<![\w$@%>])(open)\s*\(?\s*[\w$]+\s*,\s*(?:"|')/gd, groupe: 1,
+      // « open(FH, "<", $nom) » (trois arguments) est la bonne forme : le deuxième argument est alors seulement un mode.
+      filtre: (m, masque, texte) => !/^open\s*\(?\s*[\w$]+\s*,\s*["']\s*(?:\+?[<>]{1,2}|\|-?|-\|)\s*(?::[\w=()]+\s*)?["']\s*,/.test(texte.slice(m.index, m.index + 120)) },
+  ],
+  sol: [
+    { code: 'sol-tx-origin', severite: A, re: /\b(tx\.origin)\b/gd, groupe: 1 },
+    { code: 'sol-selfdestruct', severite: A, re: /(?<![\w.])(selfdestruct|suicide)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'sol-timestamp', severite: A, re: /\b(block\.timestamp)\b/gd, groupe: 1 },
+    { code: 'sol-call-non-verifie', severite: A, re: /\.(call)\s*(?:\{[^}\n]*\})?\s*\(/gd, groupe: 1,
+      filtre: (m, masque) => { const debut = masque.lastIndexOf('\n', m.index) + 1; const ligne = masque.slice(debut, masque.indexOf('\n', m.index) < 0 ? masque.length : masque.indexOf('\n', m.index)); return !/\bbool\b|\brequire\s*\(|\bif\s*\(|\bassert\s*\(|\(\s*,|=\s*\w/.test(ligne.slice(0, m.index - debut + 20)); } },
+    { code: 'sol-var-obsolete', severite: E, re: /(?<![\w.])(var)\s+\w+\s*=/gd, groupe: 1 },
+    { code: 'sol-throw-obsolete', severite: E, re: /(?<![\w.])(throw)\s*;/gd, groupe: 1 },
+    { code: 'sol-now-obsolete', severite: E, re: /(?<![\w.$])(now)(?![\w(:])/gd, groupe: 1 },
+  ],
+  ps1: [
+    { code: 'ps1-operateur-invalide', severite: E, re: /(?<![=!<>\-+*/%])(==|!=)(?!=)/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'ps1-comparaison-redirection', severite: A, re: /(?<![\w-])(?:if|elseif|while)\s*\([^()\n]*?\s(>=?|<=?)\s/gid, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'ps1-invoke-expression', severite: A, re: /(?<![\w-])(Invoke-Expression|iex)(?![\w-])/gid, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'ps1-write-host', severite: A, re: /(?<![\w-])(Write-Host)(?![\w-])/gid, groupe: 1 },
+    { code: 'ps1-alias', severite: A, re: /(?:^|[|;{(][ \t]*)(gci|ls|dir|cat|gc|cp|copy|mv|move|rm|del|ri|ps|kill|sls)(?![\w-])/gimd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'ps1-motdepasse-clair', severite: A, re: /(?<![\w])-(AsPlainText)\b/gid, groupe: 1 },
+    { code: 'ps1-cmdlet-obsolete', severite: A, re: /(?<![\w-])(Get-WmiObject|Set-WmiInstance|Invoke-WmiMethod|Remove-WmiObject)(?![\w-])/gid, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  bat: [
+    { code: 'bat-set-espaces', severite: A, re: /^[ \t]*@?set[ \t]+(?!\/)[\w.]+[ \t]+=/gimd, groupe: 0 },
+    { code: 'bat-pourcent-for', severite: E, re: /\bfor[ \t]+(?:\/\w[ \t]+)*(%[A-Za-z])[ \t]+in\b/gid, groupe: 1 },
+    { code: 'bat-egalite-simple', severite: E, re: /\bif[ \t]+(?:\/i[ \t]+)?(?:not[ \t]+)?(?:"[^"\n]*"|%[^%\s]+%|[^\s="]+)[ \t]*=(?!=)/gid, groupe: 0 },
+  ],
+  asm: [
+    { code: 'asm-memoire-deux-operandes', severite: E, re: /^[ \t]*(?:mov|add|sub|cmp|and|or|xor)[ \t]+\[[^\]\n]*\][ \t]*,[ \t]*\[/gimd, groupe: 0 },
+    { code: 'asm-taille-manquante', severite: A, re: /^[ \t]*(?:mov|add|sub|cmp)[ \t]+\[[^\]\n]*\][ \t]*,[ \t]*(?:-?\d|0x)/gimd, groupe: 0 },
+  ],
+  proto: [
+    { code: 'proto-point-virgule', severite: E, re: /^[ \t]*(?:(?:optional|required|repeated)[ \t]+)?[\w.]+[ \t]+\w+[ \t]*=[ \t]*\d+(?:[ \t]*\[[^\]\n]*\])?[ \t]*$/gmd, groupe: 0 },
+  ],
+  tf: [],
+  nix: [
+    { code: 'nix-url-litterale', severite: A, re: /(?<![\w"'/<:.\-$])((?:https?|ftp):\/\/[^\s;)\]}"']+)/gd, groupe: 1 },
+  ],
+  cmake: [
+    { code: 'cmake-glob', severite: A, re: /\bfile\s*\(\s*(GLOB(?:_RECURSE)?)\b/gid, groupe: 1 },
+    { code: 'cmake-include-global', severite: A, re: /(?<![\w])(include_directories|link_directories|link_libraries|add_definitions)\s*\(/gid, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  vim: [
+    { code: 'vim-mapping-recursif', severite: A, re: /^[ \t]*(map|nmap|vmap|xmap|smap|omap|imap|lmap|cmap|tmap)!?(?=[ \t])/gimd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'vim-egalite-casse', severite: A, re: /[ \t](==|!=|=~|!~)(?![#?])(?=[ \t])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+  ],
+});
+
+// --- Règles ajoutées aux langages d'origine les plus minces -----------------------------------------------------
+const ajouterRegles = (langue, ...regles) => { REGLES[langue] = [...(REGLES[langue] ?? []), ...regles]; };
+const VOID_MAIN = { code: 'c-void-main', severite: A, re: /(?<![\w.])void[ \t]+(main)\s*\(/gd, groupe: 1 };
+const SCANF_CHAINE = { code: 'c-scanf-chaine', severite: A, re: /(?<![\w.>])(scanf|fscanf|sscanf)\s*\(/gd, groupe: 1,
+  filtre: (m, masque, texte) => /"[^"\n]*%s/.test(texte.slice(m.index, m.index + 120)) }; // « %s » sans largeur : le texte d'origine est nécessaire (le masque a vidé la chaîne)
+ajouterRegles('c', VOID_MAIN, SCANF_CHAINE);
+ajouterRegles('cpp', VOID_MAIN, SCANF_CHAINE, { code: 'cpp-using-namespace', severite: A, re: /\b(using[ \t]+namespace[ \t]+std)\b/gd, groupe: 1 });
+ajouterRegles('cs',
+  { code: 'cs-non-implemente', severite: A, re: /\bthrow[ \t]+new[ \t]+(NotImplementedException)\b/gd, groupe: 1 },
+  { code: 'cs-gc-collect', severite: A, re: /\b(GC\.Collect)\s*\(/gd, groupe: 1 });
+ajouterRegles('dart',
+  { code: 'dart-print', severite: A, re: /(?<![\w.])(print)\s*\(/gd, groupe: 1 },
+  { code: 'dart-dynamic', severite: A, re: /(?<![\w.])(dynamic)\b/gd, groupe: 1 });
+ajouterRegles('swift',
+  { code: 'swift-print', severite: A, re: /(?<![\w.])(print|debugPrint|dump)\s*\(/gd, groupe: 1 },
+  { code: 'swift-deballage-force', severite: A, re: /(?<!\b(?:try|as))(?<=[\w)\]])(!)(?=[.\s,)\]?])/gd, groupe: 1 });
+ajouterRegles('kt', { code: 'kt-println', severite: A, re: /(?<![\w.])(println|print)\s*\(/gd, groupe: 1 });
+ajouterRegles('rb',
+  { code: 'rb-debugger', severite: A, re: /(?<![\w.:@$])(binding\.pry|binding\.irb|byebug|debugger)(?![\w?!])/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  { code: 'rb-egalite-nil', severite: A, re: /(==|!=)\s*nil\b/gd, groupe: 0, params: (m) => ({ op: m[1] }) },
+  { code: 'rb-rescue-exception', severite: A, re: /\brescue\s+(Exception)\b/gd, groupe: 1 },
+  { code: 'rb-eval', severite: A, re: /(?<![\w.:@$])(eval)(?=[\s("'])/gd, groupe: 1 });
+ajouterRegles('lua',
+  { code: 'lua-obsolete', severite: A, re: /(?<![\w.])(?:(loadstring|setfenv|getfenv|unpack)\s*\(|(table\.getn|math\.(?:pow|ldexp|cosh|sinh|tanh|frexp))(?![\w]))/gd, groupe: 0, params: (m) => ({ nom: m[1] ?? m[2] }) });
+ajouterRegles('go',
+  { code: 'go-println', severite: A, re: /(?<![\w.])(println|print)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  { code: 'go-panic', severite: A, re: /(?<![\w.])(panic)\s*\(/gd, groupe: 1 });
+ajouterRegles('sh',
+  { code: 'sh-backticks', severite: A, re: /`[^`\n]+`/gd, groupe: 0 },
+  { code: 'sh-test-egal-double', severite: A, re: /(?<![\w[])\[[ \t]+[^[\]\n]*?[ \t](==)[ \t][^\]\n]*\]/gd, groupe: 1 },
+  { code: 'sh-rm-rf-variable', severite: A, re: /(?<![\w-])(rm)[ \t]+-\w*[rR]\w*/gd, groupe: 1,
+    filtre: (m, masque, texte) => { const debut = m.index; const fin = texte.indexOf('\n', debut); const ligne = texte.slice(debut, fin < 0 ? texte.length : fin); return /\$\{?\w+/.test(ligne) && !/:\?/.test(ligne); } });
+
 /** Appelle les règles d'une langue sur le texte masqué. */
 export function appliquerRegles(langue, masque, problemes, texte = masque) {
   for (const r of REGLES[langue] ?? []) {
@@ -96,7 +245,7 @@ export function appliquerRegles(langue, masque, problemes, texte = masque) {
 export const LANGUES_AVEC_REGLES = Object.keys(REGLES);
 
 // ------------------------------------------------------------------------------ affectation dans une condition
-const AVEC_PARENTHESES = new Set(['js', 'ts', 'c', 'cpp', 'cs', 'java', 'php', 'kt', 'dart']);
+const AVEC_PARENTHESES = new Set(['js', 'ts', 'c', 'cpp', 'cs', 'java', 'php', 'kt', 'dart', 'objc', 'groovy', 'scala', 'sol', 'r', 'pl', 'ps1']);
 
 /** `if (a = b)` : une affectation à la place d'une comparaison (un seul « = » au premier niveau de la parenthèse). */
 export function affectationCondition(langue, m, problemes) {

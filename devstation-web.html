@@ -3583,6 +3583,145 @@ __defs['js/textes-diag-fr.js'] = () => {
 // Style : on explique ce qui ne va pas et on propose une piste (« il manque peut-être… »), sans jamais corriger à la place de l'utilisateur.
 
 const messagesPlus = {
+  'dart-print': () => 'Un « print » est resté dans le code.',
+  'dart-dynamic': () => '« dynamic » désactive la vérification des types.',
+  'swift-print': () => 'Un « print » est resté dans le code.',
+  'swift-deballage-force': () => '« ! » force l’ouverture d’une valeur optionnelle.',
+  'kt-println': () => 'Un « println » est resté dans le code.',
+  'rb-debugger': (p) => `Un outil de débogage (« ${p.nom} ») est resté dans le code.`,
+  'rb-egalite-nil': (p) => `Comparer à « nil » avec « ${p.op} » est peu courant en Ruby.`,
+  'rb-rescue-exception': () => '« rescue Exception » attrape aussi l’arrêt du programme et ses erreurs graves.',
+  'rb-eval': () => '« eval » exécute du texte comme du code.',
+  'lua-obsolete': (p) => `« ${p.nom} » n’existe plus dans les versions récentes de Lua.`,
+  'go-println': (p) => `« ${p.nom} » (sans « fmt ») est réservé au débogage.`,
+  'go-panic': () => '« panic » arrête tout le programme.',
+  'sh-backticks': () => 'Les accents graves « \`…\` » sont l’ancienne façon de lancer une commande.',
+  'sh-test-egal-double': () => '« == » dans « [ … ] » ne marche pas dans tous les shells.',
+  'sh-rm-rf-variable': () => '« rm -rf » sur une variable efface tout si elle est vide.',
+  'c-void-main': () => '« void main » n’est pas une forme valide de « main ».',
+  'c-scanf-chaine': () => '« scanf » avec « %s » peut déborder du tableau.',
+  'cpp-using-namespace': () => '« using namespace std; » mélange tous les noms de la bibliothèque avec les tiens.',
+  'cs-non-implemente': () => 'Cette méthode lève « NotImplementedException ».',
+  'cs-gc-collect': () => '« GC.Collect » force le ramasse-miettes.',
+  'objc-nslog': () => 'Un « NSLog » est resté dans le code.',
+  'objc-egalite-chaine': () => '« == » compare l’adresse des chaînes, pas leur contenu.',
+  'objc-end-manquant': (p) => `« ${p.mot} » n’est jamais fermé par « @end ».`,
+  'objc-end-en-trop': () => 'Ce « @end » ne ferme aucun bloc.',
+  'scala-null': () => '« null » est rare en Scala.',
+  'scala-var': () => '« var » déclare une variable modifiable.',
+  'scala-return': () => '« return » n’est presque jamais nécessaire en Scala.',
+  'scala-get-option': () => '« .get » plante si l’option est vide.',
+  'groovy-eval': (p) => `« ${p.nom} » exécute du texte comme du code.`,
+  'groovy-catch-throwable': () => '« catch (Throwable) » attrape aussi les erreurs graves de la machine.',
+  'groovy-systeme-exit': () => '« System.exit » arrête tout le programme d’un coup.',
+  'zig-catch-unreachable': () => '« catch unreachable » plante le programme si l’erreur arrive.',
+  'zig-debug-print': () => 'Un « std.debug.print » est resté dans le code.',
+  'zig-egalite-chaine': () => '« == » ne compare pas le contenu de deux chaînes.',
+  'nim-cast': () => '« cast » force un type sans aucune vérification.',
+  'nim-tabulation': () => 'Nim n’accepte pas les tabulations pour indenter.',
+  'hs-fonction-partielle': (p) => `« ${p.nom} » plante sur une liste (ou une valeur) vide.`,
+  'hs-trace': (p) => `Un « ${p.nom} » de débogage est resté dans le code.`,
+  'hs-undefined': () => '« undefined » plante le programme quand il est évalué.',
+  'hs-tabulation': () => 'Une tabulation sert d’indentation ici.',
+  'hs-import-tardif': () => 'Un « import » doit venir avant les définitions.',
+  'ml-egalite-physique': (p) => `« ${p.op} » compare les adresses en mémoire, pas les valeurs.`,
+  'ml-obj-magic': () => '« Obj.magic » contourne la vérification des types.',
+  'ml-end-manquant': (p) => `« ${p.mot} » n’est jamais fermé par « end ».`,
+  'ml-end-en-trop': () => 'Ce « end » ne ferme aucun bloc.',
+  'ml-done-manquant': () => 'Ce « do » n’est jamais fermé par « done ».',
+  'ml-done-en-trop': () => 'Ce « done » ne ferme aucun « do ».',
+  'fs-egalite-invalide': (p) => `« ${p.op} » n’existe pas en F#.`,
+  'fs-null': () => '« null » est rare en F#.',
+  'fs-mutable': () => '« mutable » déclare une valeur modifiable.',
+  'fs-tabulation': () => 'F# n’accepte pas les tabulations pour indenter.',
+  'ex-io-inspect': () => 'Un « IO.inspect » est resté dans le code.',
+  'ex-dbg': () => 'Un « dbg » est resté dans le code.',
+  'ex-concatenation-plus': () => '« + » ne colle pas des textes en Elixir.',
+  'ex-end-manquant': (p) => `« ${p.mot} » n’est jamais fermé par « end ».`,
+  'ex-end-en-trop': () => 'Ce « end » ne ferme aucun bloc.',
+  'erl-operateur-invalide': (p) => `« ${p.op} » n’existe pas en Erlang.`,
+  'erl-point-manquant': () => 'Cette définition ne se termine ni par « . » ni par « ; ».',
+  'erl-end-manquant': (p) => `« ${p.mot} » n’est jamais fermé par « end ».`,
+  'erl-end-en-trop': () => 'Ce « end » ne ferme aucun bloc.',
+  'clj-prn': (p) => `Un « ${p.nom} » de débogage est resté dans le code.`,
+  'clj-ns-manquant': () => 'Ce fichier définit des fonctions mais n’a pas de « (ns …) ».',
+  'jl-at-show': () => 'Un « @show » est resté dans le code.',
+  'jl-eval': () => '« eval » exécute du texte comme du code.',
+  'jl-end-manquant': (p) => `« ${p.mot} » n’est jamais fermé par « end ».`,
+  'jl-end-en-trop': () => 'Ce « end » ne ferme aucun bloc.',
+  'r-t-f': (p) => `« ${p.nom} » à la place de « ${p.vrai} » : T et F sont des variables qu’on peut modifier.`,
+  'r-egalite-na': () => 'Rien n’est jamais égal à NA, pas même NA.',
+  'r-setwd': () => '« setwd » change le dossier de travail à un chemin fixe.',
+  'r-attach': () => '« attach » mélange les colonnes d’une table avec les variables du programme.',
+  'r-seq-length': (p) => `« ${p.nom} » se trompe quand la longueur est 0 (il compte 1, puis 0).`,
+  'r-rm-list': () => '« rm(list = ls()) » ne remet pas la session à zéro.',
+  'pl-egalite-chaine': (p) => `« ${p.op} » compare des nombres, pas du texte.`,
+  'pl-open-deux-arguments': () => '« open » à deux arguments mélange le mode et le nom du fichier.',
+  'pl-strict-manquant': () => 'Ce programme n’a pas « use strict; ».',
+  'pl-warnings-manquant': () => 'Ce programme n’a pas « use warnings; ».',
+  'sol-tx-origin': () => '« tx.origin » ne doit pas servir à vérifier qui appelle.',
+  'sol-selfdestruct': (p) => `« ${p.nom} » détruit le contrat.`,
+  'sol-timestamp': () => 'L’heure du bloc peut être légèrement choisie par le mineur.',
+  'sol-call-non-verifie': () => 'Le résultat de « .call » n’est pas vérifié.',
+  'sol-var-obsolete': () => '« var » n’existe plus en Solidity.',
+  'sol-throw-obsolete': () => '« throw » n’existe plus en Solidity.',
+  'sol-now-obsolete': () => '« now » n’existe plus en Solidity.',
+  'sol-licence-manquante': () => 'Il manque la ligne « SPDX-License-Identifier » en haut du fichier.',
+  'sol-pragma-manquant': () => 'Il manque « pragma solidity » en haut du fichier.',
+  'ps1-operateur-invalide': (p) => `« ${p.op} » n’est pas un opérateur de comparaison en PowerShell.`,
+  'ps1-comparaison-redirection': (p) => `« ${p.op} » redirige vers un fichier au lieu de comparer.`,
+  'ps1-invoke-expression': (p) => `« ${p.nom} » exécute du texte comme du code.`,
+  'ps1-write-host': () => '« Write-Host » écrit seulement à l’écran.',
+  'ps1-alias': (p) => `« ${p.nom} » est un alias, pas le vrai nom de la commande.`,
+  'ps1-motdepasse-clair': () => '« -AsPlainText » écrit un mot de passe en clair dans le script.',
+  'ps1-cmdlet-obsolete': (p) => `« ${p.nom} » est obsolète.`,
+  'bat-set-espaces': () => 'Les espaces autour du « = » font partie du nom et de la valeur.',
+  'bat-pourcent-for': () => 'Dans un fichier .bat, la variable d’un « for » s’écrit avec deux « % ».',
+  'bat-egalite-simple': () => 'Une comparaison s’écrit avec « == » (ou « equ »).',
+  'bat-etiquette-inconnue': (p) => `L’étiquette « ${p.nom} » n’existe pas.`,
+  'bat-etiquette-en-double': (p) => `L’étiquette « ${p.nom} » est écrite deux fois.`,
+  'asm-memoire-deux-operandes': () => 'Une instruction ne peut pas avoir deux opérandes en mémoire.',
+  'asm-taille-manquante': () => 'La taille de l’accès mémoire n’est pas précisée.',
+  'asm-etiquette-inconnue': (p) => `L’étiquette « ${p.nom} » n’est pas définie dans ce fichier.`,
+  'asm-etiquette-en-double': (p) => `L’étiquette « ${p.nom} » est définie deux fois.`,
+  'graphql-nom-en-double': (p) => `Le type « ${p.nom} » est défini deux fois.`,
+  'graphql-type-inconnu': (p) => `Le type « ${p.nom} » n’est défini nulle part.`,
+  'graphql-variable-non-utilisee': (p) => `La variable « $${p.nom} » est déclarée mais jamais utilisée.`,
+  'graphql-variable-non-declaree': (p) => `La variable « $${p.nom} » est utilisée mais n’est pas déclarée.`,
+  'proto-point-virgule': () => 'Il manque « ; » à la fin de cette ligne.',
+  'proto-syntax-manquante': () => 'Il manque « syntax = "proto3"; » en haut du fichier.',
+  'proto-numero-en-double': (p) => `Le numéro ${p.numero} est déjà pris dans « ${p.nom} ».`,
+  'proto-numero-invalide': (p) => `Le numéro ${p.numero} n’est pas permis pour un champ.`,
+  'proto-enum-sans-zero': (p) => `La première valeur de l’énumération « ${p.nom} » doit valoir 0.`,
+  'tf-bloc-en-double': (p) => `« ${p.nom} » est défini deux fois.`,
+  'tf-variable-non-declaree': (p) => `La variable « var.${p.nom} » n’est pas déclarée.`,
+  'tf-secret-en-clair': (p) => `Un secret (« ${p.nom} ») est écrit en clair dans le fichier.`,
+  'tf-cidr-ouvert': () => '« 0.0.0.0/0 » ouvre l’accès à tout Internet.',
+  'tf-interpolation-inutile': () => 'Cette interpolation « "${…}" » seule est inutile.',
+  'nix-url-litterale': () => 'Une adresse écrite sans guillemets est dépréciée.',
+  'nix-in-manquant': () => 'Ce « let » n’a pas de « in ».',
+  'nix-in-en-trop': () => 'Ce « in » ne correspond à aucun « let ».',
+  'cmake-glob': () => '« file(GLOB …) » ne voit pas les fichiers ajoutés plus tard.',
+  'cmake-include-global': (p) => `« ${p.nom} » agit sur tout le projet.`,
+  'cmake-version-manquante': () => 'Il manque « cmake_minimum_required » avant « project ».',
+  'vim-mapping-recursif': (p) => `« ${p.nom} » peut s’appeler lui-même sans fin.`,
+  'vim-egalite-casse': (p) => `« ${p.op} » dépend du réglage « ignorecase » de l’utilisateur.`,
+  'vim-fin-manquante': (p) => `« ${p.mot} » n’est jamais fermé par « ${p.ferme} ».`,
+  'vim-fin-en-trop': (p) => `« ${p.mot} » ne ferme aucun bloc.`,
+  'diff-compteur-incorrect': () => 'Les nombres de cet en-tête « @@ » ne correspondent pas aux lignes du bloc.',
+  'diff-conflit': () => 'Une marque de conflit a été ajoutée dans le fichier.',
+  'diff-espace-fin': () => 'Cette ligne ajoutée finit par des espaces.',
+  'ignore-espace-fin': () => 'Des espaces à la fin de ce motif sont ignorés.',
+  'ignore-doublon': (p) => `Le motif « ${p.nom} » est écrit deux fois.`,
+  'ignore-antislash': () => 'Un « \\ » n’est pas un séparateur de dossier ici.',
+  'ignore-commentaire-fin': () => 'Un commentaire ne peut pas suivre un motif sur la même ligne.',
+  'ignore-negation-vide': () => 'Un « ! » doit être suivi d’un motif.',
+  'ignore-negation-inefficace': (p) => `Ce « ! » ne peut pas marcher : le dossier « ${p.nom} » est déjà ignoré en entier.`,
+  'tex-etiquette-en-double': (p) => `L’étiquette « ${p.nom} » est définie deux fois.`,
+  'tex-reference-inconnue': (p) => `La référence « ${p.nom} » ne correspond à aucune étiquette.`,
+  'tex-math-non-ferme': () => 'Ce « $ » n’a pas de « $ » de fermeture.',
+  'tex-classe-manquante': () => 'Ce document n’a pas de « \\documentclass ».',
+  'jsonc-virgule-finale': () => 'Une virgule suit le dernier élément.',
   'tex-environnement-non-ferme': (p) => `L’environnement « ${p.nom} » est ouvert par « \\begin » mais jamais fermé.`,
   'tex-fin-sans-debut': (p) => `« \\end{${p.nom}} » ferme un environnement qui n’a pas été ouvert.`,
   'tex-environnement-croise': (p) => `« \\end{${p.trouve}} » arrive alors que « ${p.attendu} » est encore ouvert.`,
@@ -3700,6 +3839,145 @@ const messagesPlus = {
 };
 
 const conseilsPlus = {
+  'dart-print': () => 'Il écrit dans la console : retire-le avant de livrer, ou utilise un vrai journal (« debugPrint », « log »).',
+  'dart-dynamic': () => 'Écris le vrai type, ou « Object? » si la valeur peut être n’importe quoi.',
+  'swift-print': () => 'Il écrit dans la console : retire-le avant de livrer, ou utilise un vrai journal (« Logger »).',
+  'swift-deballage-force': () => 'Si la valeur est absente, le programme plante : utilise « if let », « guard let » ou « ?? valeur ».',
+  'kt-println': () => 'Il écrit dans la console : retire-le avant de livrer, ou utilise un vrai journal.',
+  'rb-debugger': () => 'Il arrête le programme pour qu’on l’examine : retire-le avant de livrer.',
+  'rb-egalite-nil': () => 'Écris « .nil? » (« x.nil? ») ou teste directement la valeur (« unless x »).',
+  'rb-rescue-exception': () => 'Attrape « StandardError » (ou l’erreur précise que tu attends).',
+  'rb-eval': () => 'Évite-le si le texte vient de l’extérieur : il pourrait lancer n’importe quoi.',
+  'lua-obsolete': () => 'Utilise son remplaçant : « load », « table.unpack », « # » pour la taille, « x ^ y » pour la puissance.',
+  'go-println': () => 'Utilise « fmt.Println » (ou un journal) : la fonction intégrée écrit sur la sortie d’erreur et peut disparaître.',
+  'go-panic': () => 'Réserve-le aux erreurs impossibles ; pour une erreur normale, renvoie une valeur « error ».',
+  'sh-backticks': () => 'Écris « $(…) » : il s’emboîte et se lit mieux.',
+  'sh-test-egal-double': () => 'Écris « = » dans « [ … ] », ou utilise « [[ … ]] » avec bash.',
+  'sh-rm-rf-variable': () => 'Vérifie qu’elle n’est pas vide : « rm -rf "${VAR:?}/" » s’arrête si elle l’est.',
+  'c-void-main': () => 'Écris « int main(void) » et termine par « return 0; ».',
+  'c-scanf-chaine': () => 'Donne une largeur (« %19s » pour un tableau de 20) ou utilise « fgets ».',
+  'cpp-using-namespace': () => 'Écris « std:: » devant chaque nom, ou « using std::cout; » pour les seuls noms utilisés.',
+  'cs-non-implemente': () => 'C’est un texte de remplissage : écris le vrai code avant de livrer.',
+  'cs-gc-collect': () => 'Il ralentit le programme dans presque tous les cas : laisse .NET décider du bon moment.',
+  'objc-nslog': () => 'Il écrit dans la console : retire-le avant de livrer, ou garde-le seulement pour déboguer.',
+  'objc-egalite-chaine': () => 'Pour comparer le texte, utilise « isEqualToString: ».',
+  'objc-end-manquant': () => 'Il manque peut-être un « @end » plus bas.',
+  'objc-end-en-trop': () => 'Il y a peut-être un « @interface » ou « @implementation » oublié plus haut.',
+  'scala-null': () => 'Une valeur qui peut manquer s’écrit plutôt « Option » (« Some(x) » ou « None »).',
+  'scala-var': () => 'Préfère « val » (valeur fixe) quand la valeur ne change pas : le code est plus simple à suivre.',
+  'scala-return': () => 'La dernière expression d’une fonction est sa valeur : écris-la sans « return ».',
+  'scala-get-option': () => 'Utilise « getOrElse », « map » ou « match » pour prévoir le cas « None ».',
+  'groovy-eval': () => 'Évite-le si le texte vient de l’extérieur : il pourrait lancer n’importe quoi.',
+  'groovy-catch-throwable': () => 'Attrape plutôt « Exception », ou l’erreur précise que tu attends.',
+  'groovy-systeme-exit': () => 'Préfère laisser le programme se terminer normalement, ou lever une erreur.',
+  'zig-catch-unreachable': () => 'Gère l’erreur avec « try », ou avec un « catch » qui prévoit ce cas.',
+  'zig-debug-print': () => 'Il écrit sur la sortie d’erreur : retire-le avant de livrer, ou garde-le pour déboguer.',
+  'zig-egalite-chaine': () => 'Utilise « std.mem.eql(u8, a, b) ».',
+  'nim-cast': () => 'Préfère une conversion normale (« int(x) », « string(x) »), plus sûre.',
+  'nim-tabulation': () => 'Remplace-les par des espaces (en général 2).',
+  'hs-fonction-partielle': () => 'Utilise un « case » ou un filtrage de motif pour prévoir le cas vide.',
+  'hs-trace': () => 'Il écrit dans la console pendant le calcul : retire-le avant de livrer.',
+  'hs-undefined': () => 'C’est une valeur de remplissage : remplace-la par le vrai code avant de livrer.',
+  'hs-tabulation': () => 'En Haskell l’indentation compte : une tabulation vaut 8 colonnes et mélange facilement les blocs. Utilise des espaces.',
+  'hs-import-tardif': () => 'Remonte cet « import » avec les autres, juste après « module … where ».',
+  'ml-egalite-physique': () => 'Pour comparer les valeurs, utilise « = » (égal) ou « <> » (différent).',
+  'ml-obj-magic': () => 'Le programme peut planter sans prévenir : cherche une autre solution.',
+  'ml-end-manquant': () => 'Il manque peut-être un « end » plus bas.',
+  'ml-end-en-trop': () => 'Il y a peut-être un « begin », « struct » ou « sig » oublié plus haut.',
+  'ml-done-manquant': () => 'Il manque peut-être un « done » plus bas.',
+  'ml-done-en-trop': () => 'Il y a peut-être un « for » ou « while … do » oublié plus haut.',
+  'fs-egalite-invalide': () => 'Pour comparer, écris « = » (égal) ou « <> » (différent).',
+  'fs-null': () => 'Une valeur qui peut manquer s’écrit plutôt « Option » (« Some x » ou « None »).',
+  'fs-mutable': () => 'Préfère une valeur fixe (« let ») quand elle ne change pas : le code est plus simple à suivre.',
+  'fs-tabulation': () => 'Remplace-les par des espaces (en général 4).',
+  'ex-io-inspect': () => 'Il affiche une valeur pour déboguer : retire-le avant de livrer.',
+  'ex-dbg': () => 'Il affiche une valeur pour déboguer : retire-le avant de livrer.',
+  'ex-concatenation-plus': () => 'Pour joindre des chaînes, utilise « <> » (« "a" <> "b" »).',
+  'ex-end-manquant': () => 'Il manque peut-être un « end » plus bas.',
+  'ex-end-en-trop': () => 'Il y a peut-être un « do » ou « fn » oublié plus haut.',
+  'erl-operateur-invalide': () => 'Pour comparer, écris « == » ou « =:= » (égal), « /= » ou « =/= » (différent) ; pour « et », écris « andalso ».',
+  'erl-point-manquant': () => 'Une fonction ou une déclaration finit par un point ; les clauses d’une même fonction sont séparées par « ; ».',
+  'erl-end-manquant': () => 'Il manque peut-être un « end » plus bas.',
+  'erl-end-en-trop': () => 'Il y a peut-être un « case », « if », « begin », « receive », « try » ou « fun » oublié plus haut.',
+  'clj-prn': () => 'Il affiche une valeur pendant le calcul : retire-le avant de livrer.',
+  'clj-ns-manquant': () => 'Mets une déclaration « (ns mon.espace) » tout en haut : elle nomme l’espace et déclare les imports.',
+  'jl-at-show': () => 'Il affiche une valeur pour déboguer : retire-le avant de livrer.',
+  'jl-eval': () => 'Il ralentit et ouvre des risques : cherche plutôt une fonction ou une macro.',
+  'jl-end-manquant': () => 'Il manque peut-être un « end » plus bas.',
+  'jl-end-en-trop': () => 'Il y a peut-être un « function », « if », « for » ou « begin » oublié plus haut.',
+  'r-t-f': () => 'Écris « TRUE » et « FALSE » en entier, ils ne changent jamais.',
+  'r-egalite-na': () => 'Pour tester une valeur manquante, utilise « is.na(x) ».',
+  'r-setwd': () => 'Le script ne marchera plus sur un autre ordinateur : préfère un projet RStudio ou des chemins relatifs.',
+  'r-attach': () => 'Les noms peuvent se masquer entre eux : écris « table$colonne » ou utilise « with(table, …) ».',
+  'r-seq-length': () => 'Utilise « seq_along(x) » ou « seq_len(n) », qui donnent une suite vide.',
+  'r-rm-list': () => 'Les paquets chargés restent : redémarre la session R pour repartir de rien.',
+  'pl-egalite-chaine': () => 'Pour comparer du texte, utilise « eq » (égal) ou « ne » (différent).',
+  'pl-open-deux-arguments': () => 'Utilise la forme à trois arguments : « open(my $fh, \'<\', $nom) ».',
+  'pl-strict-manquant': () => 'Sans lui, une faute de frappe dans un nom de variable crée une nouvelle variable sans prévenir.',
+  'pl-warnings-manquant': () => 'Il fait signaler les choses douteuses (variable sans valeur, chaîne prise pour un nombre…).',
+  'sol-tx-origin': () => 'Un contrat malveillant peut se faire passer pour l’utilisateur : utilise « msg.sender ».',
+  'sol-selfdestruct': () => 'C’est irréversible et dangereux : vérifie qui peut l’appeler, ou retire-le.',
+  'sol-timestamp': () => 'Ne l’utilise pas pour du hasard ni pour des durées très courtes.',
+  'sol-call-non-verifie': () => '« .call » ne plante pas si l’appel échoue : récupère « (bool ok, ) » et teste-le avec « require(ok) ».',
+  'sol-var-obsolete': () => 'Écris le type de la variable (« uint256 », « address »…).',
+  'sol-throw-obsolete': () => 'Utilise « revert() » ou « require(condition) ».',
+  'sol-now-obsolete': () => 'Utilise « block.timestamp ».',
+  'sol-licence-manquante': () => 'Écris par exemple « // SPDX-License-Identifier: MIT » : le compilateur la réclame.',
+  'sol-pragma-manquant': () => 'Elle fixe les versions du compilateur acceptées, par exemple « pragma solidity ^0.8.0; ».',
+  'ps1-operateur-invalide': () => 'Utilise « -eq » (égal) ou « -ne » (différent).',
+  'ps1-comparaison-redirection': () => 'Pour comparer, utilise « -gt », « -lt », « -ge » ou « -le ».',
+  'ps1-invoke-expression': () => 'Évite-le si le texte vient de l’extérieur : il pourrait lancer n’importe quoi.',
+  'ps1-write-host': () => 'Sa sortie ne peut pas être récupérée par un autre programme : préfère « Write-Output ».',
+  'ps1-alias': () => 'Dans un script, écris le nom complet (« Get-ChildItem », « Copy-Item »…) : il est plus clair et ne change pas d’un système à l’autre.',
+  'ps1-motdepasse-clair': () => 'Demande-le avec « Read-Host -AsSecureString » ou lis-le dans un coffre.',
+  'ps1-cmdlet-obsolete': () => 'Utilise « Get-CimInstance » (et ses voisines « Invoke-CimMethod »…).',
+  'bat-set-espaces': () => 'Écris « set NOM=valeur » sans espace.',
+  'bat-pourcent-for': () => 'Écris « %%i » au lieu de « %i » (un seul « % » ne marche que tapé dans la console).',
+  'bat-egalite-simple': () => 'Écris « if "%a%"=="b" » ; un seul « = » est une erreur.',
+  'bat-etiquette-inconnue': () => 'Une étiquette s’écrit « :nom » seule sur sa ligne ; « goto :eof » termine le fichier.',
+  'bat-etiquette-en-double': () => 'Seule la première compte : renomme l’une des deux.',
+  'asm-memoire-deux-operandes': () => 'Passe par un registre : charge la première valeur dans un registre, puis range-la.',
+  'asm-taille-manquante': () => 'Ajoute « byte », « word », « dword » ou « qword » devant l’adresse.',
+  'asm-etiquette-inconnue': () => 'Une étiquette s’écrit « nom: » sur sa ligne ; si elle vient d’un autre fichier, déclare-la avec « extern ».',
+  'asm-etiquette-en-double': () => 'Une étiquette doit être unique : renomme l’une des deux.',
+  'graphql-nom-en-double': () => 'Chaque nom de type doit être unique ; pour ajouter des champs, utilise « extend type ».',
+  'graphql-type-inconnu': () => 'Définis-le dans ce fichier, ou vérifie l’orthographe (types de base : Int, Float, String, Boolean, ID).',
+  'graphql-variable-non-utilisee': () => 'Utilise-la dans la requête, ou retire-la de la liste des variables.',
+  'graphql-variable-non-declaree': (p) => `Déclare-la après le nom de la requête : « query Nom($${p.nom}: Type) { … } ».`,
+  'proto-point-virgule': () => 'Chaque champ et chaque option se termine par un point-virgule.',
+  'proto-syntax-manquante': () => 'Sans lui, le fichier est lu comme du proto2 sans prévenir.',
+  'proto-numero-en-double': () => 'Chaque champ d’un message a son numéro, qui ne doit jamais changer ni se répéter.',
+  'proto-numero-invalide': () => 'Les numéros vont de 1 à 536 870 911, sauf 19000 à 19999 qui sont réservés.',
+  'proto-enum-sans-zero': () => 'En proto3, la valeur par défaut est la première : donne-lui le numéro 0.',
+  'tf-bloc-en-double': () => 'Chaque bloc a un nom unique : renomme l’un des deux ou retire le doublon.',
+  'tf-variable-non-declaree': (p) => `Ajoute un bloc « variable "${p.nom}" { … } », ou vérifie l’orthographe.`,
+  'tf-secret-en-clair': () => 'Ne le mets jamais dans le code : passe par une variable marquée « sensitive », ou un coffre.',
+  'tf-cidr-ouvert': () => 'Limite-le aux adresses qui en ont besoin.',
+  'tf-interpolation-inutile': () => 'Depuis Terraform 0.12, écris directement l’expression, sans guillemets.',
+  'nix-url-litterale': () => 'Mets-la entre guillemets doubles, comme n’importe quelle chaîne.',
+  'nix-in-manquant': () => 'Un « let » se termine par « in » suivi du résultat : « let a = 1; in a ».',
+  'nix-in-en-trop': () => 'Il y a peut-être un « let » oublié plus haut.',
+  'cmake-glob': () => 'Liste les fichiers à la main : CMake saura alors qu’il doit recompiler.',
+  'cmake-include-global': () => 'Préfère la version par cible (« target_include_directories », « target_link_libraries », « target_compile_definitions »).',
+  'cmake-version-manquante': () => 'Elle fixe la version de CMake demandée : « cmake_minimum_required(VERSION 3.20) ».',
+  'vim-mapping-recursif': () => 'Utilise la version non récursive (« nnoremap », « inoremap »…).',
+  'vim-egalite-casse': (p) => `Écris « ${p.op}# » (casse respectée) ou « ${p.op}? » (casse ignorée) pour avoir toujours le même résultat.`,
+  'vim-fin-manquante': (p) => `Il manque peut-être « ${p.ferme} » plus bas.`,
+  'vim-fin-en-trop': () => 'Il y a peut-être un bloc ouvert qui manque plus haut.',
+  'diff-compteur-incorrect': (p) => `L’en-tête annonce ${p.annonce} ligne(s) mais le bloc en contient ${p.reel} : corrige-le ou régénère le diff.`,
+  'diff-conflit': () => 'Résous le conflit avant de commiter : garde une des versions et supprime les lignes « <<<<<<< », « ======= » et « >>>>>>> ».',
+  'diff-espace-fin': () => 'Ils sont invisibles et Git les signale : retire-les.',
+  'ignore-espace-fin': () => 'Retire-les (ou protège-les avec « \\ » si le nom du fichier se termine vraiment par un espace).',
+  'ignore-doublon': () => 'Retire l’un des deux.',
+  'ignore-antislash': () => 'Écris « src/fichier » avec des barres obliques « / », même sous Windows.',
+  'ignore-commentaire-fin': () => 'Le « # » et ce qui suit font partie du motif : mets le commentaire sur sa propre ligne.',
+  'ignore-negation-vide': () => 'Écris par exemple « !important.log ».',
+  'ignore-negation-inefficace': (p) => `Git ne regarde plus dans un dossier ignoré. Ignore son contenu (« ${p.nom}* ») plutôt que le dossier.`,
+  'tex-etiquette-en-double': () => 'Chaque « \\label » doit être unique : renomme l’une des deux.',
+  'tex-reference-inconnue': (p) => `Ajoute « \\label{${p.nom}} » à l’endroit visé, ou vérifie l’orthographe.`,
+  'tex-math-non-ferme': () => 'Une formule s’écrit entre deux « $ » ; pour un vrai dollar, écris « \\$ ».',
+  'tex-classe-manquante': (p) => `Elle doit être la première commande : « \\documentclass{article} ».`,
+  'jsonc-virgule-finale': () => 'Elle est acceptée par certains outils (comme tsconfig) mais pas par tous : retire-la si le fichier sert ailleurs.',
   'tex-environnement-non-ferme': () => 'Il manque peut-être le « \\end » correspondant plus bas.',
   'tex-fin-sans-debut': () => 'Il y a peut-être un « \\begin » oublié plus haut, ou ce « \\end » est en trop.',
   'tex-environnement-croise': () => 'Les environnements doivent se fermer dans l’ordre inverse de leur ouverture : ferme d’abord le dernier ouvert.',
@@ -4607,6 +4885,145 @@ __defs['js/textes-diag-en.js'] = () => {
 // Style: say what is wrong and suggest a lead ("maybe…"), never fix things for the user.
 
 const messagesPlus = {
+  'dart-print': () => 'A “print” was left in the code.',
+  'dart-dynamic': () => '“dynamic” turns off type checking.',
+  'swift-print': () => 'A “print” was left in the code.',
+  'swift-deballage-force': () => '“!” force-unwraps an optional value.',
+  'kt-println': () => 'A “println” was left in the code.',
+  'rb-debugger': (p) => `A debugging tool (“${p.nom}”) was left in the code.`,
+  'rb-egalite-nil': (p) => `Comparing to “nil” with “${p.op}” is unusual in Ruby.`,
+  'rb-rescue-exception': () => '“rescue Exception” also catches program shutdown and serious errors.',
+  'rb-eval': () => '“eval” runs text as code.',
+  'lua-obsolete': (p) => `“${p.nom}” no longer exists in recent Lua versions.`,
+  'go-println': (p) => `“${p.nom}” (without “fmt”) is meant for debugging.`,
+  'go-panic': () => '“panic” stops the whole program.',
+  'sh-backticks': () => 'Backticks “\`…\`” are the old way to run a command.',
+  'sh-test-egal-double': () => '“==” inside “[ … ]” does not work in every shell.',
+  'sh-rm-rf-variable': () => '“rm -rf” on a variable deletes everything if it is empty.',
+  'c-void-main': () => '“void main” is not a valid form of “main”.',
+  'c-scanf-chaine': () => '“scanf” with “%s” can overflow the array.',
+  'cpp-using-namespace': () => '“using namespace std;” mixes every library name with yours.',
+  'cs-non-implemente': () => 'This method throws “NotImplementedException”.',
+  'cs-gc-collect': () => '“GC.Collect” forces the garbage collector.',
+  'objc-nslog': () => 'An “NSLog” was left in the code.',
+  'objc-egalite-chaine': () => '“==” compares the addresses of the strings, not their content.',
+  'objc-end-manquant': (p) => `“${p.mot}” is never closed by “@end”.`,
+  'objc-end-en-trop': () => 'This “@end” closes no block.',
+  'scala-null': () => '“null” is rare in Scala.',
+  'scala-var': () => '“var” declares a mutable variable.',
+  'scala-return': () => '“return” is almost never needed in Scala.',
+  'scala-get-option': () => '“.get” fails if the option is empty.',
+  'groovy-eval': (p) => `“${p.nom}” runs text as code.`,
+  'groovy-catch-throwable': () => '“catch (Throwable)” also catches serious machine errors.',
+  'groovy-systeme-exit': () => '“System.exit” stops the whole program at once.',
+  'zig-catch-unreachable': () => '“catch unreachable” crashes the program if the error happens.',
+  'zig-debug-print': () => 'A “std.debug.print” was left in the code.',
+  'zig-egalite-chaine': () => '“==” does not compare the content of two strings.',
+  'nim-cast': () => '“cast” forces a type with no checking at all.',
+  'nim-tabulation': () => 'Nim does not accept tabs for indentation.',
+  'hs-fonction-partielle': (p) => `“${p.nom}” fails on an empty list (or value).`,
+  'hs-trace': (p) => `A debugging “${p.nom}” was left in the code.`,
+  'hs-undefined': () => '“undefined” crashes the program when it is evaluated.',
+  'hs-tabulation': () => 'A tab is used for indentation here.',
+  'hs-import-tardif': () => 'An “import” must come before the definitions.',
+  'ml-egalite-physique': (p) => `“${p.op}” compares memory addresses, not values.`,
+  'ml-obj-magic': () => '“Obj.magic” bypasses type checking.',
+  'ml-end-manquant': (p) => `“${p.mot}” is never closed by “end”.`,
+  'ml-end-en-trop': () => 'This “end” closes no block.',
+  'ml-done-manquant': () => 'This “do” is never closed by “done”.',
+  'ml-done-en-trop': () => 'This “done” closes no “do”.',
+  'fs-egalite-invalide': (p) => `“${p.op}” does not exist in F#.`,
+  'fs-null': () => '“null” is rare in F#.',
+  'fs-mutable': () => '“mutable” declares a changeable value.',
+  'fs-tabulation': () => 'F# does not accept tabs for indentation.',
+  'ex-io-inspect': () => 'An “IO.inspect” was left in the code.',
+  'ex-dbg': () => 'A “dbg” was left in the code.',
+  'ex-concatenation-plus': () => '“+” does not join texts in Elixir.',
+  'ex-end-manquant': (p) => `“${p.mot}” is never closed by “end”.`,
+  'ex-end-en-trop': () => 'This “end” closes no block.',
+  'erl-operateur-invalide': (p) => `“${p.op}” does not exist in Erlang.`,
+  'erl-point-manquant': () => 'This definition ends with neither “.” nor “;”.',
+  'erl-end-manquant': (p) => `“${p.mot}” is never closed by “end”.`,
+  'erl-end-en-trop': () => 'This “end” closes no block.',
+  'clj-prn': (p) => `A debugging “${p.nom}” was left in the code.`,
+  'clj-ns-manquant': () => 'This file defines functions but has no “(ns …)”.',
+  'jl-at-show': () => 'A “@show” was left in the code.',
+  'jl-eval': () => '“eval” runs text as code.',
+  'jl-end-manquant': (p) => `“${p.mot}” is never closed by “end”.`,
+  'jl-end-en-trop': () => 'This “end” closes no block.',
+  'r-t-f': (p) => `“${p.nom}” instead of “${p.vrai}”: T and F are variables that can be changed.`,
+  'r-egalite-na': () => 'Nothing is ever equal to NA, not even NA.',
+  'r-setwd': () => '“setwd” changes the working folder to a fixed path.',
+  'r-attach': () => '“attach” mixes a table’s columns with the program’s variables.',
+  'r-seq-length': (p) => `“${p.nom}” gets it wrong when the length is 0 (it counts 1, then 0).`,
+  'r-rm-list': () => '“rm(list = ls())” does not reset the session.',
+  'pl-egalite-chaine': (p) => `“${p.op}” compares numbers, not text.`,
+  'pl-open-deux-arguments': () => 'Two-argument “open” mixes the mode and the file name.',
+  'pl-strict-manquant': () => 'This program has no “use strict;”.',
+  'pl-warnings-manquant': () => 'This program has no “use warnings;”.',
+  'sol-tx-origin': () => '“tx.origin” must not be used to check who is calling.',
+  'sol-selfdestruct': (p) => `“${p.nom}” destroys the contract.`,
+  'sol-timestamp': () => 'The block time can be slightly chosen by the miner.',
+  'sol-call-non-verifie': () => 'The result of “.call” is not checked.',
+  'sol-var-obsolete': () => '“var” no longer exists in Solidity.',
+  'sol-throw-obsolete': () => '“throw” no longer exists in Solidity.',
+  'sol-now-obsolete': () => '“now” no longer exists in Solidity.',
+  'sol-licence-manquante': () => 'The “SPDX-License-Identifier” line is missing at the top of the file.',
+  'sol-pragma-manquant': () => '“pragma solidity” is missing at the top of the file.',
+  'ps1-operateur-invalide': (p) => `“${p.op}” is not a comparison operator in PowerShell.`,
+  'ps1-comparaison-redirection': (p) => `“${p.op}” redirects to a file instead of comparing.`,
+  'ps1-invoke-expression': (p) => `“${p.nom}” runs text as code.`,
+  'ps1-write-host': () => '“Write-Host” writes to the screen only.',
+  'ps1-alias': (p) => `“${p.nom}” is an alias, not the real command name.`,
+  'ps1-motdepasse-clair': () => '“-AsPlainText” puts a password in plain text in the script.',
+  'ps1-cmdlet-obsolete': (p) => `“${p.nom}” is obsolete.`,
+  'bat-set-espaces': () => 'The spaces around “=” become part of the name and the value.',
+  'bat-pourcent-for': () => 'In a .bat file, a “for” variable is written with two “%”.',
+  'bat-egalite-simple': () => 'A comparison is written with “==” (or “equ”).',
+  'bat-etiquette-inconnue': (p) => `The label “${p.nom}” does not exist.`,
+  'bat-etiquette-en-double': (p) => `The label “${p.nom}” is written twice.`,
+  'asm-memoire-deux-operandes': () => 'An instruction cannot have two memory operands.',
+  'asm-taille-manquante': () => 'The size of the memory access is not given.',
+  'asm-etiquette-inconnue': (p) => `The label “${p.nom}” is not defined in this file.`,
+  'asm-etiquette-en-double': (p) => `The label “${p.nom}” is defined twice.`,
+  'graphql-nom-en-double': (p) => `The type “${p.nom}” is defined twice.`,
+  'graphql-type-inconnu': (p) => `The type “${p.nom}” is not defined anywhere.`,
+  'graphql-variable-non-utilisee': (p) => `The variable “$${p.nom}” is declared but never used.`,
+  'graphql-variable-non-declaree': (p) => `The variable “$${p.nom}” is used but not declared.`,
+  'proto-point-virgule': () => 'A “;” is missing at the end of this line.',
+  'proto-syntax-manquante': () => '“syntax = "proto3";” is missing at the top of the file.',
+  'proto-numero-en-double': (p) => `The number ${p.numero} is already used in “${p.nom}”.`,
+  'proto-numero-invalide': (p) => `The number ${p.numero} is not allowed for a field.`,
+  'proto-enum-sans-zero': (p) => `The first value of the enumeration “${p.nom}” must be 0.`,
+  'tf-bloc-en-double': (p) => `“${p.nom}” is defined twice.`,
+  'tf-variable-non-declaree': (p) => `The variable “var.${p.nom}” is not declared.`,
+  'tf-secret-en-clair': (p) => `A secret (“${p.nom}”) is written in plain text in the file.`,
+  'tf-cidr-ouvert': () => '“0.0.0.0/0” opens access to the whole Internet.',
+  'tf-interpolation-inutile': () => 'This lone “"${…}"” interpolation is not needed.',
+  'nix-url-litterale': () => 'An address written without quotes is deprecated.',
+  'nix-in-manquant': () => 'This “let” has no “in”.',
+  'nix-in-en-trop': () => 'This “in” matches no “let”.',
+  'cmake-glob': () => '“file(GLOB …)” does not see files added later.',
+  'cmake-include-global': (p) => `“${p.nom}” acts on the whole project.`,
+  'cmake-version-manquante': () => '“cmake_minimum_required” is missing before “project”.',
+  'vim-mapping-recursif': (p) => `“${p.nom}” can call itself endlessly.`,
+  'vim-egalite-casse': (p) => `“${p.op}” depends on the user’s “ignorecase” setting.`,
+  'vim-fin-manquante': (p) => `“${p.mot}” is never closed by “${p.ferme}”.`,
+  'vim-fin-en-trop': (p) => `“${p.mot}” closes no block.`,
+  'diff-compteur-incorrect': () => 'The numbers in this “@@” header do not match the lines of the block.',
+  'diff-conflit': () => 'A conflict marker was added to the file.',
+  'diff-espace-fin': () => 'This added line ends with spaces.',
+  'ignore-espace-fin': () => 'Spaces at the end of this pattern are ignored.',
+  'ignore-doublon': (p) => `The pattern “${p.nom}” is written twice.`,
+  'ignore-antislash': () => 'A “\\” is not a folder separator here.',
+  'ignore-commentaire-fin': () => 'A comment cannot follow a pattern on the same line.',
+  'ignore-negation-vide': () => 'A “!” must be followed by a pattern.',
+  'ignore-negation-inefficace': (p) => `This “!” cannot work: the folder “${p.nom}” is already ignored as a whole.`,
+  'tex-etiquette-en-double': (p) => `The label “${p.nom}” is defined twice.`,
+  'tex-reference-inconnue': (p) => `The reference “${p.nom}” matches no label.`,
+  'tex-math-non-ferme': () => 'This “$” has no closing “$”.',
+  'tex-classe-manquante': () => 'This document has no “\\documentclass”.',
+  'jsonc-virgule-finale': () => 'A comma follows the last item.',
   'tex-environnement-non-ferme': (p) => `The environment “${p.nom}” is opened by “\\begin” but never closed.`,
   'tex-fin-sans-debut': (p) => `“\\end{${p.nom}}” closes an environment that was never opened.`,
   'tex-environnement-croise': (p) => `“\\end{${p.trouve}}” appears while “${p.attendu}” is still open.`,
@@ -4724,6 +5141,145 @@ const messagesPlus = {
 };
 
 const conseilsPlus = {
+  'dart-print': () => 'It writes to the console: remove it before shipping, or use a proper log (“debugPrint”, “log”).',
+  'dart-dynamic': () => 'Write the real type, or “Object?” if the value can be anything.',
+  'swift-print': () => 'It writes to the console: remove it before shipping, or use a proper log (“Logger”).',
+  'swift-deballage-force': () => 'If the value is missing the program crashes: use “if let”, “guard let” or “?? value”.',
+  'kt-println': () => 'It writes to the console: remove it before shipping, or use a proper log.',
+  'rb-debugger': () => 'It stops the program so it can be inspected: remove it before shipping.',
+  'rb-egalite-nil': () => 'Write “.nil?” (“x.nil?”) or test the value directly (“unless x”).',
+  'rb-rescue-exception': () => 'Catch “StandardError” (or the exact error you expect).',
+  'rb-eval': () => 'Avoid it if the text comes from outside: it could run anything.',
+  'lua-obsolete': () => 'Use its replacement: “load”, “table.unpack”, “#” for the size, “x ^ y” for the power.',
+  'go-println': () => 'Use “fmt.Println” (or a log): the built-in writes to the error output and may disappear.',
+  'go-panic': () => 'Keep it for impossible errors; for a normal error, return an “error” value.',
+  'sh-backticks': () => 'Write “$(…)”: it nests and reads better.',
+  'sh-test-egal-double': () => 'Write “=” inside “[ … ]”, or use “[[ … ]]” with bash.',
+  'sh-rm-rf-variable': () => 'Check that it is not empty: “rm -rf "${VAR:?}/"” stops if it is.',
+  'c-void-main': () => 'Write “int main(void)” and end with “return 0;”.',
+  'c-scanf-chaine': () => 'Give a width (“%19s” for a 20-character array) or use “fgets”.',
+  'cpp-using-namespace': () => 'Write “std::” before each name, or “using std::cout;” for the names you use.',
+  'cs-non-implemente': () => 'It is a placeholder: write the real code before shipping.',
+  'cs-gc-collect': () => 'It slows the program down in almost all cases: let .NET choose the right moment.',
+  'objc-nslog': () => 'It writes to the console: remove it before shipping, or keep it only for debugging.',
+  'objc-egalite-chaine': () => 'To compare the text, use “isEqualToString:”.',
+  'objc-end-manquant': () => 'An “@end” may be missing further down.',
+  'objc-end-en-trop': () => 'An “@interface” or “@implementation” may be missing above.',
+  'scala-null': () => 'A value that may be missing is usually written as an “Option” (“Some(x)” or “None”).',
+  'scala-var': () => 'Prefer “val” (a fixed value) when the value does not change: the code is easier to follow.',
+  'scala-return': () => 'The last expression of a function is its value: write it without “return”.',
+  'scala-get-option': () => 'Use “getOrElse”, “map” or “match” to handle the “None” case.',
+  'groovy-eval': () => 'Avoid it if the text comes from outside: it could run anything.',
+  'groovy-catch-throwable': () => 'Catch “Exception” instead, or the exact error you expect.',
+  'groovy-systeme-exit': () => 'Prefer letting the program end normally, or raising an error.',
+  'zig-catch-unreachable': () => 'Handle the error with “try”, or with a “catch” that covers this case.',
+  'zig-debug-print': () => 'It writes to the error output: remove it before shipping, or keep it for debugging.',
+  'zig-egalite-chaine': () => 'Use “std.mem.eql(u8, a, b)”.',
+  'nim-cast': () => 'Prefer a normal conversion (“int(x)”, “string(x)”), which is safer.',
+  'nim-tabulation': () => 'Replace them with spaces (usually 2).',
+  'hs-fonction-partielle': () => 'Use a “case” or pattern matching to handle the empty case.',
+  'hs-trace': () => 'It prints to the console during the computation: remove it before shipping.',
+  'hs-undefined': () => 'It is a placeholder: replace it with the real code before shipping.',
+  'hs-tabulation': () => 'In Haskell indentation matters: a tab counts as 8 columns and easily mixes up blocks. Use spaces.',
+  'hs-import-tardif': () => 'Move this “import” up with the others, right after “module … where”.',
+  'ml-egalite-physique': () => 'To compare values, use “=” (equal) or “<>” (different).',
+  'ml-obj-magic': () => 'The program may crash without warning: look for another solution.',
+  'ml-end-manquant': () => 'An “end” may be missing further down.',
+  'ml-end-en-trop': () => 'A “begin”, “struct” or “sig” may be missing above.',
+  'ml-done-manquant': () => 'A “done” may be missing further down.',
+  'ml-done-en-trop': () => 'A “for” or “while … do” may be missing above.',
+  'fs-egalite-invalide': () => 'To compare, write “=” (equal) or “<>” (different).',
+  'fs-null': () => 'A value that may be missing is usually written as an “Option” (“Some x” or “None”).',
+  'fs-mutable': () => 'Prefer a fixed value (“let”) when it does not change: the code is easier to follow.',
+  'fs-tabulation': () => 'Replace them with spaces (usually 4).',
+  'ex-io-inspect': () => 'It prints a value for debugging: remove it before shipping.',
+  'ex-dbg': () => 'It prints a value for debugging: remove it before shipping.',
+  'ex-concatenation-plus': () => 'To join strings, use “<>” (“"a" <> "b"”).',
+  'ex-end-manquant': () => 'An “end” may be missing further down.',
+  'ex-end-en-trop': () => 'A “do” or “fn” may be missing above.',
+  'erl-operateur-invalide': () => 'To compare, write “==” or “=:=” (equal), “/=” or “=/=” (different); for “and”, write “andalso”.',
+  'erl-point-manquant': () => 'A function or declaration ends with a period; the clauses of one function are separated by “;”.',
+  'erl-end-manquant': () => 'An “end” may be missing further down.',
+  'erl-end-en-trop': () => 'A “case”, “if”, “begin”, “receive”, “try” or “fun” may be missing above.',
+  'clj-prn': () => 'It prints a value during the computation: remove it before shipping.',
+  'clj-ns-manquant': () => 'Put an “(ns my.space)” declaration at the very top: it names the namespace and declares the imports.',
+  'jl-at-show': () => 'It prints a value for debugging: remove it before shipping.',
+  'jl-eval': () => 'It slows things down and adds risks: look for a function or a macro instead.',
+  'jl-end-manquant': () => 'An “end” may be missing further down.',
+  'jl-end-en-trop': () => 'A “function”, “if”, “for” or “begin” may be missing above.',
+  'r-t-f': () => 'Write “TRUE” and “FALSE” in full, they never change.',
+  'r-egalite-na': () => 'To test for a missing value, use “is.na(x)”.',
+  'r-setwd': () => 'The script will no longer work on another computer: prefer an RStudio project or relative paths.',
+  'r-attach': () => 'Names can hide each other: write “table$column” or use “with(table, …)”.',
+  'r-seq-length': () => 'Use “seq_along(x)” or “seq_len(n)”, which give an empty sequence.',
+  'r-rm-list': () => 'Loaded packages stay: restart the R session to start clean.',
+  'pl-egalite-chaine': () => 'To compare text, use “eq” (equal) or “ne” (different).',
+  'pl-open-deux-arguments': () => 'Use the three-argument form: “open(my $fh, \'<\', $name)”.',
+  'pl-strict-manquant': () => 'Without it, a typo in a variable name silently creates a new variable.',
+  'pl-warnings-manquant': () => 'It reports doubtful things (variable with no value, string used as a number…).',
+  'sol-tx-origin': () => 'A malicious contract can pass itself off as the user: use “msg.sender”.',
+  'sol-selfdestruct': () => 'This is irreversible and dangerous: check who can call it, or remove it.',
+  'sol-timestamp': () => 'Do not use it for randomness or for very short durations.',
+  'sol-call-non-verifie': () => '“.call” does not fail if the call fails: get “(bool ok, )” and test it with “require(ok)”.',
+  'sol-var-obsolete': () => 'Write the variable’s type (“uint256”, “address”…).',
+  'sol-throw-obsolete': () => 'Use “revert()” or “require(condition)”.',
+  'sol-now-obsolete': () => 'Use “block.timestamp”.',
+  'sol-licence-manquante': () => 'Write for example “// SPDX-License-Identifier: MIT”: the compiler asks for it.',
+  'sol-pragma-manquant': () => 'It sets the accepted compiler versions, for example “pragma solidity ^0.8.0;”.',
+  'ps1-operateur-invalide': () => 'Use “-eq” (equal) or “-ne” (not equal).',
+  'ps1-comparaison-redirection': () => 'To compare, use “-gt”, “-lt”, “-ge” or “-le”.',
+  'ps1-invoke-expression': () => 'Avoid it if the text comes from outside: it could run anything.',
+  'ps1-write-host': () => 'Its output cannot be picked up by another program: prefer “Write-Output”.',
+  'ps1-alias': () => 'In a script, write the full name (“Get-ChildItem”, “Copy-Item”…): it is clearer and does not change from one system to another.',
+  'ps1-motdepasse-clair': () => 'Ask for it with “Read-Host -AsSecureString” or read it from a vault.',
+  'ps1-cmdlet-obsolete': () => 'Use “Get-CimInstance” (and its neighbours “Invoke-CimMethod”…).',
+  'bat-set-espaces': () => 'Write “set NAME=value” without spaces.',
+  'bat-pourcent-for': () => 'Write “%%i” instead of “%i” (a single “%” only works typed in the console).',
+  'bat-egalite-simple': () => 'Write “if "%a%"=="b"”; a single “=” is an error.',
+  'bat-etiquette-inconnue': () => 'A label is written “:name” alone on its line; “goto :eof” ends the file.',
+  'bat-etiquette-en-double': () => 'Only the first one counts: rename one of them.',
+  'asm-memoire-deux-operandes': () => 'Go through a register: load the first value into a register, then store it.',
+  'asm-taille-manquante': () => 'Add “byte”, “word”, “dword” or “qword” before the address.',
+  'asm-etiquette-inconnue': () => 'A label is written “name:” on its line; if it comes from another file, declare it with “extern”.',
+  'asm-etiquette-en-double': () => 'A label must be unique: rename one of them.',
+  'graphql-nom-en-double': () => 'Each type name must be unique; to add fields, use “extend type”.',
+  'graphql-type-inconnu': () => 'Define it in this file, or check the spelling (built-in types: Int, Float, String, Boolean, ID).',
+  'graphql-variable-non-utilisee': () => 'Use it in the query, or remove it from the variable list.',
+  'graphql-variable-non-declaree': (p) => `Declare it after the query name: “query Name($${p.nom}: Type) { … }”.`,
+  'proto-point-virgule': () => 'Each field and each option ends with a semicolon.',
+  'proto-syntax-manquante': () => 'Without it, the file is silently read as proto2.',
+  'proto-numero-en-double': () => 'Each field of a message has its own number, which must never change or repeat.',
+  'proto-numero-invalide': () => 'Numbers go from 1 to 536,870,911, except 19000 to 19999 which are reserved.',
+  'proto-enum-sans-zero': () => 'In proto3 the default is the first value: give it the number 0.',
+  'tf-bloc-en-double': () => 'Each block has a unique name: rename one of them or remove the duplicate.',
+  'tf-variable-non-declaree': (p) => `Add a “variable "${p.nom}" { … }” block, or check the spelling.`,
+  'tf-secret-en-clair': () => 'Never put it in the code: use a variable marked “sensitive”, or a vault.',
+  'tf-cidr-ouvert': () => 'Limit it to the addresses that need it.',
+  'tf-interpolation-inutile': () => 'Since Terraform 0.12, write the expression directly, without quotes.',
+  'nix-url-litterale': () => 'Put it in double quotes, like any other string.',
+  'nix-in-manquant': () => 'A “let” ends with “in” followed by the result: “let a = 1; in a”.',
+  'nix-in-en-trop': () => 'A “let” may be missing above.',
+  'cmake-glob': () => 'List the files by hand: CMake will then know it has to rebuild.',
+  'cmake-include-global': () => 'Prefer the per-target version (“target_include_directories”, “target_link_libraries”, “target_compile_definitions”).',
+  'cmake-version-manquante': () => 'It sets the CMake version required: “cmake_minimum_required(VERSION 3.20)”.',
+  'vim-mapping-recursif': () => 'Use the non-recursive version (“nnoremap”, “inoremap”…).',
+  'vim-egalite-casse': (p) => `Write “${p.op}#” (case matters) or “${p.op}?” (case ignored) to always get the same result.`,
+  'vim-fin-manquante': (p) => `“${p.ferme}” may be missing further down.`,
+  'vim-fin-en-trop': () => 'A block opening may be missing above.',
+  'diff-compteur-incorrect': (p) => `The header announces ${p.annonce} line(s) but the block contains ${p.reel}: fix it or regenerate the diff.`,
+  'diff-conflit': () => 'Resolve the conflict before committing: keep one of the versions and delete the “<<<<<<<”, “=======” and “>>>>>>>” lines.',
+  'diff-espace-fin': () => 'They are invisible and Git reports them: remove them.',
+  'ignore-espace-fin': () => 'Remove them (or protect them with “\\” if the file name really ends with a space).',
+  'ignore-doublon': () => 'Remove one of them.',
+  'ignore-antislash': () => 'Write “src/file” with forward slashes “/”, even on Windows.',
+  'ignore-commentaire-fin': () => 'The “#” and what follows become part of the pattern: put the comment on its own line.',
+  'ignore-negation-vide': () => 'Write for example “!important.log”.',
+  'ignore-negation-inefficace': (p) => `Git no longer looks inside an ignored folder. Ignore its content (“${p.nom}*”) rather than the folder.`,
+  'tex-etiquette-en-double': () => 'Each “\\label” must be unique: rename one of them.',
+  'tex-reference-inconnue': (p) => `Add “\\label{${p.nom}}” where it should point, or check the spelling.`,
+  'tex-math-non-ferme': () => 'A formula is written between two “$”; for a real dollar sign, write “\\$”.',
+  'tex-classe-manquante': (p) => `It must be the first command: “\\documentclass{article}”.`,
+  'jsonc-virgule-finale': () => 'Some tools accept it (like tsconfig) but not all: remove it if the file is used elsewhere.',
   'tex-environnement-non-ferme': () => 'The matching “\\end” may be missing further down.',
   'tex-fin-sans-debut': () => 'A “\\begin” may be missing above, or this “\\end” is extra.',
   'tex-environnement-croise': () => 'Environments must close in the reverse order they were opened: close the last one opened first.',
@@ -10352,6 +10908,155 @@ const REGLES = {
   ],
 };
 
+// --- Langages ajoutés pour être au niveau de la version native -----------------------------------------------
+const DANGEREUSE_C = { code: 'c-fonction-dangereuse', severite: A, re: /(?<![.\w>])(gets|strcpy|strcat|sprintf|vsprintf)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) };
+Object.assign(REGLES, {
+  objc: [
+    { code: 'objc-nslog', severite: A, re: /(?<![\w])(NSLog)\s*\(/gd, groupe: 1 },
+    { code: 'objc-egalite-chaine', severite: A, re: /@"[^"\n]*"\s*[=!]=(?!=)|(?<![=!<>])[=!]=\s*@"/gd, groupe: 0 },
+    DANGEREUSE_C,
+  ],
+  scala: [
+    { code: 'scala-null', severite: A, re: /(?<![\w.])(null)\b/gd, groupe: 1 },
+    { code: 'scala-var', severite: A, re: /(?<![\w.])(var)\s+[\w`]/gd, groupe: 1 },
+    { code: 'scala-return', severite: A, re: /(?<![\w.])(return)\b/gd, groupe: 1 },
+    { code: 'scala-get-option', severite: A, re: /\.(get)(?![\w(])/gd, groupe: 1 },
+  ],
+  groovy: [
+    { code: 'groovy-eval', severite: A, re: /(?<![\w.])(Eval\.\w+|evaluate)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'groovy-catch-throwable', severite: A, re: /\bcatch\s*\(\s*(?:final\s+)?(Throwable)\b/gd, groupe: 1 },
+    { code: 'groovy-systeme-exit', severite: A, re: /\b(System\.exit)\s*\(/gd, groupe: 1 },
+    CATCH_VIDE,
+  ],
+  zig: [
+    { code: 'zig-catch-unreachable', severite: A, re: /\b(catch\s+unreachable)\b/gd, groupe: 1 },
+    { code: 'zig-debug-print', severite: A, re: /\b(std\.debug\.print)\s*\(/gd, groupe: 1 },
+    { code: 'zig-egalite-chaine', severite: A, re: /"[^"\n]*"\s*(?:==|!=)(?!=)|(?<![=!<>])(?:==|!=)\s*"/gd, groupe: 0 },
+  ],
+  nim: [
+    { code: 'nim-cast', severite: A, re: /(?<![\w.])(cast)\s*\[/gd, groupe: 1 },
+  ],
+  hs: [
+    { code: 'hs-fonction-partielle', severite: A, re: /(?<![\w'.])(head|tail|init|last|fromJust)(?![\w':])(?!\s*::)/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'hs-trace', severite: A, re: /(?<![\w'.])(trace(?:Show|ShowId|M|Id)?)(?![\w'])(?!\s*::)/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'hs-undefined', severite: A, re: /(?<![\w'.])(undefined)(?![\w'])/gd, groupe: 1 },
+  ],
+  ml: [
+    { code: 'ml-egalite-physique', severite: A, re: /(?<![=!<>:|&$%@^+\-*/.~?])(==|!=)(?![=>])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'ml-obj-magic', severite: A, re: /\b(Obj\.magic)\b/gd, groupe: 1 },
+  ],
+  fs: [
+    { code: 'fs-egalite-invalide', severite: E, re: /(?<![=!<>:|&$%@^+\-*/.~?])(==|!=)(?![=>])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'fs-null', severite: A, re: /(?<![\w.'])(null)\b/gd, groupe: 1 },
+    { code: 'fs-mutable', severite: A, re: /(?<![\w.'])(mutable)\b/gd, groupe: 1 },
+  ],
+  ex: [
+    { code: 'ex-io-inspect', severite: A, re: /\b(IO\.inspect)\b/gd, groupe: 1 },
+    { code: 'ex-dbg', severite: A, re: /(?<![\w.:])(dbg)\s*\(/gd, groupe: 1 },
+    { code: 'ex-concatenation-plus', severite: E, re: /"[^"\n]*"\s*\+(?!\+)|(?<!\+)\+\s*"[^"\n]*"/gd, groupe: 0 },
+  ],
+  erl: [
+    { code: 'erl-operateur-invalide', severite: E, re: /(?<![=!<>/:])(!==|===|!=|&&)(?![=])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+  ],
+  clj: [
+    { code: 'clj-prn', severite: A, re: /\(\s*(prn|pprint|tap>)(?=[\s)])/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  jl: [
+    { code: 'jl-at-show', severite: A, re: /(@show)\b/gd, groupe: 1 },
+    { code: 'jl-eval', severite: A, re: /(?<![\w.!])(eval)\s*\(/gd, groupe: 1 },
+  ],
+  r: [
+    { code: 'r-t-f', severite: A, re: /(?<![\w.$@`])([TF])(?![\w.(`])(?!\s*(?:<-|=(?!=)|->))/gd, groupe: 1, params: (m) => ({ nom: m[1], vrai: m[1] === 'T' ? 'TRUE' : 'FALSE' }) },
+    { code: 'r-egalite-na', severite: A, re: /[=!]=\s*NA\b|\bNA\s*[=!]=/gd, groupe: 0 },
+    { code: 'r-setwd', severite: A, re: /(?<![\w.])(setwd)\s*\(/gd, groupe: 1 },
+    { code: 'r-attach', severite: A, re: /(?<![\w.])(attach)\s*\(/gd, groupe: 1 },
+    { code: 'r-seq-length', severite: A, re: /(?<![\w.])(1:(?:length|nrow|ncol))\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'r-rm-list', severite: A, re: /(?<![\w.])rm\s*\(\s*list\s*=\s*ls\s*\(\s*\)\s*\)/gd, groupe: 0 },
+  ],
+  pl: [
+    { code: 'pl-egalite-chaine', severite: A, re: /(==|!=)\s*(?:"[^"\n]*"|'[^'\n]*')|(?:"[^"\n]*"|'[^'\n]*')\s*(==|!=)/gd, groupe: 0, params: (m) => ({ op: m[1] ?? m[2] }) },
+    { code: 'pl-open-deux-arguments', severite: A, re: /(?<![\w$@%>])(open)\s*\(?\s*[\w$]+\s*,\s*(?:"|')/gd, groupe: 1,
+      // « open(FH, "<", $nom) » (trois arguments) est la bonne forme : le deuxième argument est alors seulement un mode.
+      filtre: (m, masque, texte) => !/^open\s*\(?\s*[\w$]+\s*,\s*["']\s*(?:\+?[<>]{1,2}|\|-?|-\|)\s*(?::[\w=()]+\s*)?["']\s*,/.test(texte.slice(m.index, m.index + 120)) },
+  ],
+  sol: [
+    { code: 'sol-tx-origin', severite: A, re: /\b(tx\.origin)\b/gd, groupe: 1 },
+    { code: 'sol-selfdestruct', severite: A, re: /(?<![\w.])(selfdestruct|suicide)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'sol-timestamp', severite: A, re: /\b(block\.timestamp)\b/gd, groupe: 1 },
+    { code: 'sol-call-non-verifie', severite: A, re: /\.(call)\s*(?:\{[^}\n]*\})?\s*\(/gd, groupe: 1,
+      filtre: (m, masque) => { const debut = masque.lastIndexOf('\n', m.index) + 1; const ligne = masque.slice(debut, masque.indexOf('\n', m.index) < 0 ? masque.length : masque.indexOf('\n', m.index)); return !/\bbool\b|\brequire\s*\(|\bif\s*\(|\bassert\s*\(|\(\s*,|=\s*\w/.test(ligne.slice(0, m.index - debut + 20)); } },
+    { code: 'sol-var-obsolete', severite: E, re: /(?<![\w.])(var)\s+\w+\s*=/gd, groupe: 1 },
+    { code: 'sol-throw-obsolete', severite: E, re: /(?<![\w.])(throw)\s*;/gd, groupe: 1 },
+    { code: 'sol-now-obsolete', severite: E, re: /(?<![\w.$])(now)(?![\w(:])/gd, groupe: 1 },
+  ],
+  ps1: [
+    { code: 'ps1-operateur-invalide', severite: E, re: /(?<![=!<>\-+*/%])(==|!=)(?!=)/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'ps1-comparaison-redirection', severite: A, re: /(?<![\w-])(?:if|elseif|while)\s*\([^()\n]*?\s(>=?|<=?)\s/gid, groupe: 1, params: (m) => ({ op: m[1] }) },
+    { code: 'ps1-invoke-expression', severite: A, re: /(?<![\w-])(Invoke-Expression|iex)(?![\w-])/gid, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'ps1-write-host', severite: A, re: /(?<![\w-])(Write-Host)(?![\w-])/gid, groupe: 1 },
+    { code: 'ps1-alias', severite: A, re: /(?:^|[|;{(][ \t]*)(gci|ls|dir|cat|gc|cp|copy|mv|move|rm|del|ri|ps|kill|sls)(?![\w-])/gimd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'ps1-motdepasse-clair', severite: A, re: /(?<![\w])-(AsPlainText)\b/gid, groupe: 1 },
+    { code: 'ps1-cmdlet-obsolete', severite: A, re: /(?<![\w-])(Get-WmiObject|Set-WmiInstance|Invoke-WmiMethod|Remove-WmiObject)(?![\w-])/gid, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  bat: [
+    { code: 'bat-set-espaces', severite: A, re: /^[ \t]*@?set[ \t]+(?!\/)[\w.]+[ \t]+=/gimd, groupe: 0 },
+    { code: 'bat-pourcent-for', severite: E, re: /\bfor[ \t]+(?:\/\w[ \t]+)*(%[A-Za-z])[ \t]+in\b/gid, groupe: 1 },
+    { code: 'bat-egalite-simple', severite: E, re: /\bif[ \t]+(?:\/i[ \t]+)?(?:not[ \t]+)?(?:"[^"\n]*"|%[^%\s]+%|[^\s="]+)[ \t]*=(?!=)/gid, groupe: 0 },
+  ],
+  asm: [
+    { code: 'asm-memoire-deux-operandes', severite: E, re: /^[ \t]*(?:mov|add|sub|cmp|and|or|xor)[ \t]+\[[^\]\n]*\][ \t]*,[ \t]*\[/gimd, groupe: 0 },
+    { code: 'asm-taille-manquante', severite: A, re: /^[ \t]*(?:mov|add|sub|cmp)[ \t]+\[[^\]\n]*\][ \t]*,[ \t]*(?:-?\d|0x)/gimd, groupe: 0 },
+  ],
+  proto: [
+    { code: 'proto-point-virgule', severite: E, re: /^[ \t]*(?:(?:optional|required|repeated)[ \t]+)?[\w.]+[ \t]+\w+[ \t]*=[ \t]*\d+(?:[ \t]*\[[^\]\n]*\])?[ \t]*$/gmd, groupe: 0 },
+  ],
+  tf: [],
+  nix: [
+    { code: 'nix-url-litterale', severite: A, re: /(?<![\w"'/<:.\-$])((?:https?|ftp):\/\/[^\s;)\]}"']+)/gd, groupe: 1 },
+  ],
+  cmake: [
+    { code: 'cmake-glob', severite: A, re: /\bfile\s*\(\s*(GLOB(?:_RECURSE)?)\b/gid, groupe: 1 },
+    { code: 'cmake-include-global', severite: A, re: /(?<![\w])(include_directories|link_directories|link_libraries|add_definitions)\s*\(/gid, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  ],
+  vim: [
+    { code: 'vim-mapping-recursif', severite: A, re: /^[ \t]*(map|nmap|vmap|xmap|smap|omap|imap|lmap|cmap|tmap)!?(?=[ \t])/gimd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+    { code: 'vim-egalite-casse', severite: A, re: /[ \t](==|!=|=~|!~)(?![#?])(?=[ \t])/gd, groupe: 1, params: (m) => ({ op: m[1] }) },
+  ],
+});
+
+// --- Règles ajoutées aux langages d'origine les plus minces -----------------------------------------------------
+const ajouterRegles = (langue, ...regles) => { REGLES[langue] = [...(REGLES[langue] ?? []), ...regles]; };
+const VOID_MAIN = { code: 'c-void-main', severite: A, re: /(?<![\w.])void[ \t]+(main)\s*\(/gd, groupe: 1 };
+const SCANF_CHAINE = { code: 'c-scanf-chaine', severite: A, re: /(?<![\w.>])(scanf|fscanf|sscanf)\s*\(/gd, groupe: 1,
+  filtre: (m, masque, texte) => /"[^"\n]*%s/.test(texte.slice(m.index, m.index + 120)) }; // « %s » sans largeur : le texte d'origine est nécessaire (le masque a vidé la chaîne)
+ajouterRegles('c', VOID_MAIN, SCANF_CHAINE);
+ajouterRegles('cpp', VOID_MAIN, SCANF_CHAINE, { code: 'cpp-using-namespace', severite: A, re: /\b(using[ \t]+namespace[ \t]+std)\b/gd, groupe: 1 });
+ajouterRegles('cs',
+  { code: 'cs-non-implemente', severite: A, re: /\bthrow[ \t]+new[ \t]+(NotImplementedException)\b/gd, groupe: 1 },
+  { code: 'cs-gc-collect', severite: A, re: /\b(GC\.Collect)\s*\(/gd, groupe: 1 });
+ajouterRegles('dart',
+  { code: 'dart-print', severite: A, re: /(?<![\w.])(print)\s*\(/gd, groupe: 1 },
+  { code: 'dart-dynamic', severite: A, re: /(?<![\w.])(dynamic)\b/gd, groupe: 1 });
+ajouterRegles('swift',
+  { code: 'swift-print', severite: A, re: /(?<![\w.])(print|debugPrint|dump)\s*\(/gd, groupe: 1 },
+  { code: 'swift-deballage-force', severite: A, re: /(?<!\b(?:try|as))(?<=[\w)\]])(!)(?=[.\s,)\]?])/gd, groupe: 1 });
+ajouterRegles('kt', { code: 'kt-println', severite: A, re: /(?<![\w.])(println|print)\s*\(/gd, groupe: 1 });
+ajouterRegles('rb',
+  { code: 'rb-debugger', severite: A, re: /(?<![\w.:@$])(binding\.pry|binding\.irb|byebug|debugger)(?![\w?!])/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  { code: 'rb-egalite-nil', severite: A, re: /(==|!=)\s*nil\b/gd, groupe: 0, params: (m) => ({ op: m[1] }) },
+  { code: 'rb-rescue-exception', severite: A, re: /\brescue\s+(Exception)\b/gd, groupe: 1 },
+  { code: 'rb-eval', severite: A, re: /(?<![\w.:@$])(eval)(?=[\s("'])/gd, groupe: 1 });
+ajouterRegles('lua',
+  { code: 'lua-obsolete', severite: A, re: /(?<![\w.])(?:(loadstring|setfenv|getfenv|unpack)\s*\(|(table\.getn|math\.(?:pow|ldexp|cosh|sinh|tanh|frexp))(?![\w]))/gd, groupe: 0, params: (m) => ({ nom: m[1] ?? m[2] }) });
+ajouterRegles('go',
+  { code: 'go-println', severite: A, re: /(?<![\w.])(println|print)\s*\(/gd, groupe: 1, params: (m) => ({ nom: m[1] }) },
+  { code: 'go-panic', severite: A, re: /(?<![\w.])(panic)\s*\(/gd, groupe: 1 });
+ajouterRegles('sh',
+  { code: 'sh-backticks', severite: A, re: /`[^`\n]+`/gd, groupe: 0 },
+  { code: 'sh-test-egal-double', severite: A, re: /(?<![\w[])\[[ \t]+[^[\]\n]*?[ \t](==)[ \t][^\]\n]*\]/gd, groupe: 1 },
+  { code: 'sh-rm-rf-variable', severite: A, re: /(?<![\w-])(rm)[ \t]+-\w*[rR]\w*/gd, groupe: 1,
+    filtre: (m, masque, texte) => { const debut = m.index; const fin = texte.indexOf('\n', debut); const ligne = texte.slice(debut, fin < 0 ? texte.length : fin); return /\$\{?\w+/.test(ligne) && !/:\?/.test(ligne); } });
+
 /** Appelle les règles d'une langue sur le texte masqué. */
 function appliquerRegles(langue, masque, problemes, texte = masque) {
   for (const r of REGLES[langue] ?? []) {
@@ -10367,7 +11072,7 @@ function appliquerRegles(langue, masque, problemes, texte = masque) {
 const LANGUES_AVEC_REGLES = Object.keys(REGLES);
 
 // ------------------------------------------------------------------------------ affectation dans une condition
-const AVEC_PARENTHESES = new Set(['js', 'ts', 'c', 'cpp', 'cs', 'java', 'php', 'kt', 'dart']);
+const AVEC_PARENTHESES = new Set(['js', 'ts', 'c', 'cpp', 'cs', 'java', 'php', 'kt', 'dart', 'objc', 'groovy', 'scala', 'sol', 'r', 'pl', 'ps1']);
 
 /** `if (a = b)` : une affectation à la place d'une comparaison (un seul « = » au premier niveau de la parenthèse). */
 function affectationCondition(langue, m, problemes) {
@@ -11222,6 +11927,531 @@ function analyserCmake(m, problemes) {
 }
 return { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus, analyserLatex, analyserCmake };
 };
+__defs['js/diag-langages-plus.js'] = () => {
+// Analyses propres aux langages ajoutés pour être au niveau de la version native (Objective-C, Haskell, OCaml, Elixir,
+// Erlang, Julia, Perl, Solidity, Batch, Assembleur, GraphQL, Protobuf, Terraform, Nix, Vim, Diff, fichiers ignore, LaTeX,
+// CMake…). Comme celles de diag-langages.js : fonctions pures, sur le texte masqué (sans commentaires ni contenu des chaînes),
+// qui ajoutent leurs problèmes à `problemes`. Chaque règle évite les faux positifs : dans le doute, elle ne dit rien.
+
+const { creer, lignes, chaqueCorrespondance, LIGNE_MAX } = __m('js/diag-base.js');
+
+const E = 'erreur';
+const A = 'avertissement';
+
+/** Le jeton (de `tokens`, triés) qui contient la position `pos`, ou null. */
+function jetonEn(tokens, pos) {
+  let a = 0; let b = tokens.length;
+  while (a < b) { const k = (a + b) >> 1; if (tokens[k].f > pos) b = k; else a = k + 1; }
+  return a < tokens.length && tokens[a].d <= pos ? tokens[a] : null;
+}
+
+/**
+ * Blocs ouverts et fermés par des mots (« do … end »). `evenements(ligne)` retourne [{ type: 'ouvre' | 'ferme', mot, index }]
+ * dans l'ordre de la ligne ; chaque fermeture ferme le dernier bloc ouvert.
+ */
+function appariements(m, evenements, codes, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    if (l.texte.length > LIGNE_MAX) continue;
+    for (const ev of evenements(l.texte)) {
+      const pos = l.d + ev.index;
+      if (ev.type === 'ouvre') pile.push({ mot: ev.mot, d: pos });
+      else if (pile.length === 0) problemes.push(creer(codes.enTrop, E, pos, pos + ev.mot.length, { mot: ev.mot }));
+      else pile.pop();
+    }
+  }
+  for (const b of pile) problemes.push(creer(codes.manquant, E, b.d, b.d + b.mot.length, { mot: b.mot }));
+}
+
+/** Les correspondances d'une expression globale dans une ligne, sous forme d'événements. */
+function motsDeLigne(texte, re, type, mot) {
+  const sortie = [];
+  chaqueCorrespondance(re, texte, (r) => sortie.push({ type: typeof type === 'function' ? type(r) : type, mot: mot ?? r[1], index: r.index + (r[0].length - r[1].length) }));
+  return sortie;
+}
+
+/** Une tabulation dans l'indentation (hors commentaires et chaînes). */
+function analyserTabulations(t, tokens, code, severite, problemes) {
+  let d = 0;
+  for (;;) {
+    const fin = t.indexOf('\n', d);
+    const ligne = t.slice(d, fin < 0 ? t.length : fin);
+    const blanc = /^[ \t]*/.exec(ligne)[0];
+    if (blanc.includes('\t') && ligne.length <= LIGNE_MAX) {
+      const j = jetonEn(tokens, d);
+      if (!(j && (j.t === 'commentaire' || j.t === 'chaine'))) problemes.push(creer(code, severite, d, d + blanc.length));
+    }
+    if (fin < 0) break;
+    d = fin + 1;
+  }
+}
+
+/** « if (a = b) » écrit sans parenthèses (Julia, Nim) : une affectation à la place d'une comparaison. */
+function affectationSansParentheses(m, problemes, mots) {
+  const debut = new RegExp(`^[ \\t]*(?:\\}[ \\t]*)?(?:${mots.join('|')})[ \\t]+`, 'm');
+  for (const l of lignes(m)) {
+    if (l.texte.length > LIGNE_MAX) continue;
+    const r = debut.exec(l.texte);
+    if (!r) continue;
+    let prof = 0;
+    for (let i = r[0].length; i < l.texte.length; i++) {
+      const c = l.texte[i];
+      if ('([{'.includes(c)) prof++;
+      else if (')]}'.includes(c)) prof--;
+      else if (c === ';' || c === '#' || (c === ':' && prof === 0 && l.texte[i + 1] !== ':')) break; // Nim : « : » termine la condition
+      else if (c === '=' && prof === 0) {
+        const avant = l.texte[i - 1]; const apres = l.texte[i + 1];
+        if (apres === '=') { i += l.texte[i + 2] === '=' ? 2 : 1; continue; }
+        if (!'=!<>+-*/%&|^~\\÷≤≥≠'.includes(avant) && apres !== '>') problemes.push(creer('affectation-condition', A, l.d + i, l.d + i + 1));
+        break;
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------ Objective-C
+/** « @interface », « @implementation » et « @protocol » se ferment par « @end ». */
+function analyserObjc(m, problemes) {
+  const pile = [];
+  chaqueCorrespondance(/@(interface|implementation|protocol|end)\b/g, m, (r) => {
+    const d = r.index; const suite = m.slice(d + r[0].length, d + r[0].length + 80);
+    if (r[1] === 'end') { if (pile.length === 0) problemes.push(creer('objc-end-en-trop', E, d, d + 4)); else pile.pop(); return; }
+    if (r[1] === 'protocol' && (/^\s*\(/.test(suite) || /^\s+[\w<>, ]+;/.test(suite))) return; // « @protocol(Nom) » ou une déclaration anticipée
+    pile.push({ mot: `@${r[1]}`, d });
+  });
+  for (const b of pile) problemes.push(creer('objc-end-manquant', E, b.d, b.d + b.mot.length, { mot: b.mot }));
+}
+
+// ---------------------------------------------------------------------------------------------- Haskell
+/** Haskell : tabulations dans l'indentation (avertissement du compilateur) et « import » écrit après des définitions. */
+function analyserHaskell(t, m, tokens, problemes) {
+  analyserTabulations(t, tokens, 'hs-tabulation', A, problemes);
+  let definitions = false;
+  for (const l of lignes(m)) {
+    if (!/^\S/.test(l.texte) || l.texte.length > LIGNE_MAX) continue;
+    if (/^(?:module\b|\)|,|where\b)/.test(l.texte)) continue;
+    if (/^import\b/.test(l.texte)) { if (definitions) problemes.push(creer('hs-import-tardif', E, l.d, l.d + 6)); continue; }
+    definitions = true;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ OCaml
+/** OCaml : « begin », « struct », « sig » et « object » se ferment par « end » ; « do » par « done ». */
+function analyserOcaml(m, problemes) {
+  appariements(m, (l) => motsDeLigne(l, /(?<![\w'.])(begin|struct|sig|object|end)(?![\w'])/g, (r) => (r[1] === 'end' ? 'ferme' : 'ouvre')), { enTrop: 'ml-end-en-trop', manquant: 'ml-end-manquant' }, problemes);
+  appariements(m, (l) => motsDeLigne(l, /(?<![\w'.])(do|done)(?![\w'])/g, (r) => (r[1] === 'done' ? 'ferme' : 'ouvre')), { enTrop: 'ml-done-en-trop', manquant: 'ml-done-manquant' }, problemes);
+}
+
+// ------------------------------------------------------------------------------------------------ Elixir
+/** Elixir : chaque « do » et chaque « fn » se ferme par « end » (« do: » en une ligne n'ouvre pas de bloc). */
+function analyserElixir(m, problemes) {
+  appariements(m, (l) => motsDeLigne(l, /(?<![\w.:@&])(do|fn|end)(?![\w?!:])/g, (r) => (r[1] === 'end' ? 'ferme' : 'ouvre')), { enTrop: 'ex-end-en-trop', manquant: 'ex-end-manquant' }, problemes);
+}
+
+// ------------------------------------------------------------------------------------------------ Erlang
+/** Erlang : chaque définition finit par « . » (ou « ; » entre les clauses d'une fonction) ; « case », « if », « fun(… »… se ferment par « end ». */
+function analyserErlang(m, problemes) {
+  appariements(m, (l) => motsDeLigne(l, /(?<![\w@])(begin|case|if|receive|try|fun(?=\s*\()|end)(?![\w@])/g, (r) => (r[1] === 'end' ? 'ferme' : 'ouvre')), { enTrop: 'erl-end-en-trop', manquant: 'erl-end-manquant' }, problemes);
+  // Définitions : un bloc commence à une ligne écrite tout à gauche (une ligne qui ne fait que continuer la précédente commence par un signe fermant).
+  const formes = [];
+  for (const l of lignes(m)) {
+    if (l.texte.trim() === '' || l.texte.length > LIGNE_MAX) continue;
+    if (/^\S/.test(l.texte) && !/^[)\]}]|^(?:end|of|after|catch|when)\b/.test(l.texte)) formes.push({ d: l.d, fin: l.d + l.texte.trimEnd().length });
+    else if (formes.length > 0) formes.at(-1).fin = l.d + l.texte.trimEnd().length;
+  }
+  for (const f of formes) {
+    const dernier = m[f.fin - 1];
+    if (dernier !== '.' && dernier !== ';') problemes.push(creer('erl-point-manquant', E, f.fin - 1, f.fin));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ Clojure
+/** Clojure : un fichier qui définit des fonctions commence par « (ns … ) ». */
+function analyserClojure(m, problemes) {
+  const def = /\(\s*(?:defn-?|defmacro|defrecord|defprotocol|defmulti|deftype)\s/.exec(m);
+  if (def && !/\(\s*ns\s/.test(m)) problemes.push(creer('clj-ns-manquant', A, def.index, def.index + 1));
+}
+
+// ------------------------------------------------------------------------------------------------- Julia
+const OUVREURS_JULIA = 'if|for|while|begin|let|struct|mutable\\s+struct|module|baremodule|try|quote|abstract\\s+type|primitive\\s+type|macro';
+/** Julia : « function », « if », « for », « begin », « struct »… se ferment par « end » (le « end » d'un indice « a[end] » ne compte pas). */
+function analyserJulia(m, problemes) {
+  const reOuvre = new RegExp(`(?:^|[;=]|->|\\breturn\\b)[ \\t]*(?:@[\\w.]+[ \\t]+)*(${OUVREURS_JULIA})(?![\\w!?])`, 'g');
+  appariements(m, (l) => {
+    const ev = [];
+    let r;
+    reOuvre.lastIndex = 0;
+    while ((r = reOuvre.exec(l)) !== null) ev.push({ type: 'ouvre', mot: r[1].replace(/\s+/g, ' '), index: r.index + r[0].length - r[1].length });
+    ev.push(...motsDeLigne(l, /(?<![\w.:@$])(function)(?![\w!?])/g, 'ouvre'));
+    ev.push(...motsDeLigne(l, /(?<![\w.:@$])(do)(?![\w!?])/g, 'ouvre'));
+    if (!ev.some((e) => e.mot === 'begin')) ev.push(...motsDeLigne(l, /(?<![\w.:@$])(begin)[ \t]*$/g, 'ouvre'));
+    // « end » : seulement hors crochets et parenthèses de la ligne
+    let prof = 0;
+    const fins = new Set();
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      if ('([{'.includes(c)) prof++;
+      else if (')]}'.includes(c)) prof = Math.max(0, prof - 1);
+      else if (prof === 0 && c === 'e' && l.startsWith('end', i) && !/[\w.:@$!?]/.test(l[i - 1] ?? ' ') && !/[\w!?(:]/.test(l[i + 3] ?? ' ')) fins.add(i);
+    }
+    for (const index of fins) ev.push({ type: 'ferme', mot: 'end', index });
+    return ev.sort((a, b) => a.index - b.index);
+  }, { enTrop: 'jl-end-en-trop', manquant: 'jl-end-manquant' }, problemes);
+}
+
+// -------------------------------------------------------------------------------------------------- Perl
+const IMPLIQUE_STRICT = /\buse\s+(?:strict\b|v?5\.(?:0?1[2-9]|0?[2-9]\d|[2-9]\d\d)|v5\.\d+|Moose\b|Moo\b|Mojo::Base\b|Modern::Perl\b|Mojolicious::Lite\b|common::sense\b|Dancer2?\b|Test2::V0\b|Test::Most\b)/;
+const IMPLIQUE_WARNINGS = /\buse\s+(?:warnings\b|v?5\.(?:0?3[6-9]|0?[4-9]\d)|v5\.(?:3[6-9]|[4-9]\d)|Moose\b|Moo\b|Mojo::Base\b|Modern::Perl\b|Mojolicious::Lite\b|common::sense\b|Dancer2?\b|Test2::V0\b|Test::Most\b)/;
+/** Perl : « use strict » et « use warnings » (sauf si un module les active à notre place). */
+function analyserPerl(t, m, problemes) {
+  const code = /(?<![\w$@%])(my|our|sub)\b/.exec(m);
+  if (!code) return;
+  if (!IMPLIQUE_STRICT.test(m)) problemes.push(creer('pl-strict-manquant', A, code.index, code.index + code[1].length));
+  if (!IMPLIQUE_WARNINGS.test(m) && !/^#!.*\s-\w*w/.test(t)) problemes.push(creer('pl-warnings-manquant', A, code.index, code.index + code[1].length));
+}
+
+// --------------------------------------------------------------------------------------------- Solidity
+/** Solidity : la ligne de licence et « pragma solidity » en haut du fichier. */
+function analyserSolidity(t, m, problemes) {
+  const debut = /(?<![\w.])(pragma|contract|library|interface)\b/.exec(m);
+  if (!debut) return;
+  if (!/SPDX-License-Identifier/.test(t)) problemes.push(creer('sol-licence-manquante', A, debut.index, debut.index + debut[1].length));
+  if (!/\bpragma\s+solidity\b/.test(m) && /\b(?:contract|library|interface)\s+\w/.test(m)) {
+    const cible = /\b(contract|library|interface)\s+\w/.exec(m);
+    problemes.push(creer('sol-pragma-manquant', A, cible.index, cible.index + cible[1].length));
+  }
+}
+
+// ----------------------------------------------------------------------------------------------- Batch
+/** Batch : « goto » et « call » vers une étiquette qui existe, étiquettes écrites une seule fois. */
+function analyserBatch(m, problemes) {
+  const etiquettes = new Map();
+  chaqueCorrespondance(/^[ \t]*:(?!:)([\w.\-]+)/gm, m, (r) => {
+    const nom = r[1].toLowerCase();
+    const d = r.index + r[0].length - r[1].length;
+    if (etiquettes.has(nom)) problemes.push(creer('bat-etiquette-en-double', E, d, d + r[1].length, { nom: r[1] }));
+    else etiquettes.set(nom, d);
+  });
+  const verifier = (re) => chaqueCorrespondance(re, m, (r) => {
+    const nom = r[1].toLowerCase();
+    if (nom === 'eof' || etiquettes.has(nom)) return;
+    const d = r.index + r[0].length - r[1].length;
+    problemes.push(creer('bat-etiquette-inconnue', E, d, d + r[1].length, { nom: r[1] }));
+  });
+  verifier(/\bgoto[ \t]+:?([\w.\-]+)/gi);
+  verifier(/\bcall[ \t]+:([\w.\-]+)/gi);
+}
+
+// ------------------------------------------------------------------------------------------- Assembleur
+const REGISTRES = new Set('eax ebx ecx edx esi edi ebp esp rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 ax bx cx dx al bl cl dl ah bh ch dh'.split(' '));
+/** Assembleur x86 : les sauts (jmp, je, loop…) vont vers une étiquette définie ; chaque étiquette est définie une fois. */
+function analyserAsm(m, problemes) {
+  const definies = new Map();
+  const declarees = new Set();
+  let ambit = '';
+  chaqueCorrespondance(/\b(?:global|globl|extern|public|weak)[ \t]+([^\n;]+)/gi, m, (r) => { for (const n of r[1].split(/[\s,]+/)) if (n) declarees.add(n); });
+  // Le texte est parcouru dans l'ordre : une étiquette locale (« .boucle ») appartient à la dernière étiquette ordinaire.
+  const evenements = [];
+  chaqueCorrespondance(/^[ \t]*([A-Za-z_.$@?][\w.$@?]*)[ \t]*:/gm, m, (r) => evenements.push({ type: 'def', nom: r[1], d: r.index + r[0].indexOf(r[1]), index: r.index }));
+  chaqueCorrespondance(/^[ \t]*(?:[A-Za-z_.$@?][\w.$@?]*[ \t]*:[ \t]*)?(?:jmp|j(?:a|ae|b|be|c|e|g|ge|l|le|na|nae|nb|nbe|nc|ne|ng|nge|nl|nle|no|np|ns|nz|o|p|pe|po|s|z)|loop|loope|loopne|loopz|loopnz|jcxz|jecxz|jrcxz)[ \t]+(?:short[ \t]+|near[ \t]+|far[ \t]+)?([A-Za-z_.$@?][\w.$@?]*)[ \t]*$/gim, m, (r) => evenements.push({ type: 'saut', nom: r[1], d: r.index + r[0].lastIndexOf(r[1]), index: r.index }));
+  evenements.sort((a, b) => a.index - b.index || (a.type === 'def' ? -1 : 1));
+  const sauts = [];
+  for (const ev of evenements) {
+    const locale = ev.nom.startsWith('.') && !ev.nom.startsWith('.L'); // « .boucle » appartient à la dernière étiquette ordinaire
+    const k = locale ? `${ambit}${ev.nom}` : ev.nom;
+    if (ev.type === 'def') {
+      if (!locale) ambit = ev.nom;
+      if (definies.has(k)) problemes.push(creer('asm-etiquette-en-double', E, ev.d, ev.d + ev.nom.length, { nom: ev.nom }));
+      else definies.set(k, ev.d);
+    } else sauts.push({ ...ev, k });
+  }
+  for (const s of sauts) {
+    if (REGISTRES.has(s.nom.toLowerCase()) || definies.has(s.k) || declarees.has(s.nom) || /^\d/.test(s.nom)) continue;
+    problemes.push(creer('asm-etiquette-inconnue', E, s.d, s.d + s.nom.length, { nom: s.nom }));
+  }
+}
+
+// ----------------------------------------------------------------------------------------------- GraphQL
+/** L'indice de l'accolade fermante qui correspond à l'accolade ouvrante en `i` (texte masqué), ou -1. */
+function accoladeFermante(m, i) {
+  let prof = 0;
+  for (let k = i; k < m.length; k++) {
+    if (m[k] === '{') prof++;
+    else if (m[k] === '}') { prof--; if (prof === 0) return k; }
+  }
+  return -1;
+}
+const BASE_GRAPHQL = new Set(['Int', 'Float', 'String', 'Boolean', 'ID']);
+/** GraphQL : noms de types uniques, types connus (dans un fichier de schéma), variables déclarées et utilisées. */
+function analyserGraphql(m, problemes) {
+  const definis = new Map(); // nom → première position
+  const defs = [];
+  chaqueCorrespondance(/(?:^|[\n}])[ \t]*(extend[ \t]+)?(type|interface|input|enum|union|scalar)[ \t]+(\w+)/g, m, (r) => {
+    const nom = r[3];
+    const d = r.index + r[0].lastIndexOf(nom);
+    defs.push({ genre: r[2], nom, d, extension: Boolean(r[1]), debut: r.index + r[0].length });
+    if (r[1]) return;
+    if (definis.has(nom)) problemes.push(creer('graphql-nom-en-double', E, d, d + nom.length, { nom }));
+    else definis.set(nom, d);
+  });
+  // Types utilisés dans un fichier qui définit un schéma
+  if (defs.length > 0) {
+    const connu = (n) => BASE_GRAPHQL.has(n) || definis.has(n);
+    const verifier = (nom, d) => { if (!connu(nom)) problemes.push(creer('graphql-type-inconnu', E, d, d + nom.length, { nom })); };
+    for (const def of defs) {
+      if (def.genre === 'union') {
+        const fin = /[\n]\s*(?:type|interface|input|enum|union|scalar|extend|directive|schema|query|mutation|subscription|fragment)\b|\n\s*\n|$/.exec(m.slice(def.debut));
+        const zone = m.slice(def.debut, def.debut + (fin ? fin.index : 0));
+        chaqueCorrespondance(/(?:=|\|)[ \t]*(\w+)/g, zone, (r) => verifier(r[1], def.debut + r.index + r[0].lastIndexOf(r[1])));
+        continue;
+      }
+      if (def.genre === 'enum' || def.genre === 'scalar') continue;
+      const ouvre = m.indexOf('{', def.debut);
+      const entre = ouvre < 0 ? '' : m.slice(def.debut, ouvre);
+      if (ouvre < 0 || /[\n}]\s*(?:type|interface|input|enum|union|scalar)\b/.test(entre)) continue;
+      chaqueCorrespondance(/\bimplements[ \t]+([\w &]+)/g, entre, (r) => chaqueCorrespondance(/\w+/g, r[1], (x) => verifier(x[0], def.debut + r.index + r[0].indexOf(r[1]) + x.index)));
+      const fin = accoladeFermante(m, ouvre);
+      if (fin < 0) continue;
+      const corps = m.slice(ouvre + 1, fin);
+      chaqueCorrespondance(/:[ \t]*\[*[ \t]*(\w+)/g, corps, (r) => verifier(r[1], ouvre + 1 + r.index + r[0].lastIndexOf(r[1])));
+    }
+  }
+  // Variables d'une opération
+  chaqueCorrespondance(/\b(query|mutation|subscription)\b[ \t]*(\w*)[ \t]*(\([^)]*\))?[^{}\n]*\{/g, m, (r) => {
+    const ouvre = r.index + r[0].length - 1;
+    const fin = accoladeFermante(m, ouvre);
+    if (fin < 0) return;
+    const corps = m.slice(ouvre, fin + 1);
+    const declarees = new Map();
+    if (r[3]) chaqueCorrespondance(/\$(\w+)[ \t]*:/g, r[3], (v) => declarees.set(v[1], r.index + r[0].indexOf(r[3]) + v.index + 1));
+    const utilisees = new Map();
+    chaqueCorrespondance(/\$(\w+)/g, corps, (v) => { if (!utilisees.has(v[1])) utilisees.set(v[1], ouvre + v.index + 1); });
+    for (const [nom, d] of declarees) if (!utilisees.has(nom)) problemes.push(creer('graphql-variable-non-utilisee', A, d, d + nom.length, { nom }));
+    for (const [nom, d] of utilisees) if (!declarees.has(nom)) problemes.push(creer('graphql-variable-non-declaree', E, d, d + nom.length, { nom }));
+  });
+}
+
+// ----------------------------------------------------------------------------------------------- Protobuf
+/** Protobuf : « syntax », numéros de champs uniques et permis, première valeur d'énumération à 0 (proto3). */
+function analyserProto(t, m, problemes) {
+  const proto3 = /\bsyntax\s*=\s*["']proto3["']/.test(t); // le texte masqué a perdu le contenu des chaînes : on lit le texte d'origine
+  const premier = /\b(message|enum|service)\s+\w/.exec(m);
+  if (premier && !/\bsyntax\s*=/.test(m)) problemes.push(creer('proto-syntax-manquante', A, premier.index, premier.index + premier[1].length));
+  const pile = [];
+  let debutSegment = 0;
+  for (let i = 0; i <= m.length; i++) {
+    const c = m[i];
+    if (c !== '{' && c !== '}' && c !== ';' && i < m.length) continue;
+    const segment = m.slice(debutSegment, i);
+    const haut = pile.at(-1);
+    if (c === '{') {
+      const e = /(?:^|\s)(message|enum|oneof|service|extend|rpc)\s+([\w.]+)/.exec(segment);
+      const kind = e ? e[1] : 'autre';
+      // « oneof » partage la numérotation du message qui le contient
+      pile.push({ kind, nom: e ? e[2] : '', numeros: kind === 'oneof' && haut ? haut.numeros : new Map(), premier: true, parent: haut });
+    } else if (c === '}') { pile.pop(); }
+    else if (haut && (haut.kind === 'message' || haut.kind === 'oneof')) {
+      const f = /(?:^|\s)(?:(?:optional|required|repeated)\s+)?(?:map\s*<[^>]*>|[\w.]+)\s+\w+\s*=\s*(\d+)/.exec(segment);
+      if (f) {
+        const n = Number(f[1]);
+        const d = debutSegment + f.index + f[0].lastIndexOf(f[1]);
+        const racine = haut.kind === 'oneof' ? (haut.parent?.nom ?? haut.nom) : haut.nom;
+        if (n < 1 || n > 536870911 || (n >= 19000 && n <= 19999)) problemes.push(creer('proto-numero-invalide', E, d, d + f[1].length, { numero: n }));
+        else if (haut.numeros.has(n)) problemes.push(creer('proto-numero-en-double', E, d, d + f[1].length, { numero: n, nom: racine }));
+        else haut.numeros.set(n, d);
+      }
+    } else if (haut && haut.kind === 'enum') {
+      const v = /(?:^|\s)[A-Za-z_]\w*\s*=\s*(-?\d+)/.exec(segment);
+      if (v && haut.premier) {
+        haut.premier = false;
+        if (Number(v[1]) !== 0 && proto3) problemes.push(creer('proto-enum-sans-zero', E, debutSegment + v.index + v[0].lastIndexOf(v[1]), debutSegment + v.index + v[0].length, { nom: haut.nom }));
+      }
+    }
+    debutSegment = i + 1;
+  }
+}
+// --------------------------------------------------------------------------------------------- Terraform
+const SECRETS_TF = /\b(password|passwd|secret|secret_key|access_key|token|api_key|private_key)[ \t]*=[ \t]*"([^"$\n]{4,})"/gi;
+/** Terraform : blocs uniques, variables déclarées, secrets en clair, accès ouvert à tout Internet, interpolations inutiles. */
+function analyserTerraform(t, m, tokens, problemes) {
+  const dansCommentaire = (pos) => jetonEn(tokens, pos)?.t === 'commentaire';
+  const vus = new Map();
+  const declarees = new Set();
+  chaqueCorrespondance(/^[ \t]*(resource|data|variable|output|module|provider)[ \t]+"([^"\n]+)"(?:[ \t]+"([^"\n]+)")?/gm, t, (r) => {
+    if (m[r.index + r[0].indexOf(r[1])] !== r[1][0]) return; // dans un commentaire
+    const genre = r[1];
+    const nom = genre === 'resource' || genre === 'data' ? `${genre} ${r[2]}.${r[3] ?? ''}` : `${genre} ${r[2]}`;
+    if (genre === 'variable') declarees.add(r[2]);
+    const d = r.index + r[0].indexOf(r[1]);
+    if (vus.has(nom)) problemes.push(creer('tf-bloc-en-double', E, d, d + r[0].length - r[0].indexOf(r[1]), { nom }));
+    else vus.set(nom, d);
+  });
+  if (declarees.size > 0) {
+    const signalees = new Set();
+    chaqueCorrespondance(/(?<![\w.])var\.(\w+)/g, t, (r) => {
+      if (declarees.has(r[1]) || dansCommentaire(r.index) || signalees.has(r[1])) return;
+      signalees.add(r[1]);
+      problemes.push(creer('tf-variable-non-declaree', A, r.index + 4, r.index + 4 + r[1].length, { nom: r[1] }));
+    });
+  }
+  chaqueCorrespondance(SECRETS_TF, t, (r) => { if (!dansCommentaire(r.index)) problemes.push(creer('tf-secret-en-clair', A, r.index, r.index + r[1].length, { nom: r[1] })); });
+  chaqueCorrespondance(/cidr_blocks[ \t]*=[ \t]*\[[^\]]*?("0\.0\.0\.0\/0")/g, t, (r) => { if (!dansCommentaire(r.index)) problemes.push(creer('tf-cidr-ouvert', A, r.index + r[0].indexOf(r[1]), r.index + r[0].indexOf(r[1]) + r[1].length)); });
+  chaqueCorrespondance(/=[ \t]*("\$\{[^{}"\n]+\}")[ \t]*$/gm, t, (r) => { if (!dansCommentaire(r.index)) problemes.push(creer('tf-interpolation-inutile', A, r.index + r[0].indexOf(r[1]), r.index + r[0].indexOf(r[1]) + r[1].length)); });
+}
+
+// ------------------------------------------------------------------------------------------------- Nix
+/** Nix : chaque « let » a son « in ». */
+function analyserNix(m, problemes) {
+  const pile = [];
+  chaqueCorrespondance(/(?<![\w.'\-])(let|in)(?![\w'\-])/g, m, (r) => {
+    const d = r.index;
+    if (r[1] === 'let') pile.push(d);
+    else if (pile.length === 0) problemes.push(creer('nix-in-en-trop', E, d, d + 2));
+    else pile.pop();
+  });
+  for (const d of pile) problemes.push(creer('nix-in-manquant', E, d, d + 3));
+}
+
+// ------------------------------------------------------------------------------------------------- Vim
+const FINS_VIM = { function: 'endfunction', if: 'endif', for: 'endfor', while: 'endwhile', try: 'endtry', augroup: 'augroup END', def: 'enddef' };
+/** Vim script : « function … endfunction », « if … endif », « for … endfor », « while … endwhile », « try … endtry », « augroup … augroup END ». */
+function analyserVim(m, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    if (l.texte.length > LIGNE_MAX) continue;
+    const debut = /^[ \t]*(function|func|fun|def|if|for|while|try|augroup)\b!?(?![ \t]*END\b)/.exec(l.texte);
+    const base = debut ? ({ func: 'function', fun: 'function' }[debut[1]] ?? debut[1]) : null;
+    // « function('nom') » ou « if » sans rien après : pas un bloc
+    const ouvre = debut && !(base === 'function' && /^[ \t]*fun\w*\(/.test(l.texte)) && !(base === 'augroup' && /^[ \t]*augroup[ \t]*$/.test(l.texte)) ? base : null;
+    const ev = [];
+    if (ouvre) ev.push({ type: 'ouvre', mot: debut[1], base: ouvre, index: debut[0].indexOf(debut[1]) });
+    chaqueCorrespondance(/(?<![\w])(endfunction|endfunc|endfun|enddef|endif|endfor|endwhile|endtry|augroup[ \t]+END)(?![\w])/g, l.texte, (r) => ev.push({ type: 'ferme', mot: r[1].replace(/\s+/, ' '), index: r.index }));
+    ev.sort((a, b) => a.index - b.index);
+    for (const e of ev) {
+      const pos = l.d + e.index;
+      if (e.type === 'ouvre') { pile.push({ mot: e.mot, base: e.base, d: pos }); continue; }
+      if (pile.length === 0) problemes.push(creer('vim-fin-en-trop', E, pos, pos + e.mot.length, { mot: e.mot }));
+      else pile.pop();
+    }
+  }
+  for (const b of pile) problemes.push(creer('vim-fin-manquante', E, b.d, b.d + b.mot.length, { mot: b.mot, ferme: FINS_VIM[b.base] }));
+}
+
+// ------------------------------------------------------------------------------------------------- Diff
+/** Diff : les nombres des en-têtes « @@ » doivent correspondre aux lignes, pas de marque de conflit ajoutée, pas d'espaces en fin de ligne ajoutée. */
+function analyserDiff(t, problemes) {
+  const ls = [];
+  let d = 0;
+  for (;;) {
+    const fin = t.indexOf('\n', d);
+    ls.push({ texte: t.slice(d, fin < 0 ? t.length : fin).replace(/\r$/, ''), d });
+    if (fin < 0) break;
+    d = fin + 1;
+  }
+  let courant = null; // { entete, annonceAnc, annonceNouv, anc, nouv }
+  const clore = () => {
+    if (!courant) return;
+    if (courant.anc !== courant.annonceAnc || courant.nouv !== courant.annonceNouv) {
+      const annonce = Math.max(courant.annonceAnc, courant.annonceNouv); const reel = Math.max(courant.anc, courant.nouv);
+      problemes.push(creer('diff-compteur-incorrect', E, courant.entete.d, courant.entete.d + courant.entete.texte.length, { annonce, reel }));
+    }
+    courant = null;
+  };
+  for (let i = 0; i < ls.length; i++) {
+    const l = ls[i];
+    const h = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(l.texte);
+    if (h) { clore(); courant = { entete: l, annonceAnc: Number(h[1] ?? 1), annonceNouv: Number(h[2] ?? 1), anc: 0, nouv: 0 }; continue; }
+    if (/^(?:diff |index |--- |\+\+\+ (?!\+))/.test(l.texte) && (!courant || (courant.anc >= courant.annonceAnc && courant.nouv >= courant.annonceNouv))) { clore(); continue; }
+    if (!courant) continue;
+    const c = l.texte[0];
+    if (c === '+') {
+      courant.nouv++;
+      if (/^\+(?:<{7}|={7}|>{7})(?:\s|$)/.test(l.texte)) problemes.push(creer('diff-conflit', E, l.d, l.d + l.texte.length));
+      const fin = /[ \t]+$/.exec(l.texte);
+      if (fin && l.texte.length > 1 && fin.index > 0 && l.texte.slice(1).trim() !== '') problemes.push(creer('diff-espace-fin', A, l.d + fin.index, l.d + l.texte.length));
+    } else if (c === '-') courant.anc++;
+    else if (c === ' ' || (l.texte === '' && i < ls.length - 1)) { courant.anc++; courant.nouv++; }
+    // « \ No newline… » et la ligne vide finale ne comptent pas
+  }
+  clore();
+}
+
+// ----------------------------------------------------------------------------------------- Fichier ignore
+/** Fichier ignore (.gitignore) : motifs sans espaces ni commentaires en fin de ligne, sans doublon ni négation inutile. */
+function analyserIgnore(t, tokens, problemes) {
+  const vus = new Map();
+  const dossiersIgnores = [];
+  let d = 0;
+  for (;;) {
+    const fin = t.indexOf('\n', d);
+    const brut = t.slice(d, fin < 0 ? t.length : fin).replace(/\r$/, '');
+    const ligne = brut.replace(/(?<!\\)[ \t]+$/, '');
+    const motif = ligne.trimStart();
+    const decalage = d + (ligne.length - motif.length);
+    if (motif !== '' && !motif.startsWith('#') && brut.length <= LIGNE_MAX) {
+      if (ligne.length < brut.length) problemes.push(creer('ignore-espace-fin', A, d + ligne.length, d + brut.length));
+      const negation = motif.startsWith('!');
+      const corps = negation ? motif.slice(1) : motif;
+      if (negation && corps === '') problemes.push(creer('ignore-negation-vide', E, decalage, decalage + 1));
+      else {
+        const bs = /\\[A-Za-z0-9_]/.exec(corps);
+        if (bs) problemes.push(creer('ignore-antislash', E, decalage + (negation ? 1 : 0) + bs.index, decalage + (negation ? 1 : 0) + bs.index + 1));
+        const com = /(?<!\\)[ \t]#/.exec(corps);
+        if (com) problemes.push(creer('ignore-commentaire-fin', A, decalage + (negation ? 1 : 0) + com.index + 1, decalage + motif.length));
+        if (vus.has(motif)) problemes.push(creer('ignore-doublon', A, decalage, decalage + motif.length, { nom: motif }));
+        else vus.set(motif, decalage);
+        const chemin = corps.replace(/^\//, '');
+        if (negation) {
+          const parent = dossiersIgnores.find((p) => chemin.startsWith(p) && chemin.length > p.length);
+          if (parent) problemes.push(creer('ignore-negation-inefficace', A, decalage, decalage + motif.length, { nom: parent }));
+        } else if (corps.endsWith('/') && !/[*?[]/.test(corps)) dossiersIgnores.push(chemin);
+      }
+    }
+    if (fin < 0) break;
+    d = fin + 1;
+  }
+  void tokens;
+}
+
+// ------------------------------------------------------------------------------------------------ LaTeX
+/** LaTeX (suite) : étiquettes uniques et références connues, « $ » fermés, « \documentclass » présent. */
+function analyserLatexPlus(t, m, tokens, problemes) {
+  const etiquettes = new Map();
+  chaqueCorrespondance(/\\label\s*\{([^{}\n]+)\}/g, m, (r) => {
+    const d = r.index + r[0].indexOf(r[1]);
+    if (etiquettes.has(r[1])) problemes.push(creer('tex-etiquette-en-double', A, d, d + r[1].length, { nom: r[1] }));
+    else etiquettes.set(r[1], d);
+  });
+  if (etiquettes.size > 0 || /\\begin\s*\{document\}/.test(m)) {
+    chaqueCorrespondance(/\\(?:ref|eqref|pageref|autoref|cref|Cref|vref|nameref)\s*\{([^{}\n]+)\}/g, m, (r) => {
+      let decalage = r.index + r[0].indexOf(r[1]);
+      for (const nom of r[1].split(',')) {
+        const propre = nom.trim();
+        if (propre !== '' && !etiquettes.has(propre)) problemes.push(creer('tex-reference-inconnue', A, decalage + nom.indexOf(propre), decalage + nom.indexOf(propre) + propre.length, { nom: propre }));
+        decalage += nom.length + 1;
+      }
+    });
+  }
+  const document = /\\begin\s*\{document\}/.exec(m);
+  if (document && !/\\documentclass\b/.test(m)) problemes.push(creer('tex-classe-manquante', A, document.index, document.index + document[0].length));
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] !== '$') continue;
+    const j = jetonEn(tokens, i);
+    if (j && (j.t === 'commentaire' || j.t === 'chaine' || j.t === 'code')) { i = j.f - 1; continue; }
+    let barres = 0;
+    for (let k = i - 1; k >= 0 && t[k] === '\\'; k--) barres++;
+    if (barres % 2 === 0) problemes.push(creer('tex-math-non-ferme', E, i, i + 1));
+  }
+}
+
+// ----------------------------------------------------------------------------------------------- CMake
+/** CMake (suite) : « project » vient après « cmake_minimum_required ». */
+function analyserCmakePlus(m, problemes) {
+  const projet = /(?<![\w])project\s*\(/i.exec(m);
+  if (projet && !/(?<![\w])cmake_minimum_required\s*\(/i.test(m)) problemes.push(creer('cmake-version-manquante', A, projet.index, projet.index + 7));
+}
+return { analyserTabulations, affectationSansParentheses, analyserObjc, analyserHaskell, analyserOcaml, analyserElixir, analyserErlang, analyserClojure, analyserJulia, analyserPerl, analyserSolidity, analyserBatch, analyserAsm, analyserGraphql, analyserProto, analyserTerraform, analyserNix, analyserVim, analyserDiff, analyserIgnore, analyserLatexPlus, analyserCmakePlus };
+};
 __defs['js/diagnostics.js'] = () => {
 // Les diagnostics de syntaxe : ce qui ne va pas dans un fichier, avec sa position. Fonctions pures,
 // testées avec `node --test`.
@@ -11237,6 +12467,7 @@ const { DEFINITIONS } = __m('js/lexiques.js');
 const { creer, masquer } = __m('js/diag-base.js');
 const { appliquerRegles, affectationCondition, commentairesAFaire, analyserJsPlus } = __m('js/diag-regles.js');
 const { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus, analyserLatex, analyserCmake } = __m('js/diag-langages.js');
+const { analyserObjc, analyserHaskell, analyserOcaml, analyserElixir, analyserErlang, analyserClojure, analyserJulia, analyserPerl, analyserSolidity, analyserBatch, analyserAsm, analyserGraphql, analyserProto, analyserTerraform, analyserNix, analyserVim, analyserDiff, analyserIgnore, analyserLatexPlus, analyserCmakePlus, analyserTabulations, affectationSansParentheses } = __m('js/diag-langages-plus.js');
 
 const MAX_DIAGNOSTICS = 200;
 
@@ -11544,8 +12775,12 @@ function analyser(texte, langue, coloration = null) {
     const { tokens } = coloration ?? colorer(texte, langue);
     let sans = ''; let pos = 0;
     for (const j of tokens) if (j.t === 'commentaire') { sans += texte.slice(pos, j.d) + texte.slice(j.d, j.f).replace(/[^\n]/g, ' '); pos = j.f; }
-    sans = (sans + texte.slice(pos)).replace(/,(\s*[}\]])/g, ' $1');
+    sans = sans + texte.slice(pos);
+    const virgules = [];
+    for (const r of sans.matchAll(/,(?=\s*[}\]])/g)) if (!tokens.some((j) => j.t === 'chaine' && j.d <= r.index && r.index < j.f)) virgules.push(r.index);
+    sans = sans.replace(/,(\s*[}\]])/g, ' $1');
     problemes = analyserJson(sans);
+    for (const d of virgules) problemes.push(creer('jsonc-virgule-finale', 'avertissement', d, d + 1));
     analyserNonTermines(texte, tokens.filter((j) => j.t === 'commentaire'), [], langue, problemes);
     commentairesAFaire(texte, tokens, problemes);
   } else if (LANGUES_ANALYSEES.has(langue)) {
@@ -11590,8 +12825,28 @@ function analyser(texte, langue, coloration = null) {
     else if (langue === 'xml') analyserXml(texte, m, balises, problemes);
     else if (langue === 'css') analyserCss(texte, m, problemes);
     else if (langue === 'md') analyserMarkdownPlus(texte, m, problemes);
-    else if (langue === 'tex') analyserLatex(texte, tokens, problemes);
-    else if (langue === 'cmake') analyserCmake(m, problemes);
+    else if (langue === 'tex') { analyserLatex(texte, tokens, problemes); analyserLatexPlus(texte, m, tokens, problemes); }
+    else if (langue === 'cmake') { analyserCmake(m, problemes); analyserCmakePlus(m, problemes); }
+    else if (langue === 'objc') analyserObjc(m, problemes);
+    else if (langue === 'hs') analyserHaskell(texte, m, tokens, problemes);
+    else if (langue === 'ml') analyserOcaml(m, problemes);
+    else if (langue === 'fs') analyserTabulations(texte, tokens, 'fs-tabulation', 'erreur', problemes);
+    else if (langue === 'nim') { analyserTabulations(texte, tokens, 'nim-tabulation', 'erreur', problemes); affectationSansParentheses(m, problemes, ['if', 'elif', 'while']); }
+    else if (langue === 'ex') analyserElixir(m, problemes);
+    else if (langue === 'erl') analyserErlang(m, problemes);
+    else if (langue === 'clj') analyserClojure(m, problemes);
+    else if (langue === 'jl') { analyserJulia(m, problemes); affectationSansParentheses(m, problemes, ['if', 'elseif', 'while']); }
+    else if (langue === 'pl') analyserPerl(texte, m, problemes);
+    else if (langue === 'sol') analyserSolidity(texte, m, problemes);
+    else if (langue === 'bat') analyserBatch(m, problemes);
+    else if (langue === 'asm') analyserAsm(m, problemes);
+    else if (langue === 'graphql') analyserGraphql(m, problemes);
+    else if (langue === 'proto') analyserProto(texte, m, problemes);
+    else if (langue === 'tf') analyserTerraform(texte, m, tokens, problemes);
+    else if (langue === 'nix') analyserNix(m, problemes);
+    else if (langue === 'vim') analyserVim(m, problemes);
+    else if (langue === 'diff') analyserDiff(texte, problemes);
+    else if (langue === 'ignore') analyserIgnore(texte, tokens, problemes);
   }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
@@ -11610,7 +12865,7 @@ const LANGUES_ANALYSEES = new Set([
   'dart', 'php', 'rb', 'lua', 'sh', 'sql', 'dockerfile', 'make',
   // Ajoutés pour être au niveau de la version native : coloration, signes, textes non terminés ; LaTeX et CMake vérifient aussi leurs blocs.
   'jsonc', 'tex', 'objc', 'scala', 'groovy', 'zig', 'nim', 'hs', 'ml', 'fs', 'ex', 'erl', 'clj', 'jl', 'r', 'pl', 'sol', 'ps1', 'bat', 'asm',
-  'graphql', 'proto', 'tf', 'nix', 'cmake', 'vim',
+  'graphql', 'proto', 'tf', 'nix', 'cmake', 'vim', 'diff', 'ignore',
 ]);
 /** Les langues où l'on vérifie parenthèses, crochets et accolades (là où ces signes sont toujours appariés). */
 const VERIFIE_LES_SIGNES = new Set(['js', 'ts', 'css', 'scss', 'less', ...Object.keys(DEFINITIONS).filter((k) => DEFINITIONS[k].signes)]);

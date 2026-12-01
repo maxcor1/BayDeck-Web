@@ -10,8 +10,8 @@ const a = (texte, langue, ...attendus) => { const c = codes(texte, langue); for 
 const pas = (texte, langue, ...refuses) => { const c = codes(texte, langue); for (const x of refuses) assert.ok(!c.includes(x), `« ${x} » présent à tort dans ${JSON.stringify(c)} pour ${JSON.stringify(texte)}`); };
 const propre = (texte, langue) => assert.deepEqual(codes(texte, langue), [], `${langue} : ${JSON.stringify(texte)}`);
 
-test('toutes les langues colorées sont analysées, sauf JSX et TSX (texte mêlé de HTML), diff et ignore', () => {
-  for (const l of Object.keys(NOMS_LANGUES)) assert.equal(LANGUES_ANALYSEES.has(l), !['jsx', 'tsx', 'diff', 'ignore'].includes(l), l); // un diff et un fichier ignore n'ont rien à analyser
+test('toutes les langues colorées sont analysées, sauf JSX et TSX (texte mêlé de HTML)', () => {
+  for (const l of Object.keys(NOMS_LANGUES)) assert.equal(LANGUES_ANALYSEES.has(l), !['jsx', 'tsx'].includes(l), l);
 });
 
 test('commentaires à traiter : TODO, FIXME, HACK, XXX dans tous les langages à commentaires', () => {
