@@ -163,7 +163,7 @@ test('diagnostics : chaque message et chaque conseil, appelé avec de vrais para
   const params = {
     c: '(', mot: 'NaN', nom: 'class', id: 'menu', ouvre: '{', attendu: ')', trouve: ']', cle: 'a', op: '==', valeur: 'x', apres: 'return', chemin: 'fmt',
     ferme: 'fi', section: 's', image: 'node', couleur: '#12', selecteur: 'a', type: 'text', de: 2, vers: 4, titre: 'T', ',': 0,
-    vrai: 'TRUE', numero: 3, annonce: 2, reel: 1,
+    vrai: 'TRUE', numero: 3, annonce: 2, reel: 1, message: 'missing ) after argument list',
   };
   for (const [nom, langue] of [['fr', fr], ['en', en]]) {
     for (const table of ['messages', 'conseils']) {

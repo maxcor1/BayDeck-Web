@@ -3585,7 +3585,31 @@ __defs['js/textes-diag-fr.js'] = () => {
 // Messages et conseils (en français) des diagnostics ajoutés pour les nombreux langages. Même clés que textes-diag-en.js.
 // Style : on explique ce qui ne va pas et on propose une piste (« il manque peut-être… »), sans jamais corriger à la place de l'utilisateur.
 
+/** Les messages d'erreur de syntaxe les plus courants du moteur, en français (les autres restent tels que le moteur les écrit). */
+function traduireMessageJs(message) {
+  const regles = [
+    [/^Unexpected token '(.+)'$/, (m) => `signe inattendu « ${m[1]} »`],
+    [/^Unexpected end of input$/, () => 'le code se termine trop tôt (il manque une fermeture)'],
+    [/^Unexpected identifier(?: '(.+)')?$/, (m) => (m[1] ? `nom inattendu « ${m[1]} » (une virgule ou un opérateur manque avant ?)` : 'nom inattendu')],
+    [/^Invalid or unexpected token$/, () => 'signe ou texte non valide (un guillemet non fermé ?)'],
+    [/^missing \) after argument list$/, () => 'il manque « ) » ou une virgule dans la liste des arguments'],
+    [/^Unexpected string$/, () => 'texte inattendu (une virgule manque avant ?)'],
+    [/^Unexpected number$/, () => 'nombre inattendu (une virgule ou un opérateur manque avant ?)'],
+    [/^Unexpected template string$/, () => 'texte entre accents graves inattendu'],
+    [/^Identifier '(.+)' has already been declared$/, (m) => `« ${m[1]} » est déjà déclaré`],
+    [/^Function statements require a function name$/, () => 'une fonction écrite ainsi doit avoir un nom'],
+    [/^Unexpected strict mode reserved word$/, () => 'mot réservé inattendu'],
+    [/^await is only valid in async functions.*$/, () => '« await » ne s’utilise que dans une fonction « async »'],
+    [/^Unterminated template literal$/, () => 'le texte entre accents graves n’est pas fermé'],
+    [/^Missing initializer in const declaration$/, () => 'une constante doit recevoir une valeur'],
+    [/^Invalid left-hand side in assignment$/, () => 'on ne peut pas donner une valeur à cette expression (« = » à la place de « == » ?)'],
+  ];
+  for (const [re, f] of regles) { const m = re.exec(message); if (m) return f(m); }
+  return message;
+}
+
 const messagesPlus = {
+  'js-syntaxe': (p) => `Le navigateur ne comprend pas ce code : ${traduireMessageJs(p.message)}.`,
   'dart-print': () => 'Un « print » est resté dans le code.',
   'dart-dynamic': () => '« dynamic » désactive la vérification des types.',
   'swift-print': () => 'Un « print » est resté dans le code.',
@@ -3842,6 +3866,7 @@ const messagesPlus = {
 };
 
 const conseilsPlus = {
+  'js-syntaxe': () => 'Regarde cette ligne et celle du dessus : une virgule, une parenthèse ou un guillemet manque ou est en trop. L’erreur est souvent juste avant l’endroit signalé.',
   'dart-print': () => 'Il écrit dans la console : retire-le avant de livrer, ou utilise un vrai journal (« debugPrint », « log »).',
   'dart-dynamic': () => 'Écris le vrai type, ou « Object? » si la valeur peut être n’importe quoi.',
   'swift-print': () => 'Il écrit dans la console : retire-le avant de livrer, ou utilise un vrai journal (« Logger »).',
@@ -4895,6 +4920,7 @@ __defs['js/textes-diag-en.js'] = () => {
 // Style: say what is wrong and suggest a lead ("maybe…"), never fix things for the user.
 
 const messagesPlus = {
+  'js-syntaxe': (p) => `The browser cannot read this code: ${p.message}.`,
   'dart-print': () => 'A “print” was left in the code.',
   'dart-dynamic': () => '“dynamic” turns off type checking.',
   'swift-print': () => 'A “print” was left in the code.',
@@ -5151,6 +5177,7 @@ const messagesPlus = {
 };
 
 const conseilsPlus = {
+  'js-syntaxe': () => 'Look at this line and the one above it: a comma, a parenthesis or a quote is missing or extra. The mistake is often just before the place reported.',
   'dart-print': () => 'It writes to the console: remove it before shipping, or use a proper log (“debugPrint”, “log”).',
   'dart-dynamic': () => 'Write the real type, or “Object?” if the value can be anything.',
   'swift-print': () => 'It writes to the console: remove it before shipping, or use a proper log (“Logger”).',
@@ -10775,6 +10802,89 @@ function colorer(texte, langue) {
 }
 return { LIMITE_COLORATION, detecterLangue, colorerJs, colorerJson, colorerCss, colorerHtml, colorerMd, colorer };
 };
+__defs['js/syntaxe-js.js'] = () => {
+// Vérification de la syntaxe JavaScript par le moteur du navigateur lui-même : aucune bibliothèque, et AUCUN code n'est exécuté
+// (le texte est seulement « compilé » en fonction, jamais appelée). Le moteur dit s'il y a une erreur et laquelle, mais pas où :
+// la ligne est retrouvée en cherchant le plus court début du texte qui a déjà une vraie erreur (et non un simple « fin trop tôt »).
+// Fonctions pures, testées avec `node --test`.
+
+const { colorer } = __m('js/coloration.js');
+
+const FonctionAsync = Object.getPrototypeOf(async function () { /* sert seulement à obtenir le constructeur */ }).constructor;
+
+/** Le texte d'un module rendu lisible comme un corps de fonction : « import » / « export » effacés (mêmes lignes, mêmes colonnes). */
+function neutraliser(texte) {
+  const blanc = (m) => m.replace(/[^\n]/g, ' ');
+  return texte
+    .replace(/^([ \t]*)import[ \t]*(?:[\w$*{}\s,]*?[ \t\n]from[ \t]*)?(['"])[^'"\n]*\2[ \t]*(?:with[ \t]*\{[^}]*\})?;?/gm, blanc) // import a from 'x' ; import 'x'
+    .replace(/^([ \t]*)export[ \t]*(?:\*(?:[ \t]+as[ \t]+[\w$]+)?[ \t]+from|\{[^}]*\}[ \t]*(?:from[ \t]*(['"])[^'"\n]*\2)?)[ \t]*;?/gm, blanc) // export * from 'x' ; export { a }
+    .replace(/^([ \t]*)export[ \t]+default[ \t]+/gm, (m, e) => `${e}void${' '.repeat(m.length - e.length - 4)}`)
+    .replace(/^([ \t]*)export[ \t]+(?=(?:async|function|class|const|let|var)\b)/gm, (m) => ' '.repeat(m.length))
+    .replace(/\bimport\.meta\b/g, 'undefined  ');
+}
+
+const compile = (code) => { try { new FonctionAsync(code); return null; } catch (e) { return e instanceof SyntaxError ? e.message : null; } }; // eslint-disable-line no-new
+const incomplet = (message) => /end of input|unterminated|Unterminated/i.test(message);
+// Le moteur enveloppe le texte dans une fonction : une construction non terminée est alors signalée sur « ) » ou « } » de l'enveloppe.
+const DE_L_ENVELOPPE = /^Unexpected token '[)}]'$/;
+
+/** Les signes fermants qui manquent à la fin de `code` (hors chaînes, commentaires et expressions régulières). */
+function fermetures(code, jetons) {
+  const pile = [];
+  let k = 0;
+  for (let i = 0; i < code.length; i++) {
+    while (k < jetons.length && jetons[k].f <= i) k++;
+    if (k < jetons.length && jetons[k].d <= i && ['chaine', 'commentaire', 'regex', 'interpolation'].includes(jetons[k].t)) { i = jetons[k].f - 1; continue; }
+    const c = code[i];
+    if (c === '(' || c === '[' || c === '{') pile.push(c === '(' ? ')' : c === '[' ? ']' : '}');
+    else if (c === ')' || c === ']' || c === '}') pile.pop();
+  }
+  return pile.reverse().join('');
+}
+
+/**
+ * Cherche une erreur de syntaxe. Retourne null si le code est valide, sinon { d, f, message } : la ligne de l'erreur
+ * (positions dans `texte`) et le message du moteur.
+ */
+function verifierSyntaxeJs(texte) {
+  if (texte.trim() === '') return null;
+  const code = neutraliser(texte);
+  const complet = compile(code);
+  if (complet === null) return null;
+  const lignes = code.split('\n');
+  const debuts = [];
+  let pos = 0;
+  for (const l of lignes) { debuts.push(pos); pos += l.length + 1; }
+  const plage = (i) => {
+    const l = lignes[i];
+    const d = debuts[i] + (l.length - l.trimStart().length);
+    return { d, f: Math.max(d + 1, debuts[i] + l.trimEnd().length) };
+  };
+  const dernier = () => { let i = lignes.length - 1; while (i > 0 && lignes[i].trim() === '') i--; return i; };
+  if (incomplet(complet)) return { ...plage(dernier()), message: complet }; // le texte se termine avant la fin d'une construction
+  const debut = (n) => lignes.slice(0, n).join('\n');
+  if (!DE_L_ENVELOPPE.test(complet)) {
+    // Le plus petit début du texte qui donne déjà CE message (un début trop court donne un autre message : fin trop tôt, ou « ) » de l'enveloppe).
+    let bas = 1; let haut = lignes.length;
+    while (bas < haut) {
+      const milieu = (bas + haut) >> 1;
+      if (compile(debut(milieu)) === complet) haut = milieu; else bas = milieu + 1;
+    }
+    return { ...plage(haut - 1), message: complet };
+  }
+  // Message ambigu (« ) » ou « } » inattendu) : on complète chaque début par ses fermetures manquantes et on garde la première
+  // ligne qui contient ce signe et pour laquelle l'erreur est bien là.
+  const signe = complet[18];
+  const jetons = colorer(code, 'js').tokens;
+  for (let n = 1; n <= lignes.length; n++) {
+    if (!lignes[n - 1].includes(signe)) continue;
+    const p = debut(n);
+    if (compile(p + fermetures(p, jetons)) === complet) return { ...plage(n - 1), message: complet };
+  }
+  return { ...plage(dernier()), message: complet };
+}
+return { neutraliser, verifierSyntaxeJs };
+};
 __defs['js/diag-base.js'] = () => {
 // Outils communs des analyses : fabrication d'un problème, texte « masqué » (sans commentaires ni contenu des
 // chaînes) pour pouvoir chercher des motifs sans se tromper. Fonctions pures.
@@ -12485,6 +12595,7 @@ __defs['js/diagnostics.js'] = () => {
 
 const { colorer } = __m('js/coloration.js');
 const { DEFINITIONS } = __m('js/lexiques.js');
+const { verifierSyntaxeJs } = __m('js/syntaxe-js.js');
 const { creer, masquer } = __m('js/diag-base.js');
 const { appliquerRegles, affectationCondition, commentairesAFaire, analyserJsPlus } = __m('js/diag-regles.js');
 const { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus, analyserLatex, analyserCmake } = __m('js/diag-langages.js');
@@ -12813,7 +12924,7 @@ function analyser(texte, langue, coloration = null) {
         const b = balises[k];
         if (b.type === 'ouvre' && (b.nom === 'script' || b.nom === 'style') && b.ferme && !b.auto) {
           const fermante = balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === b.nom);
-          brutes.push({ d: b.f, f: fermante ? fermante.d : texte.length, nom: b.nom });
+          brutes.push({ d: b.f, f: fermante ? fermante.d : texte.length, nom: b.nom, attrs: b.attrs ?? [] });
         }
       }
     }
@@ -12869,6 +12980,15 @@ function analyser(texte, langue, coloration = null) {
     else if (langue === 'diff') analyserDiff(texte, problemes);
     else if (langue === 'ignore') analyserIgnore(texte, tokens, problemes);
   }
+  // Syntaxe JavaScript lue par le moteur du navigateur : un second avis, seulement quand nos propres vérifications n'ont rien trouvé
+  // (sinon les deux signaleraient la même faute). Aucun code n'est exécuté.
+  if ((langue === 'js' || langue === 'html') && texte.length <= SYNTAXE_MAX && !problemes.some((p) => p.severite === 'erreur')) {
+    const blocs = langue === 'js' ? [{ d: 0, f: texte.length }] : scriptsVerifiables(texte, coloration);
+    for (const b of blocs) {
+      const r = verifierSyntaxeJs(texte.slice(b.d, b.f));
+      if (r) { problemes.push(creer('js-syntaxe', 'erreur', b.d + r.d, b.d + r.f, { message: r.message })); break; }
+    }
+  }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
   const debuts = debutsDeLignes(texte);
@@ -12878,6 +12998,24 @@ function analyser(texte, langue, coloration = null) {
     Object.assign(p, ligneColonne(debuts, p.d));
   }
   return problemes;
+}
+
+/** Au-delà, le moteur n'est pas consulté (le texte est analysé à chaque pause de frappe). */
+const SYNTAXE_MAX = 250000;
+const TYPES_SCRIPT = new Set(['', 'module', 'text/javascript', 'application/javascript']);
+/** Les scripts d'une page HTML que le moteur peut lire : sans « src », de type JavaScript. */
+function scriptsVerifiables(texte, coloration) {
+  const { balises } = coloration ?? colorer(texte, 'html');
+  const sortie = [];
+  for (let k = 0; k < balises.length; k++) {
+    const b = balises[k];
+    if (b.type !== 'ouvre' || b.nom !== 'script' || b.auto) continue;
+    const attr = (nom) => (b.attrs ?? []).find((a) => a.nom === nom);
+    if (attr('src') || !TYPES_SCRIPT.has((attr('type')?.valeur ?? '').trim().toLowerCase())) continue;
+    const fermante = balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === 'script');
+    if (fermante) sortie.push({ d: b.f, f: fermante.d });
+  }
+  return sortie;
 }
 
 /** Les langues que l'on sait analyser. JSX et TSX ne le sont pas : leur texte mêle HTML et JavaScript (apostrophes, « < »…). */

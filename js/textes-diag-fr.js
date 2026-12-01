@@ -1,7 +1,31 @@
 // Messages et conseils (en français) des diagnostics ajoutés pour les nombreux langages. Même clés que textes-diag-en.js.
 // Style : on explique ce qui ne va pas et on propose une piste (« il manque peut-être… »), sans jamais corriger à la place de l'utilisateur.
 
+/** Les messages d'erreur de syntaxe les plus courants du moteur, en français (les autres restent tels que le moteur les écrit). */
+function traduireMessageJs(message) {
+  const regles = [
+    [/^Unexpected token '(.+)'$/, (m) => `signe inattendu « ${m[1]} »`],
+    [/^Unexpected end of input$/, () => 'le code se termine trop tôt (il manque une fermeture)'],
+    [/^Unexpected identifier(?: '(.+)')?$/, (m) => (m[1] ? `nom inattendu « ${m[1]} » (une virgule ou un opérateur manque avant ?)` : 'nom inattendu')],
+    [/^Invalid or unexpected token$/, () => 'signe ou texte non valide (un guillemet non fermé ?)'],
+    [/^missing \) after argument list$/, () => 'il manque « ) » ou une virgule dans la liste des arguments'],
+    [/^Unexpected string$/, () => 'texte inattendu (une virgule manque avant ?)'],
+    [/^Unexpected number$/, () => 'nombre inattendu (une virgule ou un opérateur manque avant ?)'],
+    [/^Unexpected template string$/, () => 'texte entre accents graves inattendu'],
+    [/^Identifier '(.+)' has already been declared$/, (m) => `« ${m[1]} » est déjà déclaré`],
+    [/^Function statements require a function name$/, () => 'une fonction écrite ainsi doit avoir un nom'],
+    [/^Unexpected strict mode reserved word$/, () => 'mot réservé inattendu'],
+    [/^await is only valid in async functions.*$/, () => '« await » ne s’utilise que dans une fonction « async »'],
+    [/^Unterminated template literal$/, () => 'le texte entre accents graves n’est pas fermé'],
+    [/^Missing initializer in const declaration$/, () => 'une constante doit recevoir une valeur'],
+    [/^Invalid left-hand side in assignment$/, () => 'on ne peut pas donner une valeur à cette expression (« = » à la place de « == » ?)'],
+  ];
+  for (const [re, f] of regles) { const m = re.exec(message); if (m) return f(m); }
+  return message;
+}
+
 export const messagesPlus = {
+  'js-syntaxe': (p) => `Le navigateur ne comprend pas ce code : ${traduireMessageJs(p.message)}.`,
   'dart-print': () => 'Un « print » est resté dans le code.',
   'dart-dynamic': () => '« dynamic » désactive la vérification des types.',
   'swift-print': () => 'Un « print » est resté dans le code.',
@@ -258,6 +282,7 @@ export const messagesPlus = {
 };
 
 export const conseilsPlus = {
+  'js-syntaxe': () => 'Regarde cette ligne et celle du dessus : une virgule, une parenthèse ou un guillemet manque ou est en trop. L’erreur est souvent juste avant l’endroit signalé.',
   'dart-print': () => 'Il écrit dans la console : retire-le avant de livrer, ou utilise un vrai journal (« debugPrint », « log »).',
   'dart-dynamic': () => 'Écris le vrai type, ou « Object? » si la valeur peut être n’importe quoi.',
   'swift-print': () => 'Il écrit dans la console : retire-le avant de livrer, ou utilise un vrai journal (« Logger »).',

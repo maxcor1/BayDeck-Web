@@ -9,6 +9,7 @@
 
 import { colorer } from './coloration.js';
 import { DEFINITIONS } from './lexiques.js';
+import { verifierSyntaxeJs } from './syntaxe-js.js';
 import { creer, masquer } from './diag-base.js';
 import { appliquerRegles, affectationCondition, commentairesAFaire, analyserJsPlus } from './diag-regles.js';
 import {
@@ -344,7 +345,7 @@ export function analyser(texte, langue, coloration = null) {
         const b = balises[k];
         if (b.type === 'ouvre' && (b.nom === 'script' || b.nom === 'style') && b.ferme && !b.auto) {
           const fermante = balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === b.nom);
-          brutes.push({ d: b.f, f: fermante ? fermante.d : texte.length, nom: b.nom });
+          brutes.push({ d: b.f, f: fermante ? fermante.d : texte.length, nom: b.nom, attrs: b.attrs ?? [] });
         }
       }
     }
@@ -400,6 +401,15 @@ export function analyser(texte, langue, coloration = null) {
     else if (langue === 'diff') analyserDiff(texte, problemes);
     else if (langue === 'ignore') analyserIgnore(texte, tokens, problemes);
   }
+  // Syntaxe JavaScript lue par le moteur du navigateur : un second avis, seulement quand nos propres vérifications n'ont rien trouvé
+  // (sinon les deux signaleraient la même faute). Aucun code n'est exécuté.
+  if ((langue === 'js' || langue === 'html') && texte.length <= SYNTAXE_MAX && !problemes.some((p) => p.severite === 'erreur')) {
+    const blocs = langue === 'js' ? [{ d: 0, f: texte.length }] : scriptsVerifiables(texte, coloration);
+    for (const b of blocs) {
+      const r = verifierSyntaxeJs(texte.slice(b.d, b.f));
+      if (r) { problemes.push(creer('js-syntaxe', 'erreur', b.d + r.d, b.d + r.f, { message: r.message })); break; }
+    }
+  }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
   const debuts = debutsDeLignes(texte);
@@ -409,6 +419,24 @@ export function analyser(texte, langue, coloration = null) {
     Object.assign(p, ligneColonne(debuts, p.d));
   }
   return problemes;
+}
+
+/** Au-delà, le moteur n'est pas consulté (le texte est analysé à chaque pause de frappe). */
+const SYNTAXE_MAX = 250000;
+const TYPES_SCRIPT = new Set(['', 'module', 'text/javascript', 'application/javascript']);
+/** Les scripts d'une page HTML que le moteur peut lire : sans « src », de type JavaScript. */
+function scriptsVerifiables(texte, coloration) {
+  const { balises } = coloration ?? colorer(texte, 'html');
+  const sortie = [];
+  for (let k = 0; k < balises.length; k++) {
+    const b = balises[k];
+    if (b.type !== 'ouvre' || b.nom !== 'script' || b.auto) continue;
+    const attr = (nom) => (b.attrs ?? []).find((a) => a.nom === nom);
+    if (attr('src') || !TYPES_SCRIPT.has((attr('type')?.valeur ?? '').trim().toLowerCase())) continue;
+    const fermante = balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === 'script');
+    if (fermante) sortie.push({ d: b.f, f: fermante.d });
+  }
+  return sortie;
 }
 
 /** Les langues que l'on sait analyser. JSX et TSX ne le sont pas : leur texte mêle HTML et JavaScript (apostrophes, « < »…). */

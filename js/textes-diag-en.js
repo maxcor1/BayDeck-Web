@@ -2,6 +2,7 @@
 // Style: say what is wrong and suggest a lead ("maybe…"), never fix things for the user.
 
 export const messagesPlus = {
+  'js-syntaxe': (p) => `The browser cannot read this code: ${p.message}.`,
   'dart-print': () => 'A “print” was left in the code.',
   'dart-dynamic': () => '“dynamic” turns off type checking.',
   'swift-print': () => 'A “print” was left in the code.',
@@ -258,6 +259,7 @@ export const messagesPlus = {
 };
 
 export const conseilsPlus = {
+  'js-syntaxe': () => 'Look at this line and the one above it: a comma, a parenthesis or a quote is missing or extra. The mistake is often just before the place reported.',
   'dart-print': () => 'It writes to the console: remove it before shipping, or use a proper log (“debugPrint”, “log”).',
   'dart-dynamic': () => 'Write the real type, or “Object?” if the value can be anything.',
   'swift-print': () => 'It writes to the console: remove it before shipping, or use a proper log (“Logger”).',

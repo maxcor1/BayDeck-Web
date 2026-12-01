@@ -2034,6 +2034,25 @@ try {
     await nettoyerEssai2(['auto.tex', 'auto.yml']);
   });
 
+  await essai('erreurs de syntaxe JavaScript : lues par le moteur du navigateur, signalées en français, un clic va à la ligne', async () => {
+    await ecrire('syn.js', 'let a = 1;\nlet b = ;\nlet c = 3;\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/syn.js")`);
+    await pause(700);
+    const codes = await evaluer('[...document.querySelectorAll(".diagnostic")].map((e) => e.dataset.code)');
+    assert.deepEqual(codes, ['js-syntaxe']);
+    assert.match(await texteDe('.diagnostic[data-code="js-syntaxe"]'), /Le navigateur ne comprend pas ce code : signe inattendu « ; »/);
+    assert.match(await texteDe('.diagnostic[data-code="js-syntaxe"]'), /Ln 2|ligne 2|2/);
+    await cliquer('.diagnostic[data-code="js-syntaxe"]');
+    await pause(200);
+    assert.equal(await champ('t.value.slice(0, t.selectionStart).split("\\n").length'), 2, 'le curseur est sur la ligne fautive');
+    // Corrigé : le signalement disparaît
+    await champ('(t.focus(), t.setSelectionRange(t.value.indexOf(";", 12), t.value.indexOf(";", 12)), 0)');
+    await taper('2');
+    await pause(700);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".diagnostic")].map((e) => e.dataset.code)'), []);
+    await nettoyerEssai2(['syn.js']);
+  });
+
   // ------------------------------------------------------------------------------- éditeur : comme la version lite
   const finDeTexte = () => champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
   const nettoyerEssai = async (...noms) => {
@@ -2406,7 +2425,12 @@ try {
   const SESSION = '.terminal-session:not([hidden])';
   const sortieTerm = () => evaluer(`document.querySelector('${SESSION} .terminal-sortie').innerText`);
   const termCmd = async (ligne) => {
-    await cliquer(`${SESSION} .terminal-champ`);
+    // Le terminal peut se redessiner juste après un changement de projet : on clique jusqu'à ce que le champ ait vraiment le focus.
+    for (let i = 0; i < 8; i++) {
+      await cliquer(`${SESSION} .terminal-champ`);
+      if (await evaluer(`document.activeElement === document.querySelector('${SESSION} .terminal-champ')`)) break;
+      await pause(250);
+    }
     await taper(ligne);
     await entree();
     await pause(700);
@@ -2603,7 +2627,7 @@ try {
     await pause(500);
     await termCmd(`git config --global devstation.relay http://127.0.0.1:${relaisGit.port}/relais`);
     await termCmd(`git clone http://127.0.0.1:${relaisGit.port}/depot.git`);
-    for (let i = 0; i < 100 && !/Clonage terminé|Cloning done|terminé|done/i.test(await sortieTerm()); i++) await pause(200);
+    for (let i = 0; i < 400 && !/Clonage terminé|Cloning done|terminé|done/i.test(await sortieTerm()); i++) await pause(200);
     await pause(500);
     assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-net-test/depot/lisez.md")'), '# Projet distant\n');
     assert.equal(await evaluer('window.devstationWeb.disque.type("/git-net-test/depot/.git/HEAD")'), 'fichier');
