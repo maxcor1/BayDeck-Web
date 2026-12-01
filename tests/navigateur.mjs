@@ -1023,6 +1023,13 @@ try {
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-vide").hidden'), false);
     assert.match(await texteDe('.editeur:not([hidden]) .editeur-vide'), /Aucun fichier ouvert/);
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-gauche'), '');
+    for (const sel of ['.editeur:not([hidden]) .editeur-vide', '.editeur:not([hidden]) .editeur-statut', '[data-fenetre="diagnostics"] .diagnostics-vide']) {
+      assert.equal(await evaluer(`getComputedStyle(document.querySelector('${sel}')).userSelect`), 'none', `${sel} : le texte ne se sélectionne pas`);
+    }
+    // glisser la souris (bouton enfoncé) en travers du message ne sélectionne rien
+    const m = await centre('.editeur:not([hidden]) .editeur-vide');
+    await glisser({ x: m.x - 150, y: m.y - 30 }, { x: m.x + 150, y: m.y + 30 });
+    assert.equal(await evaluer('window.getSelection().toString()'), '', 'rien n’est sélectionné');
     await capture('editeur-vide');
   });
 

@@ -550,6 +550,9 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
 .noeud-icone.t-python { color: #4a8fd0; } .noeud-icone.t-shell { color: #6bdcb7; } .noeud-icone.t-texte { color: var(--discret); }
 .noeud.depot { background: var(--accent-sombre); outline: 1px dashed var(--accent); outline-offset: -1px; }
 .explorateur-arbre.depot-racine, .explorateur-vide.depot-racine { outline: 1px dashed var(--accent); outline-offset: -3px; }
+
+/* Les messages d'état vide et la barre d'état ne sont pas du texte à copier : glisser la souris dessus ne les sélectionne pas. */
+.editeur-vide, .editeur-statut, .apercu-vide, .diagnostics-vide, .explorateur-vide, .terminal-vide, .git-vide, .git-aide, .bientot { user-select: none; cursor: default; }
 </style>
 </head>
 <body>
