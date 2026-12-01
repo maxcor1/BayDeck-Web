@@ -399,8 +399,6 @@ async function demarrerDisque() {
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
   accueil = creerAccueil(accueilEl, {
     disque,
-    cloner: (url, chemin) => gitOps.cloner(url, chemin),
-    messageGit: (e) => commandeGit.messageErreur(e),
     meta: () => reglages.projets,
     maintenant: () => Date.now(),
     ouvrirProjet(nom) { location.hash = adresseProjet(nom); },

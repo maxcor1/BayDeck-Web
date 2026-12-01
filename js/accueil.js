@@ -89,10 +89,6 @@ export function creerAccueil(racine, api) {
   const nouveau = bouton('principal', A.nouveauProjet, ICONES.plus);
   nouveau.dataset.action = 'nouveau-projet';
   nouveau.addEventListener('click', () => nouveauProjet());
-  const cloner = bouton('secondaire', A.cloner);
-  cloner.dataset.action = 'cloner';
-  cloner.title = A.clonerAide;
-  cloner.addEventListener('click', () => clonerDepot());
   const ouvrirDossier = bouton('secondaire', A.ouvrirDossier);
   ouvrirDossier.dataset.action = 'ouvrir-dossier';
   ouvrirDossier.title = A.ouvrirDossierAide;
@@ -104,7 +100,7 @@ export function creerAccueil(racine, api) {
   const boutonZip = bouton('secondaire', A.importerZip);
   boutonZip.dataset.action = 'importer-zip';
   boutonZip.addEventListener('click', () => champZip.click());
-  actions.append(nouveau, cloner, ouvrirDossier, ouvrirFichier, boutonZip);
+  actions.append(nouveau, ouvrirDossier, ouvrirFichier, boutonZip);
 
   // --- Messages ---------------------------------------------------------------------------------
   function dire(texte, erreur = false) {
@@ -130,25 +126,6 @@ export function creerAccueil(racine, api) {
     if (nom === null) return;
     try { await disque.creerDossier(joindre('/', nom)); } catch (e) { direErreur(e); return; }
     api.ouvrirProjet(nom);
-  }
-
-  /** Clone un dépôt Git dans un nouveau projet (passe par le relais réglé dans le terminal : `git config --global devstation.relay`). */
-  async function clonerDepot() {
-    let nomProjet = '';
-    const url = await demanderNom({
-      titre: A.clonerTitre, etiquette: A.clonerEtiquette, bouton: A.clonerBouton,
-      valider: (v) => {
-        const u = v.trim();
-        if (u === '') return A.clonerVide;
-        nomProjet = (u.replace(/[/\\]+$/, '').split(/[/\\:]/).at(-1) ?? '').replace(/\.git$/, '') || 'depot';
-        return validerNomProjet()(nomProjet);
-      },
-    });
-    if (url === null) return;
-    const chemin = joindre('/', nomProjet);
-    dire(A.clonageEnCours(nomProjet));
-    try { await api.cloner(url.trim(), chemin); } catch (e) { dire(api.messageGit(e), true); return; }
-    api.ouvrirProjet(nomProjet);
   }
 
   async function renommer(projet) {

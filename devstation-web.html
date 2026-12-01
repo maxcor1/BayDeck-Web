@@ -3818,13 +3818,6 @@ const fr = {
     sousTitre: 'Reprends un projet récent, ou commence quelque chose de nouveau.',
     sousTitreVide: 'Crée ton premier projet, importe un dossier ou un .zip.',
     nouveauProjet: 'Nouveau projet',
-    cloner: 'Cloner un dépôt Git',
-    clonerAide: 'Copie un dépôt Git distant dans un nouveau projet (nécessite le relais : commande git config --global devstation.relay dans le terminal).',
-    clonerTitre: 'Cloner un dépôt Git',
-    clonerEtiquette: 'Adresse du dépôt Git',
-    clonerVide: 'Entre l’adresse d’un dépôt.',
-    clonerBouton: 'Cloner',
-    clonageEnCours: (n) => `Clonage de ${n}…`,
     ouvrirDossier: 'Ouvrir un dossier',
     ouvrirDossierAide: 'Copie un dossier de ton ordinateur dans un nouveau projet (les dossiers .git et node_modules sont ignorés).',
     ouvrirFichier: 'Ouvrir un fichier',
@@ -4635,13 +4628,6 @@ const en = {
     sousTitre: 'Pick up a recent project, or start something new.',
     sousTitreVide: 'Create your first project, or import a folder or a .zip.',
     nouveauProjet: 'New project',
-    cloner: 'Clone a Git repository',
-    clonerAide: 'Copies a remote Git repository into a new project (needs the relay: run git config --global devstation.relay in the terminal).',
-    clonerTitre: 'Clone a Git repository',
-    clonerEtiquette: 'Repository address',
-    clonerVide: 'Enter a repository address.',
-    clonerBouton: 'Clone',
-    clonageEnCours: (n) => `Cloning ${n}…`,
     ouvrirDossier: 'Open a folder',
     ouvrirDossierAide: 'Copies a folder from your computer into a new project (.git and node_modules folders are skipped).',
     ouvrirFichier: 'Open a file',
@@ -7009,10 +6995,6 @@ function creerAccueil(racine, api) {
   const nouveau = bouton('principal', A.nouveauProjet, ICONES.plus);
   nouveau.dataset.action = 'nouveau-projet';
   nouveau.addEventListener('click', () => nouveauProjet());
-  const cloner = bouton('secondaire', A.cloner);
-  cloner.dataset.action = 'cloner';
-  cloner.title = A.clonerAide;
-  cloner.addEventListener('click', () => clonerDepot());
   const ouvrirDossier = bouton('secondaire', A.ouvrirDossier);
   ouvrirDossier.dataset.action = 'ouvrir-dossier';
   ouvrirDossier.title = A.ouvrirDossierAide;
@@ -7024,7 +7006,7 @@ function creerAccueil(racine, api) {
   const boutonZip = bouton('secondaire', A.importerZip);
   boutonZip.dataset.action = 'importer-zip';
   boutonZip.addEventListener('click', () => champZip.click());
-  actions.append(nouveau, cloner, ouvrirDossier, ouvrirFichier, boutonZip);
+  actions.append(nouveau, ouvrirDossier, ouvrirFichier, boutonZip);
 
   // --- Messages ---------------------------------------------------------------------------------
   function dire(texte, erreur = false) {
@@ -7050,25 +7032,6 @@ function creerAccueil(racine, api) {
     if (nom === null) return;
     try { await disque.creerDossier(joindre('/', nom)); } catch (e) { direErreur(e); return; }
     api.ouvrirProjet(nom);
-  }
-
-  /** Clone un dépôt Git dans un nouveau projet (passe par le relais réglé dans le terminal : `git config --global devstation.relay`). */
-  async function clonerDepot() {
-    let nomProjet = '';
-    const url = await demanderNom({
-      titre: A.clonerTitre, etiquette: A.clonerEtiquette, bouton: A.clonerBouton,
-      valider: (v) => {
-        const u = v.trim();
-        if (u === '') return A.clonerVide;
-        nomProjet = (u.replace(/[/\\]+$/, '').split(/[/\\:]/).at(-1) ?? '').replace(/\.git$/, '') || 'depot';
-        return validerNomProjet()(nomProjet);
-      },
-    });
-    if (url === null) return;
-    const chemin = joindre('/', nomProjet);
-    dire(A.clonageEnCours(nomProjet));
-    try { await api.cloner(url.trim(), chemin); } catch (e) { dire(api.messageGit(e), true); return; }
-    api.ouvrirProjet(nomProjet);
   }
 
   async function renommer(projet) {
@@ -15422,8 +15385,6 @@ async function demarrerDisque() {
   disque.surChangement(() => { for (const e of editeurs.values()) e.verifierDisque(); });
   accueil = creerAccueil(accueilEl, {
     disque,
-    cloner: (url, chemin) => gitOps.cloner(url, chemin),
-    messageGit: (e) => commandeGit.messageErreur(e),
     meta: () => reglages.projets,
     maintenant: () => Date.now(),
     ouvrirProjet(nom) { location.hash = adresseProjet(nom); },

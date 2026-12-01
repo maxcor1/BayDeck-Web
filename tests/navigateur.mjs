@@ -159,25 +159,10 @@ try {
     assert.equal(await texteDe('.accueil-titre'), 'Mes projets');
     assert.equal(await texteDe('#titre-accueil sup'), 'IDE');
     assert.equal(await evaluer('document.documentElement.lang'), 'fr');
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'cloner', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
-    assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), false, 'le bouton Cloner est actif');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
     assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0);
     assert.equal(await evaluer('!!document.querySelector(".exemple[data-exemple=site]")'), true);
     await capture('accueil-vide');
-  });
-
-  await essai('accueil : « Cloner » demande une adresse (vide refusée) ; sans relais, message clair et aucun projet créé', async () => {
-    await cliquer('[data-action=cloner]');
-    await pause(300);
-    assert.equal(await evaluer('document.querySelector("dialog.petite")?.open'), true);
-    await entree();
-    assert.ok((await texteDe('#petite-erreur')).length > 0, 'adresse vide refusée');
-    await taper('https://exemple.test/equipe/mon-depot.git');
-    await entree();
-    await pause(500);
-    assert.equal(await evaluer('document.querySelector("dialog.petite")'), null, 'le dialogue est fermé');
-    assert.match(await evaluer('[...document.querySelectorAll(".accueil-message")].map((x) => x.textContent).join(" / ")'), /relais|relay/i);
-    assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0, 'aucun projet créé');
   });
 
   await essai('l’exemple crée un projet et l’ouvre dans l’espace de travail (titre : DevStation + badge IDE)', async () => {
@@ -2004,23 +1989,18 @@ try {
     relaisGit = await demarrerServeurGit({ dossierDepots: depots, env: envGit });
   });
 
-  await essai('git réseau : « Cloner » depuis l’accueil avec le relais défini ouvre le projet cloné', async () => {
+  await essai('git réseau : « git clone » dans le terminal, avec le relais défini, copie le dépôt dans le projet', async () => {
     if (!relaisGit) return;
     await evaluer('window.devstationWeb.disque.ecrire("/git-net-test/a.txt", "x\\n")');
     await evaluer('location.hash = "#projet/git-net-test"');
     await pause(500);
     await termCmd(`git config --global devstation.relay http://127.0.0.1:${relaisGit.port}/relais`);
-    await evaluer('location.hash = ""');
+    await termCmd(`git clone http://127.0.0.1:${relaisGit.port}/depot.git`);
+    for (let i = 0; i < 100 && !/Clonage terminé|Cloning done|terminé|done/i.test(await sortieTerm()); i++) await pause(200);
     await pause(500);
-    await cliquer('[data-action=cloner]');
-    await pause(300);
-    await taper(`http://127.0.0.1:${relaisGit.port}/depot.git`);
-    await entree();
-    for (let i = 0; i < 100 && (await evaluer('location.hash')) !== '#projet/depot'; i++) await pause(200);
-    assert.equal(await evaluer('location.hash'), '#projet/depot');
-    await pause(500);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/depot/lisez.md")'), '# Projet distant\n');
-    assert.equal(await evaluer('window.devstationWeb.disque.type("/depot/.git/HEAD")'), 'fichier');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-net-test/depot/lisez.md")'), '# Projet distant\n');
+    assert.equal(await evaluer('window.devstationWeb.disque.type("/git-net-test/depot/.git/HEAD")'), 'fichier');
+    await termCmd('cd depot');
   });
 
   await essai('git réseau : dans le terminal, log et status du clone, puis commit et push reçus par le vrai dépôt', async () => {
@@ -2047,7 +2027,6 @@ try {
     await evaluer('location.hash = "#projet/git-net-test"');
     await pause(500);
     await termCmd('git config --global devstation.relay ""');
-    await evaluer('window.devstationWeb.disque.supprimer("/depot")');
     await evaluer('window.devstationWeb.disque.supprimer("/git-net-test")');
   });
 
@@ -2202,7 +2181,7 @@ try {
     assert.equal(await texteDe('.accueil-titre'), 'My projects');
     assert.equal(await evaluer('localStorage.getItem("devstation-web:langue")'), 'en');
     assert.match(await texteDe('.accueil-compte'), /^\d+ project\(s\)$/);
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.textContent)'), ['New project', 'Clone a Git repository', 'Open a folder', 'Open a file', 'Import a .zip']);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.textContent)'), ['New project', 'Open a folder', 'Open a file', 'Import a .zip']);
     assert.match(await texteDe('.projet[data-projet="site-v2"] .projet-infos'), /\d+ items\s*Opened today/);
     await capture('accueil-english');
     await recharger();
