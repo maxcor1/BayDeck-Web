@@ -334,6 +334,9 @@ div.diagnostic:hover { background: transparent; }
 .statut-langue, .statut-bouton { padding: 1px 6px; font: inherit; color: var(--texte); background: transparent; border: 1px solid transparent; cursor: pointer; }
 .statut-langue:hover, .statut-bouton:hover { border-color: var(--bordure); background: var(--surface); }
 .statut-langue[hidden], .statut-bouton[hidden] { display: none; }
+.statut-bouton { color: var(--discret); }
+.statut-bouton.actif, .statut-bouton[aria-expanded="true"] { color: var(--accent); }
+.statut-encodage { color: var(--discret); }
 .choix-groupe { display: grid; gap: 6px; }
 .reglages-page > .interrupteur + .interrupteur { margin-top: 6px; }
 .reglages-page .note { margin: 8px 0; color: var(--discret); font-size: 13px; }

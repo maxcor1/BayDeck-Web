@@ -127,6 +127,7 @@ export function creerEditeur(racine, disque, options = {}) {
   const statutGauche = el('span', 'statut-gauche');
   const statutDroite = el('span', 'statut-droite');
   const statutInfos = el('span', 'statut-infos');
+  const statutEncodage = el('span', 'statut-encodage'); // tout à droite, comme dans l'appli native
   const boutonLangue = el('button', 'statut-langue');
   boutonLangue.type = 'button';
   boutonLangue.setAttribute('aria-haspopup', 'menu');
@@ -135,7 +136,7 @@ export function creerEditeur(racine, disque, options = {}) {
   boutonEnregistrement.type = 'button';
   boutonEnregistrement.setAttribute('aria-haspopup', 'menu');
   boutonEnregistrement.setAttribute('aria-expanded', 'false');
-  statutDroite.append(statutInfos, boutonEnregistrement, boutonLangue);
+  statutDroite.append(statutInfos, boutonEnregistrement, boutonLangue, statutEncodage);
   const message = el('span', 'statut-message');
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
@@ -685,10 +686,13 @@ export function creerEditeur(racine, disque, options = {}) {
     boutonEnregistrement.title = E.changerEnregistrement;
     boutonEnregistrement.setAttribute('aria-label', `${E.changerEnregistrement} : ${libelle}`);
     boutonEnregistrement.hidden = !actif?.textarea;
+    boutonEnregistrement.classList.toggle('actif', mode() !== 'manuel'); // en couleur d'accent quand l'enregistrement est automatique
+    statutEncodage.textContent = actif?.textarea ? E.encodage : '';
   }
   boutonEnregistrement.addEventListener('click', () => ouvrirMenu(
     boutonEnregistrement,
     ['manuel', 'auto', 'focus'].map((m) => ({ texte: E.modesEnregistrement[m], coche: mode() === m, action: () => options.choisirEnregistrement?.(m) })),
+    null, { auDessus: true },
   ));
 
   function majStatut() {
@@ -705,7 +709,7 @@ export function creerEditeur(racine, disque, options = {}) {
     statutGauche.textContent = E.ligneColonne(ligne, colonne) + (n > 0 ? `  ·  ${E.selection(n)}` : '');
     statutInfos.textContent = '';
     const indent = actif.indent === '\t' ? E.indentationTab : E.indentationEspaces(actif.indent.length);
-    const morceaux = [E.lignes(actif.lignes), indent, E.encodage, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'];
+    const morceaux = [E.lignes(actif.lignes), indent, actif.finDeLigne === 'crlf' ? 'CRLF' : 'LF'];
     const erreurs = actif.diags.filter((p) => p.severite === 'erreur').length;
     if (erreurs > 0) morceaux.unshift(T.diagnostics.resume(erreurs, 0));
     statutInfos.textContent = morceaux.join('  ·  ');
@@ -730,7 +734,7 @@ export function creerEditeur(racine, disque, options = {}) {
       ...CHOIX_LANGUES.map((id) => ({
         texte: nomDeLangue(id === 'brut' ? null : id), coche: !auto && (o.langue ?? 'brut') === id, action: () => definirLangue(o, id === 'brut' ? null : id),
       })),
-    ]);
+    ], null, { auDessus: true });
   });
 
   function majBandeau() {

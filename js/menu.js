@@ -19,8 +19,9 @@ export function fermerMenu() {
  * @param {Array<{ texte, action, coche?, danger? }>} elements
  * @param {{ x, y, marquerAncre? }} [position]  au lieu de sous le bouton : à cet endroit (clic droit) ; `marquerAncre: false`
  *   quand l'ancre a déjà son propre aria-expanded (une ligne d'arbre)
+ * @param {{ auDessus }} [options]  s'ouvre AU-DESSUS du bouton (barre d'état, en bas d'une fenêtre), comme dans l'appli native
  */
-export function ouvrirMenu(ancre, elements, position = null) {
+export function ouvrirMenu(ancre, elements, position = null, { auDessus = false } = {}) {
   fermerMenu();
   const menu = document.createElement('div');
   menu.className = 'menu';
@@ -58,7 +59,10 @@ export function ouvrirMenu(ancre, elements, position = null) {
   } else {
     const gauche = Math.min(Math.max(8, r.right - largeur), window.innerWidth - largeur - 8);
     menu.style.left = `${gauche}px`;
-    menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+    if (auDessus) {
+      menu.style.maxHeight = `${Math.max(120, r.top - 12)}px`; // une longue liste défile au lieu de sortir de l'écran
+      menu.style.top = `${Math.max(8, r.top - menu.offsetHeight - 4)}px`;
+    } else menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
   }
 
   // Menu d'un bouton : cliquer sur le bouton ne le ferme pas ici (le bouton s'en charge). Menu du clic droit : tout clic dehors le ferme,

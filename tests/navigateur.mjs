@@ -707,7 +707,7 @@ try {
     const lignes = texte.split('\n').length;
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere-texte").textContent.split("\\n").length'), lignes);
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-gauche'), 'Ln 1, Col 1');
-    assert.match(await texteDe('.editeur:not([hidden]) .statut-droite'), new RegExp(`${lignes} lignes  ·  2 espaces  ·  UTF-8  ·  LF`));
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-droite'), new RegExp(`${lignes} lignes  ·  2 espaces  ·  LF`));
     assert.equal(await champ('t.getAttribute("aria-label")'), 'Éditeur : style.css');
     assert.equal(await champ('t.spellcheck'), false);
     await capture('editeur');
@@ -1406,8 +1406,17 @@ try {
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-enregistrement'), 'Enregistrement : manuel');
     await cliquer('.editeur:not([hidden]) .statut-enregistrement');
     assert.deepEqual(await evaluer('[...document.querySelectorAll(".menu [role=menuitemradio]")].map((e) => e.textContent.trim())'), ['manuel', 'après la frappe', 'en quittant']);
+    // Le bouton est dans la barre d'état, tout en bas de l'éditeur, et le menu s'ouvre au-dessus de lui (comme dans l'appli native)
+    assert.deepEqual(await evaluer(`(() => {
+      const b = document.querySelector('.editeur:not([hidden]) .statut-enregistrement').getBoundingClientRect();
+      const m = document.querySelector('.menu').getBoundingClientRect();
+      const s = document.querySelector('.editeur:not([hidden]) .editeur-statut').getBoundingClientRect();
+      const e = document.querySelector('.editeur:not([hidden])').getBoundingClientRect();
+      return { menuAuDessus: m.bottom <= b.top + 1, dansLaBarre: b.top >= s.top - 1 && b.bottom <= s.bottom + 1, barreEnBas: Math.abs(s.bottom - e.bottom) < 2 };
+    })()`), { menuAuDessus: true, dansLaBarre: true, barreEnBas: true });
     await cliquer('.menu [role=menuitemradio]:last-child');
     assert.equal((await reglages()).editeur.enregistrement, 'focus', 'le choix est gardé');
+    assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .statut-enregistrement").classList.contains("actif")'), true, 'en couleur d’accent quand le mode est automatique');
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-enregistrement'), 'Enregistrement : en quittant');
     await capture('enregistrement-quitter');
     // Rien ne s'enregistre tout seul tant qu'on reste dans la page
