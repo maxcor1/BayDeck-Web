@@ -419,6 +419,9 @@ async function demarrerDisque() {
   majGit();
   accueil = creerAccueil(accueilEl, {
     disque,
+    cloner: (url, chemin) => gitOps.cloner(url, chemin),
+    exercices: () => gitOps.exercices(),
+    messageGit: (e) => commandeGit.messageErreur(e),
     meta: () => reglages.projets,
     maintenant: () => Date.now(),
     ouvrirProjet(nom) { location.hash = adresseProjet(nom); },

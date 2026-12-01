@@ -47,6 +47,9 @@ export function creerPanneauGit(racine, api) {
   let branches = { courante: null, liste: [] };
   let ajouterIgnore = true;
   let depot = false;
+  let ecart = { distant: null };
+  let distants = [];
+  let exercices = [];
 
   const dire = (texte, erreur = false) => { message = texte ? { texte, erreur } : null; };
   const echec = (e) => dire(api.messageErreur(e), true);
@@ -77,6 +80,8 @@ export function creerPanneauGit(racine, api) {
     const nom = await api.git.lireConfig(dir, 'user.name'); const email = await api.git.lireConfig(dir, 'user.email');
     const gn = await api.git.lireConfig(dir, 'user.name', { global: true }); const ge = await api.git.lireConfig(dir, 'user.email', { global: true });
     identiteConnue = Boolean((nom && email) || (gn && ge));
+    try { ecart = await api.git.ecart(dir); distants = await api.git.distants(dir); } catch { ecart = { distant: null }; distants = []; }
+    exercices = api.git.exercices();
     if (selection !== null && !fichiers.some((f) => f.chemin === selection)) selection = null;
     for (const c of [...decoches]) if (!fichiers.some((f) => f.chemin === c)) decoches.delete(c);
   }
@@ -93,7 +98,7 @@ export function creerPanneauGit(racine, api) {
   // Ce que l'utilisateur est en train de taper survit aux redessins (le disque ou un clic peuvent en provoquer à tout moment).
   const saisies = {};
   panneau.addEventListener('input', (e) => {
-    if (e.target.matches('.git-nom-branche, .git-nom, .git-email')) saisies[e.target.className] = e.target.value;
+    if (e.target.matches('.git-nom-branche, .git-nom, .git-email, .git-nom-distant, .git-url-distant')) saisies[e.target.className] = e.target.value;
   });
 
   function dessiner() {
@@ -104,7 +109,7 @@ export function creerPanneauGit(racine, api) {
     if (dir === null) { panneau.append(el('p', 'git-vide', G.aucunProjet)); return; }
     if (!depot) { panneau.append(carteInit()); return; }
     panneau.append(entete(), bandeau(), corps());
-    for (const champ of panneau.querySelectorAll('.git-nom-branche, .git-nom, .git-email')) {
+    for (const champ of panneau.querySelectorAll('.git-nom-branche, .git-nom, .git-email, .git-nom-distant, .git-url-distant')) {
       if (saisies[champ.className] !== undefined) champ.value = saisies[champ.className];
     }
     if (focus) {
@@ -157,13 +162,20 @@ export function creerPanneauGit(racine, api) {
     if (branches.courante === null) { const o = el('option', '', G.sansBranche); o.selected = true; liste.append(o); }
     liste.disabled = noms.length < 2;
     liste.addEventListener('change', () => agir((dir) => api.git.basculer(dir, liste.value), G.brancheChangee(liste.value)));
-    e.append(liste, bouton('secondaire git-actualiser', G.actualiser, () => { dire(''); rafraichir(); }));
+    const statut = el('span', 'git-distant', ecart.distant === null ? G.pasDestination : G.etatDistant(ecart.distant, ecart.aEnvoyer, ecart.aRecuperer));
+    if (ecart.distant !== null) statut.title = ecart.url;
+    const aDistant = ecart.distant !== null;
+    const recuperer = bouton('secondaire git-recuperer', G.recuperer, () => agir((dir) => api.git.tirer(dir, { remote: ecart.distant }), G.recupere), G.aideRecuperer);
+    const envoyer = bouton('principal git-envoyer', G.envoyer, () => agir((dir) => api.git.pousser(dir, { remote: ecart.distant }), (r) => (r?.rien ? G.dejaAJour : G.envoye)), G.aideEnvoyer);
+    recuperer.disabled = !aDistant; envoyer.disabled = !aDistant;
+    const actualiser = bouton('secondaire git-actualiser', G.actualiser, () => { dire(''); rafraichir(); });
+    e.append(liste, statut, recuperer, envoyer, actualiser);
     return e;
   }
 
   function corps() {
     const c = el('div', 'git-corps');
-    const gauche = el('div', 'git-gauche');
+    const gauche = el('div', `git-gauche${onglet === 'changements' ? '' : ' large'}`);
     const onglets = el('div', 'git-onglets');
     onglets.setAttribute('role', 'tablist');
     for (const [id, texte] of [['changements', G.changements(fichiers.length)], ['historique', G.historique], ['depot', G.depot]]) {
@@ -335,7 +347,7 @@ export function creerPanneauGit(racine, api) {
   // --- Onglet Dépôt ----------------------------------------------------------------------------------------
   function depotOnglet() {
     const s = el('div', 'git-onglet-contenu');
-    s.append(formulaireIdentite(false), sectionSuppression());
+    s.append(formulaireIdentite(false), sectionDistant(), sectionSuppression());
     return s;
   }
 
@@ -376,6 +388,53 @@ export function creerPanneauGit(racine, api) {
       }, G.identiteEnregistree);
     });
     return f;
+  }
+
+  function sectionDistant() {
+    const s = el('section', 'git-distants');
+    s.append(el('h3', 'git-titre', G.destinationDistante), el('p', 'git-aide', G.aideDistant));
+    if (distants.length === 0) s.append(el('p', 'git-aide', G.aucuneDestination));
+    for (const d of distants) {
+      const ligne = el('div', 'git-distant-ligne');
+      ligne.append(el('strong', '', d.remote), el('span', 'git-distant-url', d.url),
+        bouton('petit git-retirer-distant', G.retirer, () => agir((dir) => api.git.supprimerDistant(dir, d.remote), G.destinationRetiree(d.remote))));
+      s.append(ligne);
+    }
+    // Créer un faux dépôt distant d'exercice, relié tout de suite à ce projet
+    const dossier = api.dir()?.slice(1) ?? '';
+    const creation = el('form', 'git-formulaire-ligne');
+    const nomExo = el('input', 'git-nom-exercice');
+    nomExo.type = 'text'; nomExo.value = saisies['git-nom-exercice'] ?? dossier; nomExo.setAttribute('aria-label', G.nomExercice);
+    nomExo.addEventListener('input', () => { saisies['git-nom-exercice'] = nomExo.value; });
+    const creer = el('button', 'bouton principal git-creer-exercice', G.creerExercice);
+    creer.type = 'submit';
+    creation.append(nomExo, creer);
+    creation.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const n = nomExo.value.trim();
+      agir(async (dir) => {
+        const url = await api.git.creerExercice(n);
+        await api.git.ajouterDistant(dir, distants.some((d) => d.remote === 'origin') ? n : 'origin', url);
+        delete saisies['git-nom-exercice'];
+        return url;
+      }, (url) => G.exerciceCree(url));
+    });
+    s.append(el('p', 'git-aide', G.aideExercice), creation);
+    if (exercices.length > 0) s.append(el('p', 'git-aide git-exercices', G.exercicesExistants(exercices.map((n) => `exercice://${n}`).join(', '))));
+    // Ajouter une destination à la main (dépôt d'exercice existant ou vraie adresse, via le relais)
+    const ajout = el('form', 'git-formulaire-ligne');
+    const nomD = el('input', 'git-nom-distant'); nomD.type = 'text'; nomD.placeholder = G.nomDestination; nomD.setAttribute('aria-label', G.nomDestination);
+    const urlD = el('input', 'git-url-distant'); urlD.type = 'text'; urlD.placeholder = G.adresseDestination; urlD.setAttribute('aria-label', G.adresseDestination);
+    const ajouter = el('button', 'bouton secondaire git-ajouter-distant', G.ajouterDestination);
+    ajouter.type = 'submit';
+    ajout.append(nomD, urlD, ajouter);
+    ajout.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (urlD.value.trim() === '') { dire(G.adresseVide, true); dessiner(); return; }
+      agir((dir) => api.git.ajouterDistant(dir, nomD.value.trim() || 'origin', urlD.value.trim()), G.destinationAjoutee);
+    });
+    s.append(ajout);
+    return s;
   }
 
   function sectionSuppression() {

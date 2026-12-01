@@ -14,7 +14,7 @@ const JOUR = 24 * 3600 * 1000;
  */
 export function listerProjets(disque, meta = {}) {
   return disque.lister('/')
-    .filter((n) => n.type === 'dossier')
+    .filter((n) => n.type === 'dossier' && !n.nom.startsWith('.')) // les dossiers cachés (dépôts d'exercice) ne sont pas des projets
     .map((n) => ({
       nom: n.nom,
       chemin: n.chemin,

@@ -159,10 +159,26 @@ try {
     assert.equal(await texteDe('.accueil-titre'), 'Mes projets');
     assert.equal(await texteDe('#titre-accueil sup'), 'IDE');
     assert.equal(await evaluer('document.documentElement.lang'), 'fr');
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'cloner', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
+    assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), false, 'le bouton Cloner est actif');
     assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0);
     assert.equal(await evaluer('!!document.querySelector(".exemple[data-exemple=site]")'), true);
     await capture('accueil-vide');
+  });
+
+  await essai('accueil : « Cloner » demande une adresse (vide refusée) ; un dépôt d’exercice inconnu est expliqué et aucun projet n’est créé', async () => {
+    await cliquer('[data-action=cloner]');
+    await pause(300);
+    assert.equal(await evaluer('document.querySelector("dialog.petite")?.open'), true);
+    assert.match(await evaluer('document.querySelector("dialog.petite").textContent'), /exercice:\/\/mon-depot/);
+    await entree();
+    assert.ok((await texteDe('#petite-erreur')).length > 0, 'adresse vide refusée');
+    await taper('exercice://nexiste-pas');
+    await entree();
+    await pause(500);
+    assert.equal(await evaluer('document.querySelector("dialog.petite")'), null, 'le dialogue est fermé');
+    assert.match(await evaluer('[...document.querySelectorAll(".accueil-message")].map((x) => x.textContent).join(" / ")'), /introuvable|not found/i);
+    assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0, 'aucun projet créé');
   });
 
   await essai('l’exemple crée un projet et l’ouvre dans l’espace de travail (titre : DevStation + badge IDE)', async () => {
@@ -2137,6 +2153,44 @@ try {
     await capture('git-historique-actions');
   });
 
+  await essai('fenêtre Git : destination d’exercice (faux dépôt distant) : créer, envoyer, puis cloner depuis l’accueil', async () => {
+    await evaluer(`(() => { const s = document.querySelector('${GIT} .git-branches'); s.value = 'main'; s.dispatchEvent(new Event('change')); })()`);
+    await attendreGit(`document.querySelector('${GIT} .git-branches')?.value === 'main'`);
+    assert.match(await texteGit('.git-distant'), /pas de destination distante/);
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-envoyer').disabled`), true);
+    await ongletGit('depot');
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-nom-exercice').value`), 'git-panneau-test');
+    await evaluer(`(() => { const i = document.querySelector('${GIT} .git-nom-exercice'); i.value = 'demo-web'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await cliquer(`${GIT} .git-creer-exercice`);
+    await attendreGit(`!!document.querySelector('${GIT} .git-bandeau')?.textContent.includes('exercice://demo-web')`);
+    assert.match(await texteGit('.git-distant'), /origin : \d+ à envoyer, 0 à récupérer/);
+    await capture('git-distant');
+    await cliquer(`${GIT} .git-envoyer`);
+    await attendreGit(`document.querySelector('${GIT} .git-distant')?.textContent.includes('0 à envoyer')`);
+    assert.match(await texteGit('.git-bandeau'), /Commits envoyés/);
+    await cliquer(`${GIT} .git-envoyer`);
+    await attendreGit(`document.querySelector('${GIT} .git-bandeau')?.textContent.includes('déjà à jour')`);
+    // le faux dépôt n'est pas un projet ; on le clone depuis l'accueil
+    await evaluer('location.hash = ""');
+    await pause(500);
+    assert.equal(await evaluer('document.querySelectorAll(".projet[data-projet^=\\".\\"]").length'), 0);
+    await cliquer('[data-action=cloner]');
+    await pause(300);
+    assert.match(await evaluer('document.querySelector("dialog.petite").textContent'), /exercice:\/\/demo-web/);
+    await taper('exercice://demo-web');
+    await entree();
+    for (let i = 0; i < 100 && (await evaluer('location.hash')) !== '#projet/demo-web'; i++) await pause(200);
+    assert.equal(await evaluer('location.hash'), '#projet/demo-web');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/demo-web/a.txt")'), 'un\n');
+    await attendreGit(`document.querySelector('${GIT} .git-distant')?.textContent.includes('origin : 0 à envoyer, 0 à récupérer')`);
+    assert.match(await texteGit('.git-distant'), /origin : 0 à envoyer, 0 à récupérer/);
+    assert.match(await texteGit('.git-onglet[data-onglet="historique"]'), /Historique/);
+    await ongletGit('historique');
+    assert.equal(await texteGit('.git-commit-titre'), 'premier commit', 'le clone a l’historique de la branche envoyée (main)');
+    await evaluer('location.hash = "#projet/git-panneau-test"');
+    await pause(500);
+  });
+
   await essai('fenêtre Git : onglet Dépôt (identité) et suppression du dépôt avec confirmation ; les fichiers restent', async () => {
     await ongletGit('depot');
     assert.match(await texteGit('.git-valeurs'), /Ada Lovelace/);
@@ -2151,12 +2205,13 @@ try {
     assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
   });
 
-  await essai('fenêtre Git : aucun bouton d’envoi ou de destination distante ; nettoyage', async () => {
-    assert.equal(await evaluer(`/push|envoyer|récupérer|destination/i.test(document.querySelector('${GIT}').textContent)`), false);
+  await essai('fenêtre Git : nettoyage', async () => {
     await evaluer('location.hash = ""');
     await pause(500);
     await evaluer('window.devstationWeb.fenetres.basculer("git")');
     await evaluer('window.devstationWeb.disque.supprimer("/git-panneau-test")');
+    await evaluer('window.devstationWeb.disque.supprimer("/demo-web")');
+    await evaluer('window.devstationWeb.disque.supprimer("/.depots-exercice")');
   });
 
   // ------------------------------------------------------------------------------- retour à l'accueil
@@ -2310,7 +2365,7 @@ try {
     assert.equal(await texteDe('.accueil-titre'), 'My projects');
     assert.equal(await evaluer('localStorage.getItem("devstation-web:langue")'), 'en');
     assert.match(await texteDe('.accueil-compte'), /^\d+ project\(s\)$/);
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.textContent)'), ['New project', 'Open a folder', 'Open a file', 'Import a .zip']);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.textContent)'), ['New project', 'Clone a Git repository', 'Open a folder', 'Open a file', 'Import a .zip']);
     assert.match(await texteDe('.projet[data-projet="site-v2"] .projet-infos'), /\d+ items\s*Opened today/);
     await capture('accueil-english');
     await recharger();

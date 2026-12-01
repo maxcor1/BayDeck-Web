@@ -37,6 +37,17 @@ function classer(h, w, s) {
   return null;
 }
 
+// --- Dépôts d'exercice : de FAUX dépôts distants gardés dans le navigateur (dossier caché du disque virtuel). Ils servent à
+// apprendre push, fetch, pull et clone sans réseau ni compte : adresse « exercice://nom ». Aucune donnée ne sort du navigateur.
+export const PREFIXE_EXERCICE = 'exercice://';
+export const RACINE_EXERCICE = '/.depots-exercice';
+export const estExercice = (url) => typeof url === 'string' && url.startsWith(PREFIXE_EXERCICE);
+function nomExercice(url) {
+  const n = url.slice(PREFIXE_EXERCICE.length).replace(/\/+$/, '').replace(/\.git$/, '');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/.test(n)) throw new ErreurGit('exerciceNomInvalide', { nom: n });
+  return n;
+}
+
 /**
  * @param opts {
  *   disque, charger() : Promise<{ git, http }>,
@@ -472,6 +483,151 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
     await groupe(() => git.deleteRemote({ fs, dir, remote: nom }));
   }
 
+  // ---------------------------------------------------------------------------------------------- dépôts d'exercice (faux distants)
+  const gitdirLocal = (dir) => `${dir}/.git`;
+  const gitdirExercice = (url) => `${RACINE_EXERCICE}/${nomExercice(url)}.git`;
+
+  /** Les noms des dépôts d'exercice qui existent. */
+  function exercices() {
+    if (disque.type(RACINE_EXERCICE) !== 'dossier') return [];
+    return disque.lister(RACINE_EXERCICE).filter((n) => n.type === 'dossier' && n.nom.endsWith('.git')).map((n) => n.nom.slice(0, -4)).sort();
+  }
+
+  /** Crée un dépôt d'exercice vide ; retourne son adresse. */
+  async function creerExercice(nom) {
+    const { git } = await outils();
+    const url = `${PREFIXE_EXERCICE}${nom}`;
+    const gitdir = gitdirExercice(url);
+    if (disque.existe(gitdir)) throw new ErreurGit('exerciceExiste', { nom });
+    await groupe(async () => { await disque.creerDossier(RACINE_EXERCICE).catch(() => {}); await git.init({ fs, gitdir, bare: true, defaultBranch: 'main' }); });
+    return url;
+  }
+
+  function ouvrirExercice(url) {
+    const gitdir = gitdirExercice(url);
+    if (disque.type(gitdir) !== 'dossier') throw new ErreurGit('depotIntrouvable', { url });
+    return gitdir;
+  }
+
+  /** Copie d'un dépôt à l'autre les objets (commits, dossiers, fichiers) atteignables depuis `racines` qui manquent à l'arrivée. */
+  async function copierObjets(git, depuis, vers, racines) {
+    const vus = new Set();
+    const pile = [...racines];
+    const possede = async (oid) => { try { await git.readObject({ fs, gitdir: vers, oid, format: 'deflated' }); return true; } catch { return false; } };
+    while (pile.length > 0) {
+      const oid = pile.pop();
+      if (vus.has(oid)) continue;
+      vus.add(oid);
+      if (await possede(oid)) continue; // un objet déjà là a déjà tout ce qu'il contient
+      const { type, object } = await git.readObject({ fs, gitdir: depuis, oid, format: 'content' });
+      await git.writeObject({ fs, gitdir: vers, type, object, format: 'content' });
+      if (type === 'commit') {
+        const { commit } = await git.readCommit({ fs, gitdir: depuis, oid });
+        pile.push(commit.tree, ...commit.parent);
+      } else if (type === 'tree') {
+        const { tree } = await git.readTree({ fs, gitdir: depuis, oid });
+        for (const e of tree) if (e.type !== 'commit') pile.push(e.oid);
+      }
+    }
+  }
+
+  const refOuNull = async (git, gitdir, ref) => { try { return await git.resolveRef({ fs, gitdir, ref }); } catch { return null; } };
+
+  async function pousserExercice(git, dir, remote, url) {
+    const branche = await brancheCourante(git, dir);
+    if (!branche) throw new ErreurGit('tetePerdue');
+    const arrivee = ouvrirExercice(url);
+    const local = gitdirLocal(dir);
+    const nous = await refOuNull(git, local, `refs/heads/${branche}`);
+    if (!nous) throw new ErreurGit('aucunCommit');
+    const leur = await refOuNull(git, arrivee, `refs/heads/${branche}`);
+    if (leur === nous) return { rien: true, branche };
+    if (leur !== null) {
+      let avance = false;
+      try { avance = await git.isDescendent({ fs, gitdir: local, oid: nous, ancestor: leur, depth: -1 }); } catch { avance = false; }
+      if (!avance) throw new ErreurGit('pushRefuse', { raison: 'non-fast-forward' });
+    }
+    await groupe(async () => {
+      await copierObjets(git, local, arrivee, [nous]);
+      await git.writeRef({ fs, gitdir: arrivee, ref: `refs/heads/${branche}`, value: nous, force: true });
+      await git.writeRef({ fs, gitdir: local, ref: `refs/remotes/${remote}/${branche}`, value: nous, force: true });
+    });
+    return { rien: false, branche };
+  }
+
+  async function recupererExercice(git, dir, remote, url) {
+    const depuis = ouvrirExercice(url);
+    const local = gitdirLocal(dir);
+    const branches = await git.listBranches({ fs, gitdir: depuis });
+    await groupe(async () => {
+      for (const b of branches) {
+        const oid = await git.resolveRef({ fs, gitdir: depuis, ref: `refs/heads/${b}` });
+        await copierObjets(git, depuis, local, [oid]);
+        await git.writeRef({ fs, gitdir: local, ref: `refs/remotes/${remote}/${b}`, value: oid, force: true });
+      }
+    });
+    return branches;
+  }
+
+  async function tirerExercice(git, dir, remote, url) {
+    const a = await identite(git, dir);
+    const branche = await brancheCourante(git, dir);
+    if (!branche) throw new ErreurGit('tetePerdue');
+    const etat = await statut(dir);
+    if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
+    await recupererExercice(git, dir, remote, url);
+    const local = gitdirLocal(dir);
+    const leur = await refOuNull(git, local, `refs/remotes/${remote}/${branche}`);
+    if (!leur) throw new ErreurGit('aucuneBrancheDistante', { nom: branche });
+    const nous = await refOuNull(git, local, `refs/heads/${branche}`);
+    try {
+      await groupe(async () => {
+        if (nous === null) {
+          await git.writeRef({ fs, gitdir: local, ref: `refs/heads/${branche}`, value: leur, force: true });
+        } else {
+          await git.merge({ fs, dir, ours: branche, theirs: `refs/remotes/${remote}/${branche}`, author: a, message: `Merge ${remote}/${branche} into ${branche}` });
+        }
+        await git.checkout({ fs, dir, ref: branche, force: true });
+      });
+    } catch (e) {
+      if (e?.code === 'MergeConflictError') throw new ErreurGit('conflitFusion', { fichiers: e.data?.filepaths ?? [] });
+      throw e;
+    }
+  }
+
+  async function clonerExercice(git, url, dir) {
+    const depuis = ouvrirExercice(url);
+    const branches = await git.listBranches({ fs, gitdir: depuis });
+    await groupe(async () => {
+      await disque.creerDossier(dir).catch(() => {});
+      await git.init({ fs, dir, defaultBranch: 'main' });
+      await git.addRemote({ fs, dir, remote: 'origin', url });
+      if (branches.length === 0) return; // dépôt vide : comme le vrai Git, on obtient un dépôt vide relié à son origine
+      const choisie = branches.includes('main') ? 'main' : branches[0];
+      await recupererExercice(git, dir, 'origin', url);
+      const oid = await git.resolveRef({ fs, gitdir: gitdirLocal(dir), ref: `refs/remotes/origin/${choisie}` });
+      await git.writeRef({ fs, gitdir: gitdirLocal(dir), ref: `refs/heads/${choisie}`, value: oid, force: true });
+      await git.writeRef({ fs, gitdir: gitdirLocal(dir), ref: 'HEAD', value: `refs/heads/${choisie}`, symbolic: true, force: true });
+      await git.checkout({ fs, dir, ref: choisie, force: true });
+    });
+  }
+
+  /** Où en est la branche courante par rapport à sa destination : commits à envoyer et commits à récupérer. */
+  async function ecart(dir) {
+    const { git } = await outils();
+    const distantsListe = await git.listRemotes({ fs, dir });
+    if (distantsListe.length === 0) return { distant: null };
+    const r = distantsListe.find((x) => x.remote === 'origin') ?? distantsListe[0];
+    const branche = await brancheCourante(git, dir);
+    const local = gitdirLocal(dir);
+    const nous = branche ? await refOuNull(git, local, `refs/heads/${branche}`) : null;
+    const leur = branche ? await refOuNull(git, local, `refs/remotes/${r.remote}/${branche}`) : null;
+    const oids = async (ref) => { try { return (await git.log({ fs, gitdir: local, ref, depth: 500 })).map((c) => c.oid); } catch { return []; } };
+    const [aNous, aLeur] = [nous ? await oids(nous) : [], leur ? await oids(leur) : []];
+    const setLeur = new Set(aLeur); const setNous = new Set(aNous);
+    return { distant: r.remote, url: r.url, aEnvoyer: aNous.filter((o) => !setLeur.has(o)).length, aRecuperer: aLeur.filter((o) => !setNous.has(o)).length, suivie: leur !== null };
+  }
+
   // ---------------------------------------------------------------------------------------------- réseau (via le relais)
   function verifierRelais(url) {
     const r = relais();
@@ -515,8 +671,12 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
 
   async function cloner(url, dir, { profondeur = 0, progres = null } = {}) {
     const { git, http } = await outils();
-    const corsProxy = verifierRelais(url);
     if (existe(dir) && disque.type(dir) === 'dossier' && disque.lister(dir).length > 0) throw new ErreurGit('dossierNonVide', { dir });
+    if (estExercice(url)) {
+      try { await clonerExercice(git, url, dir); } catch (e) { if (existe(dir)) await disque.supprimer(dir).catch(() => {}); throw e; }
+      return;
+    }
+    const corsProxy = verifierRelais(url);
     try {
       await groupe(() => git.clone({
         fs, http, dir, url, corsProxy: corsProxy || undefined, singleBranch: true, depth: profondeur > 0 ? profondeur : undefined, ...authentification(url, progres),
@@ -536,6 +696,7 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
   async function recuperer(dir, { remote = 'origin', progres = null } = {}) {
     const { git, http } = await outils();
     const url = await urlDistant(git, dir, remote);
+    if (estExercice(url)) { await recupererExercice(git, dir, remote, url); return; }
     const corsProxy = verifierRelais(url);
     try { await groupe(() => git.fetch({ fs, http, dir, remote, corsProxy: corsProxy || undefined, ...authentification(url, progres) })); } catch (e) { throw traduireReseau(e, url); }
   }
@@ -543,6 +704,7 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
   async function tirer(dir, { remote = 'origin', progres = null } = {}) {
     const { git, http } = await outils();
     const url = await urlDistant(git, dir, remote);
+    if (estExercice(url)) { await tirerExercice(git, dir, remote, url); return; }
     const corsProxy = verifierRelais(url);
     const a = await identite(git, dir);
     const etat = await statut(dir);
@@ -553,15 +715,16 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
   async function pousser(dir, { remote = 'origin', progres = null } = {}) {
     const { git, http } = await outils();
     const url = await urlDistant(git, dir, remote);
-    const corsProxy = verifierRelais(url);
     if (!(await aUnCommit(git, dir))) throw new ErreurGit('aucunCommit');
+    if (estExercice(url)) return pousserExercice(git, dir, remote, url);
+    const corsProxy = verifierRelais(url);
     try { return await git.push({ fs, http, dir, remote, corsProxy: corsProxy || undefined, ...authentification(url, progres) }); } catch (e) { throw traduireReseau(e, url); }
   }
 
   return {
     racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
     reinitialiserTout, supprimerFichier, fusionner, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
-    distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser,
+    distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser, exercices, creerExercice, ecart,
     /** Oublie les jetons gardés en mémoire. */
     oublierJetons: () => jetons.clear(),
   };

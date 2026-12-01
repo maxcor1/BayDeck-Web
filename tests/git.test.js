@@ -249,6 +249,67 @@ test('.gitignore de départ (jamais écrasé) et suppression du dépôt (les fic
   await attendre(m.g.supprimerDepot(m.dir), 'pasDepot');
 });
 
+test('dépôt d’exercice (faux distant) : envoyer, récupérer, tirer, cloner ; refus si en retard ; conflit expliqué ; vrai Git d’accord', async () => {
+  const m = await depot({ 'a.txt': 'un\n', 'src/b.txt': 'b\n' });
+  assert.deepEqual(m.g.exercices(), []);
+  await attendre(m.g.creerExercice('mauvais nom!'), 'exerciceNomInvalide');
+  assert.equal(await m.g.creerExercice('demo'), 'exercice://demo');
+  await attendre(m.g.creerExercice('demo'), 'exerciceExiste');
+  assert.deepEqual(m.g.exercices(), ['demo']);
+  assert.equal((await m.g.ecart(m.dir)).distant, null, 'pas de destination');
+  await m.g.ajouterDistant(m.dir, 'origin', 'exercice://demo');
+  assert.deepEqual(await m.g.ecart(m.dir), { distant: 'origin', url: 'exercice://demo', aEnvoyer: 1, aRecuperer: 0, suivie: false });
+  await m.g.pousser(m.dir);
+  assert.deepEqual((await m.g.ecart(m.dir)).aEnvoyer, 0);
+  assert.equal((await m.g.pousser(m.dir)).rien, true, 'déjà à jour');
+  // cloner le faux dépôt
+  await m.g.cloner('exercice://demo', '/q');
+  assert.equal(lire(m.d, '/q/src/b.txt'), 'b\n');
+  assert.equal((await m.g.statut('/q')).propre, true);
+  assert.equal((await m.g.statut('/q')).branche, 'main');
+  assert.deepEqual((await m.g.distants('/q')).map((r) => [r.remote, r.url]), [['origin', 'exercice://demo']]);
+  assert.deepEqual((await m.g.journal('/q')).map((c) => c.oid), (await m.g.journal(m.dir)).map((c) => c.oid));
+  await attendre(m.g.cloner('exercice://demo', '/q'), 'dossierNonVide');
+  await attendre(m.g.cloner('exercice://inconnu', '/r'), 'depotIntrouvable');
+  assert.equal(m.d.existe('/r'), false, 'pas de dossier à moitié cloné');
+  // un collaborateur (/q) envoie ; /p récupère puis tire
+  await m.d.ecrire('/q/c.txt', 'c\n'); await m.g.ajouter('/q', ['.']); await m.g.commit('/q', 'depuis q'); await m.g.pousser('/q');
+  await m.g.recuperer(m.dir);
+  assert.deepEqual(await m.g.ecart(m.dir), { distant: 'origin', url: 'exercice://demo', aEnvoyer: 0, aRecuperer: 1, suivie: true });
+  assert.equal(m.d.existe('/p/c.txt'), false, 'récupérer ne change pas les fichiers');
+  await m.g.tirer(m.dir);
+  assert.equal(lire(m.d, '/p/c.txt'), 'c\n');
+  assert.equal((await m.g.ecart(m.dir)).aRecuperer, 0);
+  // en retard : l'envoi est refusé ; après avoir tiré (fusion), il passe
+  await m.d.ecrire('/q/d.txt', 'd\n'); await m.g.ajouter('/q', ['.']); await m.g.commit('/q', 'q2'); await m.g.pousser('/q');
+  await m.d.ecrire('/p/e.txt', 'e\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'p2');
+  await attendre(m.g.pousser(m.dir), 'pushRefuse');
+  await m.g.tirer(m.dir);
+  assert.equal(lire(m.d, '/p/d.txt'), 'd\n'); assert.equal(lire(m.d, '/p/e.txt'), 'e\n');
+  await m.g.pousser(m.dir);
+  assert.equal((await m.g.ecart(m.dir)).aEnvoyer, 0);
+  // conflit : même ligne changée des deux côtés → refusé sans rien changer
+  await m.g.tirer('/q'); // q était en retard : il récupère d'abord
+  await m.d.ecrire('/q/a.txt', 'version q\n'); await m.g.ajouter('/q', ['.']); await m.g.commit('/q', 'a par q'); await m.g.pousser('/q');
+  await m.d.ecrire('/p/a.txt', 'version p\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'a par p');
+  await attendre(m.g.tirer(m.dir), 'conflitFusion');
+  assert.equal(lire(m.d, '/p/a.txt'), 'version p\n');
+  // dépôt vide
+  await m.g.creerExercice('vide');
+  await m.g.cloner('exercice://vide', '/v');
+  assert.equal(m.d.existe('/v/.git'), true);
+  assert.deepEqual((await m.g.distants('/v')).map((r) => r.remote), ['origin']);
+  // le dossier caché n'est pas un projet ; le vrai Git relit le dépôt d'exercice sans erreur
+  if (hasGit) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-exo-'));
+    try {
+      exporter(m.d, '/.depots-exercice/demo.git', path.join(tmp, 'demo.git'));
+      assert.equal(git(tmp, path.join(tmp, 'demo.git'), 'fsck', '--strict').includes('error'), false);
+      assert.match(git(tmp, path.join(tmp, 'demo.git'), 'log', '--format=%s', 'main'), /a par q[\s\S]*p2[\s\S]*q2|a par q/);
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  }
+});
+
 test('« git commit -a » ajoute les fichiers suivis modifiés ou supprimés, pas les nouveaux', async () => {
   const m = await depot({ 'a.txt': 'a\n', 'b.txt': 'b\n' });
   await m.d.ecrire('/p/a.txt', 'a2\n'); await m.d.supprimer('/p/b.txt'); await m.d.ecrire('/p/neuf.txt', 'n\n');
