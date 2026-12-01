@@ -331,9 +331,9 @@ div.diagnostic:hover { background: transparent; }
 .editeur-nontexte p { margin: 0; max-width: 44ch; }
 .editeur-statut { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; padding: 3px 12px; font-size: 12px; color: var(--discret); border-top: 1px solid var(--bordure); background: var(--panneau); }
 .statut-droite { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
-.statut-langue { padding: 1px 6px; font: inherit; color: var(--texte); background: transparent; border: 1px solid transparent; cursor: pointer; }
-.statut-langue:hover { border-color: var(--bordure); background: var(--surface); }
-.statut-langue[hidden] { display: none; }
+.statut-langue, .statut-bouton { padding: 1px 6px; font: inherit; color: var(--texte); background: transparent; border: 1px solid transparent; cursor: pointer; }
+.statut-langue:hover, .statut-bouton:hover { border-color: var(--bordure); background: var(--surface); }
+.statut-langue[hidden], .statut-bouton[hidden] { display: none; }
 .choix-groupe { display: grid; gap: 6px; }
 .reglages-page > .interrupteur + .interrupteur { margin-top: 6px; }
 .reglages-page .note { margin: 8px 0; color: var(--discret); font-size: 13px; }

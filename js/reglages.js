@@ -144,7 +144,7 @@ export function creerReglages(api) {
     const groupe = el('div', 'choix-groupe');
     groupe.setAttribute('role', 'radiogroup');
     groupe.setAttribute('aria-label', R.enregistrement);
-    for (const [mode, titre, aide] of [['manuel', R.manuel, R.manuelAide], ['auto', R.auto, R.autoAide]]) {
+    for (const [mode, titre, aide] of [['manuel', R.manuel, R.manuelAide], ['auto', R.auto, R.autoAide], ['focus', R.focus, R.focusAide]]) {
       const label = el('label', 'interrupteur');
       const radio = el('input');
       radio.type = 'radio';

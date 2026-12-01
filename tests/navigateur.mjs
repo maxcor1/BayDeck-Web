@@ -1399,6 +1399,60 @@ try {
     await pause(100);
   });
 
+  await essai('enregistrement « en quittant la page » : choisi dans la barre d’état, enregistré à la perte du focus, jamais sur un conflit', async () => {
+    await ecrire('auto.txt', 'base\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.txt")`);
+    await pause(250);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-enregistrement'), 'Enregistrement : manuel');
+    await cliquer('.editeur:not([hidden]) .statut-enregistrement');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".menu [role=menuitemradio]")].map((e) => e.textContent.trim())'), ['manuel', 'après la frappe', 'en quittant']);
+    await cliquer('.menu [role=menuitemradio]:last-child');
+    assert.equal((await reglages()).editeur.enregistrement, 'focus', 'le choix est gardé');
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-enregistrement'), 'Enregistrement : en quittant');
+    await capture('enregistrement-quitter');
+    // Rien ne s'enregistre tout seul tant qu'on reste dans la page
+    await champ('(t.focus(), 0)');
+    await taper('B');
+    await pause(1500);
+    assert.equal(await lireTexte('auto.txt'), 'base\n');
+    assert.equal(await evaluer(`${editeurMs}.modifies().length`), 1);
+    // La page perd le focus : le fichier est enregistré
+    await evaluer('window.dispatchEvent(new Event("blur"))');
+    await pause(300);
+    assert.equal(await lireTexte('auto.txt'), 'Bbase\n');
+    assert.equal(await evaluer(`${editeurMs}.modifies().length`), 0);
+    // Fichier modifié ailleurs : rien n'est écrasé
+    await champ('(t.focus(), 0)');
+    await taper('C');
+    await ecrire('auto.txt', 'version ailleurs\n');
+    await pause(250);
+    await evaluer('window.dispatchEvent(new Event("blur"))');
+    await pause(300);
+    assert.equal(await lireTexte('auto.txt'), 'version ailleurs\n', 'la version du disque n’est pas écrasée');
+    assert.deepEqual(await evaluer(`${editeurMs}.conflits()`), ['/mon-site/auto.txt']);
+    await cliquer('.editeur:not([hidden]) .editeur-bandeau-actions .bouton:last-child'); // Garder mes modifications
+    await evaluer('window.dispatchEvent(new Event("blur"))');
+    await pause(300);
+    assert.equal((await lireTexte('auto.txt')).includes('C'), true, 'après avoir choisi, la version de l’éditeur est enregistrée');
+    // Fermer un onglet modifié : sans question, comme en mode automatique
+    await champ('(t.focus(), 0)');
+    await taper('D');
+    await evaluer(`${editeurMs}.fermer("/mon-site/auto.txt")`);
+    await pause(300);
+    assert.equal(await evaluer('!!document.querySelector("dialog[open]")'), false);
+    assert.equal((await lireTexte('auto.txt')).includes('D'), true);
+    // Les réglages montrent les trois modes
+    await ouvrirReglages('editeur');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll("input[name=enregistrement]")].map((e) => e.value + ":" + e.checked)'), ['manuel:false', 'auto:false', 'focus:true']);
+    await cliquer('input[name=enregistrement][value=manuel]');
+    await echap();
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.txt")`);
+    await pause(200);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-enregistrement'), 'Enregistrement : manuel', 'la barre d’état suit le réglage');
+    await evaluer(`${editeurMs}.fermer("/mon-site/auto.txt")`);
+    await pause(100);
+  });
+
   await essai('indicateurs : icône dans la marge, soulignement et liste se règlent séparément (application)', async () => {
     await evaluer(`${editeurMs}.ouvrir("/mon-site/e.css")`);
     await pause(550);

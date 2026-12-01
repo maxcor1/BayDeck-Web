@@ -60,7 +60,8 @@ function remplacer(ta, r) {
  * @param {HTMLElement} racine  où installer l'éditeur (la zone de contenu de la fenêtre)
  * @param {Disque} disque
  * @param {object} options { auChangement() : appelé quand l'état « modifié » change ; auDiagnostics() ;
- *   soulignement() / marge() : indicateurs de problèmes dans le code ; enregistrementAuto() : mode d'enregistrement }
+ *   soulignement() / marge() : indicateurs de problèmes dans le code ; modeEnregistrement() : 'manuel' | 'auto' | 'focus' ;
+ *   choisirEnregistrement(mode) : le choix fait dans la barre d'état }
  */
 export function creerEditeur(racine, disque, options = {}) {
   const onglets = []; // { chemin, nom, ... } dans l'ordre d'affichage
@@ -75,6 +76,15 @@ export function creerEditeur(racine, disque, options = {}) {
   // La sélection change aussi autrement qu'au clavier et à la souris (méthode de saisie, poignées tactiles) :
   // on suit le document entier plutôt que quelques événements.
   const surSelection = () => actif?.surSelection?.();
+  /** Mode « en quittant la page » : on quitte l'onglet ou la fenêtre, ou on clique hors de la page : les fichiers modifiés sont enregistrés. */
+  const enregistrerEnPartant = () => {
+    if (mode() !== 'focus') return;
+    for (const o of [...onglets]) if (o.textarea && modifie(o) && !o.supprime && !o.conflit) enregistrer(o);
+  };
+  const surVisibilite = () => { if (document.visibilityState === 'hidden') enregistrerEnPartant(); };
+  window.addEventListener('blur', enregistrerEnPartant);
+  window.addEventListener('pagehide', enregistrerEnPartant);
+  document.addEventListener('visibilitychange', surVisibilite);
   document.addEventListener('selectionchange', surSelection);
 
   const conteneur = el('div', 'editeur');
@@ -121,7 +131,11 @@ export function creerEditeur(racine, disque, options = {}) {
   boutonLangue.type = 'button';
   boutonLangue.setAttribute('aria-haspopup', 'menu');
   boutonLangue.setAttribute('aria-expanded', 'false');
-  statutDroite.append(statutInfos, boutonLangue);
+  const boutonEnregistrement = el('button', 'statut-bouton statut-enregistrement');
+  boutonEnregistrement.type = 'button';
+  boutonEnregistrement.setAttribute('aria-haspopup', 'menu');
+  boutonEnregistrement.setAttribute('aria-expanded', 'false');
+  statutDroite.append(statutInfos, boutonEnregistrement, boutonLangue);
   const message = el('span', 'statut-message');
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
@@ -143,6 +157,8 @@ export function creerEditeur(racine, disque, options = {}) {
   racine.append(conteneur);
 
   // --- Aides ----------------------------------------------------------------------------------
+  /** Le mode d'enregistrement : « manuel » (Ctrl + S), « auto » (une seconde après la frappe) ou « focus » (en quittant la page). */
+  const mode = () => options.modeEnregistrement?.() ?? 'manuel';
   const modifie = (o) => o.textarea !== undefined && o.textarea.value !== o.base;
 
   function dire(texte, erreur = false) {
@@ -398,7 +414,7 @@ export function creerEditeur(racine, disque, options = {}) {
   const DELAI_AUTO = 1000;
   function programmerAuto(o) {
     clearTimeout(o.minuterieAuto);
-    if (!options.enregistrementAuto?.() || o.supprime || !o.textarea) return;
+    if (mode() !== 'auto' || o.supprime || !o.textarea) return;
     // Un fichier modifié ailleurs attend le choix de l'utilisateur : l'enregistrement automatique ne l'écrase pas.
     o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime && !o.conflit) enregistrer(o); }, DELAI_AUTO);
   }
@@ -663,7 +679,20 @@ export function creerEditeur(racine, disque, options = {}) {
   }
 
   // --- Barre d'état ---------------------------------------------------------------------------
+  function majBoutonEnregistrement() {
+    const libelle = E.enregistrementEtat(E.modesEnregistrement[mode()]);
+    boutonEnregistrement.textContent = libelle;
+    boutonEnregistrement.title = E.changerEnregistrement;
+    boutonEnregistrement.setAttribute('aria-label', `${E.changerEnregistrement} : ${libelle}`);
+    boutonEnregistrement.hidden = !actif?.textarea;
+  }
+  boutonEnregistrement.addEventListener('click', () => ouvrirMenu(
+    boutonEnregistrement,
+    ['manuel', 'auto', 'focus'].map((m) => ({ texte: E.modesEnregistrement[m], coche: mode() === m, action: () => options.choisirEnregistrement?.(m) })),
+  ));
+
   function majStatut() {
+    majBoutonEnregistrement();
     if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutInfos.textContent = ''; boutonLangue.hidden = true; return; }
     boutonLangue.hidden = false;
     const nomLangue = nomDeLangue(actif.langue);
@@ -804,7 +833,7 @@ export function creerEditeur(racine, disque, options = {}) {
   }
 
   async function fermerOnglet(o) {
-    if (modifie(o) && options.enregistrementAuto?.() && !o.supprime) {
+    if (modifie(o) && mode() !== 'manuel' && !o.supprime) {
       if (!(await enregistrer(o))) return false; // mode automatique : on enregistre sans poser la question
     }
     if (modifie(o)) {
@@ -923,6 +952,9 @@ export function creerEditeur(racine, disque, options = {}) {
       for (const o of onglets) { clearTimeout(o.minuterieAnalyse); clearTimeout(o.minuterieAuto); o.observateur?.disconnect(); }
       recherche.detruire();
       document.removeEventListener('selectionchange', surSelection);
+      window.removeEventListener('blur', enregistrerEnPartant);
+      window.removeEventListener('pagehide', enregistrerEnPartant);
+      document.removeEventListener('visibilitychange', surVisibilite);
       conteneur.remove();
     },
     /** Ce que la fenêtre Diagnostics doit montrer pour l'onglet actif. */
@@ -964,7 +996,7 @@ export function creerEditeur(racine, disque, options = {}) {
     /** Les réglages d'affichage des problèmes ont changé : on redessine marques et soulignements. */
     rafraichirDiagnostics: () => { for (const o of onglets) if (o.textarea) analyserOnglet(o); },
     /** Le mode d'enregistrement a changé : en automatique, les modifications en attente sont enregistrées sous peu. */
-    appliquerEnregistrement: () => { for (const o of onglets) { if (modifie(o)) programmerAuto(o); else clearTimeout(o.minuterieAuto); } },
+    appliquerEnregistrement: () => { for (const o of onglets) { if (modifie(o) && mode() === 'auto') programmerAuto(o); else clearTimeout(o.minuterieAuto); } majBoutonEnregistrement(); },
     /** La langue d'un onglet (pour les tests et l'état). */
     langue: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? { id: o.langue, manuelle: o.langueManuelle !== undefined } : null; },
     /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */

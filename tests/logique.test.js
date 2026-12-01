@@ -178,6 +178,7 @@ test('réglages de l’éditeur : manuel par défaut ; indicateurs : soulignemen
 
 test('assainir : enregistrement et indicateurs invalides sont écartés', () => {
   assert.equal(assainir({ editeur: { enregistrement: 'auto' } }).editeur.enregistrement, 'auto');
+  assert.equal(assainir({ editeur: { enregistrement: 'focus' } }).editeur.enregistrement, 'focus');
   assert.equal(assainir({ editeur: { enregistrement: 'tout-le-temps' } }).editeur.enregistrement, 'manuel');
   assert.equal(assainir({ editeur: 'auto' }).editeur.enregistrement, 'manuel');
   const d = assainir({ diagnostics: { marge: false, liste: 'oui', soulignement: true, inconnu: true } }).diagnostics;

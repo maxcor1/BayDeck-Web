@@ -341,9 +341,9 @@ div.diagnostic:hover { background: transparent; }
 .editeur-nontexte p { margin: 0; max-width: 44ch; }
 .editeur-statut { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; padding: 3px 12px; font-size: 12px; color: var(--discret); border-top: 1px solid var(--bordure); background: var(--panneau); }
 .statut-droite { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
-.statut-langue { padding: 1px 6px; font: inherit; color: var(--texte); background: transparent; border: 1px solid transparent; cursor: pointer; }
-.statut-langue:hover { border-color: var(--bordure); background: var(--surface); }
-.statut-langue[hidden] { display: none; }
+.statut-langue, .statut-bouton { padding: 1px 6px; font: inherit; color: var(--texte); background: transparent; border: 1px solid transparent; cursor: pointer; }
+.statut-langue:hover, .statut-bouton:hover { border-color: var(--bordure); background: var(--surface); }
+.statut-langue[hidden], .statut-bouton[hidden] { display: none; }
 .choix-groupe { display: grid; gap: 6px; }
 .reglages-page > .interrupteur + .interrupteur { margin-top: 6px; }
 .reglages-page .note { margin: 8px 0; color: var(--discret); font-size: 13px; }
@@ -3465,7 +3465,7 @@ function assainir(brut) {
     if (typeof brut.git.auteur === 'object' && brut.git.auteur !== null) base.git.auteur = { name: texte(brut.git.auteur.name, 200), email: texte(brut.git.auteur.email, 200) };
     if (/^https?:\/\/[^\s]{1,500}$/.test(brut.git.relais ?? '')) base.git.relais = brut.git.relais;
   }
-  if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto'].includes(brut.editeur.enregistrement)) {
+  if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto', 'focus'].includes(brut.editeur.enregistrement)) {
     base.editeur.enregistrement = brut.editeur.enregistrement;
   }
   if (typeof brut.editeur === 'object' && brut.editeur !== null && typeof brut.editeur.suggestions === 'boolean') base.editeur.suggestions = brut.editeur.suggestions;
@@ -4422,6 +4422,9 @@ const fr = {
       message: (nom) => `« ${nom} » a été modifié ailleurs (par exemple depuis le terminal) alors que tu as des modifications non enregistrées. Rien n’a été écrasé : choisis la version à garder.`,
       recharger: 'Recharger', garder: 'Garder mes modifications',
     },
+    changerEnregistrement: 'Changer le mode d’enregistrement',
+    modesEnregistrement: { manuel: 'manuel', auto: 'après la frappe', focus: 'en quittant' },
+    enregistrementEtat: (mode) => `Enregistrement : ${mode}`,
     pasModifie: 'Aucune modification à enregistrer.',
     bandeauSupprime: 'Ce fichier a été supprimé du disque. Enregistrer le recréera.',
     bandeauMixte: 'Ce fichier mélangeait deux types de fins de ligne : elles seront uniformisées à l’enregistrement.',
@@ -4822,6 +4825,8 @@ const fr = {
     manuelAide: 'Ctrl + S enregistre le fichier ; rien n’est enregistré tout seul (réglage par défaut).',
     auto: 'Automatique',
     autoAide: 'Le fichier est enregistré une seconde après la dernière frappe ; Ctrl + S reste disponible.',
+    focus: 'En quittant la page',
+    focusAide: 'Les fichiers modifiés sont enregistrés quand tu quittes l’onglet ou la fenêtre (ou que tu cliques ailleurs que dans la page) ; Ctrl + S reste disponible.',
     saisie: 'SAISIE',
     suggestions: 'Suggestions de code',
     suggestionsAide: 'Propose des mots-clés, balises, propriétés et mots du fichier pendant la saisie (sans intelligence artificielle).',
@@ -4875,6 +4880,7 @@ const fr = {
       'Les boutons de la barre du haut ouvrent ou ferment chaque fenêtre.',
       'Éditeur : double-clique un fichier (ou Entrée) pour l’ouvrir dans un onglet ; Ctrl + S enregistre. Tab indente, Maj + Tab désindente ; Échap puis Tab sort de l’éditeur sans indenter.',
       'Raccourcis : Ctrl + P ouvre un fichier par son nom, Ctrl + Maj + L montre le plan du fichier, Ctrl + Maj + P (ou la loupe de la barre du haut) ouvre la palette de toutes les commandes. Ctrl + G va à une ligne, Ctrl + / commente, Alt + Haut / Bas déplace une ligne, Ctrl + Maj + K la supprime, Ctrl + Maj + B saute à la parenthèse correspondante. Alt + W ferme le fichier, Alt + Page suivante / précédente change de fichier.',
+      'Enregistrement : par défaut il est manuel (Ctrl + S). Le bouton « Enregistrement » de la barre d’état de l’éditeur, ou les réglages, le passent en automatique (une seconde après la dernière frappe) ou « en quittant » (quand tu changes d’onglet ou de fenêtre).',
       'Tes projets et réglages sont gardés dans ce navigateur, sur cet ordinateur : exporte un projet en .zip pour en garder une copie.',
     ],
   },
@@ -5724,6 +5730,9 @@ const en = {
       message: (nom) => `“${nom}” was changed elsewhere (for example from the terminal) while you have unsaved changes. Nothing was overwritten: choose which version to keep.`,
       recharger: 'Reload', garder: 'Keep my changes',
     },
+    changerEnregistrement: 'Change the saving mode',
+    modesEnregistrement: { manuel: 'manual', auto: 'after typing', focus: 'on leaving' },
+    enregistrementEtat: (mode) => `Saving: ${mode}`,
     pasModifie: 'No changes to save.',
     bandeauSupprime: 'This file was deleted from the disk. Saving will recreate it.',
     bandeauMixte: 'This file mixed two kinds of line endings: they will be made uniform when saved.',
@@ -6123,6 +6132,8 @@ const en = {
     manuelAide: 'Ctrl + S saves the file; nothing is saved on its own (default).',
     auto: 'Automatic',
     autoAide: 'The file is saved one second after the last keystroke; Ctrl + S still works.',
+    focus: 'When leaving the page',
+    focusAide: 'Modified files are saved when you leave the tab or the window (or click outside the page); Ctrl + S still works.',
     saisie: 'TYPING',
     suggestions: 'Code suggestions',
     suggestionsAide: 'Offers keywords, tags, properties and words from the file while you type (no artificial intelligence).',
@@ -6176,6 +6187,7 @@ const en = {
       'The buttons in the top bar open or close each window.',
       'Editor: double-click a file (or press Enter) to open it in a tab; Ctrl + S saves. Tab indents, Shift + Tab unindents; Escape then Tab leaves the editor without indenting.',
       'Shortcuts: Ctrl + P opens a file by name, Ctrl + Shift + L shows the file outline, Ctrl + Shift + P (or the magnifier in the top bar) opens the palette of all commands. Ctrl + G goes to a line, Ctrl + / comments, Alt + Up / Down moves a line, Ctrl + Shift + K deletes it, Ctrl + Shift + B jumps to the matching bracket. Alt + W closes the file, Alt + Page Down / Page Up switches file.',
+      'Saving: it is manual by default (Ctrl + S). The “Saving” button in the editor status bar, or the settings, switch it to automatic (one second after the last keystroke) or “on leaving” (when you switch tab or window).',
       'Your projects and settings are kept in this browser, on this computer: export a project as a .zip to keep a copy.',
     ],
   },
@@ -6656,7 +6668,7 @@ function creerReglages(api) {
     const groupe = el('div', 'choix-groupe');
     groupe.setAttribute('role', 'radiogroup');
     groupe.setAttribute('aria-label', R.enregistrement);
-    for (const [mode, titre, aide] of [['manuel', R.manuel, R.manuelAide], ['auto', R.auto, R.autoAide]]) {
+    for (const [mode, titre, aide] of [['manuel', R.manuel, R.manuelAide], ['auto', R.auto, R.autoAide], ['focus', R.focus, R.focusAide]]) {
       const label = el('label', 'interrupteur');
       const radio = el('input');
       radio.type = 'radio';
@@ -14957,7 +14969,8 @@ function remplacer(ta, r) {
  * @param {HTMLElement} racine  où installer l'éditeur (la zone de contenu de la fenêtre)
  * @param {Disque} disque
  * @param {object} options { auChangement() : appelé quand l'état « modifié » change ; auDiagnostics() ;
- *   soulignement() / marge() : indicateurs de problèmes dans le code ; enregistrementAuto() : mode d'enregistrement }
+ *   soulignement() / marge() : indicateurs de problèmes dans le code ; modeEnregistrement() : 'manuel' | 'auto' | 'focus' ;
+ *   choisirEnregistrement(mode) : le choix fait dans la barre d'état }
  */
 function creerEditeur(racine, disque, options = {}) {
   const onglets = []; // { chemin, nom, ... } dans l'ordre d'affichage
@@ -14972,6 +14985,15 @@ function creerEditeur(racine, disque, options = {}) {
   // La sélection change aussi autrement qu'au clavier et à la souris (méthode de saisie, poignées tactiles) :
   // on suit le document entier plutôt que quelques événements.
   const surSelection = () => actif?.surSelection?.();
+  /** Mode « en quittant la page » : on quitte l'onglet ou la fenêtre, ou on clique hors de la page : les fichiers modifiés sont enregistrés. */
+  const enregistrerEnPartant = () => {
+    if (mode() !== 'focus') return;
+    for (const o of [...onglets]) if (o.textarea && modifie(o) && !o.supprime && !o.conflit) enregistrer(o);
+  };
+  const surVisibilite = () => { if (document.visibilityState === 'hidden') enregistrerEnPartant(); };
+  window.addEventListener('blur', enregistrerEnPartant);
+  window.addEventListener('pagehide', enregistrerEnPartant);
+  document.addEventListener('visibilitychange', surVisibilite);
   document.addEventListener('selectionchange', surSelection);
 
   const conteneur = el('div', 'editeur');
@@ -15018,7 +15040,11 @@ function creerEditeur(racine, disque, options = {}) {
   boutonLangue.type = 'button';
   boutonLangue.setAttribute('aria-haspopup', 'menu');
   boutonLangue.setAttribute('aria-expanded', 'false');
-  statutDroite.append(statutInfos, boutonLangue);
+  const boutonEnregistrement = el('button', 'statut-bouton statut-enregistrement');
+  boutonEnregistrement.type = 'button';
+  boutonEnregistrement.setAttribute('aria-haspopup', 'menu');
+  boutonEnregistrement.setAttribute('aria-expanded', 'false');
+  statutDroite.append(statutInfos, boutonEnregistrement, boutonLangue);
   const message = el('span', 'statut-message');
   message.setAttribute('role', 'status');
   statut.append(statutGauche, message, statutDroite);
@@ -15040,6 +15066,8 @@ function creerEditeur(racine, disque, options = {}) {
   racine.append(conteneur);
 
   // --- Aides ----------------------------------------------------------------------------------
+  /** Le mode d'enregistrement : « manuel » (Ctrl + S), « auto » (une seconde après la frappe) ou « focus » (en quittant la page). */
+  const mode = () => options.modeEnregistrement?.() ?? 'manuel';
   const modifie = (o) => o.textarea !== undefined && o.textarea.value !== o.base;
 
   function dire(texte, erreur = false) {
@@ -15295,7 +15323,7 @@ function creerEditeur(racine, disque, options = {}) {
   const DELAI_AUTO = 1000;
   function programmerAuto(o) {
     clearTimeout(o.minuterieAuto);
-    if (!options.enregistrementAuto?.() || o.supprime || !o.textarea) return;
+    if (mode() !== 'auto' || o.supprime || !o.textarea) return;
     // Un fichier modifié ailleurs attend le choix de l'utilisateur : l'enregistrement automatique ne l'écrase pas.
     o.minuterieAuto = setTimeout(() => { if (onglets.includes(o) && modifie(o) && !o.supprime && !o.conflit) enregistrer(o); }, DELAI_AUTO);
   }
@@ -15560,7 +15588,20 @@ function creerEditeur(racine, disque, options = {}) {
   }
 
   // --- Barre d'état ---------------------------------------------------------------------------
+  function majBoutonEnregistrement() {
+    const libelle = E.enregistrementEtat(E.modesEnregistrement[mode()]);
+    boutonEnregistrement.textContent = libelle;
+    boutonEnregistrement.title = E.changerEnregistrement;
+    boutonEnregistrement.setAttribute('aria-label', `${E.changerEnregistrement} : ${libelle}`);
+    boutonEnregistrement.hidden = !actif?.textarea;
+  }
+  boutonEnregistrement.addEventListener('click', () => ouvrirMenu(
+    boutonEnregistrement,
+    ['manuel', 'auto', 'focus'].map((m) => ({ texte: E.modesEnregistrement[m], coche: mode() === m, action: () => options.choisirEnregistrement?.(m) })),
+  ));
+
   function majStatut() {
+    majBoutonEnregistrement();
     if (!actif || !actif.textarea) { statutGauche.textContent = ''; statutInfos.textContent = ''; boutonLangue.hidden = true; return; }
     boutonLangue.hidden = false;
     const nomLangue = nomDeLangue(actif.langue);
@@ -15701,7 +15742,7 @@ function creerEditeur(racine, disque, options = {}) {
   }
 
   async function fermerOnglet(o) {
-    if (modifie(o) && options.enregistrementAuto?.() && !o.supprime) {
+    if (modifie(o) && mode() !== 'manuel' && !o.supprime) {
       if (!(await enregistrer(o))) return false; // mode automatique : on enregistre sans poser la question
     }
     if (modifie(o)) {
@@ -15820,6 +15861,9 @@ function creerEditeur(racine, disque, options = {}) {
       for (const o of onglets) { clearTimeout(o.minuterieAnalyse); clearTimeout(o.minuterieAuto); o.observateur?.disconnect(); }
       recherche.detruire();
       document.removeEventListener('selectionchange', surSelection);
+      window.removeEventListener('blur', enregistrerEnPartant);
+      window.removeEventListener('pagehide', enregistrerEnPartant);
+      document.removeEventListener('visibilitychange', surVisibilite);
       conteneur.remove();
     },
     /** Ce que la fenêtre Diagnostics doit montrer pour l'onglet actif. */
@@ -15861,7 +15905,7 @@ function creerEditeur(racine, disque, options = {}) {
     /** Les réglages d'affichage des problèmes ont changé : on redessine marques et soulignements. */
     rafraichirDiagnostics: () => { for (const o of onglets) if (o.textarea) analyserOnglet(o); },
     /** Le mode d'enregistrement a changé : en automatique, les modifications en attente sont enregistrées sous peu. */
-    appliquerEnregistrement: () => { for (const o of onglets) { if (modifie(o)) programmerAuto(o); else clearTimeout(o.minuterieAuto); } },
+    appliquerEnregistrement: () => { for (const o of onglets) { if (modifie(o) && mode() === 'auto') programmerAuto(o); else clearTimeout(o.minuterieAuto); } majBoutonEnregistrement(); },
     /** La langue d'un onglet (pour les tests et l'état). */
     langue: (chemin) => { const o = onglets.find((x) => x.chemin === chemin); return o ? { id: o.langue, manuelle: o.langueManuelle !== undefined } : null; },
     /** Va à une position du fichier (depuis un problème de la fenêtre Diagnostics) : sélectionne la plage et la montre. */
@@ -19998,6 +20042,12 @@ function appliquerDispositionChoisie(id) {
   reglages.disposition = id;
   fenetres.appliquerEtat(etatDeDisposition(id));
 }
+/** Le mode d'enregistrement (manuel, après la frappe, en quittant la page) : choisi dans les réglages ou dans la barre d'état de l'éditeur. */
+function choisirEnregistrement(mode) {
+  reglages.editeur.enregistrement = mode;
+  for (const e of editeurs.values()) e.appliquerEnregistrement();
+  sauver();
+}
 function appliquerThemeChoisi(id) {
   reglages.theme = id;
   appliquerTheme(document.documentElement, trouverTheme(id));
@@ -20018,11 +20068,7 @@ const dialogueReglages = creerReglages({
     valeurs: diagnosticsDe(reglages, projetCourant),
     personnalise: projetCourant !== null && aDiagnosticsProjet(reglages, projetCourant),
   }),
-  choisirEnregistrement(mode) {
-    reglages.editeur.enregistrement = mode;
-    for (const e of editeurs.values()) e.appliquerEnregistrement();
-    sauver();
-  },
+  choisirEnregistrement: (mode) => choisirEnregistrement(mode),
   definirSuggestions(oui) {
     reglages.editeur.suggestions = oui;
     sauver();
@@ -20214,7 +20260,8 @@ function editeurDe(nom) {
       auDiagnostics: majPanneau,
       soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
-      enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
+      modeEnregistrement: () => reglages.editeur.enregistrement,
+      choisirEnregistrement: (mode) => choisirEnregistrement(mode),
       racine: () => `/${nomProjet()}`,
       suggestions: () => reglages.editeur.suggestions,
     });

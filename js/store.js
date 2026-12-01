@@ -117,7 +117,7 @@ export function assainir(brut) {
     if (typeof brut.git.auteur === 'object' && brut.git.auteur !== null) base.git.auteur = { name: texte(brut.git.auteur.name, 200), email: texte(brut.git.auteur.email, 200) };
     if (/^https?:\/\/[^\s]{1,500}$/.test(brut.git.relais ?? '')) base.git.relais = brut.git.relais;
   }
-  if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto'].includes(brut.editeur.enregistrement)) {
+  if (typeof brut.editeur === 'object' && brut.editeur !== null && ['manuel', 'auto', 'focus'].includes(brut.editeur.enregistrement)) {
     base.editeur.enregistrement = brut.editeur.enregistrement;
   }
   if (typeof brut.editeur === 'object' && brut.editeur !== null && typeof brut.editeur.suggestions === 'boolean') base.editeur.suggestions = brut.editeur.suggestions;

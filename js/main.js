@@ -136,6 +136,12 @@ function appliquerDispositionChoisie(id) {
   reglages.disposition = id;
   fenetres.appliquerEtat(etatDeDisposition(id));
 }
+/** Le mode d'enregistrement (manuel, après la frappe, en quittant la page) : choisi dans les réglages ou dans la barre d'état de l'éditeur. */
+function choisirEnregistrement(mode) {
+  reglages.editeur.enregistrement = mode;
+  for (const e of editeurs.values()) e.appliquerEnregistrement();
+  sauver();
+}
 function appliquerThemeChoisi(id) {
   reglages.theme = id;
   appliquerTheme(document.documentElement, trouverTheme(id));
@@ -156,11 +162,7 @@ const dialogueReglages = creerReglages({
     valeurs: diagnosticsDe(reglages, projetCourant),
     personnalise: projetCourant !== null && aDiagnosticsProjet(reglages, projetCourant),
   }),
-  choisirEnregistrement(mode) {
-    reglages.editeur.enregistrement = mode;
-    for (const e of editeurs.values()) e.appliquerEnregistrement();
-    sauver();
-  },
+  choisirEnregistrement: (mode) => choisirEnregistrement(mode),
   definirSuggestions(oui) {
     reglages.editeur.suggestions = oui;
     sauver();
@@ -352,7 +354,8 @@ function editeurDe(nom) {
       auDiagnostics: majPanneau,
       soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
-      enregistrementAuto: () => reglages.editeur.enregistrement === 'auto',
+      modeEnregistrement: () => reglages.editeur.enregistrement,
+      choisirEnregistrement: (mode) => choisirEnregistrement(mode),
       racine: () => `/${nomProjet()}`,
       suggestions: () => reglages.editeur.suggestions,
     });
