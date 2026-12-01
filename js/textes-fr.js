@@ -208,6 +208,7 @@ export const fr = {
       motcle: 'mot-clé', global: 'global', membre: 'membre', mot: 'dans le fichier', propriete: 'propriété',
       valeur: 'valeur', pseudo: 'pseudo-classe', regle: 'règle', balise: 'balise', attribut: 'attribut',
       type: 'type', extrait: 'extrait', fonction: 'fonction', constante: 'constante',
+      commande: 'commande', motif: 'motif', cle: 'clé', section: 'section', paquet: 'paquet', environnement: 'environnement',
     },
   },
   recherche: {

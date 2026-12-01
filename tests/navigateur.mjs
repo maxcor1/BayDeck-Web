@@ -1913,7 +1913,7 @@ try {
     await pause(600);
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'LaTeX (auto)');
     const codes = await evaluer('[...document.querySelectorAll(".diagnostic")].map((e) => e.dataset.code)');
-    assert.deepEqual(codes, ['tex-environnement-non-ferme']);
+    assert.deepEqual(codes, ['tex-environnement-non-ferme', 'tex-classe-manquante']);
     assert.match(await texteDe('.diagnostic[data-code="tex-environnement-non-ferme"]'), /jamais fermé/);
     await ecrire('essai.diff', '@@ -1 +1 @@\n-ancien\n+nouveau\n');
     await evaluer(`${editeurMs}.ouvrir("/mon-site/essai.diff")`);
@@ -1934,6 +1934,41 @@ try {
     assert.ok(noms.some((n) => /Haskell/.test(n)) && noms.some((n) => /PowerShell/.test(n)) && noms.some((n) => /Terraform/.test(n)));
     await echap();
     await nettoyerEssai2(['essai.hs', 'essai.tex', 'essai.diff', '.gitignore']);
+  });
+
+  await essai('autocomplétion des formats : LaTeX (commande avec accolades, environnement avec sa fin) et YAML (clé avec « : »)', async () => {
+    const propositions = () => evaluer(`[...document.querySelectorAll('.editeur:not([hidden]) .editeur-zone:not([hidden]) .suggestion-texte')].map((e) => e.textContent)`);
+    await ecrire('auto.tex', '');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.tex")`);
+    await pause(300);
+    await champ('(t.focus(), 0)');
+    await taper('\\sec');
+    await pause(200);
+    assert.ok((await propositions()).includes('section'), JSON.stringify(await propositions()));
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), '\\section{}', 'la commande est complétée avec ses accolades');
+    assert.equal(await champ('t.selectionStart'), '\\section{'.length, 'le curseur est entre les accolades');
+    await touche('End', 'End', 35);
+    await taper('\n\\begin{ite');
+    await pause(200);
+    assert.ok((await propositions()).includes('itemize'));
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), '\\section{}\n\\begin{itemize}\n  \n\\end{itemize}', 'l’environnement est fermé aussitôt');
+    await capture('autocompletion-latex');
+    await ecrire('auto.yml', 'services:\n  web:\n    ');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/auto.yml")`);
+    await pause(300);
+    await champ('(t.focus(), t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('ima');
+    await pause(200);
+    assert.ok((await propositions()).includes('image'), JSON.stringify(await propositions()));
+    await touche('Tab', 'Tab', 9);
+    assert.equal(await champ('t.value'), 'services:\n  web:\n    image: ');
+    await taper('\nrestart: al');
+    await pause(150);
+    assert.deepEqual((await propositions()).slice(0, 1), ['always']);
+    await echap();
+    await nettoyerEssai2(['auto.tex', 'auto.yml']);
   });
 
   // ------------------------------------------------------------------------------- éditeur : comme la version lite

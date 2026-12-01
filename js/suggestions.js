@@ -5,7 +5,8 @@
 //   { de, a, liste: [{ texte, genre }] } : `texte` remplace texte[de, a) (le début du mot déjà tapé).
 
 import { DEFINITIONS, MOTS_CLES_TS, TYPES_TS } from './lexiques.js';
-import { candidatsLangage, candidatsMembres, candidatsExtraits, EXTRAITS } from './suggestions-langages.js';
+import { candidatsLangage, candidatsMembres, candidatsExtraits, membresDynamiques, EXTRAITS } from './suggestions-langages.js';
+import { proposerFormat, LANGUES_FORMATS } from './suggestions-formats.js';
 
 export const MAX_SUGGESTIONS = 8;
 export const MIN_LETTRES = 2;
@@ -325,19 +326,29 @@ function propositionsXml(texte, de, a) {
   return [];
 }
 
+const VARIABLES_BAT = mots('PATH PATHEXT USERPROFILE USERNAME APPDATA LOCALAPPDATA TEMP TMP COMPUTERNAME HOMEDRIVE HOMEPATH SystemRoot SystemDrive ProgramFiles ComSpec OS CD DATE TIME RANDOM ERRORLEVEL CMDCMDLINE NUMBER_OF_PROCESSORS PROCESSOR_ARCHITECTURE');
+
 /** Langages du découpeur générique : mots-clés, types, noms courants, membres après un point, mots du fichier, extraits. */
 function propositionsGenerique(texte, de, a, langue) {
   const prefixe = texte.slice(de, a);
   const deux = texte.slice(Math.max(0, de - 2), de);
+  // Batch : « %PATH% » — après un « % », les variables d'environnement
+  if (langue === 'bat' && texte[de - 1] === '%') return filtrer(VARIABLES_BAT.map((nom) => ({ texte: nom, genre: 'constante', insertion: `${nom}%` })), prefixe);
   let objet = null;
   if (texte[de - 1] === '.' && texte[de - 2] !== '.') objet = 'point';
   else if (deux === '::' || deux === '->') objet = deux;
+  else if (texte[de - 1] === ':' && texte[de - 2] !== ':' && (langue === 'erl' || langue === 'ps1')) objet = 'deux-points'; // « lists:map », « $env:PATH »
+  else if (texte[de - 1] === '/' && langue === 'clj') objet = 'barre'; // « str/join »
   if (objet !== null) {
-    const fin = objet === 'point' ? de - 1 : de - 2;
+    const fin = objet === 'point' || objet === 'deux-points' || objet === 'barre' ? de - 1 : de - 2;
     let debut = fin;
     while (debut > 0 && estMot(texte.charCodeAt(debut - 1))) debut--;
-    const nom = texte.slice(debut, fin);
-    const membres = candidatsMembres(langue, deux === '->' ? '*' : nom);
+    let nom = texte.slice(debut, fin);
+    if (nom === '' && deux === '::' && langue === 'ps1' && texte[fin - 1] === ']') { // « [Math]:: »
+      const ouvre = texte.lastIndexOf('[', fin);
+      if (ouvre >= 0 && fin - ouvre < 60) nom = texte.slice(ouvre + 1, fin - 1).split('.').at(-1);
+    }
+    const membres = [...candidatsMembres(langue, deux === '->' ? '*' : nom), ...membresDynamiques(langue, nom, texte)];
     const connu = membres.length > 0;
     return filtrer([...membres, ...(connu && nom !== '' && Object.hasOwn(DEFINITIONS, langue) ? [] : [...motsDuTexte(texte, de, a, false)].map((t) => ({ texte: t, genre: 'mot' })))], prefixe);
   }
@@ -359,6 +370,8 @@ function dansPhp(texte, position) {
  * @returns null, ou { de, a, liste } — `a` est la position du curseur ; chaque proposition : { texte, genre, insertion?, affichage? }.
  */
 export function proposer(texte, position, langue, jetons = []) {
+  // LaTeX, fichiers ignore, YAML, TOML, INI, Markdown : leurs propres règles (suggestions-formats.js)
+  if (LANGUES_FORMATS.has(langue)) return proposerFormat(langue, texte, position, jetons, candidatsExtraits(langue));
   const generique = Object.hasOwn(DEFINITIONS, langue);
   if (!(JS_COMME.has(langue) || CSS_COMME.has(langue) || ['html', 'xml', 'json'].includes(langue) || generique)) return null;
   if (position < 0 || position > texte.length) return null;
