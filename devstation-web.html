@@ -315,7 +315,7 @@ div.diagnostic:hover { background: transparent; }
 .editeur-corps { position: relative; display: flex; flex: 1; min-height: 0; }
 .editeur-vide { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 20px; text-align: center; color: var(--discret); }
 .editeur-vide[hidden] { display: none; }
-.editeur-vide .titre { margin: 0; font-size: 16px; color: var(--texte); }
+.editeur-vide .titre-vide { margin: 0; font-size: 16px; color: var(--texte); }
 .editeur-vide .aide { margin: 0; font-size: 13px; }
 .editeur-zone { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .editeur-zone[hidden], .editeur-nontexte[hidden] { display: none; }
@@ -331,7 +331,7 @@ div.diagnostic:hover { background: transparent; }
 }
 .editeur-champ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
 .editeur-nontexte { flex: 1; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 20px; text-align: center; color: var(--discret); }
-.editeur-nontexte .titre { margin: 0; font-size: 16px; color: var(--texte); }
+.editeur-nontexte .titre-vide { margin: 0; font-size: 16px; color: var(--texte); }
 .editeur-nontexte p { margin: 0; max-width: 44ch; }
 .editeur-statut { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; padding: 3px 12px; font-size: 12px; color: var(--discret); border-top: 1px solid var(--bordure); background: var(--panneau); }
 .statut-droite { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
@@ -12200,9 +12200,9 @@ function creerEditeur(racine, disque, options = {}) {
   bandeau.hidden = true;
   const corps = el('div', 'editeur-corps');
   const vide = el('div', 'editeur-vide');
-  vide.append(el('p', 'titre', E.vide), el('p', 'aide', E.videAide));
+  vide.append(el('p', 'titre-vide', E.vide), el('p', 'aide', E.videAide));
   const videDroite = el('div', 'editeur-vide editeur-volet-vide'); // le volet de droite quand il n'a pas encore de fichier
-  videDroite.append(el('p', 'titre', E.videDroite), el('p', 'aide', E.videDroiteAide));
+  videDroite.append(el('p', 'titre-vide', E.videDroite), el('p', 'aide', E.videDroiteAide));
   videDroite.hidden = true;
   videDroite.tabIndex = 0;
   videDroite.addEventListener('click', () => { if (divise && volet !== 1) { volet = 1; actif = vues[1]; majVues(); majStatut(); majBandeau(); options.auDiagnostics?.(); recherche.actualiser(); } });
@@ -12813,7 +12813,7 @@ function creerEditeur(racine, disque, options = {}) {
       const lu = decoder(octets);
       if (lu.binaire) {
         const panneau = el('div', 'editeur-nontexte');
-        panneau.append(el('p', 'titre', E.nonTexte.titre));
+        panneau.append(el('p', 'titre-vide', E.nonTexte.titre));
         panneau.append(el('p', '', lu.raison === 'trop-gros' ? E.nonTexte.tropGros(formaterTaille(lu.taille)) : lu.raison === 'encodage' ? E.nonTexte.encodage : E.nonTexte.binaire));
         o.panneau = panneau;
         corps.append(panneau);

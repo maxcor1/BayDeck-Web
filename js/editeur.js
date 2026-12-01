@@ -96,9 +96,9 @@ export function creerEditeur(racine, disque, options = {}) {
   bandeau.hidden = true;
   const corps = el('div', 'editeur-corps');
   const vide = el('div', 'editeur-vide');
-  vide.append(el('p', 'titre', E.vide), el('p', 'aide', E.videAide));
+  vide.append(el('p', 'titre-vide', E.vide), el('p', 'aide', E.videAide));
   const videDroite = el('div', 'editeur-vide editeur-volet-vide'); // le volet de droite quand il n'a pas encore de fichier
-  videDroite.append(el('p', 'titre', E.videDroite), el('p', 'aide', E.videDroiteAide));
+  videDroite.append(el('p', 'titre-vide', E.videDroite), el('p', 'aide', E.videDroiteAide));
   videDroite.hidden = true;
   videDroite.tabIndex = 0;
   videDroite.addEventListener('click', () => { if (divise && volet !== 1) { volet = 1; actif = vues[1]; majVues(); majStatut(); majBandeau(); options.auDiagnostics?.(); recherche.actualiser(); } });
@@ -709,7 +709,7 @@ export function creerEditeur(racine, disque, options = {}) {
       const lu = decoder(octets);
       if (lu.binaire) {
         const panneau = el('div', 'editeur-nontexte');
-        panneau.append(el('p', 'titre', E.nonTexte.titre));
+        panneau.append(el('p', 'titre-vide', E.nonTexte.titre));
         panneau.append(el('p', '', lu.raison === 'trop-gros' ? E.nonTexte.tropGros(formaterTaille(lu.taille)) : lu.raison === 'encodage' ? E.nonTexte.encodage : E.nonTexte.binaire));
         o.panneau = panneau;
         corps.append(panneau);

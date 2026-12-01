@@ -1026,6 +1026,12 @@ try {
     for (const sel of ['.editeur:not([hidden]) .editeur-vide', '.editeur:not([hidden]) .editeur-statut', '[data-fenetre="diagnostics"] .diagnostics-vide']) {
       assert.equal(await evaluer(`getComputedStyle(document.querySelector('${sel}')).userSelect`), 'none', `${sel} : le texte ne se sélectionne pas`);
     }
+    // le titre du message n'a pas l'allure d'un bouton (il avait pris le style du titre « DevStation » de la barre du haut)
+    const t = await centre('.editeur:not([hidden]) .editeur-vide .titre-vide');
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: t.x, y: t.y });
+    await pause(150);
+    assert.equal(await evaluer('getComputedStyle(document.querySelector(".editeur:not([hidden]) .editeur-vide .titre-vide")).cursor'), 'default');
+    assert.equal(await evaluer('getComputedStyle(document.querySelector(".editeur:not([hidden]) .editeur-vide .titre-vide")).backgroundColor'), 'rgba(0, 0, 0, 0)', 'pas de fond au survol');
     // glisser la souris (bouton enfoncé) en travers du message ne sélectionne rien
     const m = await centre('.editeur:not([hidden]) .editeur-vide');
     await glisser({ x: m.x - 150, y: m.y - 30 }, { x: m.x + 150, y: m.y + 30 });
