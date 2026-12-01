@@ -5,8 +5,8 @@
 export const FENETRES = ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu', 'git'];
 
 const MASQUEE = [0, 0, 0, 0];
-// La fenêtre Git est fermée dans toutes les dispositions ; elle s'ouvre à droite, par-dessus le reste.
-const GIT = [[0.69, 0.1, 0.31, 0.8], false];
+// La fenêtre Git est fermée dans toutes les dispositions ; elle s'ouvre au centre, grande, par-dessus le reste.
+const GIT = [[0.2, 0.1, 0.6, 0.8], false];
 
 /** Chaque fenêtre : [rectangle, visible]. */
 export const DISPOSITIONS = [

@@ -450,30 +450,67 @@ dialog.petite input[aria-invalid="true"] { border-color: var(--danger); }
   .reglages-menu { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--bordure); }
 }
 
-/* --- Fenêtre Git ------------------------------------------------------------------------------ */
-.git { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; font-size: 13px; overflow: auto; height: 100%; box-sizing: border-box; }
-.git[hidden], .git [hidden] { display: none; }
-.git-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* --- Fenêtre Git (comme celle de la version native) ------------------------------------------ */
+.git { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; font-size: 13px; height: 100%; box-sizing: border-box; overflow: hidden; }
+.git [hidden] { display: none; }
 .git-vide { margin: 0; color: var(--discret); }
-.git-section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.git-titre { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--discret); }
-.git-outils { display: flex; gap: 6px; flex-wrap: wrap; }
-.git-fichiers, .git-historique { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.git-fichier-label { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
-.git-fichier-label:hover { background: var(--survol); }
-.git-chemin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.git-vide.erreur, .git-aide.erreur { color: var(--danger); }
+.git-propre { padding: 6px 2px; }
+.git-aide { margin: 0; color: var(--discret); font-size: 12px; }
+.git-entete { display: flex; align-items: center; gap: 8px; flex: none; padding-bottom: 8px; border-bottom: 1px solid var(--bordure); }
+.git-branches { min-width: 140px; max-width: 220px; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
+.git-bandeau { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; padding: 8px 12px; border-radius: 6px; background: var(--releve); border: 1px solid var(--bordure); color: var(--accent); }
+.git-bandeau.erreur { color: var(--danger); }
+.git-corps { display: flex; gap: 14px; flex: 1; min-height: 0; }
+.git-gauche { display: flex; flex-direction: column; gap: 8px; flex: 0 0 46%; min-width: 0; min-height: 0; }
+.git-onglets { display: flex; gap: 4px; flex: none; }
+.git-onglet { padding: 6px 12px; border: 0; border-radius: 14px; background: transparent; color: var(--discret); font: inherit; cursor: pointer; }
+.git-onglet:hover { background: var(--survol); color: var(--texte); }
+.git-onglet[aria-selected="true"] { background: var(--releve); color: var(--texte); }
+.git-onglet-contenu { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow: auto; }
+.git-outils { display: flex; gap: 6px; flex: none; }
+.bouton.petit { padding: 2px 10px; font-size: 12px; border-radius: 12px; }
+.git-fichiers, .git-historique { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; overflow: auto; }
+.git-fichier { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; }
+.git-fichier:hover, .git-fichier.choisi { background: var(--survol); }
+.git-chemin { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: none; border: 0; color: var(--texte); font: inherit; cursor: pointer; padding: 2px 0; }
 .git-lettre { flex: none; width: 16px; text-align: center; font-family: var(--mono); font-weight: 600; }
 .git-modifie .git-lettre { color: var(--jaune); } .git-ajoute .git-lettre { color: var(--accent); }
 .git-supprime .git-lettre { color: var(--danger); } .git-nonSuivi .git-lettre { color: var(--bleu); }
-.git-commit { display: flex; flex-direction: column; gap: 6px; }
-.git-message-saisie { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 6px 8px; }
-.git-retour { margin: 0; min-height: 1.2em; }
-.git-retour.erreur { color: var(--danger); }
-.git-rien { color: var(--discret); padding: 3px 4px; }
-.git-commit-ligne { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 3px 4px; }
+.git-bas { display: flex; flex-direction: column; gap: 6px; margin-top: auto; flex: none; }
+.git-message-saisie { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 6px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; }
+.git-valider { align-self: flex-start; }
+.git-valider:disabled { opacity: .5; cursor: default; }
+.git-nouvelle-branche { display: flex; gap: 6px; }
+.git-nom-branche, .git-nom, .git-email { flex: 1; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: var(--releve); color: var(--texte); border: 1px solid var(--bordure); border-radius: 6px; font: inherit; }
+.git-diff-colonne { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; border-left: 1px solid var(--bordure); padding-left: 14px; overflow: hidden; }
+.git-diff-titre { margin: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.git-retablir { align-self: flex-start; }
+.git-confirmation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.git-diff { flex: 1; min-height: 0; overflow: auto; }
+.git-compte { margin: 0 0 6px; color: var(--discret); font-size: 12px; }
+.git-lignes { margin: 0; font: 12px/1.5 var(--mono); white-space: pre; }
+.git-ligne.ajout { background: color-mix(in srgb, var(--accent) 18%, transparent); display: block; }
+.git-ligne.suppression { background: color-mix(in srgb, var(--danger) 18%, transparent); display: block; }
+.git-ligne.bloc { color: var(--bleu); display: block; }
+.git-commit-ligne { border-radius: 6px; }
+.git-commit-ligne.ouvert { background: var(--survol); }
+.git-commit-bouton { display: grid; grid-template-columns: auto 1fr auto; gap: 0 8px; width: 100%; padding: 5px 6px; text-align: left; background: none; border: 0; color: var(--texte); font: inherit; cursor: pointer; border-radius: 6px; }
+.git-commit-bouton:hover { background: var(--survol); }
 .git-commit-id { color: var(--accent); }
 .git-commit-titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.git-commit-info { grid-column: 2; font-size: 12px; color: var(--discret); }
+.git-actuel { color: var(--discret); font-size: 12px; }
+.git-commit-info { grid-column: 2 / 4; font-size: 12px; color: var(--discret); }
+.git-commit-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 4px 6px 8px; }
+.git-commit-actions .git-aide { flex-basis: 100%; }
+.git-identite, .git-suppression, .git-init { display: flex; flex-direction: column; gap: 8px; }
+.git-init { max-width: 520px; margin: 24px auto; }
+.git-titre, .git-titre-grand { margin: 0; font-size: 13px; font-weight: 600; }
+.git-titre-grand { font-size: 16px; }
+.git-case { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.git-suppression { border-top: 1px solid var(--bordure); padding-top: 12px; }
+.git-suppression .bouton { align-self: flex-start; }
+.git-identite .bouton { align-self: flex-start; }
 </style>
 </head>
 <body>
@@ -3167,8 +3204,8 @@ __defs['js/layouts.js'] = () => {
 const FENETRES = ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu', 'git'];
 
 const MASQUEE = [0, 0, 0, 0];
-// La fenêtre Git est fermée dans toutes les dispositions ; elle s'ouvre à droite, par-dessus le reste.
-const GIT = [[0.69, 0.1, 0.31, 0.8], false];
+// La fenêtre Git est fermée dans toutes les dispositions ; elle s'ouvre au centre, grande, par-dessus le reste.
+const GIT = [[0.2, 0.1, 0.6, 0.8], false];
 
 /** Chaque fenêtre : [rectangle, visible]. */
 const DISPOSITIONS = [
@@ -3798,6 +3835,9 @@ const terminalFr = {
       nomInvalide: (n) => `git : « ${n} » n’est pas un nom de branche valable`,
       conflitBascule: (f) => `git : tes modifications seraient écrasées par ce changement de branche (${[].concat(f).join(", ")}) : valide-les ou restaure-les d’abord`,
       conflitFusion: (f) => `git : fusion impossible, conflit dans : ${[].concat(f).join(", ")}. Rien n’a été modifié`,
+      pasDepot: 'git : ce projet n’est pas un dépôt Git',
+      commitInconnu: 'git : ce commit n’existe pas dans ce dépôt',
+      annulationImpossible: (f) => (f.length > 0 ? `git : impossible d’annuler ce commit : ${[].concat(f).join(", ")} a changé depuis. Rien n’a été modifié` : 'git : impossible d’annuler ce commit (commit de fusion). Rien n’a été modifié'),
       modificationsEnCours: 'git : valide ou restaure d’abord tes modifications en cours',
       relais: 'git : le réseau demande un serveur relais (les navigateurs ne peuvent pas parler directement aux serveurs Git). Définis-le : git config --global devstation.relay <adresse-du-relais>. Les données de cette opération y passeront.',
       reseau: (u) => `git : impossible de joindre ${u} (réseau ou relais)`,
@@ -4016,25 +4056,73 @@ const fr = {
     },
   },
   git: {
-    aucunProjet: 'Ouvre un projet pour voir son dépôt Git.',
+    aucunProjet: 'Ouvre un projet pour utiliser Git.',
     pasDepot: 'Ce projet n’est pas encore un dépôt Git.',
-    initialiser: 'Initialiser le dépôt',
-    initFait: 'Dépôt Git initialisé.',
-    actualiser: 'Actualiser',
-    branche: (nom) => `Branche : ${nom}`,
+    aideDepot: 'Un dépôt Git garde l’historique de ton travail : tu pourras voir les changements, faire des commits, revenir en arrière et travailler sur des branches.',
+    ajouterGitignore: 'Ajouter un .gitignore de départ',
+    aideGitignore: 'Les fichiers ignorés ne sont jamais proposés au commit. Un .gitignore existant n’est jamais modifié.',
+    creerDepot: 'Créer le dépôt Git ici',
+    depotCree: 'Dépôt Git créé. Tes fichiers apparaissent comme nouveaux : fais un premier commit.',
+    gitignoreAjoute: ' Un .gitignore a été ajouté.',
+    masquer: 'Masquer',
+    brancheEtiquette: 'Branche',
     sansBranche: 'Aucune branche',
-    changements: (n) => (n === 0 ? 'Aucun changement' : n === 1 ? '1 changement' : `${n} changements`),
-    propre: 'Rien à valider : tout est à jour.',
-    toutAjouter: 'Tout ajouter',
-    toutRetirer: 'Tout retirer',
+    brancheChangee: (n) => `Tu es maintenant sur la branche ${n}.`,
+    brancheCreee: (n) => `Branche ${n} créée : tu es dessus.`,
+    actualiser: 'Actualiser',
+    changements: (n) => `Changements (${n})`,
+    historique: 'Historique',
+    depot: 'Dépôt',
+    toutCocher: 'Tout cocher',
+    toutDecocher: 'Tout décocher',
+    aucunChangement: 'Aucun changement : tout est commité.',
     inclure: (chemin) => `Inclure ${chemin} dans le prochain commit`,
     genres: { nonSuivi: 'Nouveau fichier, pas encore suivi', ajoute: 'Fichier ajouté', modifie: 'Fichier modifié', supprime: 'Fichier supprimé' },
-    messageEtiquette: 'Message du commit',
-    messageIndication: 'Décris ce que tu as changé',
-    valider: 'Valider (commit)',
+    indicationMessage: 'Courte description du commit',
+    commiter: (n) => `Commiter (${n} fichier${n > 1 ? 's' : ''})`,
+    aideCommit: 'Un commit enregistre les fichiers cochés dans l’historique, sur ton ordinateur.',
     commitFait: (court) => `Commit ${court} créé.`,
-    historique: 'Historique',
-    aucunCommit: 'Aucun commit pour le moment.',
+    nouvelleBranche: 'Nouvelle branche',
+    creerBranche: 'Créer et passer dessus',
+    cliqueFichier: 'Clique sur un fichier modifié pour voir les lignes ajoutées et supprimées.',
+    nonSuivi: 'Fichier non suivi : rien à rétablir. Coche-le pour l’ajouter au prochain commit.',
+    confirmerRetablir: 'Les modifications locales de ce fichier seront perdues.',
+    retablir: 'Rétablir',
+    annuler: 'Annuler',
+    retablirFichier: 'Rétablir le fichier',
+    aideRetablir: 'Revenir à la version du dernier commit',
+    fichierRetabli: (chemin) => `${chemin} est revenu à la version du dernier commit.`,
+    aucuneDifference: 'Aucune différence de contenu.',
+    binaire: 'Fichier binaire : pas d’aperçu des lignes.',
+    compte: (a, s) => `${a} ligne(s) ajoutée(s), ${s} supprimée(s)`,
+    aucunCommit: 'Aucun commit pour l’instant.',
+    etatActuel: '(état actuel)',
+    confirmer: 'Confirmer',
+    revenir: 'Revenir à cet état',
+    aideRevenir: 'Remet tous les fichiers comme à ce commit, par un nouveau commit : l’historique n’est pas effacé',
+    annulerCommit: 'Annuler ce commit',
+    aideAnnulerCommit: 'Défait ce seul commit, par un nouveau commit',
+    confirmerRevenir: (c) => `Tous les fichiers redeviendront comme au commit ${c}. Un nouveau commit sera créé ; l’historique reste intact.`,
+    confirmerAnnuler: (c) => `Les changements du commit ${c} seront défaits par un nouveau commit.`,
+    revenirFait: (c) => `Les fichiers sont revenus à l’état du commit ${c}.`,
+    annulationFaite: (c) => `Le commit ${c} a été annulé par un nouveau commit.`,
+    quiEsTu: 'Qui es-tu pour Git ?',
+    identiteTitre: 'Identité Git',
+    aideIdentite: 'Git signe chaque commit d’un nom et d’un e-mail. Rien n’est envoyé nulle part.',
+    indicationNom: 'Nom (ex. : Camille Martin)',
+    indicationEmail: 'E-mail (ex. : camille@exemple.org)',
+    seulementProjet: 'Seulement pour ce projet (sinon pour tous tes projets)',
+    enregistrerIdentite: 'Enregistrer mon identité',
+    nom: 'Nom',
+    email: 'E-mail',
+    nonRegle: 'non réglé',
+    identiteInvalide: 'Entre un nom et une adresse e-mail valable.',
+    identiteEnregistree: 'Identité enregistrée : tu peux commiter.',
+    supprimerDepot: 'Supprimer le dépôt Git',
+    aideSupprimer: 'Retire l’historique et les branches de ce projet. Tes fichiers de travail ne sont pas touchés.',
+    confirmerSupprimer: 'L’historique sera supprimé définitivement. Cette action est irréversible.',
+    supprimerDefinitivement: 'Supprimer définitivement',
+    depotSupprime: 'Dépôt Git supprimé. Tes fichiers sont intacts.',
   },
   diagnostics: {
     titre: 'Diagnostics',
@@ -4631,6 +4719,9 @@ const terminalEn = {
       nomInvalide: (n) => `git: “${n}” is not a valid branch name`,
       conflitBascule: (f) => `git: your changes would be overwritten by this branch switch (${[].concat(f).join(", ")}): commit or restore them first`,
       conflitFusion: (f) => `git: cannot merge, conflict in: ${[].concat(f).join(", ")}. Nothing was changed`,
+      pasDepot: 'git: this project is not a Git repository',
+      commitInconnu: 'git: this commit does not exist in this repository',
+      annulationImpossible: (f) => (f.length > 0 ? `git: cannot undo this commit: ${[].concat(f).join(", ")} has changed since. Nothing was changed` : 'git: cannot undo this commit (merge commit). Nothing was changed'),
       modificationsEnCours: 'git: commit or restore your current changes first',
       relais: 'git: the network needs a relay server (browsers cannot talk to Git servers directly). Set it: git config --global devstation.relay <relay-address>. The data of this operation will go through it.',
       reseau: (u) => `git: cannot reach ${u} (network or relay)`,
@@ -4848,25 +4939,73 @@ const en = {
     },
   },
   git: {
-    aucunProjet: 'Open a project to see its Git repository.',
+    aucunProjet: 'Open a project to use Git.',
     pasDepot: 'This project is not a Git repository yet.',
-    initialiser: 'Initialize the repository',
-    initFait: 'Git repository initialized.',
-    actualiser: 'Refresh',
-    branche: (nom) => `Branch: ${nom}`,
+    aideDepot: 'A Git repository keeps the history of your work: you will be able to see changes, make commits, go back in time and work on branches.',
+    ajouterGitignore: 'Add a starter .gitignore',
+    aideGitignore: 'Ignored files are never offered for a commit. An existing .gitignore is never changed.',
+    creerDepot: 'Create the Git repository here',
+    depotCree: 'Git repository created. Your files show up as new: make a first commit.',
+    gitignoreAjoute: ' A .gitignore was added.',
+    masquer: 'Dismiss',
+    brancheEtiquette: 'Branch',
     sansBranche: 'No branch',
-    changements: (n) => (n === 0 ? 'No changes' : n === 1 ? '1 change' : `${n} changes`),
-    propre: 'Nothing to commit: everything is up to date.',
-    toutAjouter: 'Add all',
-    toutRetirer: 'Remove all',
+    brancheChangee: (n) => `You are now on branch ${n}.`,
+    brancheCreee: (n) => `Branch ${n} created: you are on it.`,
+    actualiser: 'Refresh',
+    changements: (n) => `Changes (${n})`,
+    historique: 'History',
+    depot: 'Repository',
+    toutCocher: 'Check all',
+    toutDecocher: 'Uncheck all',
+    aucunChangement: 'No changes: everything is committed.',
     inclure: (chemin) => `Include ${chemin} in the next commit`,
     genres: { nonSuivi: 'New file, not tracked yet', ajoute: 'Added file', modifie: 'Modified file', supprime: 'Deleted file' },
-    messageEtiquette: 'Commit message',
-    messageIndication: 'Describe what you changed',
-    valider: 'Commit',
+    indicationMessage: 'Short description of the commit',
+    commiter: (n) => `Commit (${n} file${n > 1 ? 's' : ''})`,
+    aideCommit: 'A commit saves the checked files in the history, on your computer.',
     commitFait: (court) => `Commit ${court} created.`,
-    historique: 'History',
+    nouvelleBranche: 'New branch',
+    creerBranche: 'Create and switch to it',
+    cliqueFichier: 'Click a modified file to see the added and removed lines.',
+    nonSuivi: 'Untracked file: nothing to restore. Check it to add it to the next commit.',
+    confirmerRetablir: 'The local changes of this file will be lost.',
+    retablir: 'Restore',
+    annuler: 'Cancel',
+    retablirFichier: 'Restore the file',
+    aideRetablir: 'Go back to the version of the last commit',
+    fichierRetabli: (chemin) => `${chemin} is back to the version of the last commit.`,
+    aucuneDifference: 'No difference in content.',
+    binaire: 'Binary file: no line preview.',
+    compte: (a, s) => `${a} line(s) added, ${s} removed`,
     aucunCommit: 'No commits yet.',
+    etatActuel: '(current state)',
+    confirmer: 'Confirm',
+    revenir: 'Go back to this state',
+    aideRevenir: 'Puts every file back as at this commit, with a new commit: the history is not erased',
+    annulerCommit: 'Undo this commit',
+    aideAnnulerCommit: 'Undoes this one commit, with a new commit',
+    confirmerRevenir: (c) => `All files will go back to how they were at commit ${c}. A new commit will be created; the history stays intact.`,
+    confirmerAnnuler: (c) => `The changes of commit ${c} will be undone by a new commit.`,
+    revenirFait: (c) => `The files are back to the state of commit ${c}.`,
+    annulationFaite: (c) => `Commit ${c} was undone by a new commit.`,
+    quiEsTu: 'Who are you for Git?',
+    identiteTitre: 'Git identity',
+    aideIdentite: 'Git signs every commit with a name and an e-mail. Nothing is sent anywhere.',
+    indicationNom: 'Name (e.g. Sam Taylor)',
+    indicationEmail: 'E-mail (e.g. sam@example.org)',
+    seulementProjet: 'Only for this project (otherwise for all your projects)',
+    enregistrerIdentite: 'Save my identity',
+    nom: 'Name',
+    email: 'Email',
+    nonRegle: 'not set',
+    identiteInvalide: 'Enter a name and a valid e-mail address.',
+    identiteEnregistree: 'Identity saved: you can commit.',
+    supprimerDepot: 'Delete the Git repository',
+    aideSupprimer: 'Removes the history and the branches of this project. Your working files are not touched.',
+    confirmerSupprimer: 'The history will be deleted for good. This cannot be undone.',
+    supprimerDefinitivement: 'Delete for good',
+    depotSupprime: 'Git repository deleted. Your files are intact.',
   },
   diagnostics: {
     titre: 'Diagnostics',
@@ -12422,9 +12561,10 @@ function creerPanneauDiagnostics(racine, api) {
 return { creerPanneauDiagnostics };
 };
 __defs['js/panneau-git.js'] = () => {
-// La fenêtre « Git » : un panneau simple pour le dépôt du projet ouvert. On y voit la branche, les fichiers changés
-// (cases à cocher pour choisir ce qui entre dans le prochain commit), on écrit un message et on valide,
-// puis l'historique des derniers commits. Rien n'est envoyé nulle part : pas de push ici (le réseau reste réservé au terminal).
+// La fenêtre « Git » : la même que celle de la version native (en-tête avec la branche, trois onglets : Changements,
+// Historique, Dépôt ; les différences ligne par ligne à droite). Pour apprendre les bases : on coche ce qui entre dans le
+// commit, on décrit le changement, on valide, on peut revenir en arrière ou annuler un commit (par un nouveau commit :
+// rien n'est jamais effacé). Aucune opération n'est automatique : chaque action vient d'un clic.
 
 const { T } = __m('js/textes.js');
 
@@ -12436,8 +12576,16 @@ function el(balise, classe, texte) {
   if (texte !== undefined) e.textContent = texte;
   return e;
 }
+function bouton(classe, texte, onClick, titre) {
+  const b = el('button', `bouton ${classe}`, texte);
+  b.type = 'button';
+  if (titre) b.title = titre;
+  if (onClick) b.addEventListener('click', onClick);
+  return b;
+}
 
 const FORMAT_DATE = new Intl.DateTimeFormat(T.langue.code, { dateStyle: 'short', timeStyle: 'short' });
+const LETTRES = { nonSuivi: 'U', ajoute: 'A', modifie: 'M', supprime: 'D' };
 
 /**
  * @param racine  la zone de contenu de la fenêtre
@@ -12449,165 +12597,360 @@ function creerPanneauGit(racine, api) {
   const panneau = el('div', 'git');
   racine.append(panneau);
 
-  const entete = el('div', 'git-entete');
-  const branche = el('strong', 'git-branche');
-  const actualiser = el('button', 'bouton secondaire git-actualiser', G.actualiser);
-  actualiser.type = 'button';
-  entete.append(branche, actualiser);
+  // --- État de l'écran ------------------------------------------------------------------------------
+  let onglet = 'changements';
+  let fichiers = [];
+  let selection = null; // chemin du fichier dont on voit les différences
+  const decoches = new Set(); // fichiers que l'utilisateur ne veut PAS dans le prochain commit
+  let message = null; // { texte, erreur }
+  let commits = [];
+  let commitOuvert = null; // oid du commit dont les actions sont affichées
+  let confirmation = null; // { genre: 'retablir' | 'revenir' | 'annuler' | 'supprimer', cible }
+  let identiteConnue = true;
+  let branches = { courante: null, liste: [] };
+  let ajouterIgnore = true;
+  let depot = false;
 
-  const vide = el('p', 'git-vide');
-  const initialiser = el('button', 'bouton principal git-initialiser', G.initialiser);
-  initialiser.type = 'button';
+  const dire = (texte, erreur = false) => { message = texte ? { texte, erreur } : null; };
+  const echec = (e) => dire(api.messageErreur(e), true);
 
-  const sectionChangements = el('section', 'git-section');
-  const titreChangements = el('h3', 'git-titre');
-  const outils = el('div', 'git-outils');
-  const toutAjouter = el('button', 'bouton secondaire', G.toutAjouter);
-  const toutRetirer = el('button', 'bouton secondaire', G.toutRetirer);
-  toutAjouter.type = 'button'; toutRetirer.type = 'button';
-  outils.append(toutAjouter, toutRetirer);
-  const listeChangements = el('ul', 'git-fichiers');
-  sectionChangements.append(titreChangements, outils, listeChangements);
-
-  const formulaire = el('form', 'git-commit');
-  const etiquette = el('label', 'git-etiquette', G.messageEtiquette);
-  const saisie = el('textarea', 'git-message-saisie');
-  saisie.rows = 3;
-  saisie.placeholder = G.messageIndication;
-  saisie.id = 'git-message-saisie';
-  etiquette.htmlFor = saisie.id;
-  const valider = el('button', 'bouton principal git-valider', G.valider);
-  valider.type = 'submit';
-  formulaire.append(etiquette, saisie, valider);
-
-  const retour = el('p', 'git-retour');
-  retour.setAttribute('role', 'status');
-
-  const sectionHistorique = el('section', 'git-section');
-  const titreHistorique = el('h3', 'git-titre', G.historique);
-  const listeHistorique = el('ol', 'git-historique');
-  sectionHistorique.append(titreHistorique, listeHistorique);
-
-  panneau.append(entete, vide, initialiser, sectionChangements, formulaire, retour, sectionHistorique);
-
-  function dire(texte, erreur = false) {
-    retour.textContent = texte;
-    retour.classList.toggle('erreur', erreur);
-  }
-
-  function montrerDepot(oui) {
-    entete.hidden = !oui;
-    sectionChangements.hidden = !oui;
-    formulaire.hidden = !oui;
-    sectionHistorique.hidden = !oui;
-  }
-
-  function sansDepot(texte, avecBouton) {
-    montrerDepot(false);
-    vide.textContent = texte;
-    vide.hidden = false;
-    initialiser.hidden = !avecBouton;
-  }
-
-  function ligneFichier(f, dir) {
-    const li = el('li', `git-fichier git-${f.genre}`);
-    const label = el('label', 'git-fichier-label');
-    const case_ = el('input');
-    case_.type = 'checkbox';
-    case_.checked = f.index !== ' ' && f.index !== '?';
-    case_.setAttribute('aria-label', G.inclure(f.chemin));
-    case_.addEventListener('change', async () => {
-      case_.disabled = true;
-      try {
-        if (case_.checked) await api.git.ajouter(dir, [f.chemin]); else await api.git.desindexer(dir, [f.chemin]);
-        dire('');
-      } catch (e) { dire(api.messageErreur(e), true); }
-      await rafraichir();
-    });
-    const lettre = el('span', 'git-lettre', f.genre === 'nonSuivi' ? '?' : f.genre === 'ajoute' ? 'A' : f.genre === 'supprime' ? 'D' : 'M');
-    lettre.title = G.genres[f.genre];
-    const nom = el('span', 'git-chemin', f.chemin);
-    nom.title = f.chemin;
-    label.append(case_, lettre, nom);
-    li.append(label);
-    return li;
-  }
-
+  // --- Rafraîchissement ---------------------------------------------------------------------------------
   let enCours = false;
   let encore = false;
-
   /** Relit l'état du dépôt du projet ouvert. Les appels qui se chevauchent sont regroupés. */
   async function rafraichir() {
     if (enCours) { encore = true; return; }
     enCours = true;
     try {
-      do {
-        encore = false;
-        await dessiner();
-      } while (encore);
+      do { encore = false; await lire(); dessiner(); } while (encore);
     } finally { enCours = false; }
   }
 
-  async function dessiner() {
+  async function lire() {
     const dir = api.dir();
-    if (dir === null) { sansDepot(G.aucunProjet, false); return; }
-    if (api.git.racine(dir) !== dir) { sansDepot(G.pasDepot, true); return; }
-    let etat;
-    try { etat = await api.git.statut(dir); } catch (e) { sansDepot(api.messageErreur(e), false); return; }
-    vide.hidden = true;
-    initialiser.hidden = true;
-    montrerDepot(true);
-    branche.textContent = etat.branche ? G.branche(etat.branche) : G.sansBranche;
-    titreChangements.textContent = G.changements(etat.fichiers.length);
-    outils.hidden = etat.fichiers.length === 0;
-    listeChangements.replaceChildren(...etat.fichiers.map((f) => ligneFichier(f, dir)));
-    if (etat.fichiers.length === 0) listeChangements.append(el('li', 'git-rien', G.propre));
-    valider.disabled = !etat.fichiers.some((f) => f.index !== ' ' && f.index !== '?');
-    let commits = [];
-    try { commits = await api.git.journal(dir, { n: 20 }); } catch { commits = []; }
-    listeHistorique.replaceChildren(...(commits.length === 0 ? [el('li', 'git-rien', G.aucunCommit)] : commits.map((c) => {
-      const li = el('li', 'git-commit-ligne');
-      const t = el('span', 'git-commit-titre', c.titre);
-      t.title = c.message;
-      li.append(el('code', 'git-commit-id', c.court), t, el('span', 'git-commit-info', `${c.auteur} · ${FORMAT_DATE.format(c.date)}`));
-      return li;
-    })));
+    depot = dir !== null && api.git.racine(dir) === dir;
+    if (!depot) return;
+    try {
+      const etat = await api.git.statut(dir);
+      fichiers = etat.fichiers;
+      branches = await api.git.branches(dir);
+      branches.courante = etat.branche;
+    } catch (e) { echec(e); fichiers = []; }
+    try { commits = await api.git.journal(dir, { n: 50 }); } catch { commits = []; }
+    const nom = await api.git.lireConfig(dir, 'user.name'); const email = await api.git.lireConfig(dir, 'user.email');
+    const gn = await api.git.lireConfig(dir, 'user.name', { global: true }); const ge = await api.git.lireConfig(dir, 'user.email', { global: true });
+    identiteConnue = Boolean((nom && email) || (gn && ge));
+    if (selection !== null && !fichiers.some((f) => f.chemin === selection)) selection = null;
+    for (const c of [...decoches]) if (!fichiers.some((f) => f.chemin === c)) decoches.delete(c);
   }
 
-  actualiser.addEventListener('click', () => { dire(''); rafraichir(); });
-  initialiser.addEventListener('click', async () => {
+  async function agir(travail, succes) {
     const dir = api.dir();
     if (dir === null) return;
-    try { await api.git.init(dir); dire(G.initFait); } catch (e) { dire(api.messageErreur(e), true); }
+    try { const r = await travail(dir); dire(typeof succes === 'function' ? succes(r) : succes); } catch (e) { echec(e); }
+    confirmation = null;
     await rafraichir();
+  }
+
+  // --- Dessin ----------------------------------------------------------------------------------------
+  // Ce que l'utilisateur est en train de taper survit aux redessins (le disque ou un clic peuvent en provoquer à tout moment).
+  const saisies = {};
+  panneau.addEventListener('input', (e) => {
+    if (e.target.matches('.git-nom-branche, .git-nom, .git-email')) saisies[e.target.className] = e.target.value;
   });
-  toutAjouter.addEventListener('click', async () => {
+
+  function dessiner() {
     const dir = api.dir();
-    if (dir === null) return;
-    try { await api.git.ajouter(dir, ['.']); dire(''); } catch (e) { dire(api.messageErreur(e), true); }
-    await rafraichir();
-  });
-  toutRetirer.addEventListener('click', async () => {
-    const dir = api.dir();
-    if (dir === null) return;
-    try { await api.git.desindexer(dir, []); dire(''); } catch (e) { dire(api.messageErreur(e), true); }
-    await rafraichir();
-  });
-  formulaire.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const dir = api.dir();
-    if (dir === null) return;
-    valider.disabled = true;
-    try {
+    const actif = panneau.contains(document.activeElement) ? document.activeElement : null;
+    const focus = actif?.className ? { classe: actif.className, debut: actif.selectionStart ?? null } : null;
+    panneau.replaceChildren();
+    if (dir === null) { panneau.append(el('p', 'git-vide', G.aucunProjet)); return; }
+    if (!depot) { panneau.append(carteInit()); return; }
+    panneau.append(entete(), bandeau(), corps());
+    for (const champ of panneau.querySelectorAll('.git-nom-branche, .git-nom, .git-email')) {
+      if (saisies[champ.className] !== undefined) champ.value = saisies[champ.className];
+    }
+    if (focus) {
+      const nouveau = [...panneau.querySelectorAll('input, textarea, button, select')].find((x) => x.className === focus.classe);
+      if (nouveau) {
+        nouveau.focus();
+        if (focus.debut !== null) { try { nouveau.setSelectionRange(focus.debut, focus.debut); } catch { /* champ sans sélection */ } }
+      }
+    }
+  }
+
+  function bandeau() {
+    if (!message) return el('div');
+    const b = el('div', `git-bandeau${message.erreur ? ' erreur' : ''}`);
+    b.setAttribute('role', message.erreur ? 'alert' : 'status');
+    b.append(el('span', '', message.texte), bouton('git-masquer', G.masquer, () => { message = null; dessiner(); }));
+    return b;
+  }
+
+  function carteInit() {
+    const carte = el('div', 'git-init');
+    carte.append(el('h3', 'git-titre-grand', G.pasDepot), el('p', 'git-aide', G.aideDepot));
+    const label = el('label', 'git-case');
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = ajouterIgnore;
+    c.addEventListener('change', () => { ajouterIgnore = c.checked; });
+    label.append(c, el('span', '', G.ajouterGitignore));
+    carte.append(label, el('p', 'git-aide', G.aideGitignore));
+    if (message) carte.append(bandeau());
+    carte.append(bouton('principal git-initialiser', G.creerDepot, () => agir(async (dir) => {
+      await api.git.init(dir);
+      return ajouterIgnore ? api.git.ajouterGitignore(dir) : false;
+    }, (ignoreAjoute) => G.depotCree + (ignoreAjoute ? G.gitignoreAjoute : ''))));
+    return carte;
+  }
+
+  function entete() {
+    const e = el('div', 'git-entete');
+    const liste = el('select', 'git-branches');
+    liste.setAttribute('aria-label', G.brancheEtiquette);
+    // Avant le premier commit la branche existe déjà (HEAD) sans figurer dans la liste des branches.
+    const noms = branches.courante !== null && !branches.liste.includes(branches.courante) ? [branches.courante, ...branches.liste] : branches.liste;
+    for (const nom of noms) {
+      const o = el('option', '', nom);
+      o.value = nom;
+      o.selected = nom === branches.courante;
+      liste.append(o);
+    }
+    if (branches.courante === null) { const o = el('option', '', G.sansBranche); o.selected = true; liste.append(o); }
+    liste.disabled = noms.length < 2;
+    liste.addEventListener('change', () => agir((dir) => api.git.basculer(dir, liste.value), G.brancheChangee(liste.value)));
+    e.append(liste, bouton('secondaire git-actualiser', G.actualiser, () => { dire(''); rafraichir(); }));
+    return e;
+  }
+
+  function corps() {
+    const c = el('div', 'git-corps');
+    const gauche = el('div', 'git-gauche');
+    const onglets = el('div', 'git-onglets');
+    onglets.setAttribute('role', 'tablist');
+    for (const [id, texte] of [['changements', G.changements(fichiers.length)], ['historique', G.historique], ['depot', G.depot]]) {
+      const b = el('button', 'git-onglet', texte);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.dataset.onglet = id;
+      b.setAttribute('aria-selected', String(onglet === id));
+      b.addEventListener('click', () => { onglet = id; confirmation = null; dessiner(); });
+      onglets.append(b);
+    }
+    gauche.append(onglets);
+    gauche.append(onglet === 'changements' ? changements() : onglet === 'historique' ? historique() : depotOnglet());
+    c.append(gauche);
+    if (onglet === 'changements') c.append(colonneDiff());
+    return c;
+  }
+
+  // --- Onglet Changements ----------------------------------------------------------------------------
+  function changements() {
+    const s = el('div', 'git-onglet-contenu');
+    if (fichiers.length === 0) s.append(el('p', 'git-vide git-propre', G.aucunChangement));
+    else {
+      const outils = el('div', 'git-outils');
+      outils.append(
+        bouton('petit', G.toutCocher, () => { decoches.clear(); dessiner(); }),
+        bouton('petit', G.toutDecocher, () => { for (const f of fichiers) decoches.add(f.chemin); dessiner(); }),
+      );
+      const liste = el('ul', 'git-fichiers');
+      for (const f of fichiers) liste.append(ligneFichier(f));
+      s.append(outils, liste);
+    }
+    if (!identiteConnue) s.append(formulaireIdentite(true));
+    const coches = fichiers.filter((f) => !decoches.has(f.chemin));
+    const saisie = el('textarea', 'git-message-saisie');
+    saisie.rows = 3;
+    saisie.placeholder = G.indicationMessage;
+    saisie.setAttribute('aria-label', G.indicationMessage);
+    saisie.value = brouillon;
+    const valider = bouton('principal git-valider', G.commiter(coches.length), null, G.aideCommit);
+    const majValider = () => { valider.disabled = coches.length === 0 || saisie.value.trim() === ''; };
+    saisie.addEventListener('input', () => { brouillon = saisie.value; majValider(); });
+    majValider();
+    valider.addEventListener('click', () => agir(async (dir) => {
+      await api.git.desindexer(dir, []);
+      await api.git.ajouter(dir, coches.map((f) => f.chemin));
       const r = await api.git.commit(dir, saisie.value);
-      saisie.value = '';
-      dire(G.commitFait(r.oid.slice(0, 7)));
-    } catch (erreur) { dire(api.messageErreur(erreur), true); }
-    await rafraichir();
-  });
+      brouillon = '';
+      return r;
+    }, (r) => G.commitFait(r.oid.slice(0, 7))));
+    const bas = el('div', 'git-bas');
+    bas.append(saisie, valider);
+    const nouvelle = el('div', 'git-nouvelle-branche');
+    const nom = el('input', 'git-nom-branche');
+    nom.type = 'text';
+    nom.placeholder = G.nouvelleBranche;
+    nom.setAttribute('aria-label', G.nouvelleBranche);
+    const creer = bouton('secondaire git-creer-branche', G.creerBranche, () => {
+      const n = nom.value.trim();
+      if (n === '') return;
+      agir(async (dir) => { await api.git.creerBranche(dir, n, { basculer: true }); delete saisies['git-nom-branche']; }, G.brancheCreee(n));
+    });
+    nouvelle.append(nom, creer);
+    bas.append(nouvelle);
+    s.append(bas);
+    return s;
+  }
+  let brouillon = '';
 
-  sansDepot(G.aucunProjet, false);
+  function ligneFichier(f) {
+    const li = el('li', `git-fichier git-${f.genre}${selection === f.chemin ? ' choisi' : ''}`);
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = !decoches.has(f.chemin);
+    c.setAttribute('aria-label', G.inclure(f.chemin));
+    c.addEventListener('change', () => { if (c.checked) decoches.delete(f.chemin); else decoches.add(f.chemin); dessiner(); });
+    const lettre = el('span', 'git-lettre', LETTRES[f.genre]);
+    lettre.title = G.genres[f.genre];
+    const nom = el('button', 'git-chemin', f.chemin);
+    nom.type = 'button';
+    nom.title = f.chemin;
+    nom.addEventListener('click', () => { selection = f.chemin; confirmation = null; dessiner(); });
+    li.append(c, lettre, nom);
+    return li;
+  }
 
+  // --- Colonne des différences -------------------------------------------------------------------------
+  function colonneDiff() {
+    const col = el('div', 'git-diff-colonne');
+    const f = fichiers.find((x) => x.chemin === selection);
+    if (!f) { col.append(el('p', 'git-vide', G.cliqueFichier)); return col; }
+    col.append(el('h3', 'git-diff-titre', f.chemin));
+    const zone = el('div', 'git-diff');
+    col.append(zone);
+    if (f.genre === 'nonSuivi') { zone.append(el('p', 'git-vide', G.nonSuivi)); return col; }
+    const peutRetablir = f.arbre === 'M' || f.arbre === 'D';
+    if (peutRetablir) {
+      if (confirmation?.genre === 'retablir' && confirmation.cible === f.chemin) {
+        const c = el('div', 'git-confirmation');
+        c.append(el('span', '', G.confirmerRetablir), bouton('principal', G.retablir, () => agir((dir) => api.git.restaurer(dir, [f.chemin]), G.fichierRetabli(f.chemin))), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+        col.insertBefore(c, zone);
+      } else {
+        col.insertBefore(bouton('secondaire git-retablir', G.retablirFichier, () => { confirmation = { genre: 'retablir', cible: f.chemin }; dessiner(); }, G.aideRetablir), zone);
+      }
+    }
+    chargerDiff(f, zone);
+    return col;
+  }
+
+  async function chargerDiff(f, zone) {
+    const dir = api.dir();
+    try {
+      let d = await api.git.diff(dir, { chemins: [f.chemin] });
+      if (d.fichiers.length === 0) d = await api.git.diff(dir, { indexe: true, chemins: [f.chemin] });
+      if (selection !== f.chemin) return;
+      const un = d.fichiers[0];
+      if (!un) { zone.append(el('p', 'git-vide', G.aucuneDifference)); return; }
+      if (un.binaire) { zone.append(el('p', 'git-vide', G.binaire)); return; }
+      zone.append(el('p', 'git-compte', G.compte(un.ajouts, un.suppressions)));
+      const pre = el('pre', 'git-lignes');
+      let debut = false;
+      for (const ligne of un.texte.split('\n')) {
+        if (ligne.startsWith('@@')) debut = true;
+        if (!debut || ligne === '') continue;
+        pre.append(el('span', `git-ligne ${ligne.startsWith('@@') ? 'bloc' : ligne[0] === '+' ? 'ajout' : ligne[0] === '-' ? 'suppression' : ''}`.trim(), `${ligne}\n`));
+      }
+      zone.append(pre);
+    } catch (e) { zone.append(el('p', 'git-vide erreur', api.messageErreur(e))); }
+  }
+
+  // --- Onglet Historique -------------------------------------------------------------------------------
+  function historique() {
+    const s = el('div', 'git-onglet-contenu');
+    if (commits.length === 0) { s.append(el('p', 'git-vide', G.aucunCommit)); return s; }
+    const liste = el('ol', 'git-historique');
+    commits.forEach((c, i) => {
+      const li = el('li', `git-commit-ligne${commitOuvert === c.oid ? ' ouvert' : ''}`);
+      const ligne = el('button', 'git-commit-bouton');
+      ligne.type = 'button';
+      ligne.setAttribute('aria-expanded', String(commitOuvert === c.oid));
+      ligne.append(el('code', 'git-commit-id', c.court), el('span', 'git-commit-titre', c.titre));
+      if (i === 0) ligne.append(el('span', 'git-actuel', G.etatActuel));
+      ligne.append(el('span', 'git-commit-info', `${c.auteur} · ${FORMAT_DATE.format(c.date)}`));
+      ligne.addEventListener('click', () => { commitOuvert = commitOuvert === c.oid ? null : c.oid; confirmation = null; dessiner(); });
+      li.append(ligne);
+      if (commitOuvert === c.oid) li.append(actionsCommit(c, i === 0));
+      liste.append(li);
+    });
+    s.append(liste);
+    return s;
+  }
+
+  function actionsCommit(c, actuel) {
+    const a = el('div', 'git-commit-actions');
+    if (confirmation && confirmation.cible === c.oid) {
+      const texte = confirmation.genre === 'revenir' ? G.confirmerRevenir(c.court) : G.confirmerAnnuler(c.court);
+      a.append(el('p', 'git-aide', texte));
+      const faire = confirmation.genre === 'revenir'
+        ? () => agir((dir) => api.git.revenirAEtat(dir, c.oid), G.revenirFait(c.court))
+        : () => agir((dir) => api.git.annulerCommit(dir, c.oid), G.annulationFaite(c.court));
+      a.append(bouton('principal git-confirmer', G.confirmer, faire), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+      return a;
+    }
+    if (!actuel) a.append(bouton('secondaire git-revenir', G.revenir, () => { confirmation = { genre: 'revenir', cible: c.oid }; dessiner(); }, G.aideRevenir));
+    a.append(bouton('secondaire git-annuler-commit', G.annulerCommit, () => { confirmation = { genre: 'annuler', cible: c.oid }; dessiner(); }, G.aideAnnulerCommit));
+    return a;
+  }
+
+  // --- Onglet Dépôt ----------------------------------------------------------------------------------------
+  function depotOnglet() {
+    const s = el('div', 'git-onglet-contenu');
+    s.append(formulaireIdentite(false), sectionSuppression());
+    return s;
+  }
+
+  function formulaireIdentite(premiere) {
+    const f = el('form', 'git-identite');
+    f.append(el('h3', 'git-titre', premiere ? G.quiEsTu : G.identiteTitre), el('p', 'git-aide', G.aideIdentite));
+    const nom = el('input', 'git-nom');
+    nom.type = 'text'; nom.placeholder = G.indicationNom; nom.setAttribute('aria-label', G.indicationNom);
+    const email = el('input', 'git-email');
+    email.type = 'email'; email.placeholder = G.indicationEmail; email.setAttribute('aria-label', G.indicationEmail);
+    const local = el('label', 'git-case');
+    const caseLocale = el('input');
+    caseLocale.type = 'checkbox';
+    local.append(caseLocale, el('span', '', G.seulementProjet));
+    const bEnregistrer = el('button', 'bouton principal git-enregistrer-identite', G.enregistrerIdentite);
+    bEnregistrer.type = 'submit';
+    f.append(nom, email, local, bEnregistrer);
+    // Valeurs actuelles
+    (async () => {
+      const dir = api.dir();
+      if (dir === null) return;
+      const [n, e, gn, ge] = await Promise.all([
+        api.git.lireConfig(dir, 'user.name'), api.git.lireConfig(dir, 'user.email'),
+        api.git.lireConfig(dir, 'user.name', { global: true }), api.git.lireConfig(dir, 'user.email', { global: true }),
+      ]);
+      if (!nom.value) nom.value = n || gn || '';
+      if (!email.value) email.value = e || ge || '';
+      if (!premiere) f.insertBefore(el('p', 'git-aide git-valeurs', `${G.nom} : ${n || gn || G.nonRegle} · ${G.email} : ${e || ge || G.nonRegle}`), nom);
+    })();
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (nom.value.trim() === '' || !/^\S+@\S+$/.test(email.value.trim())) { dire(G.identiteInvalide, true); dessiner(); return; }
+      agir(async (dir) => {
+        const global = !caseLocale.checked;
+        await api.git.ecrireConfig(dir, 'user.name', nom.value.trim(), { global });
+        await api.git.ecrireConfig(dir, 'user.email', email.value.trim(), { global });
+        delete saisies['git-nom']; delete saisies['git-email'];
+      }, G.identiteEnregistree);
+    });
+    return f;
+  }
+
+  function sectionSuppression() {
+    const s = el('section', 'git-suppression');
+    s.append(el('h3', 'git-titre', G.supprimerDepot), el('p', 'git-aide', G.aideSupprimer));
+    if (confirmation?.genre === 'supprimer') {
+      s.append(el('p', 'git-aide erreur', G.confirmerSupprimer), bouton('principal git-confirmer-suppression', G.supprimerDefinitivement, () => agir((dir) => api.git.supprimerDepot(dir), G.depotSupprime)), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+    } else s.append(bouton('secondaire git-supprimer-depot', G.supprimerDepot, () => { confirmation = { genre: 'supprimer', cible: null }; dessiner(); }));
+    return s;
+  }
+
+  dessiner();
   return { rafraichir };
 }
 return { creerPanneauGit };
@@ -14843,6 +15186,94 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
     return { dejaFusionnee: Boolean(resultat?.alreadyMerged), avanceRapide: Boolean(resultat?.fastForward), oid: resultat?.oid };
   }
 
+  // ---------------------------------------------------------------------------------------------- historique : revenir, annuler
+  /** Les fichiers d'un commit : Map chemin → empreinte du contenu. */
+  async function arbreDe(git, dir, oid) {
+    const carte = new Map();
+    await git.walk({
+      fs, dir, trees: [git.TREE({ ref: oid })],
+      map: async (chemin, [e]) => {
+        if (chemin === '.' || !e) return undefined;
+        if ((await e.type()) === 'blob') carte.set(chemin, await e.oid());
+        return undefined;
+      },
+    });
+    return carte;
+  }
+
+  async function exigerPropre(dir) {
+    const etat = await statut(dir);
+    if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
+  }
+
+  /** Écrit (ou supprime) des fichiers pour qu'ils ressemblent à `cible`, puis fait un commit. Ne touche jamais un fichier non suivi. */
+  async function appliquerEtCommiter(git, dir, actuel, cible, changes, message) {
+    for (const f of changes) {
+      if (!actuel.has(f) && disque.existe(`${dir}/${f}`)) throw new ErreurGit('modificationsEnCours');
+    }
+    const a = await identite(git, dir);
+    let oid;
+    await groupe(async () => {
+      for (const f of changes) {
+        if (cible.has(f)) {
+          const { blob } = await git.readBlob({ fs, dir, oid: cible.get(f) });
+          await disque.ecrire(`${dir}/${f}`, blob);
+          await git.add({ fs, dir, filepath: f });
+        } else {
+          await git.remove({ fs, dir, filepath: f });
+          if (disque.type(`${dir}/${f}`) === 'fichier') await disque.supprimer(`${dir}/${f}`);
+        }
+      }
+      oid = await git.commit({ fs, dir, message, author: a });
+    });
+    return { oid, message };
+  }
+
+  /** Remet tous les fichiers comme à un ancien commit, PAR UN NOUVEAU COMMIT : l'historique n'est pas effacé. */
+  async function revenirAEtat(dir, oid) {
+    const { git } = await outils();
+    await exigerPropre(dir);
+    let cible;
+    try { cible = await arbreDe(git, dir, oid); } catch { throw new ErreurGit('commitInconnu'); }
+    const actuel = await oidsDe(git, dir, 'head');
+    const changes = [...new Set([...actuel.keys(), ...cible.keys()])].filter((f) => actuel.get(f) !== cible.get(f));
+    if (changes.length === 0) throw new ErreurGit('rienACommiter', { nonIndexes: 0 });
+    return appliquerEtCommiter(git, dir, actuel, cible, changes, `Revenir à l'état ${oid.slice(0, 7)}`);
+  }
+
+  /** Défait ce seul commit par un nouveau commit. Refuse (sans rien changer) si un fichier concerné a changé depuis. */
+  async function annulerCommit(dir, oid) {
+    const { git } = await outils();
+    await exigerPropre(dir);
+    let c;
+    try { [c] = await git.log({ fs, dir, ref: oid, depth: 1 }); } catch { throw new ErreurGit('commitInconnu'); }
+    if (!c || c.commit.parent.length > 1) throw new ErreurGit('annulationImpossible', { fichiers: [] });
+    const apres = await arbreDe(git, dir, oid);
+    const avant = c.commit.parent.length === 1 ? await arbreDe(git, dir, c.commit.parent[0]) : new Map();
+    const actuel = await oidsDe(git, dir, 'head');
+    const changes = [...new Set([...avant.keys(), ...apres.keys()])].filter((f) => avant.get(f) !== apres.get(f));
+    const conflits = changes.filter((f) => actuel.get(f) !== apres.get(f));
+    if (conflits.length > 0) throw new ErreurGit('annulationImpossible', { fichiers: conflits });
+    if (changes.length === 0) throw new ErreurGit('rienACommiter', { nonIndexes: 0 });
+    return appliquerEtCommiter(git, dir, actuel, avant, changes, `Revert "${c.commit.message.split('\n')[0]}"`);
+  }
+
+  // ---------------------------------------------------------------------------------------------- .gitignore et suppression du dépôt
+  const MODELE_GITIGNORE = '# Fichiers que Git ne doit jamais suivre\nnode_modules/\ndist/\nbuild/\n.env\n.DS_Store\n*.log\n';
+  /** Ajoute un .gitignore de départ s'il n'y en a pas (un .gitignore existant n'est jamais modifié). Retourne true si ajouté. */
+  async function ajouterGitignore(dir) {
+    if (disque.existe(`${dir}/.gitignore`)) return false;
+    await disque.ecrire(`${dir}/.gitignore`, new TextEncoder().encode(MODELE_GITIGNORE));
+    return true;
+  }
+  const aGitignore = (dir) => disque.existe(`${dir}/.gitignore`);
+
+  /** Retire l'historique, les branches et les destinations ; les fichiers de travail ne sont pas touchés. */
+  async function supprimerDepot(dir) {
+    if (disque.type(`${dir}/.git`) !== 'dossier') throw new ErreurGit('pasDepot', { dir });
+    await groupe(() => disque.supprimer(`${dir}/.git`));
+  }
+
   // ---------------------------------------------------------------------------------------------- étiquettes, config, distants
   async function etiquettes(dir) { const { git } = await outils(); return (await git.listTags({ fs, dir })).sort(); }
   async function creerEtiquette(dir, nom) {
@@ -14985,7 +15416,7 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
 
   return {
     racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
-    reinitialiserTout, supprimerFichier, fusionner, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
+    reinitialiserTout, supprimerFichier, fusionner, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
     distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser,
     /** Oublie les jetons gardés en mémoire. */
     oublierJetons: () => jetons.clear(),
@@ -15017,7 +15448,7 @@ function creerCommandeGit({ git, textes }) {
     switch (e.code) {
       case 'rienACommiter': return f(d.nonIndexes ?? 0);
       case 'introuvable': case 'ignore': case 'nonSuivi': return f(d.chemin);
-      case 'conflitBascule': case 'conflitFusion': return f(d.fichiers ?? []);
+      case 'conflitBascule': case 'conflitFusion': case 'annulationImpossible': return f(d.fichiers ?? []);
       case 'brancheExiste': case 'brancheInconnue': case 'nomInvalide': case 'distantExiste': case 'distantInconnu': case 'etiquetteExiste': case 'etiquetteInconnue': case 'brancheCourante': return f(d.nom);
       case 'dossierNonVide': return f(d.dir);
       case 'reseau': case 'depotIntrouvable': return f(d.url);

@@ -330,6 +330,94 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
     return { dejaFusionnee: Boolean(resultat?.alreadyMerged), avanceRapide: Boolean(resultat?.fastForward), oid: resultat?.oid };
   }
 
+  // ---------------------------------------------------------------------------------------------- historique : revenir, annuler
+  /** Les fichiers d'un commit : Map chemin → empreinte du contenu. */
+  async function arbreDe(git, dir, oid) {
+    const carte = new Map();
+    await git.walk({
+      fs, dir, trees: [git.TREE({ ref: oid })],
+      map: async (chemin, [e]) => {
+        if (chemin === '.' || !e) return undefined;
+        if ((await e.type()) === 'blob') carte.set(chemin, await e.oid());
+        return undefined;
+      },
+    });
+    return carte;
+  }
+
+  async function exigerPropre(dir) {
+    const etat = await statut(dir);
+    if (etat.fichiers.some((f) => f.genre !== 'nonSuivi')) throw new ErreurGit('modificationsEnCours');
+  }
+
+  /** Écrit (ou supprime) des fichiers pour qu'ils ressemblent à `cible`, puis fait un commit. Ne touche jamais un fichier non suivi. */
+  async function appliquerEtCommiter(git, dir, actuel, cible, changes, message) {
+    for (const f of changes) {
+      if (!actuel.has(f) && disque.existe(`${dir}/${f}`)) throw new ErreurGit('modificationsEnCours');
+    }
+    const a = await identite(git, dir);
+    let oid;
+    await groupe(async () => {
+      for (const f of changes) {
+        if (cible.has(f)) {
+          const { blob } = await git.readBlob({ fs, dir, oid: cible.get(f) });
+          await disque.ecrire(`${dir}/${f}`, blob);
+          await git.add({ fs, dir, filepath: f });
+        } else {
+          await git.remove({ fs, dir, filepath: f });
+          if (disque.type(`${dir}/${f}`) === 'fichier') await disque.supprimer(`${dir}/${f}`);
+        }
+      }
+      oid = await git.commit({ fs, dir, message, author: a });
+    });
+    return { oid, message };
+  }
+
+  /** Remet tous les fichiers comme à un ancien commit, PAR UN NOUVEAU COMMIT : l'historique n'est pas effacé. */
+  async function revenirAEtat(dir, oid) {
+    const { git } = await outils();
+    await exigerPropre(dir);
+    let cible;
+    try { cible = await arbreDe(git, dir, oid); } catch { throw new ErreurGit('commitInconnu'); }
+    const actuel = await oidsDe(git, dir, 'head');
+    const changes = [...new Set([...actuel.keys(), ...cible.keys()])].filter((f) => actuel.get(f) !== cible.get(f));
+    if (changes.length === 0) throw new ErreurGit('rienACommiter', { nonIndexes: 0 });
+    return appliquerEtCommiter(git, dir, actuel, cible, changes, `Revenir à l'état ${oid.slice(0, 7)}`);
+  }
+
+  /** Défait ce seul commit par un nouveau commit. Refuse (sans rien changer) si un fichier concerné a changé depuis. */
+  async function annulerCommit(dir, oid) {
+    const { git } = await outils();
+    await exigerPropre(dir);
+    let c;
+    try { [c] = await git.log({ fs, dir, ref: oid, depth: 1 }); } catch { throw new ErreurGit('commitInconnu'); }
+    if (!c || c.commit.parent.length > 1) throw new ErreurGit('annulationImpossible', { fichiers: [] });
+    const apres = await arbreDe(git, dir, oid);
+    const avant = c.commit.parent.length === 1 ? await arbreDe(git, dir, c.commit.parent[0]) : new Map();
+    const actuel = await oidsDe(git, dir, 'head');
+    const changes = [...new Set([...avant.keys(), ...apres.keys()])].filter((f) => avant.get(f) !== apres.get(f));
+    const conflits = changes.filter((f) => actuel.get(f) !== apres.get(f));
+    if (conflits.length > 0) throw new ErreurGit('annulationImpossible', { fichiers: conflits });
+    if (changes.length === 0) throw new ErreurGit('rienACommiter', { nonIndexes: 0 });
+    return appliquerEtCommiter(git, dir, actuel, avant, changes, `Revert "${c.commit.message.split('\n')[0]}"`);
+  }
+
+  // ---------------------------------------------------------------------------------------------- .gitignore et suppression du dépôt
+  const MODELE_GITIGNORE = '# Fichiers que Git ne doit jamais suivre\nnode_modules/\ndist/\nbuild/\n.env\n.DS_Store\n*.log\n';
+  /** Ajoute un .gitignore de départ s'il n'y en a pas (un .gitignore existant n'est jamais modifié). Retourne true si ajouté. */
+  async function ajouterGitignore(dir) {
+    if (disque.existe(`${dir}/.gitignore`)) return false;
+    await disque.ecrire(`${dir}/.gitignore`, new TextEncoder().encode(MODELE_GITIGNORE));
+    return true;
+  }
+  const aGitignore = (dir) => disque.existe(`${dir}/.gitignore`);
+
+  /** Retire l'historique, les branches et les destinations ; les fichiers de travail ne sont pas touchés. */
+  async function supprimerDepot(dir) {
+    if (disque.type(`${dir}/.git`) !== 'dossier') throw new ErreurGit('pasDepot', { dir });
+    await groupe(() => disque.supprimer(`${dir}/.git`));
+  }
+
   // ---------------------------------------------------------------------------------------------- étiquettes, config, distants
   async function etiquettes(dir) { const { git } = await outils(); return (await git.listTags({ fs, dir })).sort(); }
   async function creerEtiquette(dir, nom) {
@@ -472,7 +560,7 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
 
   return {
     racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
-    reinitialiserTout, supprimerFichier, fusionner, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
+    reinitialiserTout, supprimerFichier, fusionner, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
     distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser,
     /** Oublie les jetons gardés en mémoire. */
     oublierJetons: () => jetons.clear(),

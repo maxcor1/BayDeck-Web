@@ -1,6 +1,7 @@
-// La fenêtre « Git » : un panneau simple pour le dépôt du projet ouvert. On y voit la branche, les fichiers changés
-// (cases à cocher pour choisir ce qui entre dans le prochain commit), on écrit un message et on valide,
-// puis l'historique des derniers commits. Rien n'est envoyé nulle part : pas de push ici (le réseau reste réservé au terminal).
+// La fenêtre « Git » : la même que celle de la version native (en-tête avec la branche, trois onglets : Changements,
+// Historique, Dépôt ; les différences ligne par ligne à droite). Pour apprendre les bases : on coche ce qui entre dans le
+// commit, on décrit le changement, on valide, on peut revenir en arrière ou annuler un commit (par un nouveau commit :
+// rien n'est jamais effacé). Aucune opération n'est automatique : chaque action vient d'un clic.
 
 import { T } from './textes.js';
 
@@ -12,8 +13,16 @@ function el(balise, classe, texte) {
   if (texte !== undefined) e.textContent = texte;
   return e;
 }
+function bouton(classe, texte, onClick, titre) {
+  const b = el('button', `bouton ${classe}`, texte);
+  b.type = 'button';
+  if (titre) b.title = titre;
+  if (onClick) b.addEventListener('click', onClick);
+  return b;
+}
 
 const FORMAT_DATE = new Intl.DateTimeFormat(T.langue.code, { dateStyle: 'short', timeStyle: 'short' });
+const LETTRES = { nonSuivi: 'U', ajoute: 'A', modifie: 'M', supprime: 'D' };
 
 /**
  * @param racine  la zone de contenu de la fenêtre
@@ -25,164 +34,359 @@ export function creerPanneauGit(racine, api) {
   const panneau = el('div', 'git');
   racine.append(panneau);
 
-  const entete = el('div', 'git-entete');
-  const branche = el('strong', 'git-branche');
-  const actualiser = el('button', 'bouton secondaire git-actualiser', G.actualiser);
-  actualiser.type = 'button';
-  entete.append(branche, actualiser);
+  // --- État de l'écran ------------------------------------------------------------------------------
+  let onglet = 'changements';
+  let fichiers = [];
+  let selection = null; // chemin du fichier dont on voit les différences
+  const decoches = new Set(); // fichiers que l'utilisateur ne veut PAS dans le prochain commit
+  let message = null; // { texte, erreur }
+  let commits = [];
+  let commitOuvert = null; // oid du commit dont les actions sont affichées
+  let confirmation = null; // { genre: 'retablir' | 'revenir' | 'annuler' | 'supprimer', cible }
+  let identiteConnue = true;
+  let branches = { courante: null, liste: [] };
+  let ajouterIgnore = true;
+  let depot = false;
 
-  const vide = el('p', 'git-vide');
-  const initialiser = el('button', 'bouton principal git-initialiser', G.initialiser);
-  initialiser.type = 'button';
+  const dire = (texte, erreur = false) => { message = texte ? { texte, erreur } : null; };
+  const echec = (e) => dire(api.messageErreur(e), true);
 
-  const sectionChangements = el('section', 'git-section');
-  const titreChangements = el('h3', 'git-titre');
-  const outils = el('div', 'git-outils');
-  const toutAjouter = el('button', 'bouton secondaire', G.toutAjouter);
-  const toutRetirer = el('button', 'bouton secondaire', G.toutRetirer);
-  toutAjouter.type = 'button'; toutRetirer.type = 'button';
-  outils.append(toutAjouter, toutRetirer);
-  const listeChangements = el('ul', 'git-fichiers');
-  sectionChangements.append(titreChangements, outils, listeChangements);
-
-  const formulaire = el('form', 'git-commit');
-  const etiquette = el('label', 'git-etiquette', G.messageEtiquette);
-  const saisie = el('textarea', 'git-message-saisie');
-  saisie.rows = 3;
-  saisie.placeholder = G.messageIndication;
-  saisie.id = 'git-message-saisie';
-  etiquette.htmlFor = saisie.id;
-  const valider = el('button', 'bouton principal git-valider', G.valider);
-  valider.type = 'submit';
-  formulaire.append(etiquette, saisie, valider);
-
-  const retour = el('p', 'git-retour');
-  retour.setAttribute('role', 'status');
-
-  const sectionHistorique = el('section', 'git-section');
-  const titreHistorique = el('h3', 'git-titre', G.historique);
-  const listeHistorique = el('ol', 'git-historique');
-  sectionHistorique.append(titreHistorique, listeHistorique);
-
-  panneau.append(entete, vide, initialiser, sectionChangements, formulaire, retour, sectionHistorique);
-
-  function dire(texte, erreur = false) {
-    retour.textContent = texte;
-    retour.classList.toggle('erreur', erreur);
-  }
-
-  function montrerDepot(oui) {
-    entete.hidden = !oui;
-    sectionChangements.hidden = !oui;
-    formulaire.hidden = !oui;
-    sectionHistorique.hidden = !oui;
-  }
-
-  function sansDepot(texte, avecBouton) {
-    montrerDepot(false);
-    vide.textContent = texte;
-    vide.hidden = false;
-    initialiser.hidden = !avecBouton;
-  }
-
-  function ligneFichier(f, dir) {
-    const li = el('li', `git-fichier git-${f.genre}`);
-    const label = el('label', 'git-fichier-label');
-    const case_ = el('input');
-    case_.type = 'checkbox';
-    case_.checked = f.index !== ' ' && f.index !== '?';
-    case_.setAttribute('aria-label', G.inclure(f.chemin));
-    case_.addEventListener('change', async () => {
-      case_.disabled = true;
-      try {
-        if (case_.checked) await api.git.ajouter(dir, [f.chemin]); else await api.git.desindexer(dir, [f.chemin]);
-        dire('');
-      } catch (e) { dire(api.messageErreur(e), true); }
-      await rafraichir();
-    });
-    const lettre = el('span', 'git-lettre', f.genre === 'nonSuivi' ? '?' : f.genre === 'ajoute' ? 'A' : f.genre === 'supprime' ? 'D' : 'M');
-    lettre.title = G.genres[f.genre];
-    const nom = el('span', 'git-chemin', f.chemin);
-    nom.title = f.chemin;
-    label.append(case_, lettre, nom);
-    li.append(label);
-    return li;
-  }
-
+  // --- Rafraîchissement ---------------------------------------------------------------------------------
   let enCours = false;
   let encore = false;
-
   /** Relit l'état du dépôt du projet ouvert. Les appels qui se chevauchent sont regroupés. */
   async function rafraichir() {
     if (enCours) { encore = true; return; }
     enCours = true;
     try {
-      do {
-        encore = false;
-        await dessiner();
-      } while (encore);
+      do { encore = false; await lire(); dessiner(); } while (encore);
     } finally { enCours = false; }
   }
 
-  async function dessiner() {
+  async function lire() {
     const dir = api.dir();
-    if (dir === null) { sansDepot(G.aucunProjet, false); return; }
-    if (api.git.racine(dir) !== dir) { sansDepot(G.pasDepot, true); return; }
-    let etat;
-    try { etat = await api.git.statut(dir); } catch (e) { sansDepot(api.messageErreur(e), false); return; }
-    vide.hidden = true;
-    initialiser.hidden = true;
-    montrerDepot(true);
-    branche.textContent = etat.branche ? G.branche(etat.branche) : G.sansBranche;
-    titreChangements.textContent = G.changements(etat.fichiers.length);
-    outils.hidden = etat.fichiers.length === 0;
-    listeChangements.replaceChildren(...etat.fichiers.map((f) => ligneFichier(f, dir)));
-    if (etat.fichiers.length === 0) listeChangements.append(el('li', 'git-rien', G.propre));
-    valider.disabled = !etat.fichiers.some((f) => f.index !== ' ' && f.index !== '?');
-    let commits = [];
-    try { commits = await api.git.journal(dir, { n: 20 }); } catch { commits = []; }
-    listeHistorique.replaceChildren(...(commits.length === 0 ? [el('li', 'git-rien', G.aucunCommit)] : commits.map((c) => {
-      const li = el('li', 'git-commit-ligne');
-      const t = el('span', 'git-commit-titre', c.titre);
-      t.title = c.message;
-      li.append(el('code', 'git-commit-id', c.court), t, el('span', 'git-commit-info', `${c.auteur} · ${FORMAT_DATE.format(c.date)}`));
-      return li;
-    })));
+    depot = dir !== null && api.git.racine(dir) === dir;
+    if (!depot) return;
+    try {
+      const etat = await api.git.statut(dir);
+      fichiers = etat.fichiers;
+      branches = await api.git.branches(dir);
+      branches.courante = etat.branche;
+    } catch (e) { echec(e); fichiers = []; }
+    try { commits = await api.git.journal(dir, { n: 50 }); } catch { commits = []; }
+    const nom = await api.git.lireConfig(dir, 'user.name'); const email = await api.git.lireConfig(dir, 'user.email');
+    const gn = await api.git.lireConfig(dir, 'user.name', { global: true }); const ge = await api.git.lireConfig(dir, 'user.email', { global: true });
+    identiteConnue = Boolean((nom && email) || (gn && ge));
+    if (selection !== null && !fichiers.some((f) => f.chemin === selection)) selection = null;
+    for (const c of [...decoches]) if (!fichiers.some((f) => f.chemin === c)) decoches.delete(c);
   }
 
-  actualiser.addEventListener('click', () => { dire(''); rafraichir(); });
-  initialiser.addEventListener('click', async () => {
+  async function agir(travail, succes) {
     const dir = api.dir();
     if (dir === null) return;
-    try { await api.git.init(dir); dire(G.initFait); } catch (e) { dire(api.messageErreur(e), true); }
+    try { const r = await travail(dir); dire(typeof succes === 'function' ? succes(r) : succes); } catch (e) { echec(e); }
+    confirmation = null;
     await rafraichir();
+  }
+
+  // --- Dessin ----------------------------------------------------------------------------------------
+  // Ce que l'utilisateur est en train de taper survit aux redessins (le disque ou un clic peuvent en provoquer à tout moment).
+  const saisies = {};
+  panneau.addEventListener('input', (e) => {
+    if (e.target.matches('.git-nom-branche, .git-nom, .git-email')) saisies[e.target.className] = e.target.value;
   });
-  toutAjouter.addEventListener('click', async () => {
+
+  function dessiner() {
     const dir = api.dir();
-    if (dir === null) return;
-    try { await api.git.ajouter(dir, ['.']); dire(''); } catch (e) { dire(api.messageErreur(e), true); }
-    await rafraichir();
-  });
-  toutRetirer.addEventListener('click', async () => {
-    const dir = api.dir();
-    if (dir === null) return;
-    try { await api.git.desindexer(dir, []); dire(''); } catch (e) { dire(api.messageErreur(e), true); }
-    await rafraichir();
-  });
-  formulaire.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const dir = api.dir();
-    if (dir === null) return;
-    valider.disabled = true;
-    try {
+    const actif = panneau.contains(document.activeElement) ? document.activeElement : null;
+    const focus = actif?.className ? { classe: actif.className, debut: actif.selectionStart ?? null } : null;
+    panneau.replaceChildren();
+    if (dir === null) { panneau.append(el('p', 'git-vide', G.aucunProjet)); return; }
+    if (!depot) { panneau.append(carteInit()); return; }
+    panneau.append(entete(), bandeau(), corps());
+    for (const champ of panneau.querySelectorAll('.git-nom-branche, .git-nom, .git-email')) {
+      if (saisies[champ.className] !== undefined) champ.value = saisies[champ.className];
+    }
+    if (focus) {
+      const nouveau = [...panneau.querySelectorAll('input, textarea, button, select')].find((x) => x.className === focus.classe);
+      if (nouveau) {
+        nouveau.focus();
+        if (focus.debut !== null) { try { nouveau.setSelectionRange(focus.debut, focus.debut); } catch { /* champ sans sélection */ } }
+      }
+    }
+  }
+
+  function bandeau() {
+    if (!message) return el('div');
+    const b = el('div', `git-bandeau${message.erreur ? ' erreur' : ''}`);
+    b.setAttribute('role', message.erreur ? 'alert' : 'status');
+    b.append(el('span', '', message.texte), bouton('git-masquer', G.masquer, () => { message = null; dessiner(); }));
+    return b;
+  }
+
+  function carteInit() {
+    const carte = el('div', 'git-init');
+    carte.append(el('h3', 'git-titre-grand', G.pasDepot), el('p', 'git-aide', G.aideDepot));
+    const label = el('label', 'git-case');
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = ajouterIgnore;
+    c.addEventListener('change', () => { ajouterIgnore = c.checked; });
+    label.append(c, el('span', '', G.ajouterGitignore));
+    carte.append(label, el('p', 'git-aide', G.aideGitignore));
+    if (message) carte.append(bandeau());
+    carte.append(bouton('principal git-initialiser', G.creerDepot, () => agir(async (dir) => {
+      await api.git.init(dir);
+      return ajouterIgnore ? api.git.ajouterGitignore(dir) : false;
+    }, (ignoreAjoute) => G.depotCree + (ignoreAjoute ? G.gitignoreAjoute : ''))));
+    return carte;
+  }
+
+  function entete() {
+    const e = el('div', 'git-entete');
+    const liste = el('select', 'git-branches');
+    liste.setAttribute('aria-label', G.brancheEtiquette);
+    // Avant le premier commit la branche existe déjà (HEAD) sans figurer dans la liste des branches.
+    const noms = branches.courante !== null && !branches.liste.includes(branches.courante) ? [branches.courante, ...branches.liste] : branches.liste;
+    for (const nom of noms) {
+      const o = el('option', '', nom);
+      o.value = nom;
+      o.selected = nom === branches.courante;
+      liste.append(o);
+    }
+    if (branches.courante === null) { const o = el('option', '', G.sansBranche); o.selected = true; liste.append(o); }
+    liste.disabled = noms.length < 2;
+    liste.addEventListener('change', () => agir((dir) => api.git.basculer(dir, liste.value), G.brancheChangee(liste.value)));
+    e.append(liste, bouton('secondaire git-actualiser', G.actualiser, () => { dire(''); rafraichir(); }));
+    return e;
+  }
+
+  function corps() {
+    const c = el('div', 'git-corps');
+    const gauche = el('div', 'git-gauche');
+    const onglets = el('div', 'git-onglets');
+    onglets.setAttribute('role', 'tablist');
+    for (const [id, texte] of [['changements', G.changements(fichiers.length)], ['historique', G.historique], ['depot', G.depot]]) {
+      const b = el('button', 'git-onglet', texte);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.dataset.onglet = id;
+      b.setAttribute('aria-selected', String(onglet === id));
+      b.addEventListener('click', () => { onglet = id; confirmation = null; dessiner(); });
+      onglets.append(b);
+    }
+    gauche.append(onglets);
+    gauche.append(onglet === 'changements' ? changements() : onglet === 'historique' ? historique() : depotOnglet());
+    c.append(gauche);
+    if (onglet === 'changements') c.append(colonneDiff());
+    return c;
+  }
+
+  // --- Onglet Changements ----------------------------------------------------------------------------
+  function changements() {
+    const s = el('div', 'git-onglet-contenu');
+    if (fichiers.length === 0) s.append(el('p', 'git-vide git-propre', G.aucunChangement));
+    else {
+      const outils = el('div', 'git-outils');
+      outils.append(
+        bouton('petit', G.toutCocher, () => { decoches.clear(); dessiner(); }),
+        bouton('petit', G.toutDecocher, () => { for (const f of fichiers) decoches.add(f.chemin); dessiner(); }),
+      );
+      const liste = el('ul', 'git-fichiers');
+      for (const f of fichiers) liste.append(ligneFichier(f));
+      s.append(outils, liste);
+    }
+    if (!identiteConnue) s.append(formulaireIdentite(true));
+    const coches = fichiers.filter((f) => !decoches.has(f.chemin));
+    const saisie = el('textarea', 'git-message-saisie');
+    saisie.rows = 3;
+    saisie.placeholder = G.indicationMessage;
+    saisie.setAttribute('aria-label', G.indicationMessage);
+    saisie.value = brouillon;
+    const valider = bouton('principal git-valider', G.commiter(coches.length), null, G.aideCommit);
+    const majValider = () => { valider.disabled = coches.length === 0 || saisie.value.trim() === ''; };
+    saisie.addEventListener('input', () => { brouillon = saisie.value; majValider(); });
+    majValider();
+    valider.addEventListener('click', () => agir(async (dir) => {
+      await api.git.desindexer(dir, []);
+      await api.git.ajouter(dir, coches.map((f) => f.chemin));
       const r = await api.git.commit(dir, saisie.value);
-      saisie.value = '';
-      dire(G.commitFait(r.oid.slice(0, 7)));
-    } catch (erreur) { dire(api.messageErreur(erreur), true); }
-    await rafraichir();
-  });
+      brouillon = '';
+      return r;
+    }, (r) => G.commitFait(r.oid.slice(0, 7))));
+    const bas = el('div', 'git-bas');
+    bas.append(saisie, valider);
+    const nouvelle = el('div', 'git-nouvelle-branche');
+    const nom = el('input', 'git-nom-branche');
+    nom.type = 'text';
+    nom.placeholder = G.nouvelleBranche;
+    nom.setAttribute('aria-label', G.nouvelleBranche);
+    const creer = bouton('secondaire git-creer-branche', G.creerBranche, () => {
+      const n = nom.value.trim();
+      if (n === '') return;
+      agir(async (dir) => { await api.git.creerBranche(dir, n, { basculer: true }); delete saisies['git-nom-branche']; }, G.brancheCreee(n));
+    });
+    nouvelle.append(nom, creer);
+    bas.append(nouvelle);
+    s.append(bas);
+    return s;
+  }
+  let brouillon = '';
 
-  sansDepot(G.aucunProjet, false);
+  function ligneFichier(f) {
+    const li = el('li', `git-fichier git-${f.genre}${selection === f.chemin ? ' choisi' : ''}`);
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = !decoches.has(f.chemin);
+    c.setAttribute('aria-label', G.inclure(f.chemin));
+    c.addEventListener('change', () => { if (c.checked) decoches.delete(f.chemin); else decoches.add(f.chemin); dessiner(); });
+    const lettre = el('span', 'git-lettre', LETTRES[f.genre]);
+    lettre.title = G.genres[f.genre];
+    const nom = el('button', 'git-chemin', f.chemin);
+    nom.type = 'button';
+    nom.title = f.chemin;
+    nom.addEventListener('click', () => { selection = f.chemin; confirmation = null; dessiner(); });
+    li.append(c, lettre, nom);
+    return li;
+  }
 
+  // --- Colonne des différences -------------------------------------------------------------------------
+  function colonneDiff() {
+    const col = el('div', 'git-diff-colonne');
+    const f = fichiers.find((x) => x.chemin === selection);
+    if (!f) { col.append(el('p', 'git-vide', G.cliqueFichier)); return col; }
+    col.append(el('h3', 'git-diff-titre', f.chemin));
+    const zone = el('div', 'git-diff');
+    col.append(zone);
+    if (f.genre === 'nonSuivi') { zone.append(el('p', 'git-vide', G.nonSuivi)); return col; }
+    const peutRetablir = f.arbre === 'M' || f.arbre === 'D';
+    if (peutRetablir) {
+      if (confirmation?.genre === 'retablir' && confirmation.cible === f.chemin) {
+        const c = el('div', 'git-confirmation');
+        c.append(el('span', '', G.confirmerRetablir), bouton('principal', G.retablir, () => agir((dir) => api.git.restaurer(dir, [f.chemin]), G.fichierRetabli(f.chemin))), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+        col.insertBefore(c, zone);
+      } else {
+        col.insertBefore(bouton('secondaire git-retablir', G.retablirFichier, () => { confirmation = { genre: 'retablir', cible: f.chemin }; dessiner(); }, G.aideRetablir), zone);
+      }
+    }
+    chargerDiff(f, zone);
+    return col;
+  }
+
+  async function chargerDiff(f, zone) {
+    const dir = api.dir();
+    try {
+      let d = await api.git.diff(dir, { chemins: [f.chemin] });
+      if (d.fichiers.length === 0) d = await api.git.diff(dir, { indexe: true, chemins: [f.chemin] });
+      if (selection !== f.chemin) return;
+      const un = d.fichiers[0];
+      if (!un) { zone.append(el('p', 'git-vide', G.aucuneDifference)); return; }
+      if (un.binaire) { zone.append(el('p', 'git-vide', G.binaire)); return; }
+      zone.append(el('p', 'git-compte', G.compte(un.ajouts, un.suppressions)));
+      const pre = el('pre', 'git-lignes');
+      let debut = false;
+      for (const ligne of un.texte.split('\n')) {
+        if (ligne.startsWith('@@')) debut = true;
+        if (!debut || ligne === '') continue;
+        pre.append(el('span', `git-ligne ${ligne.startsWith('@@') ? 'bloc' : ligne[0] === '+' ? 'ajout' : ligne[0] === '-' ? 'suppression' : ''}`.trim(), `${ligne}\n`));
+      }
+      zone.append(pre);
+    } catch (e) { zone.append(el('p', 'git-vide erreur', api.messageErreur(e))); }
+  }
+
+  // --- Onglet Historique -------------------------------------------------------------------------------
+  function historique() {
+    const s = el('div', 'git-onglet-contenu');
+    if (commits.length === 0) { s.append(el('p', 'git-vide', G.aucunCommit)); return s; }
+    const liste = el('ol', 'git-historique');
+    commits.forEach((c, i) => {
+      const li = el('li', `git-commit-ligne${commitOuvert === c.oid ? ' ouvert' : ''}`);
+      const ligne = el('button', 'git-commit-bouton');
+      ligne.type = 'button';
+      ligne.setAttribute('aria-expanded', String(commitOuvert === c.oid));
+      ligne.append(el('code', 'git-commit-id', c.court), el('span', 'git-commit-titre', c.titre));
+      if (i === 0) ligne.append(el('span', 'git-actuel', G.etatActuel));
+      ligne.append(el('span', 'git-commit-info', `${c.auteur} · ${FORMAT_DATE.format(c.date)}`));
+      ligne.addEventListener('click', () => { commitOuvert = commitOuvert === c.oid ? null : c.oid; confirmation = null; dessiner(); });
+      li.append(ligne);
+      if (commitOuvert === c.oid) li.append(actionsCommit(c, i === 0));
+      liste.append(li);
+    });
+    s.append(liste);
+    return s;
+  }
+
+  function actionsCommit(c, actuel) {
+    const a = el('div', 'git-commit-actions');
+    if (confirmation && confirmation.cible === c.oid) {
+      const texte = confirmation.genre === 'revenir' ? G.confirmerRevenir(c.court) : G.confirmerAnnuler(c.court);
+      a.append(el('p', 'git-aide', texte));
+      const faire = confirmation.genre === 'revenir'
+        ? () => agir((dir) => api.git.revenirAEtat(dir, c.oid), G.revenirFait(c.court))
+        : () => agir((dir) => api.git.annulerCommit(dir, c.oid), G.annulationFaite(c.court));
+      a.append(bouton('principal git-confirmer', G.confirmer, faire), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+      return a;
+    }
+    if (!actuel) a.append(bouton('secondaire git-revenir', G.revenir, () => { confirmation = { genre: 'revenir', cible: c.oid }; dessiner(); }, G.aideRevenir));
+    a.append(bouton('secondaire git-annuler-commit', G.annulerCommit, () => { confirmation = { genre: 'annuler', cible: c.oid }; dessiner(); }, G.aideAnnulerCommit));
+    return a;
+  }
+
+  // --- Onglet Dépôt ----------------------------------------------------------------------------------------
+  function depotOnglet() {
+    const s = el('div', 'git-onglet-contenu');
+    s.append(formulaireIdentite(false), sectionSuppression());
+    return s;
+  }
+
+  function formulaireIdentite(premiere) {
+    const f = el('form', 'git-identite');
+    f.append(el('h3', 'git-titre', premiere ? G.quiEsTu : G.identiteTitre), el('p', 'git-aide', G.aideIdentite));
+    const nom = el('input', 'git-nom');
+    nom.type = 'text'; nom.placeholder = G.indicationNom; nom.setAttribute('aria-label', G.indicationNom);
+    const email = el('input', 'git-email');
+    email.type = 'email'; email.placeholder = G.indicationEmail; email.setAttribute('aria-label', G.indicationEmail);
+    const local = el('label', 'git-case');
+    const caseLocale = el('input');
+    caseLocale.type = 'checkbox';
+    local.append(caseLocale, el('span', '', G.seulementProjet));
+    const bEnregistrer = el('button', 'bouton principal git-enregistrer-identite', G.enregistrerIdentite);
+    bEnregistrer.type = 'submit';
+    f.append(nom, email, local, bEnregistrer);
+    // Valeurs actuelles
+    (async () => {
+      const dir = api.dir();
+      if (dir === null) return;
+      const [n, e, gn, ge] = await Promise.all([
+        api.git.lireConfig(dir, 'user.name'), api.git.lireConfig(dir, 'user.email'),
+        api.git.lireConfig(dir, 'user.name', { global: true }), api.git.lireConfig(dir, 'user.email', { global: true }),
+      ]);
+      if (!nom.value) nom.value = n || gn || '';
+      if (!email.value) email.value = e || ge || '';
+      if (!premiere) f.insertBefore(el('p', 'git-aide git-valeurs', `${G.nom} : ${n || gn || G.nonRegle} · ${G.email} : ${e || ge || G.nonRegle}`), nom);
+    })();
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (nom.value.trim() === '' || !/^\S+@\S+$/.test(email.value.trim())) { dire(G.identiteInvalide, true); dessiner(); return; }
+      agir(async (dir) => {
+        const global = !caseLocale.checked;
+        await api.git.ecrireConfig(dir, 'user.name', nom.value.trim(), { global });
+        await api.git.ecrireConfig(dir, 'user.email', email.value.trim(), { global });
+        delete saisies['git-nom']; delete saisies['git-email'];
+      }, G.identiteEnregistree);
+    });
+    return f;
+  }
+
+  function sectionSuppression() {
+    const s = el('section', 'git-suppression');
+    s.append(el('h3', 'git-titre', G.supprimerDepot), el('p', 'git-aide', G.aideSupprimer));
+    if (confirmation?.genre === 'supprimer') {
+      s.append(el('p', 'git-aide erreur', G.confirmerSupprimer), bouton('principal git-confirmer-suppression', G.supprimerDefinitivement, () => agir((dir) => api.git.supprimerDepot(dir), G.depotSupprime)), bouton('secondaire', G.annuler, () => { confirmation = null; dessiner(); }));
+    } else s.append(bouton('secondaire git-supprimer-depot', G.supprimerDepot, () => { confirmation = { genre: 'supprimer', cible: null }; dessiner(); }));
+    return s;
+  }
+
+  dessiner();
   return { rafraichir };
 }

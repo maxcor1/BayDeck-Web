@@ -207,6 +207,48 @@ test('restaurer, désindexer, tout réinitialiser, supprimer un fichier suivi', 
   assert.equal(m.d.existe('/p/a.txt'), true, '--cached : le fichier reste');
 });
 
+test('historique : revenir à un ancien état et annuler un commit, par de nouveaux commits (rien n’est effacé)', async () => {
+  const m = await depot({ 'a.txt': 'un\n', 'b.txt': 'b\n' });
+  const premier = (await m.g.journal(m.dir))[0].oid;
+  await m.d.ecrire('/p/a.txt', 'deux\n'); await m.d.ecrire('/p/c.txt', 'c\n'); await m.d.supprimer('/p/b.txt');
+  await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'deuxième');
+  const deuxieme = (await m.g.journal(m.dir))[0].oid;
+  await m.d.ecrire('/p/a.txt', 'trois\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'troisième');
+  // annuler le deuxième : a.txt a changé depuis → refusé, rien de modifié
+  await attendre(m.g.annulerCommit(m.dir, deuxieme), 'annulationImpossible');
+  assert.equal(lire(m.d, '/p/a.txt'), 'trois\n');
+  assert.equal((await m.g.journal(m.dir)).length, 3);
+  // revenir à l'état du premier : fichiers comme au premier, historique gardé (+1 commit)
+  await m.g.revenirAEtat(m.dir, premier);
+  assert.equal(lire(m.d, '/p/a.txt'), 'un\n'); assert.equal(lire(m.d, '/p/b.txt'), 'b\n'); assert.equal(m.d.existe('/p/c.txt'), false);
+  assert.equal((await m.g.journal(m.dir)).length, 4);
+  assert.equal((await m.g.statut(m.dir)).propre, true);
+  await attendre(m.g.revenirAEtat(m.dir, premier), 'rienACommiter');
+  // annuler un commit isolé qui ne touche que ses fichiers
+  await m.d.ecrire('/p/z.txt', 'z\n'); await m.g.ajouter(m.dir, ['.']); await m.g.commit(m.dir, 'ajout z');
+  await m.g.annulerCommit(m.dir, (await m.g.journal(m.dir))[0].oid);
+  assert.equal(m.d.existe('/p/z.txt'), false);
+  assert.match((await m.g.journal(m.dir))[0].titre, /^Revert "ajout z"/);
+  // modifications en cours : refusé
+  await m.d.ecrire('/p/a.txt', 'brouillon\n');
+  await attendre(m.g.revenirAEtat(m.dir, premier), 'modificationsEnCours');
+  await m.g.restaurer(m.dir, ['a.txt']);
+  await attendre(m.g.revenirAEtat(m.dir, '0'.repeat(40)), 'commitInconnu');
+});
+
+test('.gitignore de départ (jamais écrasé) et suppression du dépôt (les fichiers restent)', async () => {
+  const m = await depot({ 'a.txt': 'a\n' });
+  assert.equal(await m.g.ajouterGitignore(m.dir), true);
+  assert.match(lire(m.d, '/p/.gitignore'), /node_modules\//);
+  await m.d.ecrire('/p/.gitignore', 'mien\n');
+  assert.equal(await m.g.ajouterGitignore(m.dir), false);
+  assert.equal(lire(m.d, '/p/.gitignore'), 'mien\n');
+  await m.g.supprimerDepot(m.dir);
+  assert.equal(m.d.existe('/p/.git'), false);
+  assert.equal(lire(m.d, '/p/a.txt'), 'a\n');
+  await attendre(m.g.supprimerDepot(m.dir), 'pasDepot');
+});
+
 test('« git commit -a » ajoute les fichiers suivis modifiés ou supprimés, pas les nouveaux', async () => {
   const m = await depot({ 'a.txt': 'a\n', 'b.txt': 'b\n' });
   await m.d.ecrire('/p/a.txt', 'a2\n'); await m.d.supprimer('/p/b.txt'); await m.d.ecrire('/p/neuf.txt', 'n\n');

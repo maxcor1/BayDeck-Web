@@ -2031,71 +2031,128 @@ try {
     await evaluer('window.devstationWeb.disque.supprimer("/git-net-test")');
   });
 
-  // ------------------------------------------------------------------------------- fenêtre Git (simple, sans push)
+  // ------------------------------------------------------------------------------- fenêtre Git (comme le natif, sans distant)
   const GIT = 'section[data-fenetre="git"]';
   const texteGit = (sel) => evaluer(`document.querySelector('${GIT} ${sel}')?.textContent ?? null`);
   const attendreGit = async (condition) => {
     for (let i = 0; i < 60; i++) { if (await evaluer(condition)) return; await pause(150); }
   };
+  const compterGit = (sel) => evaluer(`document.querySelectorAll('${GIT} ${sel}').length`);
+  const ongletGit = async (id) => { await cliquer(`${GIT} .git-onglet[data-onglet="${id}"]`); await pause(250); };
 
-  await essai('fenêtre Git : un bouton de la barre l’ouvre ; un projet sans dépôt propose de l’initialiser', async () => {
+  await essai('fenêtre Git : un bouton de la barre l’ouvre ; sans dépôt, la carte propose de le créer (avec un .gitignore de départ)', async () => {
     await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/a.txt", "un\\n")');
     await evaluer('location.hash = "#projet/git-panneau-test"');
     await pause(500);
     await cliquer('[data-bouton="git"]');
     await pause(700);
     assert.equal(await evaluer('window.devstationWeb.fenetres.visible("git")'), true);
-    assert.match(await texteGit('.git-vide'), /pas encore un dépôt/);
-    assert.equal(await evaluer(`!document.querySelector('${GIT} .git-initialiser').hidden`), true);
+    assert.match(await texteGit('.git-titre-grand'), /pas encore un dépôt/);
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-init input[type=checkbox]').checked`), true);
     await capture('git-sans-depot');
     await cliquer(`${GIT} .git-initialiser`);
-    await attendreGit(`!!document.querySelector('${GIT} .git-fichier')`);
-    assert.match(await texteGit('.git-branche'), /main/);
-    assert.equal(await evaluer(`document.querySelectorAll('${GIT} .git-fichier').length`), 1);
-    assert.equal(await texteGit('.git-fichier .git-lettre'), '?');
-    assert.equal(await texteGit('.git-fichier .git-chemin'), 'a.txt');
-    assert.equal(await evaluer(`document.querySelector('${GIT} .git-valider').disabled`), true, 'rien d’indexé : pas de commit possible');
+    await attendreGit(`!!document.querySelector('${GIT} .git-entete')`);
+    assert.match(await texteGit('.git-bandeau'), /Dépôt Git créé.*\.gitignore a été ajouté/);
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-branches').value`), 'main');
+    assert.deepEqual(await evaluer(`[...document.querySelectorAll('${GIT} .git-fichier .git-chemin')].map((x) => x.textContent)`), ['.gitignore', 'a.txt']);
+    assert.equal(await texteGit('.git-fichier .git-lettre'), 'U');
+    assert.match(await texteGit('.git-onglet[data-onglet="changements"]'), /Changements \(2\)/);
+    assert.equal(await evaluer(`document.querySelector('${GIT} .git-valider').disabled`), true, 'pas de message : pas de commit');
   });
 
-  await essai('fenêtre Git : cocher un fichier l’indexe ; sans identité le commit explique quoi faire ; puis le commit apparaît dans l’historique', async () => {
+  await essai('fenêtre Git : sans identité Git demande qui tu es ; puis un commit des fichiers cochés, et l’historique', async () => {
     await evaluer('window.devstationWeb.reglages.git.auteur = { name: "", email: "" }'); // le test réseau a pu en régler un
+    await ongletGit('depot');
+    await ongletGit('changements');
+    assert.equal(await compterGit('.git-identite'), 1, 'le formulaire d’identité est proposé');
+    await cliquer(`${GIT} .git-nom`); await taper('Ada Lovelace');
+    await cliquer(`${GIT} .git-email`); await taper('ada@example.org');
+    await cliquer(`${GIT} .git-enregistrer-identite`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-identite').length === 0`);
+    assert.match(await texteGit('.git-bandeau'), /Identité enregistrée/);
+    // décocher .gitignore : seul a.txt entre dans le commit
     await cliquer(`${GIT} .git-fichier input[type=checkbox]`);
-    await attendreGit(`document.querySelector('${GIT} .git-valider').disabled === false`);
-    assert.equal(await texteGit('.git-fichier .git-lettre'), 'A');
     await cliquer(`${GIT} .git-message-saisie`);
     await taper('premier commit');
+    assert.match(await texteGit('.git-valider'), /Commiter \(1 fichier\)/);
     await cliquer(`${GIT} .git-valider`);
-    await pause(700);
-    assert.match(await texteGit('.git-retour'), /git config/, 'identité absente : le message dit comment la régler');
-    await evaluer('window.devstationWeb.reglages.git.auteur = { name: "Ada", email: "ada@example.org" }');
-    await cliquer(`${GIT} .git-valider`);
-    await attendreGit(`document.querySelectorAll('${GIT} .git-commit-ligne').length === 1`);
-    assert.match(await texteGit('.git-retour'), /Commit [0-9a-f]{7} créé/);
+    await attendreGit(`!!document.querySelector('${GIT} .git-bandeau')?.textContent.includes('Commit')`);
+    assert.match(await texteGit('.git-bandeau'), /Commit [0-9a-f]{7} créé/);
+    assert.deepEqual(await evaluer(`[...document.querySelectorAll('${GIT} .git-fichier .git-chemin')].map((x) => x.textContent)`), ['.gitignore'], 'le fichier décoché reste en attente');
+    await ongletGit('historique');
+    assert.equal(await compterGit('.git-commit-ligne'), 1);
     assert.equal(await texteGit('.git-commit-titre'), 'premier commit');
-    assert.match(await texteGit('.git-commit-info'), /Ada/);
-    assert.equal(await evaluer(`document.querySelector('${GIT} .git-message-saisie').value`), '');
-    assert.match(await texteGit('.git-fichiers'), /Rien à valider/);
+    assert.match(await texteGit('.git-commit-info'), /Ada Lovelace/);
+    assert.match(await texteGit('.git-actuel'), /état actuel/);
     await capture('git-historique');
   });
 
-  await essai('fenêtre Git : un fichier modifié depuis l’éditeur ou le terminal apparaît tout seul ; « Tout ajouter » puis un second commit', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/a.txt", "deux\\n")');
-    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/b.txt", "neuf\\n")');
+  await essai('fenêtre Git : les différences ligne par ligne ; rétablir un fichier (avec confirmation) ; nouvelle branche', async () => {
+    await ongletGit('changements');
+    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/a.txt", "un\\ndeux\\n")');
     await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 2`);
-    assert.deepEqual(await evaluer(`[...document.querySelectorAll('${GIT} .git-fichier .git-lettre')].map((x) => x.textContent)`), ['M', '?']);
-    await cliquer(`${GIT} .git-outils button`);
-    await attendreGit(`document.querySelector('${GIT} .git-valider').disabled === false`);
-    await cliquer(`${GIT} .git-message-saisie`);
-    await taper('deuxième');
-    await cliquer(`${GIT} .git-valider`);
-    await attendreGit(`document.querySelectorAll('${GIT} .git-commit-ligne').length === 2`);
-    assert.equal(await evaluer(`document.querySelector('${GIT} .git-commit-titre').textContent`), 'deuxième');
-    const vraiJournal = await evaluer(`(async () => { const { git, fs } = await window.devstationWeb.gitBas(); return (await git.log({ fs, dir: '/git-panneau-test' })).map((c) => c.commit.message.trim()); })()`);
-    assert.deepEqual(vraiJournal, ['deuxième', 'premier commit']);
+    await cliquer(`${GIT} .git-fichier.git-modifie .git-chemin`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-ligne.ajout').length === 1`);
+    assert.equal(await texteGit('.git-ligne.ajout'), '+deux\n');
+    assert.match(await texteGit('.git-compte'), /1 ligne\(s\) ajoutée\(s\), 0 supprimée\(s\)/);
+    await capture('git-differences');
+    await cliquer(`${GIT} .git-retablir`);
+    assert.match(await texteGit('.git-confirmation'), /seront perdues/);
+    await cliquer(`${GIT} .git-confirmation .bouton.secondaire`);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\ndeux\n', 'annuler ne change rien');
+    await cliquer(`${GIT} .git-retablir`);
+    await cliquer(`${GIT} .git-confirmation .bouton.principal`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-fichier.git-modifie').length === 0`);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
+    await cliquer(`${GIT} .git-nom-branche`); await taper('essai');
+    await cliquer(`${GIT} .git-creer-branche`);
+    await attendreGit(`document.querySelector('${GIT} .git-branches')?.value === 'essai'`);
+    assert.match(await texteGit('.git-bandeau'), /Branche essai créée/);
+    assert.equal(await evaluer(`[...document.querySelectorAll('${GIT} .git-branches option')].map((o) => o.textContent).join()`), 'essai,main');
   });
 
-  await essai('fenêtre Git : sans push (aucun bouton d’envoi) ; nettoyage', async () => {
-    assert.equal(await evaluer(`[...document.querySelectorAll('${GIT} button')].some((b) => /push|envoyer|push/i.test(b.textContent))`), false);
+  await essai('fenêtre Git : revenir à un ancien état et annuler un commit (confirmation, nouveaux commits, rien d’effacé)', async () => {
+    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/b.txt", "b\\n")');
+    await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 2`);
+    await cliquer(`${GIT} .git-message-saisie`); await taper('ajout de b');
+    await cliquer(`${GIT} .git-valider`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 1`);
+    await ongletGit('historique');
+    assert.equal(await compterGit('.git-commit-ligne'), 2);
+    // annuler « ajout de b » (le plus récent) : b.txt disparaît
+    await cliquer(`${GIT} .git-commit-ligne:nth-child(1) .git-commit-bouton`);
+    assert.equal(await compterGit('.git-revenir'), 0, 'l’état actuel n’a pas « revenir »');
+    await cliquer(`${GIT} .git-annuler-commit`);
+    assert.match(await texteGit('.git-commit-actions .git-aide'), /seront défaits/);
+    await cliquer(`${GIT} .git-confirmer`);
+    await attendreGit(`document.querySelectorAll('${GIT} .git-commit-ligne').length === 3`);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-panneau-test/b.txt")'), false);
+    assert.match(await texteGit('.git-commit-ligne:nth-child(1) .git-commit-titre'), /^Revert "ajout de b"/);
+    // revenir à « premier commit » (le plus ancien, 3e ligne) : rien à refaire, donc le message l’explique
+    await cliquer(`${GIT} .git-commit-ligne:nth-child(3) .git-commit-bouton`);
+    await cliquer(`${GIT} .git-revenir`);
+    await cliquer(`${GIT} .git-confirmer`);
+    await pause(700);
+    assert.match(await texteGit('.git-bandeau'), /rien à valider|nothing/i);
+    await capture('git-historique-actions');
+  });
+
+  await essai('fenêtre Git : onglet Dépôt (identité) et suppression du dépôt avec confirmation ; les fichiers restent', async () => {
+    await ongletGit('depot');
+    assert.match(await texteGit('.git-valeurs'), /Ada Lovelace/);
+    await cliquer(`${GIT} .git-supprimer-depot`);
+    assert.match(await texteGit('.git-suppression .erreur'), /irréversible/);
+    await cliquer(`${GIT} .git-suppression .bouton.secondaire`);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-panneau-test/.git")'), true, 'annuler ne supprime rien');
+    await cliquer(`${GIT} .git-supprimer-depot`);
+    await cliquer(`${GIT} .git-confirmer-suppression`);
+    await attendreGit(`!!document.querySelector('${GIT} .git-init')`);
+    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-panneau-test/.git")'), false);
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
+  });
+
+  await essai('fenêtre Git : aucun bouton d’envoi ou de destination distante ; nettoyage', async () => {
+    assert.equal(await evaluer(`/push|envoyer|récupérer|destination/i.test(document.querySelector('${GIT}').textContent)`), false);
     await evaluer('location.hash = ""');
     await pause(500);
     await evaluer('window.devstationWeb.fenetres.basculer("git")');

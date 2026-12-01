@@ -21,7 +21,7 @@ export function creerCommandeGit({ git, textes }) {
     switch (e.code) {
       case 'rienACommiter': return f(d.nonIndexes ?? 0);
       case 'introuvable': case 'ignore': case 'nonSuivi': return f(d.chemin);
-      case 'conflitBascule': case 'conflitFusion': return f(d.fichiers ?? []);
+      case 'conflitBascule': case 'conflitFusion': case 'annulationImpossible': return f(d.fichiers ?? []);
       case 'brancheExiste': case 'brancheInconnue': case 'nomInvalide': case 'distantExiste': case 'distantInconnu': case 'etiquetteExiste': case 'etiquetteInconnue': case 'brancheCourante': return f(d.nom);
       case 'dossierNonVide': return f(d.dir);
       case 'reseau': case 'depotIntrouvable': return f(d.url);
