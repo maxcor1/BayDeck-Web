@@ -171,6 +171,8 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .t-code { color: var(--jaune); }
 .t-lien { color: var(--bleu); text-decoration: underline; }
 .t-citation { color: var(--discret); }
+.t-diffajout { color: var(--accent); }
+.t-diffretrait { color: var(--danger); }
 .coloration-pre .crochet { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
 .diag-erreur { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .diag-avertissement { text-decoration: underline wavy var(--jaune); text-decoration-thickness: 1px; text-underline-offset: 3px; }
@@ -3581,6 +3583,11 @@ __defs['js/textes-diag-fr.js'] = () => {
 // Style : on explique ce qui ne va pas et on propose une piste (« il manque peut-être… »), sans jamais corriger à la place de l'utilisateur.
 
 const messagesPlus = {
+  'tex-environnement-non-ferme': (p) => `L’environnement « ${p.nom} » est ouvert par « \\begin » mais jamais fermé.`,
+  'tex-fin-sans-debut': (p) => `« \\end{${p.nom}} » ferme un environnement qui n’a pas été ouvert.`,
+  'tex-environnement-croise': (p) => `« \\end{${p.trouve}} » arrive alors que « ${p.attendu} » est encore ouvert.`,
+  'cmake-bloc-non-ferme': (p) => `Le bloc « ${p.mot}( » n’est jamais fermé par « ${p.ferme}( ».`,
+  'cmake-fin-en-trop': (p) => `« ${p.mot}( » ne ferme aucun bloc.`,
   'json-cle-en-double': (p) => `La clé « ${p.cle} » apparaît deux fois dans le même objet.`,
   'js-egalite-faible': (p) => `« ${p.op} » compare en convertissant les types.`,
   'js-var': () => '« var » est l’ancienne façon de déclarer une variable.',
@@ -3693,6 +3700,11 @@ const messagesPlus = {
 };
 
 const conseilsPlus = {
+  'tex-environnement-non-ferme': () => 'Il manque peut-être le « \\end » correspondant plus bas.',
+  'tex-fin-sans-debut': () => 'Il y a peut-être un « \\begin » oublié plus haut, ou ce « \\end » est en trop.',
+  'tex-environnement-croise': () => 'Les environnements doivent se fermer dans l’ordre inverse de leur ouverture : ferme d’abord le dernier ouvert.',
+  'cmake-bloc-non-ferme': () => 'Il manque peut-être la commande de fin plus bas.',
+  'cmake-fin-en-trop': () => 'Il y a peut-être un bloc ouvert qui manque plus haut, ou cette commande de fin est en trop.',
   'json-cle-en-double': () => 'Seule la dernière valeur sera gardée : supprime ou renomme l’une des deux clés.',
   'js-egalite-faible': () => 'Utilise « === » ou « !== », qui comparent aussi le type et évitent des surprises (« 0 == "" » est vrai).',
   'js-var': () => 'Préfère « let » (valeur qui change) ou « const » (valeur fixe) : leur portée est celle du bloc.',
@@ -4595,6 +4607,11 @@ __defs['js/textes-diag-en.js'] = () => {
 // Style: say what is wrong and suggest a lead ("maybe…"), never fix things for the user.
 
 const messagesPlus = {
+  'tex-environnement-non-ferme': (p) => `The environment “${p.nom}” is opened by “\\begin” but never closed.`,
+  'tex-fin-sans-debut': (p) => `“\\end{${p.nom}}” closes an environment that was never opened.`,
+  'tex-environnement-croise': (p) => `“\\end{${p.trouve}}” appears while “${p.attendu}” is still open.`,
+  'cmake-bloc-non-ferme': (p) => `The block “${p.mot}(” is never closed by “${p.ferme}(”.`,
+  'cmake-fin-en-trop': (p) => `“${p.mot}(” closes no block.`,
   'json-cle-en-double': (p) => `The key “${p.cle}” appears twice in the same object.`,
   'js-egalite-faible': (p) => `“${p.op}” converts types before comparing.`,
   'js-var': () => '“var” is the old way to declare a variable.',
@@ -4707,6 +4724,11 @@ const messagesPlus = {
 };
 
 const conseilsPlus = {
+  'tex-environnement-non-ferme': () => 'The matching “\\end” may be missing further down.',
+  'tex-fin-sans-debut': () => 'A “\\begin” may be missing above, or this “\\end” is extra.',
+  'tex-environnement-croise': () => 'Environments must close in the reverse order they were opened: close the last one opened first.',
+  'cmake-bloc-non-ferme': () => 'The closing command may be missing further down.',
+  'cmake-fin-en-trop': () => 'A block opening may be missing above, or this closing command is extra.',
   'json-cle-en-double': () => 'Only the last value will be kept: remove or rename one of the two keys.',
   'js-egalite-faible': () => 'Use “===” or “!==”, which also compare the type and avoid surprises (“0 == ""” is true).',
   'js-var': () => 'Prefer “let” (a value that changes) or “const” (a fixed value): their scope is the block.',
@@ -8296,8 +8318,10 @@ const { baliseOuverte, nomDeBalise, BALISES_VIDES } = __m('js/texte.js');
 const COMMENTAIRES = {
   js: '//', ts: '//', jsx: '//', tsx: '//', rs: '//', go: '//', c: '//', cpp: '//', cs: '//', java: '//', kt: '//', swift: '//', dart: '//', php: '//', scss: '//', less: '//',
   py: '#', rb: '#', sh: '#', yaml: '#', toml: '#', ini: '#', dockerfile: '#', make: '#', sql: '--', lua: '--',
+  jsonc: '//', objc: '//', scala: '//', groovy: '//', zig: '//', nim: '#', hs: '--', fs: '//', ex: '#', erl: '%', clj: ';', jl: '#', r: '#',
+  pl: '#', sol: '//', ps1: '#', bat: '::', asm: ';', graphql: '#', proto: '//', tf: '#', nix: '#', cmake: '#', vim: '"', ignore: '#', tex: '%',
 };
-const BLOC = { css: ['/*', '*/'], html: ['<\!--', '-->'], xml: ['<\!--', '-->'], md: ['<\!--', '-->'], json: null };
+const BLOC = { css: ['/*', '*/'], html: ['<\!--', '-->'], xml: ['<\!--', '-->'], md: ['<\!--', '-->'], json: null, ml: ['(*', '*)'], diff: null };
 
 /** Le début et la fin des lignes touchées par la sélection [d, f]. */
 function lignesTouchees(t, d, f) {
@@ -8467,9 +8491,31 @@ function crochetCorrespondant(t, curseur, jetons = []) {
   return null;
 }
 
-const MOTS_PLAN = new Set(['fn', 'struct', 'enum', 'trait', 'impl', 'mod', 'def', 'class', 'function', 'interface', 'type', 'func', 'sub', 'module', 'object', 'protocol', 'extension', 'fun', 'defp', 'defmodule', 'namespace', 'record']);
+const MOTS_PLAN = new Set(['fn', 'struct', 'enum', 'trait', 'impl', 'mod', 'def', 'class', 'function', 'interface', 'type', 'func', 'sub', 'module', 'object', 'protocol', 'extension', 'fun', 'defp', 'defmodule', 'namespace', 'record', 'proc', 'contract', 'message', 'service', 'macro']);
 const MODIFICATEURS_PLAN = /^(?:(?:pub(?:\([^)]*\))?|async|export|default|public|private|protected|static|abstract|final|unsafe|const|extern)\s+)+/;
-const SANS_PLAN = new Set(['html', 'xml', 'json', 'ini', 'toml', 'yaml', 'sql', 'make', 'dockerfile', 'css', 'scss', 'less', 'sh']);
+const SANS_PLAN = new Set(['html', 'xml', 'json', 'jsonc', 'ini', 'toml', 'yaml', 'sql', 'make', 'dockerfile', 'css', 'scss', 'less', 'sh', 'diff', 'ignore', 'bat', 'asm']);
+/** Langages où seules les définitions écrites tout à gauche sont des repères (le reste est du corps de fonction). */
+const COLONNE_ZERO = new Set(['hs', 'erl', 'r', 'ml', 'fs']);
+const TITRES_PLAN_TEX = { part: 0, chapter: 0, section: 1, subsection: 2, subsubsection: 3 };
+/** Repères propres à certains langages : [expression, (m) => titre]. */
+const PLAN_EXTRA = {
+  ml: [[/^(?:let|and)\s+(?:rec\s+)?([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `let ${m[1]}`], [/^(?:module|type|class)\s+([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `${m[0].split(/\s/)[0]} ${m[1]}`]],
+  fs: [[/^(?:let|and)\s+(?:rec\s+|inline\s+|private\s+)*([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `let ${m[1]}`], [/^(?:module|type)\s+([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `${m[0].split(/\s/)[0]} ${m[1]}`]],
+  hs: [[/^([a-z_][\p{L}\p{N}_']*)\s*::/u, (m) => m[1]], [/^(?:data|newtype|class|instance|module)\s+([\p{L}\p{N}_.']+)/u, (m) => m[0].replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ')]],
+  r: [[/^([\p{L}.][\p{L}\p{N}._]*)\s*(?:<-|=)\s*function\b/u, (m) => `function ${m[1]}`]],
+  cmake: [[/^(function|macro)\s*\(\s*([\w-]+)/i, (m) => `${m[1].toLowerCase()} ${m[2]}`]],
+  tf: [[/^(resource|data)\s+"([^"]+)"\s+"([^"]+)"/, (m) => `${m[1]} ${m[2]}.${m[3]}`], [/^(variable|output|module|provider)\s+"([^"]+)"/, (m) => `${m[1]} ${m[2]}`]],
+  graphql: [[/^(query|mutation|subscription|fragment|input|union|scalar)\s+([A-Za-z_]\w*)/, (m) => `${m[1]} ${m[2]}`]],
+  proto: [[/^(message|enum|service)\s+([A-Za-z_]\w*)/, (m) => `${m[1]} ${m[2]}`]],
+  sol: [[/^(contract|library|interface|modifier|event|struct|enum)\s+([A-Za-z_]\w*)/, (m) => `${m[1]} ${m[2]}`], [/^function\s+([A-Za-z_]\w*)/, (m) => `function ${m[1]}`]],
+  nim: [[/^(proc|func|method|iterator|macro|template|converter)\s+`?([\p{L}_][\p{L}\p{N}_]*)/u, (m) => `${m[1]} ${m[2]}`]],
+  ex: [[/^(defmodule|defprotocol|defimpl|def|defp|defmacro|defmacrop)\s+([\p{L}\p{N}_.?!]+)/u, (m) => `${m[1]} ${m[2]}`]],
+  erl: [[/^([a-z][\p{L}\p{N}_@]*)\s*\(/u, (m) => m[1]], [/^-(module|record|define)\s*\(\s*([\w]+)/, (m) => `${m[1]} ${m[2]}`]],
+  clj: [[/^\((def\w*|ns)\s+(?:\^\S+\s+)?([^\s()[\]]+)/, (m) => `${m[1]} ${m[2]}`]],
+  vim: [[/^function!?\s+([\w#:.<>]+)/, (m) => `function ${m[1]}`]],
+  objc: [[/^@(interface|implementation|protocol)\s+(\w+)/, (m) => `@${m[1]} ${m[2]}`], [/^[-+]\s*\([^)]*\)\s*(\w+)/, (m) => m[1]]],
+  scala: [[/^(?:case\s+)?(class|object|trait|enum)\s+(\w+)/, (m) => `${m[1]} ${m[2]}`]],
+};
 const ARROW = /^(?:export\s+)?(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[\p{L}\p{N}_$]+\s*=>)/u;
 
 /**
@@ -8479,10 +8525,30 @@ const ARROW = /^(?:export\s+)?(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*(?::[^=]+)
  */
 function plan(texte, langue) {
   const sortie = [];
-  if (langue !== 'md' && (!langue || SANS_PLAN.has(langue))) return sortie;
+  if (langue !== 'md' && langue !== 'tex' && (!langue || SANS_PLAN.has(langue))) return sortie;
   let bloc = false;
+  let derniereErl = null;
   texte.split('\n').forEach((brute, i) => {
     const ligne = brute.trimStart();
+    if (langue === 'tex') {
+      const m = /^\\(part|chapter|section|subsection|subsubsection)\*?\s*(?:\[[^\]]*\])?\s*\{(.*)\}/.exec(ligne);
+      if (m) sortie.push({ ligne: i + 1, niveau: TITRES_PLAN_TEX[m[1]], titre: m[2] });
+      return;
+    }
+    const marque = COMMENTAIRES[langue];
+    if (marque && ligne.startsWith(marque)) return; // un commentaire n'est jamais un repère
+    const extras = PLAN_EXTRA[langue];
+    if (extras && !(COLONNE_ZERO.has(langue) && /^\s/.test(brute))) {
+      for (const [re, titre] of extras) {
+        const m = re.exec(ligne);
+        if (!m) continue;
+        const t = titre(m);
+        if (langue === 'erl' && t === derniereErl) return; // les clauses d'une même fonction ne comptent qu'une fois
+        derniereErl = t;
+        sortie.push({ ligne: i + 1, titre: t });
+        return;
+      }
+    }
     if (langue === 'md') {
       if (ligne.startsWith('```') || ligne.startsWith('~~~')) { bloc = !bloc; return; }
       const m = bloc ? null : /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?\s*$/.exec(ligne);
@@ -8500,6 +8566,11 @@ function plan(texte, langue) {
     const nom = /^[\p{L}\p{N}_:.<>$]+/u.exec(suite);
     if (nom) sortie.push({ ligne: i + 1, titre: `${m[1]} ${nom[0].replace(/[:.]+$/, '')}` });
   });
+  if (langue === 'tex' && sortie.length > 0) {
+    // Le niveau le plus haut du fichier n'est pas décalé (un article n'a pas de chapitres : ses sections sont au niveau 0).
+    const mini = Math.min(...sortie.map((p) => p.niveau));
+    for (const p of sortie) { p.titre = `${'  '.repeat(p.niveau - mini)}${p.titre}`; delete p.niveau; }
+  }
   return sortie;
 }
 return { basculerCommentaire, dupliquerLignes, deplacerLignes, supprimerLignes, fermetureAuto, fermetureBalise, effacementPaire, positionDeLigne, crochetCorrespondant, plan };
@@ -8516,6 +8587,10 @@ const NOMS_LANGUES = {
   html: 'HTML', xml: 'XML', md: 'Markdown', py: 'Python', rs: 'Rust', go: 'Go', c: 'C', cpp: 'C++', cs: 'C#',
   java: 'Java', kt: 'Kotlin', swift: 'Swift', dart: 'Dart', php: 'PHP', rb: 'Ruby', lua: 'Lua', sh: 'Shell',
   sql: 'SQL', yaml: 'YAML', toml: 'TOML', ini: 'INI', dockerfile: 'Dockerfile', make: 'Makefile',
+  jsonc: 'JSONC', tex: 'LaTeX', objc: 'Objective-C', scala: 'Scala', groovy: 'Groovy', zig: 'Zig', nim: 'Nim', hs: 'Haskell',
+  ml: 'OCaml', fs: 'F#', ex: 'Elixir', erl: 'Erlang', clj: 'Clojure', jl: 'Julia', r: 'R', pl: 'Perl', sol: 'Solidity',
+  ps1: 'PowerShell', bat: 'Batch', asm: 'Assembly', graphql: 'GraphQL', proto: 'Protobuf', tf: 'HCL (Terraform)', nix: 'Nix',
+  cmake: 'CMake', vim: 'Vim script', diff: 'Diff', ignore: 'Ignore (.gitignore…)',
 };
 
 /** Extensions de fichier → langage. */
@@ -8527,12 +8602,25 @@ const EXTENSIONS = {
   cs: 'cs', java: 'java', kt: 'kt', kts: 'kt', swift: 'swift', dart: 'dart', php: 'php', rb: 'rb', rake: 'rb', gemspec: 'rb',
   lua: 'lua', sh: 'sh', bash: 'sh', zsh: 'sh', sql: 'sql', yaml: 'yaml', yml: 'yaml', toml: 'toml',
   ini: 'ini', cfg: 'ini', conf: 'ini', dockerfile: 'dockerfile', mk: 'make',
+  vue: 'html', svelte: 'html', mdx: 'md', xslt: 'xml', csproj: 'xml', phtml: 'php', properties: 'ini', env: 'ini',
+  jsonc: 'jsonc', tex: 'tex', sty: 'tex', cls: 'tex', m: 'objc', mm: 'objc', mh: 'objc',
+  scala: 'scala', sc: 'scala', sbt: 'scala', groovy: 'groovy', gradle: 'groovy', gvy: 'groovy', zig: 'zig', nim: 'nim', nims: 'nim',
+  hs: 'hs', lhs: 'hs', ml: 'ml', mli: 'ml', fs: 'fs', fsx: 'fs', fsi: 'fs', ex: 'ex', exs: 'ex', heex: 'ex', erl: 'erl', hrl: 'erl',
+  clj: 'clj', cljs: 'clj', cljc: 'clj', edn: 'clj', jl: 'jl', r: 'r', pl: 'pl', pm: 'pl', sol: 'sol',
+  ps1: 'ps1', psm1: 'ps1', psd1: 'ps1', bat: 'bat', cmd: 'bat', asm: 'asm', s: 'asm', nasm: 'asm',
+  graphql: 'graphql', gql: 'graphql', proto: 'proto', tf: 'tf', tfvars: 'tf', hcl: 'tf', nix: 'nix', cmake: 'cmake', vim: 'vim',
+  diff: 'diff', patch: 'diff', ignore: 'ignore',
 };
 
 /** Fichiers reconnus par leur nom entier (sans extension). */
 const NOMS_DE_FICHIERS = {
   dockerfile: 'dockerfile', makefile: 'make', gnumakefile: 'make', '.env': 'ini', '.editorconfig': 'ini', '.gitconfig': 'ini',
   gemfile: 'rb', rakefile: 'rb', '.bashrc': 'sh', '.zshrc': 'sh', '.profile': 'sh',
+  '.npmrc': 'ini', '.gitattributes': 'ini', '.bash_profile': 'sh', '.bash_aliases': 'sh', guardfile: 'rb', podfile: 'rb',
+  jenkinsfile: 'groovy', 'cmakelists.txt': 'cmake', '.vimrc': 'vim', vimrc: 'vim', pipfile: 'toml', 'cargo.lock': 'toml',
+  'poetry.lock': 'toml', justfile: 'make',
+  'tsconfig.json': 'jsonc', 'jsconfig.json': 'jsonc', '.eslintrc': 'jsonc', '.eslintrc.json': 'jsonc', 'devcontainer.json': 'jsonc', '.devcontainer.json': 'jsonc',
+  '.gitignore': 'ignore', '.dockerignore': 'ignore', '.npmignore': 'ignore', '.prettierignore': 'ignore', '.eslintignore': 'ignore', '.ignore': 'ignore',
 };
 
 const C_MOTS = 'if else for while do switch case default break continue return goto sizeof typedef struct union enum static extern const volatile register inline auto';
@@ -8630,6 +8718,147 @@ const DEFINITIONS = {
     lignes: ['#'], chaines: [{ q: '"' }, { q: "'", esc: false }], variables: '$', signes: false,
     motsCles: mots('ifeq ifneq ifdef ifndef else endif include sinclude define endef export unexport override vpath .PHONY .DEFAULT .SUFFIXES .PRECIOUS'),
     constantes: new Set(), types: new Set(),
+  },
+  // --- Langages ajoutés pour être au niveau de la version native -----------------------------------------------
+  // `tolerant` : le langage a des guillemets ou des signes ambigus (apostrophes, here-docs…) : un texte « non terminé » n'est pas signalé.
+  // `minuscules` : les mots-clés sont proposés en minuscules même si la casse est indifférente.
+  jsonc: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }], signes: true,
+    motsCles: new Set(), constantes: mots('true false null'), types: new Set(),
+  },
+  objc: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], directive: '#', decorateur: '@', signes: true, majusculeType: true, acces: '->',
+    motsCles: mots(`${C_MOTS} in out inout bycopy byref oneway nonatomic atomic strong weak assign copy retain readonly readwrite nullable nonnull instancetype class`),
+    constantes: mots('YES NO nil Nil NULL self super true false'),
+    types: mots(`${C_TYPES} id BOOL SEL IMP NSString NSArray NSDictionary NSNumber NSObject NSInteger NSUInteger CGFloat`),
+  },
+  scala: {
+    lignes: ['//'], blocs: [['/*', '*/', true]], chaines: [{ q: '"' }], triples: ['"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy match new object override package private protected return sealed super this throw trait try type val var while with yield then using opaque inline transparent open'),
+    constantes: mots('true false null this super'),
+    types: mots('Int Long Short Byte Float Double Char Boolean String Unit Any AnyRef AnyVal Nothing Null Option Some None List Map Set Seq Vector Array Either'),
+  },
+  groovy: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], triples: ["'''", '"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract as assert boolean break byte case catch char class const continue def default do double else enum extends final finally float for goto if implements import in instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws trait transient try void volatile while'),
+    constantes: mots('true false null this super'),
+    types: mots('String List Map Set Object Integer Long Double Boolean BigDecimal Closure Date'),
+  },
+  zig: {
+    lignes: ['//'], chaines: [{ q: '"' }, { q: "'" }], decorateur: '@', signes: true,
+    motsCles: mots('addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend opaque or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while'),
+    constantes: mots('true false null undefined'),
+    types: mots('i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f16 f32 f64 f128 bool void type anyerror noreturn comptime_int comptime_float c_int c_uint c_long c_char'),
+  },
+  nim: {
+    lignes: ['#'], blocs: [['#[', ']#', true]], chaines: [{ q: '"' }, { q: "'" }], triples: ['"""'], signes: true, majusculeType: true, tolerant: true, // 10'i32 : l'apostrophe d'un suffixe numérique
+    motsCles: mots('addr and as asm bind block break case cast concept const continue converter defer discard distinct div do elif else end enum except export finally for from func if import in include interface is isnot iterator let macro method mixin mod nil not notin object of or out proc ptr raise ref return shl shr static template try tuple type using var when while xor yield'),
+    constantes: mots('true false nil'),
+    types: mots('int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 float float32 float64 bool char string seq array set openArray cstring auto void any'),
+  },
+  hs: {
+    lignes: ['--'], blocs: [['{-', '-}', true]], chaines: [{ q: '"' }], signes: true, majusculeType: true,
+    motsCles: mots('case class data default deriving do else foreign if import in infix infixl infixr instance let module newtype of then type where forall qualified as hiding'),
+    constantes: mots('True False Nothing Left Right LT EQ GT'),
+    types: mots('Int Integer Float Double Bool Char String Maybe Either IO Ordering Word Rational'),
+  },
+  ml: {
+    blocs: [['(*', '*)', true]], chaines: [{ q: '"' }], signes: true, majusculeType: true,
+    motsCles: mots('and as assert asr begin class constraint do done downto else end exception external for fun function functor if in include inherit initializer land lazy let lor lsl lsr lxor match method mod module mutable new nonrec object of open or private rec sig struct then to try type val virtual when while with'),
+    constantes: mots('true false'),
+    types: mots('int float bool char string unit list array option ref exn bytes int32 int64 nativeint'),
+  },
+  fs: {
+    lignes: ['//'], blocs: [['(*', '*)', true]], chaines: [{ q: '"' }], triples: ['"""'], signes: true, majusculeType: true,
+    motsCles: mots('abstract and as assert base begin class default delegate do done downcast downto elif else end exception extern finally fixed for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not of open or override private public rec return sig static struct then to try type upcast use val void when while with yield'),
+    constantes: mots('true false null'),
+    types: mots('int float double bool char string unit list array option byte sbyte int16 int64 uint32 uint64 decimal obj'),
+  },
+  ex: {
+    lignes: ['#'], chaines: [{ q: '"', multi: true }, { q: "'", multi: true }], triples: ['"""', "'''"], signes: true, majusculeType: true,
+    motsCles: mots('after alias and case catch cond def defdelegate defexception defguard defimpl defmacro defmacrop defmodule defoverridable defp defprotocol defstruct do else end fn for if import in not or quote raise receive require rescue try unless unquote use when with'),
+    constantes: mots('true false nil'), types: new Set(),
+  },
+  erl: {
+    lignes: ['%'], chaines: [{ q: '"', multi: true }, { q: "'" }], directive: '-', signes: true, tolerant: true, // « $" » (un caractère) ressemble à un début de chaîne
+    motsCles: mots('after and andalso band begin bnot bor bsl bsr bxor case catch cond div end fun if let not of or orelse receive rem try when xor'),
+    constantes: mots('true false ok error undefined'), types: new Set(),
+  },
+  clj: {
+    lignes: [';'], chaines: [{ q: '"', multi: true }], signes: true,
+    motsCles: mots('def defn defmacro defmulti defmethod defprotocol defrecord deftype defonce ns let letfn fn if when cond condp case do loop recur for doseq dotimes while try catch finally throw quote var require import use refer binding and or not comment declare'),
+    constantes: mots('true false nil'), types: new Set(),
+  },
+  jl: {
+    lignes: ['#'], blocs: [['#=', '=#', true]], chaines: [{ q: '"', multi: true }], triples: ['"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract baremodule begin break catch const continue do else elseif end export finally for function global if import in isa let local macro module mutable primitive quote return struct try using where while'),
+    constantes: mots('true false nothing missing Inf NaN pi'),
+    types: mots('Int Int8 Int16 Int32 Int64 Int128 UInt UInt8 UInt16 UInt32 UInt64 Float16 Float32 Float64 Bool Char String Symbol Any Nothing Number Real Complex Rational Array Vector Matrix Dict Set Tuple Function Type'),
+  },
+  r: {
+    lignes: ['#'], chaines: [{ q: '"', multi: true }, { q: "'", multi: true }, { q: '`', multi: true, ident: true }], signes: true,
+    motsCles: mots('if else repeat while function for next break in return switch library require source'),
+    constantes: mots('TRUE FALSE NULL NA Inf NaN NA_integer_ NA_real_ NA_character_'),
+    types: mots('numeric character logical integer double complex list vector matrix factor'),
+  },
+  pl: {
+    lignes: ['#'], blocsDebut: [['=pod', '=cut'], ['=head1', '=cut'], ['=head2', '=cut'], ['=begin', '=cut'], ['=over', '=cut'], ['=item', '=cut']],
+    chaines: [{ q: '"', multi: true }, { q: "'", multi: true }, { q: '`', multi: true }], variables: '$', heredoc: true, signes: false, tolerant: true, // m/…/, s/…/…/, y/…/…/ : trop ambigus pour être sûrs
+    motsCles: mots('if elsif else unless while until for foreach do last next redo return sub my our local use no package require BEGIN END and or not xor eq ne lt gt le ge cmp x print printf say die warn defined undef exists delete scalar ref bless wantarray eval goto'),
+    constantes: mots('__FILE__ __LINE__ __PACKAGE__ __DATA__ __END__ STDIN STDOUT STDERR'), types: new Set(),
+  },
+  sol: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], signes: true, majusculeType: true,
+    motsCles: mots('abstract anonymous as assembly break calldata catch constant constructor continue contract delete do else emit enum error event external fallback for function if immutable import indexed interface internal is library mapping memory modifier new override payable pragma private public pure receive return returns revert require assert storage struct super this throw try type unchecked using view virtual while'),
+    constantes: mots('true false'),
+    types: mots('address bool string bytes byte int uint int8 uint8 int16 uint16 int32 uint32 int64 uint64 int128 uint128 int256 uint256 bytes1 bytes4 bytes8 bytes16 bytes32 fixed ufixed wei gwei ether'),
+  },
+  ps1: {
+    lignes: ['#'], blocs: [['<#', '#>']], chaines: [{ q: '"', esc: false, multi: true }, { q: "'", esc: false, dbl: true, multi: true }], variables: '$', insensible: true, minuscules: true, signes: true,
+    motsCles: mots('begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using var while workflow'),
+    constantes: new Set(), types: mots('string int long double bool array hashtable object datetime switch char byte decimal xml'),
+  },
+  bat: {
+    lignes: ['::'], lignesDebut: ['rem', '@rem'], chaines: [{ q: '"', esc: false }], insensible: true, minuscules: true, signes: false, tolerant: true,
+    motsCles: mots('if else not exist defined errorlevel goto call for in do set setlocal endlocal enabledelayedexpansion echo off on pause exit start title cd dir copy move del type cls shift equ neq lss leq gtr geq'),
+    constantes: mots('nul'), types: new Set(),
+  },
+  asm: {
+    lignes: [';', '//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], insensible: true, minuscules: true, signes: false, tolerant: true,
+    motsCles: mots('mov push pop add sub mul imul div idiv inc dec and or xor not neg shl shr sar sal rol ror cmp test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call ret lea nop int syscall cmovz loop rep movsb movsw stosb leave enter xchg cdq cqo hlt section global extern db dw dd dq resb resw resd resq equ times'),
+    constantes: mots('eax ebx ecx edx esi edi ebp esp rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 ax bx cx dx al bl cl dl ah bh ch dh'),
+    types: mots('byte word dword qword ptr'),
+  },
+  graphql: {
+    lignes: ['#'], chaines: [{ q: '"' }], triples: ['"""'], variables: '$', decorateur: '@', signes: true,
+    motsCles: mots('query mutation subscription fragment on type interface union enum input scalar schema extend directive implements repeatable'),
+    constantes: mots('true false null'), types: mots('Int Float String Boolean ID'),
+  },
+  proto: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], signes: true, majusculeType: true,
+    motsCles: mots('syntax package import option message enum service rpc returns stream extend extensions reserved oneof map repeated optional required default to max public weak'),
+    constantes: mots('true false'),
+    types: mots('double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes'),
+  },
+  tf: {
+    lignes: ['#', '//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }], heredoc: true, signes: true,
+    motsCles: mots('resource data variable output locals module provider terraform for in if else dynamic content provisioner connection lifecycle moved import check'),
+    constantes: mots('true false null'), types: mots('string number bool list map set object tuple any'),
+  },
+  nix: {
+    lignes: ['#'], blocs: [['/*', '*/']], chaines: [{ q: '"', multi: true }], triples: ["''"], signes: true,
+    motsCles: mots('let in if then else with assert inherit rec import or'),
+    constantes: mots('true false null builtins'), types: new Set(),
+  },
+  cmake: {
+    lignes: ['#'], blocs: [['#[[', ']]']], chaines: [{ q: '"', multi: true }], variables: '$', insensible: true, minuscules: true, signes: true,
+    motsCles: mots('if elseif else endif foreach endforeach while endwhile function endfunction macro endmacro return break continue set unset option include project add_executable add_library target_link_libraries find_package message cmake_minimum_required add_subdirectory install target_include_directories add_definitions configure_file file string list math'),
+    constantes: mots('ON OFF TRUE FALSE NOTFOUND AND OR NOT STREQUAL MATCHES EXISTS DEFINED'), types: new Set(),
+  },
+  vim: {
+    lignesDebut: ['"'], chaines: [{ q: "'", esc: false, dbl: true }, { q: '"' }], signes: false, tolerant: true, // un commentaire en fin de ligne commence aussi par « " »
+    motsCles: mots('let if else elseif endif for endfor in while endwhile function endfunction return call echo echom execute set setlocal syntax autocmd augroup nnoremap inoremap vnoremap nmap imap map noremap command highlight source finish break continue try catch finally endtry unlet normal silent'),
+    constantes: mots('v:true v:false v:null'), types: new Set(),
   },
 };
 
@@ -8779,20 +9008,9 @@ function lexer(t, def, d0, f0, sortie) {
         i = Math.max(fin, i + 1); continue;
       }
     }
-    // Commentaires
+    // Commentaires : d'abord les commentaires de bloc (« #[ … ]# » avant « # »), puis ceux de ligne.
     let consomme = false;
-    for (const l of lignes) {
-      if (!t.startsWith(l, i)) continue;
-      if (def.shell && l === '#' && i > d0 && !estEspace(t.charCodeAt(i - 1)) && t[i - 1] !== ';') continue; // « # » au milieu d'un mot
-      if (def.shell && l === '#' && (t[i - 1] === '$')) continue;
-      let k = t.indexOf('\n', i); if (k < 0 || k > f0) k = f0;
-      if (def.php) { const fp = t.indexOf('?>', i); if (fp >= 0 && fp < k) k = fp; }
-      ajouter(sortie, i, k, 'commentaire');
-      i = Math.max(k, i + 1); consomme = true; break;
-    }
-    if (consomme) continue;
-    for (const [ouv, fer, imbrique] of blocs) {
-      if (!t.startsWith(ouv, i)) continue;
+    const bloc = (ouv, fer, imbrique) => {
       let profondeur = 1; let j = i + ouv.length;
       while (j < f0 && profondeur > 0) {
         if (imbrique && t.startsWith(ouv, j)) { profondeur++; j += ouv.length; }
@@ -8801,7 +9019,39 @@ function lexer(t, def, d0, f0, sortie) {
       }
       const ok = profondeur === 0 && j <= f0;
       ajouter(sortie, i, Math.min(j, f0), 'commentaire', ok ? undefined : 'non-termine');
-      i = Math.max(Math.min(j, f0), i + 1); consomme = true; break;
+      i = Math.max(Math.min(j, f0), i + 1);
+    };
+    for (const [ouv, fer, imbrique] of blocs) {
+      if (!t.startsWith(ouv, i)) continue;
+      bloc(ouv, fer, imbrique); consomme = true; break;
+    }
+    if (consomme) continue;
+    if (wasDebut) {
+      // Blocs qui ne commencent qu'en début de ligne (« =pod … =cut » en Perl).
+      for (const [ouv, fer] of def.blocsDebut ?? []) {
+        if (!t.startsWith(ouv, i)) continue;
+        bloc(ouv, fer, false); consomme = true; break;
+      }
+      if (consomme) continue;
+      // Mots-marqueurs de commentaire de ligne en début de ligne (« rem » en Batch, « " » en Vim).
+      for (const l of def.lignesDebut ?? []) {
+        const n = l.length;
+        const pareil = def.insensible ? t.slice(i, i + n).toLowerCase() === l.toLowerCase() : t.startsWith(l, i);
+        if (!pareil || (estIdent(l.charCodeAt(n - 1)) && estIdent(t.charCodeAt(i + n)))) continue; // « remove » n'est pas « rem »
+        let k = t.indexOf('\n', i); if (k < 0 || k > f0) k = f0;
+        ajouter(sortie, i, k, 'commentaire');
+        i = Math.max(k, i + 1); consomme = true; break;
+      }
+      if (consomme) continue;
+    }
+    for (const l of lignes) {
+      if (!t.startsWith(l, i)) continue;
+      if (def.shell && l === '#' && i > d0 && !estEspace(t.charCodeAt(i - 1)) && t[i - 1] !== ';') continue; // « # » au milieu d'un mot
+      if (def.shell && l === '#' && (t[i - 1] === '$')) continue;
+      let k = t.indexOf('\n', i); if (k < 0 || k > f0) k = f0;
+      if (def.php) { const fp = t.indexOf('?>', i); if (fp >= 0 && fp < k) k = fp; }
+      ajouter(sortie, i, k, 'commentaire');
+      i = Math.max(k, i + 1); consomme = true; break;
     }
     if (consomme) continue;
 
@@ -8853,15 +9103,16 @@ function lexer(t, def, d0, f0, sortie) {
     let triple = null;
     for (const tr of def.triples ?? []) if (t.startsWith(tr, i)) { triple = tr; break; }
     if (triple) {
-      let k = i + 3;
+      const n = triple.length;
+      let k = i + n;
       for (;;) {
         k = t.indexOf(triple, k);
-        if (k < 0 || k + 3 > f0) { k = -1; break; }
+        if (k < 0 || k + n > f0) { k = -1; break; }
         if (t[k - 1] === '\\' && t[k - 2] !== '\\') { k++; continue; }
         break;
       }
       const ok = k >= 0;
-      const fin = ok ? k + 3 : f0;
+      const fin = ok ? k + n : f0;
       ajouter(sortie, i, fin, 'chaine', ok ? undefined : 'non-termine');
       avantPoint = false; i = Math.max(fin, i + 1); continue;
     }
@@ -9131,6 +9382,157 @@ function colorerIni(t, d0 = 0, f0 = t.length, sortie = []) {
 }
 return { colorerGenerique, colorerYaml, colorerToml, colorerIni };
 };
+__defs['js/coloration-texte.js'] = () => {
+// Découpeurs dédiés des formats « de texte » qui ne ressemblent pas à un langage de programmation : un différentiel (diff),
+// un fichier ignore (.gitignore) et LaTeX. Fonctions pures, même format de jetons que coloration.js : { d, f, t, x? }.
+
+function ajouter(sortie, d, f, t, x) {
+  if (f > d) sortie.push(x ? { d, f, t, x } : { d, f, t });
+}
+
+const estLettre = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+
+// ------------------------------------------------------------------------------------------- Diff
+const EN_TETE_DIFF = /^(diff |index |new file mode|deleted file mode|old mode|new mode|similarity index|dissimilarity index|rename from|rename to|copy from|copy to|Binary files)/;
+
+/**
+ * Un différentiel (format « unifié ») : en-têtes, blocs « @@ », lignes ajoutées (+) et retirées (-).
+ * Les compteurs de chaque bloc (« @@ -1,3 +1,4 @@ ») disent combien de lignes lui appartiennent : « --- » et « +++ » à l'intérieur
+ * d'un bloc sont des lignes retirées et ajoutées (« -- x » et « ++ y »), pas des en-têtes de fichier.
+ */
+function colorerDiff(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+  let anciennes = 0; let nouvelles = 0; // lignes qu'il reste à lire dans le bloc courant
+  while (i < f0) {
+    let e = t.indexOf('\n', i);
+    if (e < 0 || e > f0) e = f0;
+    const debut = t.slice(i, Math.min(e, i + 200));
+    let type = null;
+    const dansBloc = anciennes > 0 || nouvelles > 0;
+    if (dansBloc && debut[0] === '+') { nouvelles--; type = 'diffajout'; }
+    else if (dansBloc && debut[0] === '-') { anciennes--; type = 'diffretrait'; }
+    else if (dansBloc && debut[0] === ' ') { anciennes--; nouvelles--; }
+    else if (debut.startsWith('@@')) {
+      type = 'motcle';
+      const m = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(debut);
+      anciennes = m ? Number(m[1] ?? 1) : 0;
+      nouvelles = m ? Number(m[2] ?? 1) : 0;
+    } else if (debut.startsWith('--- ') || debut.startsWith('+++ ') || EN_TETE_DIFF.test(debut)) { type = 'titre'; anciennes = nouvelles = 0; }
+    else if (debut.startsWith('\\')) type = 'commentaire'; // « \ No newline at end of file »
+    else if (debut[0] === '+') type = 'diffajout';
+    else if (debut[0] === '-') type = 'diffretrait';
+    if (type) ajouter(sortie, i, t[e - 1] === '\r' ? e - 1 : e, type);
+    i = e + 1;
+  }
+  return sortie;
+}
+
+// -------------------------------------------------------------------------------------- Fichier ignore
+/** Un fichier ignore : commentaires « # », négation « ! », jokers « * ? [ ] ». */
+function colorerIgnore(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+  while (i < f0) {
+    let e = t.indexOf('\n', i);
+    if (e < 0 || e > f0) e = f0;
+    let j = i;
+    while (j < e && (t[j] === ' ' || t[j] === '\t')) j++;
+    if (t[j] === '#') ajouter(sortie, j, e, 'commentaire');
+    else {
+      if (t[j] === '!') { ajouter(sortie, j, j + 1, 'motcle'); j++; }
+      while (j < e) {
+        const c = t[j];
+        if (c === '\\') { j += 2; continue; }
+        if (c === '*' || c === '?') { let k = j + 1; while (c === '*' && k < e && t[k] === '*') k++; ajouter(sortie, j, k, 'attribut'); j = k; continue; }
+        if (c === '[') { const k = t.indexOf(']', j + 1); if (k >= 0 && k < e) { ajouter(sortie, j, k + 1, 'attribut'); j = k + 1; continue; } }
+        j++;
+      }
+    }
+    i = e + 1;
+  }
+  return sortie;
+}
+
+// ------------------------------------------------------------------------------------------- LaTeX
+const TITRES_TEX = new Set(['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph', 'title', 'caption']);
+const BRUTS_TEX = new Set(['verbatim', 'lstlisting', 'minted', 'comment']);
+
+/** Le groupe « { … } » qui commence en i (accolades équilibrées, sur au plus 400 caractères) : sa fin, ou -1. */
+function groupeTex(t, i, f0) {
+  if (t[i] !== '{') return -1;
+  let prof = 0;
+  for (let j = i; j < f0 && j < i + 400; j++) {
+    const c = t[j];
+    if (c === '\\') { j++; continue; }
+    if (c === '{') prof++;
+    else if (c === '}') { prof--; if (prof === 0) return j + 1; }
+  }
+  return -1;
+}
+
+/** LaTeX : commentaires « % », commandes « \nom », environnements, titres de sections, formules mathématiques. */
+function colorerLatex(t, d0 = 0, f0 = t.length, sortie = []) {
+  let i = d0;
+  while (i < f0) {
+    const c = t[i];
+    if (c === '%') {
+      let e = t.indexOf('\n', i);
+      if (e < 0 || e > f0) e = f0;
+      ajouter(sortie, i, e, 'commentaire');
+      i = e + 1; continue;
+    }
+    if (c === '$') {
+      const double = t[i + 1] === '$';
+      const marque = double ? '$$' : '$';
+      let j = i + marque.length;
+      let fin = -1;
+      for (; j < f0 && j < i + 3000; j++) {
+        if (t[j] === '\\') { j++; continue; }
+        if (t[j] === '\n' && /^\n[ \t\r]*\n/.test(t.slice(j, j + 40))) break; // une ligne vide finit le paragraphe
+        if (t.startsWith(marque, j)) { fin = j + marque.length; break; }
+      }
+      if (fin > 0) { ajouter(sortie, i, fin, 'chaine'); i = fin; continue; }
+      i++; continue;
+    }
+    if (c !== '\\') { i++; continue; }
+    const suivant = t[i + 1];
+    if (suivant === '[' || suivant === '(') {
+      const fermeture = suivant === '[' ? '\\]' : '\\)';
+      const k = t.indexOf(fermeture, i + 2);
+      if (k >= 0 && k < f0 && k - i < 3000) { ajouter(sortie, i, k + 2, 'chaine'); i = k + 2; continue; }
+      i += 2; continue;
+    }
+    if (!estLettre(suivant?.charCodeAt(0))) { i += 2; continue; } // « \\ », « \% », « \{ »… : un seul signe protégé
+    let j = i + 1;
+    while (j < f0 && estLettre(t.charCodeAt(j))) j++;
+    const nom = t.slice(i + 1, j);
+    if (t[j] === '*') j++;
+    ajouter(sortie, i, j, 'motcle');
+    i = j;
+    if (nom === 'begin' || nom === 'end') {
+      const g = groupeTex(t, i, f0);
+      if (g > 0) {
+        ajouter(sortie, i + 1, g - 1, 'type');
+        const env = t.slice(i + 1, g - 1);
+        i = g;
+        if (nom === 'begin' && BRUTS_TEX.has(env)) {
+          const fermeture = `\\end{${env}}`;
+          const k = t.indexOf(fermeture, i);
+          const fin = k >= 0 && k < f0 ? k : f0;
+          ajouter(sortie, i, fin, env === 'comment' ? 'commentaire' : 'code');
+          i = fin;
+        }
+      }
+    } else if (TITRES_TEX.has(nom)) {
+      let k = i;
+      if (t[k] === '[') { const e = t.indexOf(']', k); if (e >= 0 && e < f0 && e - k < 200) k = e + 1; }
+      const g = groupeTex(t, k, f0);
+      if (g > 0) { ajouter(sortie, k + 1, g - 1, 'titre'); i = g; }
+    }
+  }
+  return sortie;
+}
+return { colorerDiff, colorerIgnore, colorerLatex };
+};
 __defs['js/coloration.js'] = () => {
 // La coloration syntaxique : découpe un texte en « jetons » (début, fin, type) pour JavaScript, JSON,
 // CSS, HTML (avec le CSS et le JavaScript qu'il contient) et Markdown. Fonctions pures, testées avec
@@ -9143,6 +9545,7 @@ __defs['js/coloration.js'] = () => {
 
 const { EXTENSIONS, NOMS_DE_FICHIERS, DEFINITIONS, MOTS_CLES_TS, TYPES_TS } = __m('js/lexiques.js');
 const { colorerGenerique, colorerYaml, colorerToml, colorerIni } = __m('js/coloration-generique.js');
+const { colorerDiff, colorerIgnore, colorerLatex } = __m('js/coloration-texte.js');
 
 const LIMITE_COLORATION = 300_000;
 
@@ -9784,6 +10187,9 @@ function colorer(texte, langue) {
     case 'yaml': colorerYaml(texte, 0, texte.length, brut); break;
     case 'toml': colorerToml(texte, 0, texte.length, brut); break;
     case 'ini': colorerIni(texte, 0, texte.length, brut); break;
+    case 'diff': colorerDiff(texte, 0, texte.length, brut); break;
+    case 'ignore': colorerIgnore(texte, 0, texte.length, brut); break;
+    case 'tex': colorerLatex(texte, 0, texte.length, brut); break;
     default:
       if (Object.hasOwn(DEFINITIONS, langue)) colorerGenerique(texte, DEFINITIONS[langue], 0, texte.length, brut);
       break;
@@ -10752,7 +11158,69 @@ function analyserMarkdownPlus(t, m, problemes) {
     } else tableau = null;
   }
 }
-return { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus };
+
+
+// ------------------------------------------------------------------------------------------ LaTeX
+/** LaTeX : chaque « \begin{x} » doit être fermé par « \end{x} » (dans le bon ordre) et les accolades doivent s'équilibrer. */
+function analyserLatex(t, tokens, problemes) {
+  // Environnements : une commande « \begin » ou « \end » suivie du nom (jeton « type »).
+  const pile = [];
+  for (let k = 0; k + 1 < tokens.length; k++) {
+    const j = tokens[k];
+    if (j.t !== 'motcle' || tokens[k + 1].t !== 'type') continue;
+    const mot = t.slice(j.d, j.f);
+    if (mot !== '\\begin' && mot !== '\\end') continue;
+    const nom = t.slice(tokens[k + 1].d, tokens[k + 1].f);
+    if (mot === '\\begin') { pile.push({ nom, d: j.d, f: tokens[k + 1].f }); continue; }
+    const dessus = pile.at(-1);
+    if (dessus && dessus.nom === nom) { pile.pop(); continue; }
+    const rang = pile.map((x) => x.nom).lastIndexOf(nom);
+    if (rang < 0) problemes.push(creer('tex-fin-sans-debut', E, j.d, tokens[k + 1].f, { nom }));
+    else {
+      problemes.push(creer('tex-environnement-croise', E, j.d, tokens[k + 1].f, { attendu: dessus.nom, trouve: nom }));
+      pile.length = rang; // on repart de l'environnement qui correspond
+    }
+  }
+  for (const p of pile) problemes.push(creer('tex-environnement-non-ferme', E, p.d, p.f, { nom: p.nom }));
+  // Accolades : hors commentaires et textes bruts ; « \{ » et « \\ » protègent le signe suivant.
+  const ouvertes = [];
+  let ti = 0;
+  for (let i = 0; i < t.length; i++) {
+    while (ti < tokens.length && tokens[ti].f <= i) ti++;
+    const tok = tokens[ti];
+    if (tok && tok.d <= i && (tok.t === 'commentaire' || tok.t === 'code')) { i = tok.f - 1; continue; }
+    const c = t[i];
+    if (c === '\\') { i++; continue; }
+    if (c === '{') ouvertes.push(i);
+    else if (c === '}') { if (ouvertes.length > 0) ouvertes.pop(); else problemes.push(creer('ferme-sans-ouvrir', E, i, i + 1, { c: '}' })); }
+  }
+  for (const d of ouvertes) problemes.push(creer('ouvert-non-ferme', E, d, d + 1, { c: '{' }));
+}
+
+// ------------------------------------------------------------------------------------------ CMake
+const BLOCS_CMAKE = ['if', 'foreach', 'while', 'function', 'macro', 'block'];
+
+/** CMake : chaque « if( », « foreach( », « function( »… doit être fermé par son « endif( », « endforeach( »… */
+function analyserCmake(m, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    if (l.texte.length > LIGNE_MAX) continue;
+    const mot = /^\s*([A-Za-z_]+)\s*\(/.exec(l.texte);
+    if (!mot) continue;
+    const nom = mot[1].toLowerCase();
+    const d = l.d + mot[0].indexOf(mot[1]);
+    const f = d + mot[1].length;
+    if (BLOCS_CMAKE.includes(nom)) { pile.push({ nom, d, f }); continue; }
+    if (!nom.startsWith('end') || !BLOCS_CMAKE.includes(nom.slice(3))) continue;
+    const ouvre = nom.slice(3);
+    const rang = pile.map((x) => x.nom).lastIndexOf(ouvre);
+    if (rang < 0) { problemes.push(creer('cmake-fin-en-trop', E, d, f, { mot: mot[1] })); continue; }
+    for (const p of pile.slice(rang + 1)) problemes.push(creer('cmake-bloc-non-ferme', E, p.d, p.f, { mot: p.nom, ferme: `end${p.nom}` }));
+    pile.length = rang;
+  }
+  for (const p of pile) problemes.push(creer('cmake-bloc-non-ferme', E, p.d, p.f, { mot: p.nom, ferme: `end${p.nom}` }));
+}
+return { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus, analyserLatex, analyserCmake };
 };
 __defs['js/diagnostics.js'] = () => {
 // Les diagnostics de syntaxe : ce qui ne va pas dans un fichier, avec sa position. Fonctions pures,
@@ -10768,7 +11236,7 @@ const { colorer } = __m('js/coloration.js');
 const { DEFINITIONS } = __m('js/lexiques.js');
 const { creer, masquer } = __m('js/diag-base.js');
 const { appliquerRegles, affectationCondition, commentairesAFaire, analyserJsPlus } = __m('js/diag-regles.js');
-const { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus } = __m('js/diag-langages.js');
+const { analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni, analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus, analyserLatex, analyserCmake } = __m('js/diag-langages.js');
 
 const MAX_DIAGNOSTICS = 200;
 
@@ -10966,8 +11434,10 @@ function analyserSignes(t, tokens, a, b, problemes) {
 
 /** Les éléments jamais fermés (chaîne, commentaire, gabarit, expression régulière, balise…). */
 function analyserNonTermines(t, tokens, brutes, langue, problemes) {
+  const tolerant = DEFINITIONS[langue]?.tolerant === true; // guillemets ambigus (apostrophes, here-docs…) : seuls les commentaires non fermés sont signalés
   for (const tok of tokens) {
     if (tok.x !== 'non-termine' || tok.t === 'type') continue; // « type » non terminé : une section INI (analyse dédiée)
+    if (tolerant && tok.t !== 'commentaire') continue;
     const dansBrut = brutes.some((r) => tok.d >= r.d && tok.d < r.f);
     let code;
     if ((langue === 'html' || langue === 'xml') && !dansBrut) {
@@ -11069,7 +11539,16 @@ function ligneColonne(debuts, decalage) {
 function analyser(texte, langue, coloration = null) {
   let problemes = [];
   if (langue === 'json') problemes = analyserJson(texte);
-  else if (LANGUES_ANALYSEES.has(langue)) {
+  else if (langue === 'jsonc') {
+    // JSON avec commentaires : on analyse le texte dont les commentaires (et les virgules finales, permises ici) sont remplacés par des espaces.
+    const { tokens } = coloration ?? colorer(texte, langue);
+    let sans = ''; let pos = 0;
+    for (const j of tokens) if (j.t === 'commentaire') { sans += texte.slice(pos, j.d) + texte.slice(j.d, j.f).replace(/[^\n]/g, ' '); pos = j.f; }
+    sans = (sans + texte.slice(pos)).replace(/,(\s*[}\]])/g, ' $1');
+    problemes = analyserJson(sans);
+    analyserNonTermines(texte, tokens.filter((j) => j.t === 'commentaire'), [], langue, problemes);
+    commentairesAFaire(texte, tokens, problemes);
+  } else if (LANGUES_ANALYSEES.has(langue)) {
     const { tokens, balises } = coloration ?? colorer(texte, langue);
     // Les contenus bruts du HTML (<script>, <style>) : la zone où les signes ont un sens.
     const brutes = [];
@@ -11111,6 +11590,8 @@ function analyser(texte, langue, coloration = null) {
     else if (langue === 'xml') analyserXml(texte, m, balises, problemes);
     else if (langue === 'css') analyserCss(texte, m, problemes);
     else if (langue === 'md') analyserMarkdownPlus(texte, m, problemes);
+    else if (langue === 'tex') analyserLatex(texte, tokens, problemes);
+    else if (langue === 'cmake') analyserCmake(m, problemes);
   }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
@@ -11127,6 +11608,9 @@ function analyser(texte, langue, coloration = null) {
 const LANGUES_ANALYSEES = new Set([
   'json', 'js', 'ts', 'css', 'scss', 'less', 'html', 'xml', 'md', 'yaml', 'toml', 'ini', 'py', 'rs', 'go', 'c', 'cpp', 'cs', 'java', 'kt', 'swift',
   'dart', 'php', 'rb', 'lua', 'sh', 'sql', 'dockerfile', 'make',
+  // Ajoutés pour être au niveau de la version native : coloration, signes, textes non terminés ; LaTeX et CMake vérifient aussi leurs blocs.
+  'jsonc', 'tex', 'objc', 'scala', 'groovy', 'zig', 'nim', 'hs', 'ml', 'fs', 'ex', 'erl', 'clj', 'jl', 'r', 'pl', 'sol', 'ps1', 'bat', 'asm',
+  'graphql', 'proto', 'tf', 'nix', 'cmake', 'vim',
 ]);
 /** Les langues où l'on vérifie parenthèses, crochets et accolades (là où ces signes sont toujours appariés). */
 const VERIFIE_LES_SIGNES = new Set(['js', 'ts', 'css', 'scss', 'less', ...Object.keys(DEFINITIONS).filter((k) => DEFINITIONS[k].signes)]);
@@ -11942,12 +12426,168 @@ EXTRAITS.kt = [
 EXTRAITS.scss = EXTRAITS.css;
 EXTRAITS.less = EXTRAITS.css;
 
+// --- Langages ajoutés pour être au niveau de la version native : noms courants et extraits ------------------------
+Object.assign(GLOBAUX, {
+  objc: mots('NSLog NSString NSArray NSMutableArray NSDictionary NSMutableDictionary NSNumber NSObject NSInteger NSUInteger alloc init dealloc retain release autorelease description UIView UIViewController UILabel UIButton'),
+  scala: mots('println print Seq List Map Set Vector Option Some None Either Left Right Try Success Failure Future map flatMap filter foldLeft foldRight foreach mkString getOrElse require assert args'),
+  groovy: mots('println print each collect find findAll inject any every sort unique join split size length contains toString sleep System args'),
+  zig: mots('std debug print allocator ArrayList HashMap mem fmt os fs testing expect assert panic main'),
+  nim: mots('echo add len high low inc dec newSeq newString readLine open close split join strip parseInt parseFloat contains sort reversed strutils sequtils tables os'),
+  hs: mots('putStrLn print show read map filter foldl foldr zip zipWith length head tail last init reverse take drop concat concatMap sum product maximum minimum lines unlines words unwords fst snd return pure fmap mapM_ forM_ getLine Just Nothing'),
+  ml: mots('print_string print_endline print_int Printf Printf.printf List Array String Hashtbl Option Result ref incr decr fst snd not failwith invalid_arg raise ignore map filter fold_left fold_right iter length rev'),
+  fs: mots('printfn printf sprintf failwith List Seq Array Map Set Option Result String async task seq map filter fold iter length rev sum max min ignore id fst snd'),
+  ex: mots('IO puts inspect Enum map filter reduce each Map Keyword List String Integer Float Agent Task GenServer Supervisor Process spawn send receive Kernel length hd tl elem'),
+  erl: mots('io format lists map filter foldl foldr reverse length hd tl element spawn self send receive ok error true false atom_to_list list_to_atom proplists maps gen_server'),
+  clj: mots('println str map filter reduce first rest cons conj assoc dissoc get keys vals count range take drop apply partial comp inc dec nth into doall swap! reset! atom deref'),
+  jl: mots('println print length push! pop! append! map filter reduce sum prod maximum minimum zeros ones rand collect range enumerate zip join split replace string parse typeof isa Dict Array'),
+  r: mots('print cat paste paste0 length c list vector matrix data.frame nrow ncol head tail names str summary mean median sd sum min max round seq rep sapply lapply apply ifelse is.na read.csv write.csv library plot'),
+  pl: mots('print printf say die warn push pop shift unshift splice join split sort reverse keys values each exists delete defined scalar length substr index sprintf open close chomp lc uc'),
+  sol: mots('msg sender value block timestamp number require assert revert emit address balance transfer send call keccak256 abi mapping uint256 string bytes public private external internal view pure payable'),
+  ps1: mots('Write-Host Write-Output Write-Error Get-ChildItem Get-Content Set-Content Get-Item Remove-Item Copy-Item Move-Item New-Item Get-Process Get-Service Select-Object Where-Object ForEach-Object Sort-Object Out-File Invoke-WebRequest Test-Path Set-Location'),
+  bat: mots('echo set setlocal endlocal if else for goto call exit pause cd dir copy move del mkdir rmdir type cls start title %1 %2 %~dp0 errorlevel'),
+  asm: mots('eax ebx ecx edx esi edi ebp esp rax rbx rcx rdx rsi rdi rbp rsp mov push pop call ret syscall int'),
+  graphql: mots('query mutation subscription fragment Int Float String Boolean ID type input enum interface union scalar directive'),
+  proto: mots('syntax proto3 message enum service rpc returns repeated optional oneof map package import option string int32 int64 bool bytes double float'),
+  tf: mots('resource variable output module provider data locals terraform required_providers required_version count for_each depends_on lifecycle var local each aws_instance aws_s3_bucket'),
+  nix: mots('pkgs lib builtins mkDerivation mkShell buildInputs nativeBuildInputs fetchFromGitHub stdenv callPackage import inherit rec with let in'),
+  cmake: mots('cmake_minimum_required project add_executable add_library target_link_libraries target_include_directories find_package set option message include add_subdirectory install configure_file CMAKE_CXX_STANDARD CMAKE_BUILD_TYPE'),
+  vim: mots('set let nnoremap inoremap vnoremap nmap imap map noremap autocmd augroup syntax highlight colorscheme function endfunction if endif for endfor echo execute call mapleader'),
+});
+
+Object.assign(EXTRAITS, {
+  jsonc: [{ declencheur: 'objet', nom: '{ "clé": valeur }', code: '{\n\t"$0": \n}' }],
+  objc: [
+    { declencheur: 'interface', nom: '@interface … @end', code: '@interface $0 : NSObject\n@end' },
+    { declencheur: 'log', nom: 'NSLog(@"…")', code: 'NSLog(@"$0");' },
+    { declencheur: 'main', nom: 'int main', code: 'int main(int argc, const char * argv[]) {\n\t@autoreleasepool {\n\t\t$0\n\t}\n\treturn 0;\n}' },
+  ],
+  scala: [
+    { declencheur: 'def', nom: 'def nom(…): Type = …', code: 'def $0(): Unit = {\n\t\n}' },
+    { declencheur: 'class', nom: 'case class', code: 'case class $0()' },
+    { declencheur: 'main', nom: 'object Main', code: 'object Main {\n\tdef main(args: Array[String]): Unit = {\n\t\t$0\n\t}\n}' },
+    { declencheur: 'match', nom: 'x match { … }', code: '$0 match {\n\tcase _ =>\n}' },
+  ],
+  groovy: [
+    { declencheur: 'def', nom: 'def nom() { … }', code: 'def $0() {\n\t\n}' },
+    { declencheur: 'class', nom: 'class Nom { … }', code: 'class $0 {\n\t\n}' },
+    { declencheur: 'each', nom: '….each { … }', code: '$0.each { it ->\n\t\n}' },
+  ],
+  zig: [
+    { declencheur: 'main', nom: 'pub fn main()', code: 'const std = @imp' + 'ort("std");\n\npub fn main() !void {\n\t$0\n}' }, // le mot est coupé en deux : le fichier unique prendrait ce texte pour un import dynamique
+    { declencheur: 'fn', nom: 'fn nom() void', code: 'fn $0() void {\n\t\n}' },
+    { declencheur: 'test', nom: 'test "…" { … }', code: 'test "$0" {\n\t\n}' },
+  ],
+  nim: [
+    { declencheur: 'proc', nom: 'proc nom(…): Type =', code: 'proc $0() =\n\t' },
+    { declencheur: 'for', nom: 'for … in …:', code: 'for $0 in :\n\t' },
+    { declencheur: 'if', nom: 'if … :', code: 'if $0:\n\t' },
+  ],
+  hs: [
+    { declencheur: 'main', nom: 'main :: IO ()', code: 'main :: IO ()\nmain = do\n\t$0' },
+    { declencheur: 'module', nom: 'module Main where', code: 'module Main where\n\n$0' },
+    { declencheur: 'data', nom: 'data Type = …', code: 'data $0 = ' },
+    { declencheur: 'case', nom: 'case … of', code: 'case $0 of\n\t_ -> ' },
+  ],
+  ml: [
+    { declencheur: 'let', nom: 'let nom = …', code: 'let $0 = ' },
+    { declencheur: 'match', nom: 'match … with', code: 'match $0 with\n| _ -> ' },
+    { declencheur: 'type', nom: 'type nom = …', code: 'type $0 = ' },
+  ],
+  fs: [
+    { declencheur: 'let', nom: 'let nom = …', code: 'let $0 = ' },
+    { declencheur: 'match', nom: 'match … with', code: 'match $0 with\n| _ -> ' },
+    { declencheur: 'main', nom: '[<EntryPoint>] main', code: '[<EntryPoint>]\nlet main argv =\n\t$0\n\t0' },
+  ],
+  ex: [
+    { declencheur: 'defmodule', nom: 'defmodule Nom do … end', code: 'defmodule $0 do\n\t\nend' },
+    { declencheur: 'def', nom: 'def nom(…) do … end', code: 'def $0() do\n\t\nend' },
+    { declencheur: 'case', nom: 'case … do … end', code: 'case $0 do\n\t_ -> \nend' },
+    { declencheur: 'fn', nom: 'fn … -> … end', code: 'fn $0 -> end' },
+  ],
+  erl: [
+    { declencheur: 'module', nom: '-module(…).', code: '-module($0).\n-export([]).' },
+    { declencheur: 'case', nom: 'case … of … end', code: 'case $0 of\n\t_ -> ok\nend' },
+  ],
+  clj: [
+    { declencheur: 'defn', nom: '(defn nom [...] …)', code: '(defn $0 []\n\t)' },
+    { declencheur: 'let', nom: '(let [...] …)', code: '(let [$0]\n\t)' },
+    { declencheur: 'ns', nom: '(ns …)', code: '(ns $0)' },
+  ],
+  jl: [
+    { declencheur: 'function', nom: 'function nom(…) … end', code: 'function $0()\n\t\nend' },
+    { declencheur: 'for', nom: 'for … in … end', code: 'for $0 in \n\t\nend' },
+    { declencheur: 'if', nom: 'if … end', code: 'if $0\n\t\nend' },
+    { declencheur: 'struct', nom: 'struct Nom … end', code: 'struct $0\n\t\nend' },
+  ],
+  r: [
+    { declencheur: 'function', nom: 'nom <- function(…) { … }', code: '$0 <- function() {\n\t\n}' },
+    { declencheur: 'for', nom: 'for (… in …)', code: 'for ($0 in ) {\n\t\n}' },
+    { declencheur: 'if', nom: 'if (…) { … }', code: 'if ($0) {\n\t\n}' },
+    { declencheur: 'lib', nom: 'library(…)', code: 'library($0)' },
+  ],
+  pl: [
+    { declencheur: 'sub', nom: 'sub nom { … }', code: 'sub $0 {\n\tmy ($self) = @_;\n\t\n}' },
+    { declencheur: 'for', nom: 'foreach my … (…)', code: 'foreach my $item (@$0) {\n\t\n}' },
+    { declencheur: 'shebang', nom: 'Début de script', code: '#!/usr/bin/perl\nuse strict;\nuse warnings;\n\n$0' },
+  ],
+  sol: [
+    { declencheur: 'contract', nom: 'contract Nom { … }', code: '// SPDX-License-Identifier: MIT\npragma solidity ^0.8.0;\n\ncontract $0 {\n\t\n}' },
+    { declencheur: 'function', nom: 'function nom() public', code: 'function $0() public {\n\t\n}' },
+    { declencheur: 'event', nom: 'event Nom(…)', code: 'event $0();' },
+  ],
+  ps1: [
+    { declencheur: 'function', nom: 'function Nom { … }', code: 'function $0 {\n\tparam()\n\t\n}' },
+    { declencheur: 'foreach', nom: 'foreach ($x in …)', code: 'foreach ($item in $0) {\n\t\n}' },
+    { declencheur: 'if', nom: 'if (…) { … }', code: 'if ($0) {\n\t\n}' },
+    { declencheur: 'try', nom: 'try { … } catch', code: 'try {\n\t$0\n} catch {\n\tWrite-Error $_\n}' },
+  ],
+  bat: [
+    { declencheur: 'echo', nom: '@echo off', code: '@echo off\n$0' },
+    { declencheur: 'if', nom: 'if exist … goto', code: 'if exist "$0" goto fin\n:fin' },
+    { declencheur: 'for', nom: 'for %%i in (…) do', code: 'for %%i in ($0) do (\n\techo %%i\n)' },
+  ],
+  asm: [
+    { declencheur: 'start', nom: 'section .text / _start', code: 'section .text\nglobal _start\n\n_start:\n\t$0' },
+    { declencheur: 'exit', nom: 'sortie Linux (syscall)', code: 'mov eax, 1\nxor ebx, ebx\nint 0x80' },
+  ],
+  graphql: [
+    { declencheur: 'query', nom: 'query Nom { … }', code: 'query $0 {\n\t\n}' },
+    { declencheur: 'type', nom: 'type Nom { … }', code: 'type $0 {\n\t\n}' },
+    { declencheur: 'mutation', nom: 'mutation Nom { … }', code: 'mutation $0 {\n\t\n}' },
+  ],
+  proto: [
+    { declencheur: 'message', nom: 'message Nom { … }', code: 'message $0 {\n\t\n}' },
+    { declencheur: 'syntax', nom: 'syntax = "proto3";', code: 'syntax = "proto3";\n\npackage $0;' },
+    { declencheur: 'service', nom: 'service Nom { rpc … }', code: 'service $0 {\n\trpc ();\n}' },
+  ],
+  tf: [
+    { declencheur: 'resource', nom: 'resource "type" "nom" { … }', code: 'resource "$0" "" {\n\t\n}' },
+    { declencheur: 'variable', nom: 'variable "nom" { … }', code: 'variable "$0" {\n\ttype    = string\n\tdefault = ""\n}' },
+    { declencheur: 'output', nom: 'output "nom" { … }', code: 'output "$0" {\n\tvalue = \n}' },
+  ],
+  nix: [
+    { declencheur: 'let', nom: 'let … in …', code: 'let\n\t$0 = ;\nin ' },
+    { declencheur: 'shell', nom: 'pkgs.mkShell', code: '{ pkgs ? import <nixpkgs> {} }:\npkgs.mkShell {\n\tbuildInputs = [ $0 ];\n}' },
+  ],
+  cmake: [
+    { declencheur: 'project', nom: 'Projet de base', code: 'cmake_minimum_required(VERSION 3.20)\nproject($0)\n' },
+    { declencheur: 'exe', nom: 'add_executable(…)', code: 'add_executable($0 main.cpp)' },
+    { declencheur: 'if', nom: 'if(…) … endif()', code: 'if($0)\n\t\nendif()' },
+    { declencheur: 'foreach', nom: 'foreach(…) … endforeach()', code: 'foreach($0)\n\t\nendforeach()' },
+  ],
+  vim: [
+    { declencheur: 'function', nom: 'function! Nom() … endfunction', code: 'function! $0()\n\t\nendfunction' },
+    { declencheur: 'map', nom: 'nnoremap …', code: 'nnoremap <leader>$0 :<CR>' },
+    { declencheur: 'if', nom: 'if … endif', code: 'if $0\n\t\nendif' },
+  ],
+});
+
 /** Les candidats propres à un langage du découpeur générique : mots-clés, constantes, types, noms courants. */
 function candidatsLangage(langue) {
   const def = DEFINITIONS[langue];
   const sortie = [];
   if (def) {
-    for (const m of def.motsCles) sortie.push({ texte: def.insensible ? m.toUpperCase() : m, genre: 'motcle' });
+    for (const m of def.motsCles) sortie.push({ texte: def.insensible && !def.minuscules ? m.toUpperCase() : m, genre: 'motcle' });
     for (const m of def.constantes) sortie.push({ texte: m, genre: 'constante' });
     for (const m of def.types) sortie.push({ texte: m, genre: 'type' });
   }

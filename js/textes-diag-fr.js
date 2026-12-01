@@ -2,6 +2,11 @@
 // Style : on explique ce qui ne va pas et on propose une piste (« il manque peut-être… »), sans jamais corriger à la place de l'utilisateur.
 
 export const messagesPlus = {
+  'tex-environnement-non-ferme': (p) => `L’environnement « ${p.nom} » est ouvert par « \\begin » mais jamais fermé.`,
+  'tex-fin-sans-debut': (p) => `« \\end{${p.nom}} » ferme un environnement qui n’a pas été ouvert.`,
+  'tex-environnement-croise': (p) => `« \\end{${p.trouve}} » arrive alors que « ${p.attendu} » est encore ouvert.`,
+  'cmake-bloc-non-ferme': (p) => `Le bloc « ${p.mot}( » n’est jamais fermé par « ${p.ferme}( ».`,
+  'cmake-fin-en-trop': (p) => `« ${p.mot}( » ne ferme aucun bloc.`,
   'json-cle-en-double': (p) => `La clé « ${p.cle} » apparaît deux fois dans le même objet.`,
   'js-egalite-faible': (p) => `« ${p.op} » compare en convertissant les types.`,
   'js-var': () => '« var » est l’ancienne façon de déclarer une variable.',
@@ -114,6 +119,11 @@ export const messagesPlus = {
 };
 
 export const conseilsPlus = {
+  'tex-environnement-non-ferme': () => 'Il manque peut-être le « \\end » correspondant plus bas.',
+  'tex-fin-sans-debut': () => 'Il y a peut-être un « \\begin » oublié plus haut, ou ce « \\end » est en trop.',
+  'tex-environnement-croise': () => 'Les environnements doivent se fermer dans l’ordre inverse de leur ouverture : ferme d’abord le dernier ouvert.',
+  'cmake-bloc-non-ferme': () => 'Il manque peut-être la commande de fin plus bas.',
+  'cmake-fin-en-trop': () => 'Il y a peut-être un bloc ouvert qui manque plus haut, ou cette commande de fin est en trop.',
   'json-cle-en-double': () => 'Seule la dernière valeur sera gardée : supprime ou renomme l’une des deux clés.',
   'js-egalite-faible': () => 'Utilise « === » ou « !== », qui comparent aussi le type et évitent des surprises (« 0 == "" » est vrai).',
   'js-var': () => 'Préfère « let » (valeur qui change) ou « const » (valeur fixe) : leur portée est celle du bloc.',

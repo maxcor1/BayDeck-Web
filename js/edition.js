@@ -8,8 +8,10 @@ import { baliseOuverte, nomDeBalise, BALISES_VIDES } from './texte.js';
 const COMMENTAIRES = {
   js: '//', ts: '//', jsx: '//', tsx: '//', rs: '//', go: '//', c: '//', cpp: '//', cs: '//', java: '//', kt: '//', swift: '//', dart: '//', php: '//', scss: '//', less: '//',
   py: '#', rb: '#', sh: '#', yaml: '#', toml: '#', ini: '#', dockerfile: '#', make: '#', sql: '--', lua: '--',
+  jsonc: '//', objc: '//', scala: '//', groovy: '//', zig: '//', nim: '#', hs: '--', fs: '//', ex: '#', erl: '%', clj: ';', jl: '#', r: '#',
+  pl: '#', sol: '//', ps1: '#', bat: '::', asm: ';', graphql: '#', proto: '//', tf: '#', nix: '#', cmake: '#', vim: '"', ignore: '#', tex: '%',
 };
-const BLOC = { css: ['/*', '*/'], html: ['<!--', '-->'], xml: ['<!--', '-->'], md: ['<!--', '-->'], json: null };
+const BLOC = { css: ['/*', '*/'], html: ['<!--', '-->'], xml: ['<!--', '-->'], md: ['<!--', '-->'], json: null, ml: ['(*', '*)'], diff: null };
 
 /** Le début et la fin des lignes touchées par la sélection [d, f]. */
 function lignesTouchees(t, d, f) {
@@ -179,9 +181,31 @@ export function crochetCorrespondant(t, curseur, jetons = []) {
   return null;
 }
 
-const MOTS_PLAN = new Set(['fn', 'struct', 'enum', 'trait', 'impl', 'mod', 'def', 'class', 'function', 'interface', 'type', 'func', 'sub', 'module', 'object', 'protocol', 'extension', 'fun', 'defp', 'defmodule', 'namespace', 'record']);
+const MOTS_PLAN = new Set(['fn', 'struct', 'enum', 'trait', 'impl', 'mod', 'def', 'class', 'function', 'interface', 'type', 'func', 'sub', 'module', 'object', 'protocol', 'extension', 'fun', 'defp', 'defmodule', 'namespace', 'record', 'proc', 'contract', 'message', 'service', 'macro']);
 const MODIFICATEURS_PLAN = /^(?:(?:pub(?:\([^)]*\))?|async|export|default|public|private|protected|static|abstract|final|unsafe|const|extern)\s+)+/;
-const SANS_PLAN = new Set(['html', 'xml', 'json', 'ini', 'toml', 'yaml', 'sql', 'make', 'dockerfile', 'css', 'scss', 'less', 'sh']);
+const SANS_PLAN = new Set(['html', 'xml', 'json', 'jsonc', 'ini', 'toml', 'yaml', 'sql', 'make', 'dockerfile', 'css', 'scss', 'less', 'sh', 'diff', 'ignore', 'bat', 'asm']);
+/** Langages où seules les définitions écrites tout à gauche sont des repères (le reste est du corps de fonction). */
+const COLONNE_ZERO = new Set(['hs', 'erl', 'r', 'ml', 'fs']);
+const TITRES_PLAN_TEX = { part: 0, chapter: 0, section: 1, subsection: 2, subsubsection: 3 };
+/** Repères propres à certains langages : [expression, (m) => titre]. */
+const PLAN_EXTRA = {
+  ml: [[/^(?:let|and)\s+(?:rec\s+)?([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `let ${m[1]}`], [/^(?:module|type|class)\s+([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `${m[0].split(/\s/)[0]} ${m[1]}`]],
+  fs: [[/^(?:let|and)\s+(?:rec\s+|inline\s+|private\s+)*([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `let ${m[1]}`], [/^(?:module|type)\s+([\p{L}_][\p{L}\p{N}_']*)/u, (m) => `${m[0].split(/\s/)[0]} ${m[1]}`]],
+  hs: [[/^([a-z_][\p{L}\p{N}_']*)\s*::/u, (m) => m[1]], [/^(?:data|newtype|class|instance|module)\s+([\p{L}\p{N}_.']+)/u, (m) => m[0].replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ')]],
+  r: [[/^([\p{L}.][\p{L}\p{N}._]*)\s*(?:<-|=)\s*function\b/u, (m) => `function ${m[1]}`]],
+  cmake: [[/^(function|macro)\s*\(\s*([\w-]+)/i, (m) => `${m[1].toLowerCase()} ${m[2]}`]],
+  tf: [[/^(resource|data)\s+"([^"]+)"\s+"([^"]+)"/, (m) => `${m[1]} ${m[2]}.${m[3]}`], [/^(variable|output|module|provider)\s+"([^"]+)"/, (m) => `${m[1]} ${m[2]}`]],
+  graphql: [[/^(query|mutation|subscription|fragment|input|union|scalar)\s+([A-Za-z_]\w*)/, (m) => `${m[1]} ${m[2]}`]],
+  proto: [[/^(message|enum|service)\s+([A-Za-z_]\w*)/, (m) => `${m[1]} ${m[2]}`]],
+  sol: [[/^(contract|library|interface|modifier|event|struct|enum)\s+([A-Za-z_]\w*)/, (m) => `${m[1]} ${m[2]}`], [/^function\s+([A-Za-z_]\w*)/, (m) => `function ${m[1]}`]],
+  nim: [[/^(proc|func|method|iterator|macro|template|converter)\s+`?([\p{L}_][\p{L}\p{N}_]*)/u, (m) => `${m[1]} ${m[2]}`]],
+  ex: [[/^(defmodule|defprotocol|defimpl|def|defp|defmacro|defmacrop)\s+([\p{L}\p{N}_.?!]+)/u, (m) => `${m[1]} ${m[2]}`]],
+  erl: [[/^([a-z][\p{L}\p{N}_@]*)\s*\(/u, (m) => m[1]], [/^-(module|record|define)\s*\(\s*([\w]+)/, (m) => `${m[1]} ${m[2]}`]],
+  clj: [[/^\((def\w*|ns)\s+(?:\^\S+\s+)?([^\s()[\]]+)/, (m) => `${m[1]} ${m[2]}`]],
+  vim: [[/^function!?\s+([\w#:.<>]+)/, (m) => `function ${m[1]}`]],
+  objc: [[/^@(interface|implementation|protocol)\s+(\w+)/, (m) => `@${m[1]} ${m[2]}`], [/^[-+]\s*\([^)]*\)\s*(\w+)/, (m) => m[1]]],
+  scala: [[/^(?:case\s+)?(class|object|trait|enum)\s+(\w+)/, (m) => `${m[1]} ${m[2]}`]],
+};
 const ARROW = /^(?:export\s+)?(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[\p{L}\p{N}_$]+\s*=>)/u;
 
 /**
@@ -191,10 +215,30 @@ const ARROW = /^(?:export\s+)?(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*(?::[^=]+)
  */
 export function plan(texte, langue) {
   const sortie = [];
-  if (langue !== 'md' && (!langue || SANS_PLAN.has(langue))) return sortie;
+  if (langue !== 'md' && langue !== 'tex' && (!langue || SANS_PLAN.has(langue))) return sortie;
   let bloc = false;
+  let derniereErl = null;
   texte.split('\n').forEach((brute, i) => {
     const ligne = brute.trimStart();
+    if (langue === 'tex') {
+      const m = /^\\(part|chapter|section|subsection|subsubsection)\*?\s*(?:\[[^\]]*\])?\s*\{(.*)\}/.exec(ligne);
+      if (m) sortie.push({ ligne: i + 1, niveau: TITRES_PLAN_TEX[m[1]], titre: m[2] });
+      return;
+    }
+    const marque = COMMENTAIRES[langue];
+    if (marque && ligne.startsWith(marque)) return; // un commentaire n'est jamais un repère
+    const extras = PLAN_EXTRA[langue];
+    if (extras && !(COLONNE_ZERO.has(langue) && /^\s/.test(brute))) {
+      for (const [re, titre] of extras) {
+        const m = re.exec(ligne);
+        if (!m) continue;
+        const t = titre(m);
+        if (langue === 'erl' && t === derniereErl) return; // les clauses d'une même fonction ne comptent qu'une fois
+        derniereErl = t;
+        sortie.push({ ligne: i + 1, titre: t });
+        return;
+      }
+    }
     if (langue === 'md') {
       if (ligne.startsWith('```') || ligne.startsWith('~~~')) { bloc = !bloc; return; }
       const m = bloc ? null : /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?\s*$/.exec(ligne);
@@ -212,5 +256,10 @@ export function plan(texte, langue) {
     const nom = /^[\p{L}\p{N}_:.<>$]+/u.exec(suite);
     if (nom) sortie.push({ ligne: i + 1, titre: `${m[1]} ${nom[0].replace(/[:.]+$/, '')}` });
   });
+  if (langue === 'tex' && sortie.length > 0) {
+    // Le niveau le plus haut du fichier n'est pas décalé (un article n'a pas de chapitres : ses sections sont au niveau 0).
+    const mini = Math.min(...sortie.map((p) => p.niveau));
+    for (const p of sortie) { p.titre = `${'  '.repeat(p.niveau - mini)}${p.titre}`; delete p.niveau; }
+  }
   return sortie;
 }

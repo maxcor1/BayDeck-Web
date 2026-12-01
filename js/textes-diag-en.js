@@ -2,6 +2,11 @@
 // Style: say what is wrong and suggest a lead ("maybe…"), never fix things for the user.
 
 export const messagesPlus = {
+  'tex-environnement-non-ferme': (p) => `The environment “${p.nom}” is opened by “\\begin” but never closed.`,
+  'tex-fin-sans-debut': (p) => `“\\end{${p.nom}}” closes an environment that was never opened.`,
+  'tex-environnement-croise': (p) => `“\\end{${p.trouve}}” appears while “${p.attendu}” is still open.`,
+  'cmake-bloc-non-ferme': (p) => `The block “${p.mot}(” is never closed by “${p.ferme}(”.`,
+  'cmake-fin-en-trop': (p) => `“${p.mot}(” closes no block.`,
   'json-cle-en-double': (p) => `The key “${p.cle}” appears twice in the same object.`,
   'js-egalite-faible': (p) => `“${p.op}” converts types before comparing.`,
   'js-var': () => '“var” is the old way to declare a variable.',
@@ -114,6 +119,11 @@ export const messagesPlus = {
 };
 
 export const conseilsPlus = {
+  'tex-environnement-non-ferme': () => 'The matching “\\end” may be missing further down.',
+  'tex-fin-sans-debut': () => 'A “\\begin” may be missing above, or this “\\end” is extra.',
+  'tex-environnement-croise': () => 'Environments must close in the reverse order they were opened: close the last one opened first.',
+  'cmake-bloc-non-ferme': () => 'The closing command may be missing further down.',
+  'cmake-fin-en-trop': () => 'A block opening may be missing above, or this closing command is extra.',
   'json-cle-en-double': () => 'Only the last value will be kept: remove or rename one of the two keys.',
   'js-egalite-faible': () => 'Use “===” or “!==”, which also compare the type and avoid surprises (“0 == ""” is true).',
   'js-var': () => 'Prefer “let” (a value that changes) or “const” (a fixed value): their scope is the block.',

@@ -9,6 +9,7 @@
 
 import { EXTENSIONS, NOMS_DE_FICHIERS, DEFINITIONS, MOTS_CLES_TS, TYPES_TS } from './lexiques.js';
 import { colorerGenerique, colorerYaml, colorerToml, colorerIni } from './coloration-generique.js';
+import { colorerDiff, colorerIgnore, colorerLatex } from './coloration-texte.js';
 
 export const LIMITE_COLORATION = 300_000;
 
@@ -650,6 +651,9 @@ export function colorer(texte, langue) {
     case 'yaml': colorerYaml(texte, 0, texte.length, brut); break;
     case 'toml': colorerToml(texte, 0, texte.length, brut); break;
     case 'ini': colorerIni(texte, 0, texte.length, brut); break;
+    case 'diff': colorerDiff(texte, 0, texte.length, brut); break;
+    case 'ignore': colorerIgnore(texte, 0, texte.length, brut); break;
+    case 'tex': colorerLatex(texte, 0, texte.length, brut); break;
     default:
       if (Object.hasOwn(DEFINITIONS, langue)) colorerGenerique(texte, DEFINITIONS[langue], 0, texte.length, brut);
       break;

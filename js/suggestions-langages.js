@@ -193,12 +193,168 @@ EXTRAITS.kt = [
 EXTRAITS.scss = EXTRAITS.css;
 EXTRAITS.less = EXTRAITS.css;
 
+// --- Langages ajoutés pour être au niveau de la version native : noms courants et extraits ------------------------
+Object.assign(GLOBAUX, {
+  objc: mots('NSLog NSString NSArray NSMutableArray NSDictionary NSMutableDictionary NSNumber NSObject NSInteger NSUInteger alloc init dealloc retain release autorelease description UIView UIViewController UILabel UIButton'),
+  scala: mots('println print Seq List Map Set Vector Option Some None Either Left Right Try Success Failure Future map flatMap filter foldLeft foldRight foreach mkString getOrElse require assert args'),
+  groovy: mots('println print each collect find findAll inject any every sort unique join split size length contains toString sleep System args'),
+  zig: mots('std debug print allocator ArrayList HashMap mem fmt os fs testing expect assert panic main'),
+  nim: mots('echo add len high low inc dec newSeq newString readLine open close split join strip parseInt parseFloat contains sort reversed strutils sequtils tables os'),
+  hs: mots('putStrLn print show read map filter foldl foldr zip zipWith length head tail last init reverse take drop concat concatMap sum product maximum minimum lines unlines words unwords fst snd return pure fmap mapM_ forM_ getLine Just Nothing'),
+  ml: mots('print_string print_endline print_int Printf Printf.printf List Array String Hashtbl Option Result ref incr decr fst snd not failwith invalid_arg raise ignore map filter fold_left fold_right iter length rev'),
+  fs: mots('printfn printf sprintf failwith List Seq Array Map Set Option Result String async task seq map filter fold iter length rev sum max min ignore id fst snd'),
+  ex: mots('IO puts inspect Enum map filter reduce each Map Keyword List String Integer Float Agent Task GenServer Supervisor Process spawn send receive Kernel length hd tl elem'),
+  erl: mots('io format lists map filter foldl foldr reverse length hd tl element spawn self send receive ok error true false atom_to_list list_to_atom proplists maps gen_server'),
+  clj: mots('println str map filter reduce first rest cons conj assoc dissoc get keys vals count range take drop apply partial comp inc dec nth into doall swap! reset! atom deref'),
+  jl: mots('println print length push! pop! append! map filter reduce sum prod maximum minimum zeros ones rand collect range enumerate zip join split replace string parse typeof isa Dict Array'),
+  r: mots('print cat paste paste0 length c list vector matrix data.frame nrow ncol head tail names str summary mean median sd sum min max round seq rep sapply lapply apply ifelse is.na read.csv write.csv library plot'),
+  pl: mots('print printf say die warn push pop shift unshift splice join split sort reverse keys values each exists delete defined scalar length substr index sprintf open close chomp lc uc'),
+  sol: mots('msg sender value block timestamp number require assert revert emit address balance transfer send call keccak256 abi mapping uint256 string bytes public private external internal view pure payable'),
+  ps1: mots('Write-Host Write-Output Write-Error Get-ChildItem Get-Content Set-Content Get-Item Remove-Item Copy-Item Move-Item New-Item Get-Process Get-Service Select-Object Where-Object ForEach-Object Sort-Object Out-File Invoke-WebRequest Test-Path Set-Location'),
+  bat: mots('echo set setlocal endlocal if else for goto call exit pause cd dir copy move del mkdir rmdir type cls start title %1 %2 %~dp0 errorlevel'),
+  asm: mots('eax ebx ecx edx esi edi ebp esp rax rbx rcx rdx rsi rdi rbp rsp mov push pop call ret syscall int'),
+  graphql: mots('query mutation subscription fragment Int Float String Boolean ID type input enum interface union scalar directive'),
+  proto: mots('syntax proto3 message enum service rpc returns repeated optional oneof map package import option string int32 int64 bool bytes double float'),
+  tf: mots('resource variable output module provider data locals terraform required_providers required_version count for_each depends_on lifecycle var local each aws_instance aws_s3_bucket'),
+  nix: mots('pkgs lib builtins mkDerivation mkShell buildInputs nativeBuildInputs fetchFromGitHub stdenv callPackage import inherit rec with let in'),
+  cmake: mots('cmake_minimum_required project add_executable add_library target_link_libraries target_include_directories find_package set option message include add_subdirectory install configure_file CMAKE_CXX_STANDARD CMAKE_BUILD_TYPE'),
+  vim: mots('set let nnoremap inoremap vnoremap nmap imap map noremap autocmd augroup syntax highlight colorscheme function endfunction if endif for endfor echo execute call mapleader'),
+});
+
+Object.assign(EXTRAITS, {
+  jsonc: [{ declencheur: 'objet', nom: '{ "clé": valeur }', code: '{\n\t"$0": \n}' }],
+  objc: [
+    { declencheur: 'interface', nom: '@interface … @end', code: '@interface $0 : NSObject\n@end' },
+    { declencheur: 'log', nom: 'NSLog(@"…")', code: 'NSLog(@"$0");' },
+    { declencheur: 'main', nom: 'int main', code: 'int main(int argc, const char * argv[]) {\n\t@autoreleasepool {\n\t\t$0\n\t}\n\treturn 0;\n}' },
+  ],
+  scala: [
+    { declencheur: 'def', nom: 'def nom(…): Type = …', code: 'def $0(): Unit = {\n\t\n}' },
+    { declencheur: 'class', nom: 'case class', code: 'case class $0()' },
+    { declencheur: 'main', nom: 'object Main', code: 'object Main {\n\tdef main(args: Array[String]): Unit = {\n\t\t$0\n\t}\n}' },
+    { declencheur: 'match', nom: 'x match { … }', code: '$0 match {\n\tcase _ =>\n}' },
+  ],
+  groovy: [
+    { declencheur: 'def', nom: 'def nom() { … }', code: 'def $0() {\n\t\n}' },
+    { declencheur: 'class', nom: 'class Nom { … }', code: 'class $0 {\n\t\n}' },
+    { declencheur: 'each', nom: '….each { … }', code: '$0.each { it ->\n\t\n}' },
+  ],
+  zig: [
+    { declencheur: 'main', nom: 'pub fn main()', code: 'const std = @imp' + 'ort("std");\n\npub fn main() !void {\n\t$0\n}' }, // le mot est coupé en deux : le fichier unique prendrait ce texte pour un import dynamique
+    { declencheur: 'fn', nom: 'fn nom() void', code: 'fn $0() void {\n\t\n}' },
+    { declencheur: 'test', nom: 'test "…" { … }', code: 'test "$0" {\n\t\n}' },
+  ],
+  nim: [
+    { declencheur: 'proc', nom: 'proc nom(…): Type =', code: 'proc $0() =\n\t' },
+    { declencheur: 'for', nom: 'for … in …:', code: 'for $0 in :\n\t' },
+    { declencheur: 'if', nom: 'if … :', code: 'if $0:\n\t' },
+  ],
+  hs: [
+    { declencheur: 'main', nom: 'main :: IO ()', code: 'main :: IO ()\nmain = do\n\t$0' },
+    { declencheur: 'module', nom: 'module Main where', code: 'module Main where\n\n$0' },
+    { declencheur: 'data', nom: 'data Type = …', code: 'data $0 = ' },
+    { declencheur: 'case', nom: 'case … of', code: 'case $0 of\n\t_ -> ' },
+  ],
+  ml: [
+    { declencheur: 'let', nom: 'let nom = …', code: 'let $0 = ' },
+    { declencheur: 'match', nom: 'match … with', code: 'match $0 with\n| _ -> ' },
+    { declencheur: 'type', nom: 'type nom = …', code: 'type $0 = ' },
+  ],
+  fs: [
+    { declencheur: 'let', nom: 'let nom = …', code: 'let $0 = ' },
+    { declencheur: 'match', nom: 'match … with', code: 'match $0 with\n| _ -> ' },
+    { declencheur: 'main', nom: '[<EntryPoint>] main', code: '[<EntryPoint>]\nlet main argv =\n\t$0\n\t0' },
+  ],
+  ex: [
+    { declencheur: 'defmodule', nom: 'defmodule Nom do … end', code: 'defmodule $0 do\n\t\nend' },
+    { declencheur: 'def', nom: 'def nom(…) do … end', code: 'def $0() do\n\t\nend' },
+    { declencheur: 'case', nom: 'case … do … end', code: 'case $0 do\n\t_ -> \nend' },
+    { declencheur: 'fn', nom: 'fn … -> … end', code: 'fn $0 -> end' },
+  ],
+  erl: [
+    { declencheur: 'module', nom: '-module(…).', code: '-module($0).\n-export([]).' },
+    { declencheur: 'case', nom: 'case … of … end', code: 'case $0 of\n\t_ -> ok\nend' },
+  ],
+  clj: [
+    { declencheur: 'defn', nom: '(defn nom [...] …)', code: '(defn $0 []\n\t)' },
+    { declencheur: 'let', nom: '(let [...] …)', code: '(let [$0]\n\t)' },
+    { declencheur: 'ns', nom: '(ns …)', code: '(ns $0)' },
+  ],
+  jl: [
+    { declencheur: 'function', nom: 'function nom(…) … end', code: 'function $0()\n\t\nend' },
+    { declencheur: 'for', nom: 'for … in … end', code: 'for $0 in \n\t\nend' },
+    { declencheur: 'if', nom: 'if … end', code: 'if $0\n\t\nend' },
+    { declencheur: 'struct', nom: 'struct Nom … end', code: 'struct $0\n\t\nend' },
+  ],
+  r: [
+    { declencheur: 'function', nom: 'nom <- function(…) { … }', code: '$0 <- function() {\n\t\n}' },
+    { declencheur: 'for', nom: 'for (… in …)', code: 'for ($0 in ) {\n\t\n}' },
+    { declencheur: 'if', nom: 'if (…) { … }', code: 'if ($0) {\n\t\n}' },
+    { declencheur: 'lib', nom: 'library(…)', code: 'library($0)' },
+  ],
+  pl: [
+    { declencheur: 'sub', nom: 'sub nom { … }', code: 'sub $0 {\n\tmy ($self) = @_;\n\t\n}' },
+    { declencheur: 'for', nom: 'foreach my … (…)', code: 'foreach my $item (@$0) {\n\t\n}' },
+    { declencheur: 'shebang', nom: 'Début de script', code: '#!/usr/bin/perl\nuse strict;\nuse warnings;\n\n$0' },
+  ],
+  sol: [
+    { declencheur: 'contract', nom: 'contract Nom { … }', code: '// SPDX-License-Identifier: MIT\npragma solidity ^0.8.0;\n\ncontract $0 {\n\t\n}' },
+    { declencheur: 'function', nom: 'function nom() public', code: 'function $0() public {\n\t\n}' },
+    { declencheur: 'event', nom: 'event Nom(…)', code: 'event $0();' },
+  ],
+  ps1: [
+    { declencheur: 'function', nom: 'function Nom { … }', code: 'function $0 {\n\tparam()\n\t\n}' },
+    { declencheur: 'foreach', nom: 'foreach ($x in …)', code: 'foreach ($item in $0) {\n\t\n}' },
+    { declencheur: 'if', nom: 'if (…) { … }', code: 'if ($0) {\n\t\n}' },
+    { declencheur: 'try', nom: 'try { … } catch', code: 'try {\n\t$0\n} catch {\n\tWrite-Error $_\n}' },
+  ],
+  bat: [
+    { declencheur: 'echo', nom: '@echo off', code: '@echo off\n$0' },
+    { declencheur: 'if', nom: 'if exist … goto', code: 'if exist "$0" goto fin\n:fin' },
+    { declencheur: 'for', nom: 'for %%i in (…) do', code: 'for %%i in ($0) do (\n\techo %%i\n)' },
+  ],
+  asm: [
+    { declencheur: 'start', nom: 'section .text / _start', code: 'section .text\nglobal _start\n\n_start:\n\t$0' },
+    { declencheur: 'exit', nom: 'sortie Linux (syscall)', code: 'mov eax, 1\nxor ebx, ebx\nint 0x80' },
+  ],
+  graphql: [
+    { declencheur: 'query', nom: 'query Nom { … }', code: 'query $0 {\n\t\n}' },
+    { declencheur: 'type', nom: 'type Nom { … }', code: 'type $0 {\n\t\n}' },
+    { declencheur: 'mutation', nom: 'mutation Nom { … }', code: 'mutation $0 {\n\t\n}' },
+  ],
+  proto: [
+    { declencheur: 'message', nom: 'message Nom { … }', code: 'message $0 {\n\t\n}' },
+    { declencheur: 'syntax', nom: 'syntax = "proto3";', code: 'syntax = "proto3";\n\npackage $0;' },
+    { declencheur: 'service', nom: 'service Nom { rpc … }', code: 'service $0 {\n\trpc ();\n}' },
+  ],
+  tf: [
+    { declencheur: 'resource', nom: 'resource "type" "nom" { … }', code: 'resource "$0" "" {\n\t\n}' },
+    { declencheur: 'variable', nom: 'variable "nom" { … }', code: 'variable "$0" {\n\ttype    = string\n\tdefault = ""\n}' },
+    { declencheur: 'output', nom: 'output "nom" { … }', code: 'output "$0" {\n\tvalue = \n}' },
+  ],
+  nix: [
+    { declencheur: 'let', nom: 'let … in …', code: 'let\n\t$0 = ;\nin ' },
+    { declencheur: 'shell', nom: 'pkgs.mkShell', code: '{ pkgs ? import <nixpkgs> {} }:\npkgs.mkShell {\n\tbuildInputs = [ $0 ];\n}' },
+  ],
+  cmake: [
+    { declencheur: 'project', nom: 'Projet de base', code: 'cmake_minimum_required(VERSION 3.20)\nproject($0)\n' },
+    { declencheur: 'exe', nom: 'add_executable(…)', code: 'add_executable($0 main.cpp)' },
+    { declencheur: 'if', nom: 'if(…) … endif()', code: 'if($0)\n\t\nendif()' },
+    { declencheur: 'foreach', nom: 'foreach(…) … endforeach()', code: 'foreach($0)\n\t\nendforeach()' },
+  ],
+  vim: [
+    { declencheur: 'function', nom: 'function! Nom() … endfunction', code: 'function! $0()\n\t\nendfunction' },
+    { declencheur: 'map', nom: 'nnoremap …', code: 'nnoremap <leader>$0 :<CR>' },
+    { declencheur: 'if', nom: 'if … endif', code: 'if $0\n\t\nendif' },
+  ],
+});
+
 /** Les candidats propres à un langage du découpeur générique : mots-clés, constantes, types, noms courants. */
 export function candidatsLangage(langue) {
   const def = DEFINITIONS[langue];
   const sortie = [];
   if (def) {
-    for (const m of def.motsCles) sortie.push({ texte: def.insensible ? m.toUpperCase() : m, genre: 'motcle' });
+    for (const m of def.motsCles) sortie.push({ texte: def.insensible && !def.minuscules ? m.toUpperCase() : m, genre: 'motcle' });
     for (const m of def.constantes) sortie.push({ texte: m, genre: 'constante' });
     for (const m of def.types) sortie.push({ texte: m, genre: 'type' });
   }

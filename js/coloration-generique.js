@@ -135,20 +135,9 @@ function lexer(t, def, d0, f0, sortie) {
         i = Math.max(fin, i + 1); continue;
       }
     }
-    // Commentaires
+    // Commentaires : d'abord les commentaires de bloc (« #[ … ]# » avant « # »), puis ceux de ligne.
     let consomme = false;
-    for (const l of lignes) {
-      if (!t.startsWith(l, i)) continue;
-      if (def.shell && l === '#' && i > d0 && !estEspace(t.charCodeAt(i - 1)) && t[i - 1] !== ';') continue; // « # » au milieu d'un mot
-      if (def.shell && l === '#' && (t[i - 1] === '$')) continue;
-      let k = t.indexOf('\n', i); if (k < 0 || k > f0) k = f0;
-      if (def.php) { const fp = t.indexOf('?>', i); if (fp >= 0 && fp < k) k = fp; }
-      ajouter(sortie, i, k, 'commentaire');
-      i = Math.max(k, i + 1); consomme = true; break;
-    }
-    if (consomme) continue;
-    for (const [ouv, fer, imbrique] of blocs) {
-      if (!t.startsWith(ouv, i)) continue;
+    const bloc = (ouv, fer, imbrique) => {
       let profondeur = 1; let j = i + ouv.length;
       while (j < f0 && profondeur > 0) {
         if (imbrique && t.startsWith(ouv, j)) { profondeur++; j += ouv.length; }
@@ -157,7 +146,39 @@ function lexer(t, def, d0, f0, sortie) {
       }
       const ok = profondeur === 0 && j <= f0;
       ajouter(sortie, i, Math.min(j, f0), 'commentaire', ok ? undefined : 'non-termine');
-      i = Math.max(Math.min(j, f0), i + 1); consomme = true; break;
+      i = Math.max(Math.min(j, f0), i + 1);
+    };
+    for (const [ouv, fer, imbrique] of blocs) {
+      if (!t.startsWith(ouv, i)) continue;
+      bloc(ouv, fer, imbrique); consomme = true; break;
+    }
+    if (consomme) continue;
+    if (wasDebut) {
+      // Blocs qui ne commencent qu'en début de ligne (« =pod … =cut » en Perl).
+      for (const [ouv, fer] of def.blocsDebut ?? []) {
+        if (!t.startsWith(ouv, i)) continue;
+        bloc(ouv, fer, false); consomme = true; break;
+      }
+      if (consomme) continue;
+      // Mots-marqueurs de commentaire de ligne en début de ligne (« rem » en Batch, « " » en Vim).
+      for (const l of def.lignesDebut ?? []) {
+        const n = l.length;
+        const pareil = def.insensible ? t.slice(i, i + n).toLowerCase() === l.toLowerCase() : t.startsWith(l, i);
+        if (!pareil || (estIdent(l.charCodeAt(n - 1)) && estIdent(t.charCodeAt(i + n)))) continue; // « remove » n'est pas « rem »
+        let k = t.indexOf('\n', i); if (k < 0 || k > f0) k = f0;
+        ajouter(sortie, i, k, 'commentaire');
+        i = Math.max(k, i + 1); consomme = true; break;
+      }
+      if (consomme) continue;
+    }
+    for (const l of lignes) {
+      if (!t.startsWith(l, i)) continue;
+      if (def.shell && l === '#' && i > d0 && !estEspace(t.charCodeAt(i - 1)) && t[i - 1] !== ';') continue; // « # » au milieu d'un mot
+      if (def.shell && l === '#' && (t[i - 1] === '$')) continue;
+      let k = t.indexOf('\n', i); if (k < 0 || k > f0) k = f0;
+      if (def.php) { const fp = t.indexOf('?>', i); if (fp >= 0 && fp < k) k = fp; }
+      ajouter(sortie, i, k, 'commentaire');
+      i = Math.max(k, i + 1); consomme = true; break;
     }
     if (consomme) continue;
 
@@ -209,15 +230,16 @@ function lexer(t, def, d0, f0, sortie) {
     let triple = null;
     for (const tr of def.triples ?? []) if (t.startsWith(tr, i)) { triple = tr; break; }
     if (triple) {
-      let k = i + 3;
+      const n = triple.length;
+      let k = i + n;
       for (;;) {
         k = t.indexOf(triple, k);
-        if (k < 0 || k + 3 > f0) { k = -1; break; }
+        if (k < 0 || k + n > f0) { k = -1; break; }
         if (t[k - 1] === '\\' && t[k - 2] !== '\\') { k++; continue; }
         break;
       }
       const ok = k >= 0;
-      const fin = ok ? k + 3 : f0;
+      const fin = ok ? k + n : f0;
       ajouter(sortie, i, fin, 'chaine', ok ? undefined : 'non-termine');
       avantPoint = false; i = Math.max(fin, i + 1); continue;
     }

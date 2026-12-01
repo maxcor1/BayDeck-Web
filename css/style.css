@@ -161,6 +161,8 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .t-code { color: var(--jaune); }
 .t-lien { color: var(--bleu); text-decoration: underline; }
 .t-citation { color: var(--discret); }
+.t-diffajout { color: var(--accent); }
+.t-diffretrait { color: var(--danger); }
 .coloration-pre .crochet { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
 .diag-erreur { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .diag-avertissement { text-decoration: underline wavy var(--jaune); text-decoration-thickness: 1px; text-underline-offset: 3px; }

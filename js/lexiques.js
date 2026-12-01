@@ -9,6 +9,10 @@ export const NOMS_LANGUES = {
   html: 'HTML', xml: 'XML', md: 'Markdown', py: 'Python', rs: 'Rust', go: 'Go', c: 'C', cpp: 'C++', cs: 'C#',
   java: 'Java', kt: 'Kotlin', swift: 'Swift', dart: 'Dart', php: 'PHP', rb: 'Ruby', lua: 'Lua', sh: 'Shell',
   sql: 'SQL', yaml: 'YAML', toml: 'TOML', ini: 'INI', dockerfile: 'Dockerfile', make: 'Makefile',
+  jsonc: 'JSONC', tex: 'LaTeX', objc: 'Objective-C', scala: 'Scala', groovy: 'Groovy', zig: 'Zig', nim: 'Nim', hs: 'Haskell',
+  ml: 'OCaml', fs: 'F#', ex: 'Elixir', erl: 'Erlang', clj: 'Clojure', jl: 'Julia', r: 'R', pl: 'Perl', sol: 'Solidity',
+  ps1: 'PowerShell', bat: 'Batch', asm: 'Assembly', graphql: 'GraphQL', proto: 'Protobuf', tf: 'HCL (Terraform)', nix: 'Nix',
+  cmake: 'CMake', vim: 'Vim script', diff: 'Diff', ignore: 'Ignore (.gitignore…)',
 };
 
 /** Extensions de fichier → langage. */
@@ -20,12 +24,25 @@ export const EXTENSIONS = {
   cs: 'cs', java: 'java', kt: 'kt', kts: 'kt', swift: 'swift', dart: 'dart', php: 'php', rb: 'rb', rake: 'rb', gemspec: 'rb',
   lua: 'lua', sh: 'sh', bash: 'sh', zsh: 'sh', sql: 'sql', yaml: 'yaml', yml: 'yaml', toml: 'toml',
   ini: 'ini', cfg: 'ini', conf: 'ini', dockerfile: 'dockerfile', mk: 'make',
+  vue: 'html', svelte: 'html', mdx: 'md', xslt: 'xml', csproj: 'xml', phtml: 'php', properties: 'ini', env: 'ini',
+  jsonc: 'jsonc', tex: 'tex', sty: 'tex', cls: 'tex', m: 'objc', mm: 'objc', mh: 'objc',
+  scala: 'scala', sc: 'scala', sbt: 'scala', groovy: 'groovy', gradle: 'groovy', gvy: 'groovy', zig: 'zig', nim: 'nim', nims: 'nim',
+  hs: 'hs', lhs: 'hs', ml: 'ml', mli: 'ml', fs: 'fs', fsx: 'fs', fsi: 'fs', ex: 'ex', exs: 'ex', heex: 'ex', erl: 'erl', hrl: 'erl',
+  clj: 'clj', cljs: 'clj', cljc: 'clj', edn: 'clj', jl: 'jl', r: 'r', pl: 'pl', pm: 'pl', sol: 'sol',
+  ps1: 'ps1', psm1: 'ps1', psd1: 'ps1', bat: 'bat', cmd: 'bat', asm: 'asm', s: 'asm', nasm: 'asm',
+  graphql: 'graphql', gql: 'graphql', proto: 'proto', tf: 'tf', tfvars: 'tf', hcl: 'tf', nix: 'nix', cmake: 'cmake', vim: 'vim',
+  diff: 'diff', patch: 'diff', ignore: 'ignore',
 };
 
 /** Fichiers reconnus par leur nom entier (sans extension). */
 export const NOMS_DE_FICHIERS = {
   dockerfile: 'dockerfile', makefile: 'make', gnumakefile: 'make', '.env': 'ini', '.editorconfig': 'ini', '.gitconfig': 'ini',
   gemfile: 'rb', rakefile: 'rb', '.bashrc': 'sh', '.zshrc': 'sh', '.profile': 'sh',
+  '.npmrc': 'ini', '.gitattributes': 'ini', '.bash_profile': 'sh', '.bash_aliases': 'sh', guardfile: 'rb', podfile: 'rb',
+  jenkinsfile: 'groovy', 'cmakelists.txt': 'cmake', '.vimrc': 'vim', vimrc: 'vim', pipfile: 'toml', 'cargo.lock': 'toml',
+  'poetry.lock': 'toml', justfile: 'make',
+  'tsconfig.json': 'jsonc', 'jsconfig.json': 'jsonc', '.eslintrc': 'jsonc', '.eslintrc.json': 'jsonc', 'devcontainer.json': 'jsonc', '.devcontainer.json': 'jsonc',
+  '.gitignore': 'ignore', '.dockerignore': 'ignore', '.npmignore': 'ignore', '.prettierignore': 'ignore', '.eslintignore': 'ignore', '.ignore': 'ignore',
 };
 
 const C_MOTS = 'if else for while do switch case default break continue return goto sizeof typedef struct union enum static extern const volatile register inline auto';
@@ -123,6 +140,147 @@ export const DEFINITIONS = {
     lignes: ['#'], chaines: [{ q: '"' }, { q: "'", esc: false }], variables: '$', signes: false,
     motsCles: mots('ifeq ifneq ifdef ifndef else endif include sinclude define endef export unexport override vpath .PHONY .DEFAULT .SUFFIXES .PRECIOUS'),
     constantes: new Set(), types: new Set(),
+  },
+  // --- Langages ajoutés pour être au niveau de la version native -----------------------------------------------
+  // `tolerant` : le langage a des guillemets ou des signes ambigus (apostrophes, here-docs…) : un texte « non terminé » n'est pas signalé.
+  // `minuscules` : les mots-clés sont proposés en minuscules même si la casse est indifférente.
+  jsonc: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }], signes: true,
+    motsCles: new Set(), constantes: mots('true false null'), types: new Set(),
+  },
+  objc: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], directive: '#', decorateur: '@', signes: true, majusculeType: true, acces: '->',
+    motsCles: mots(`${C_MOTS} in out inout bycopy byref oneway nonatomic atomic strong weak assign copy retain readonly readwrite nullable nonnull instancetype class`),
+    constantes: mots('YES NO nil Nil NULL self super true false'),
+    types: mots(`${C_TYPES} id BOOL SEL IMP NSString NSArray NSDictionary NSNumber NSObject NSInteger NSUInteger CGFloat`),
+  },
+  scala: {
+    lignes: ['//'], blocs: [['/*', '*/', true]], chaines: [{ q: '"' }], triples: ['"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy match new object override package private protected return sealed super this throw trait try type val var while with yield then using opaque inline transparent open'),
+    constantes: mots('true false null this super'),
+    types: mots('Int Long Short Byte Float Double Char Boolean String Unit Any AnyRef AnyVal Nothing Null Option Some None List Map Set Seq Vector Array Either'),
+  },
+  groovy: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], triples: ["'''", '"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract as assert boolean break byte case catch char class const continue def default do double else enum extends final finally float for goto if implements import in instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws trait transient try void volatile while'),
+    constantes: mots('true false null this super'),
+    types: mots('String List Map Set Object Integer Long Double Boolean BigDecimal Closure Date'),
+  },
+  zig: {
+    lignes: ['//'], chaines: [{ q: '"' }, { q: "'" }], decorateur: '@', signes: true,
+    motsCles: mots('addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend opaque or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while'),
+    constantes: mots('true false null undefined'),
+    types: mots('i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f16 f32 f64 f128 bool void type anyerror noreturn comptime_int comptime_float c_int c_uint c_long c_char'),
+  },
+  nim: {
+    lignes: ['#'], blocs: [['#[', ']#', true]], chaines: [{ q: '"' }, { q: "'" }], triples: ['"""'], signes: true, majusculeType: true, tolerant: true, // 10'i32 : l'apostrophe d'un suffixe numérique
+    motsCles: mots('addr and as asm bind block break case cast concept const continue converter defer discard distinct div do elif else end enum except export finally for from func if import in include interface is isnot iterator let macro method mixin mod nil not notin object of or out proc ptr raise ref return shl shr static template try tuple type using var when while xor yield'),
+    constantes: mots('true false nil'),
+    types: mots('int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 float float32 float64 bool char string seq array set openArray cstring auto void any'),
+  },
+  hs: {
+    lignes: ['--'], blocs: [['{-', '-}', true]], chaines: [{ q: '"' }], signes: true, majusculeType: true,
+    motsCles: mots('case class data default deriving do else foreign if import in infix infixl infixr instance let module newtype of then type where forall qualified as hiding'),
+    constantes: mots('True False Nothing Left Right LT EQ GT'),
+    types: mots('Int Integer Float Double Bool Char String Maybe Either IO Ordering Word Rational'),
+  },
+  ml: {
+    blocs: [['(*', '*)', true]], chaines: [{ q: '"' }], signes: true, majusculeType: true,
+    motsCles: mots('and as assert asr begin class constraint do done downto else end exception external for fun function functor if in include inherit initializer land lazy let lor lsl lsr lxor match method mod module mutable new nonrec object of open or private rec sig struct then to try type val virtual when while with'),
+    constantes: mots('true false'),
+    types: mots('int float bool char string unit list array option ref exn bytes int32 int64 nativeint'),
+  },
+  fs: {
+    lignes: ['//'], blocs: [['(*', '*)', true]], chaines: [{ q: '"' }], triples: ['"""'], signes: true, majusculeType: true,
+    motsCles: mots('abstract and as assert base begin class default delegate do done downcast downto elif else end exception extern finally fixed for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not of open or override private public rec return sig static struct then to try type upcast use val void when while with yield'),
+    constantes: mots('true false null'),
+    types: mots('int float double bool char string unit list array option byte sbyte int16 int64 uint32 uint64 decimal obj'),
+  },
+  ex: {
+    lignes: ['#'], chaines: [{ q: '"', multi: true }, { q: "'", multi: true }], triples: ['"""', "'''"], signes: true, majusculeType: true,
+    motsCles: mots('after alias and case catch cond def defdelegate defexception defguard defimpl defmacro defmacrop defmodule defoverridable defp defprotocol defstruct do else end fn for if import in not or quote raise receive require rescue try unless unquote use when with'),
+    constantes: mots('true false nil'), types: new Set(),
+  },
+  erl: {
+    lignes: ['%'], chaines: [{ q: '"', multi: true }, { q: "'" }], directive: '-', signes: true, tolerant: true, // « $" » (un caractère) ressemble à un début de chaîne
+    motsCles: mots('after and andalso band begin bnot bor bsl bsr bxor case catch cond div end fun if let not of or orelse receive rem try when xor'),
+    constantes: mots('true false ok error undefined'), types: new Set(),
+  },
+  clj: {
+    lignes: [';'], chaines: [{ q: '"', multi: true }], signes: true,
+    motsCles: mots('def defn defmacro defmulti defmethod defprotocol defrecord deftype defonce ns let letfn fn if when cond condp case do loop recur for doseq dotimes while try catch finally throw quote var require import use refer binding and or not comment declare'),
+    constantes: mots('true false nil'), types: new Set(),
+  },
+  jl: {
+    lignes: ['#'], blocs: [['#=', '=#', true]], chaines: [{ q: '"', multi: true }], triples: ['"""'], decorateur: '@', signes: true, majusculeType: true,
+    motsCles: mots('abstract baremodule begin break catch const continue do else elseif end export finally for function global if import in isa let local macro module mutable primitive quote return struct try using where while'),
+    constantes: mots('true false nothing missing Inf NaN pi'),
+    types: mots('Int Int8 Int16 Int32 Int64 Int128 UInt UInt8 UInt16 UInt32 UInt64 Float16 Float32 Float64 Bool Char String Symbol Any Nothing Number Real Complex Rational Array Vector Matrix Dict Set Tuple Function Type'),
+  },
+  r: {
+    lignes: ['#'], chaines: [{ q: '"', multi: true }, { q: "'", multi: true }, { q: '`', multi: true, ident: true }], signes: true,
+    motsCles: mots('if else repeat while function for next break in return switch library require source'),
+    constantes: mots('TRUE FALSE NULL NA Inf NaN NA_integer_ NA_real_ NA_character_'),
+    types: mots('numeric character logical integer double complex list vector matrix factor'),
+  },
+  pl: {
+    lignes: ['#'], blocsDebut: [['=pod', '=cut'], ['=head1', '=cut'], ['=head2', '=cut'], ['=begin', '=cut'], ['=over', '=cut'], ['=item', '=cut']],
+    chaines: [{ q: '"', multi: true }, { q: "'", multi: true }, { q: '`', multi: true }], variables: '$', heredoc: true, signes: false, tolerant: true, // m/…/, s/…/…/, y/…/…/ : trop ambigus pour être sûrs
+    motsCles: mots('if elsif else unless while until for foreach do last next redo return sub my our local use no package require BEGIN END and or not xor eq ne lt gt le ge cmp x print printf say die warn defined undef exists delete scalar ref bless wantarray eval goto'),
+    constantes: mots('__FILE__ __LINE__ __PACKAGE__ __DATA__ __END__ STDIN STDOUT STDERR'), types: new Set(),
+  },
+  sol: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], signes: true, majusculeType: true,
+    motsCles: mots('abstract anonymous as assembly break calldata catch constant constructor continue contract delete do else emit enum error event external fallback for function if immutable import indexed interface internal is library mapping memory modifier new override payable pragma private public pure receive return returns revert require assert storage struct super this throw try type unchecked using view virtual while'),
+    constantes: mots('true false'),
+    types: mots('address bool string bytes byte int uint int8 uint8 int16 uint16 int32 uint32 int64 uint64 int128 uint128 int256 uint256 bytes1 bytes4 bytes8 bytes16 bytes32 fixed ufixed wei gwei ether'),
+  },
+  ps1: {
+    lignes: ['#'], blocs: [['<#', '#>']], chaines: [{ q: '"', esc: false, multi: true }, { q: "'", esc: false, dbl: true, multi: true }], variables: '$', insensible: true, minuscules: true, signes: true,
+    motsCles: mots('begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using var while workflow'),
+    constantes: new Set(), types: mots('string int long double bool array hashtable object datetime switch char byte decimal xml'),
+  },
+  bat: {
+    lignes: ['::'], lignesDebut: ['rem', '@rem'], chaines: [{ q: '"', esc: false }], insensible: true, minuscules: true, signes: false, tolerant: true,
+    motsCles: mots('if else not exist defined errorlevel goto call for in do set setlocal endlocal enabledelayedexpansion echo off on pause exit start title cd dir copy move del type cls shift equ neq lss leq gtr geq'),
+    constantes: mots('nul'), types: new Set(),
+  },
+  asm: {
+    lignes: [';', '//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], insensible: true, minuscules: true, signes: false, tolerant: true,
+    motsCles: mots('mov push pop add sub mul imul div idiv inc dec and or xor not neg shl shr sar sal rol ror cmp test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call ret lea nop int syscall cmovz loop rep movsb movsw stosb leave enter xchg cdq cqo hlt section global extern db dw dd dq resb resw resd resq equ times'),
+    constantes: mots('eax ebx ecx edx esi edi ebp esp rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 ax bx cx dx al bl cl dl ah bh ch dh'),
+    types: mots('byte word dword qword ptr'),
+  },
+  graphql: {
+    lignes: ['#'], chaines: [{ q: '"' }], triples: ['"""'], variables: '$', decorateur: '@', signes: true,
+    motsCles: mots('query mutation subscription fragment on type interface union enum input scalar schema extend directive implements repeatable'),
+    constantes: mots('true false null'), types: mots('Int Float String Boolean ID'),
+  },
+  proto: {
+    lignes: ['//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }, { q: "'" }], signes: true, majusculeType: true,
+    motsCles: mots('syntax package import option message enum service rpc returns stream extend extensions reserved oneof map repeated optional required default to max public weak'),
+    constantes: mots('true false'),
+    types: mots('double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes'),
+  },
+  tf: {
+    lignes: ['#', '//'], blocs: [['/*', '*/']], chaines: [{ q: '"' }], heredoc: true, signes: true,
+    motsCles: mots('resource data variable output locals module provider terraform for in if else dynamic content provisioner connection lifecycle moved import check'),
+    constantes: mots('true false null'), types: mots('string number bool list map set object tuple any'),
+  },
+  nix: {
+    lignes: ['#'], blocs: [['/*', '*/']], chaines: [{ q: '"', multi: true }], triples: ["''"], signes: true,
+    motsCles: mots('let in if then else with assert inherit rec import or'),
+    constantes: mots('true false null builtins'), types: new Set(),
+  },
+  cmake: {
+    lignes: ['#'], blocs: [['#[[', ']]']], chaines: [{ q: '"', multi: true }], variables: '$', insensible: true, minuscules: true, signes: true,
+    motsCles: mots('if elseif else endif foreach endforeach while endwhile function endfunction macro endmacro return break continue set unset option include project add_executable add_library target_link_libraries find_package message cmake_minimum_required add_subdirectory install target_include_directories add_definitions configure_file file string list math'),
+    constantes: mots('ON OFF TRUE FALSE NOTFOUND AND OR NOT STREQUAL MATCHES EXISTS DEFINED'), types: new Set(),
+  },
+  vim: {
+    lignesDebut: ['"'], chaines: [{ q: "'", esc: false, dbl: true }, { q: '"' }], signes: false, tolerant: true, // un commentaire en fin de ligne commence aussi par « " »
+    motsCles: mots('let if else elseif endif for endfor in while endwhile function endfunction return call echo echom execute set setlocal syntax autocmd augroup nnoremap inoremap vnoremap nmap imap map noremap command highlight source finish break continue try catch finally endtry unlet normal silent'),
+    constantes: mots('v:true v:false v:null'), types: new Set(),
   },
 };
 

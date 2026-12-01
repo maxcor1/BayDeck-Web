@@ -1896,6 +1896,46 @@ try {
     await evaluer('window.devstationWeb.disque.supprimer("/mon-site/essai.py")');
   });
 
+  const nettoyerEssai2 = async (noms) => {
+    await evaluer(`${editeurMs}.enregistrerTout().then(() => Promise.all(${JSON.stringify(noms)}.map((n) => ${editeurMs}.fermer("/mon-site/" + n))))`);
+    await pause(100);
+    for (const n of noms) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${n}")`);
+  };
+  await essai('langages de la version native : Haskell, LaTeX, diff et .gitignore sont reconnus, colorés, analysés', async () => {
+    await ecrire('essai.hs', '-- salut\nmodule Main where\nmain :: IO ()\nmain = putStrLn "Bonjour"\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/essai.hs")`);
+    await pause(500);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'Haskell (auto)');
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .t-commentaire').length`), 1, 'commentaire coloré');
+    assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .t-motcle')`), true, 'mots-clés colorés');
+    await ecrire('essai.tex', '\\begin{document}\nBonjour\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/essai.tex")`);
+    await pause(600);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-langue'), 'LaTeX (auto)');
+    const codes = await evaluer('[...document.querySelectorAll(".diagnostic")].map((e) => e.dataset.code)');
+    assert.deepEqual(codes, ['tex-environnement-non-ferme']);
+    assert.match(await texteDe('.diagnostic[data-code="tex-environnement-non-ferme"]'), /jamais fermé/);
+    await ecrire('essai.diff', '@@ -1 +1 @@\n-ancien\n+nouveau\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/essai.diff")`);
+    await pause(400);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .t-diffajout').length`), 1);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .t-diffretrait').length`), 1);
+    assert.equal(await evaluer('getComputedStyle(document.querySelector(".t-diffajout")).color !== getComputedStyle(document.querySelector(".t-diffretrait")).color'), true, 'ajout et retrait de couleurs différentes');
+    await capture('diff');
+    await ecrire('.gitignore', '# dépendances\nnode_modules/\n*.log\n');
+    await evaluer(`${editeurMs}.ouvrir("/mon-site/.gitignore")`);
+    await pause(400);
+    assert.match(await texteDe('.editeur:not([hidden]) .statut-langue'), /^Ignore/);
+    assert.equal(await evaluer(`document.querySelectorAll('${COUCHE} .t-commentaire').length`), 1);
+    // Le menu du langage les propose tous (59), triés par nom
+    await cliquer('.editeur:not([hidden]) .statut-langue');
+    const noms = await evaluer('[...document.querySelectorAll(".menu [role=menuitemradio], .menu [role=menuitem]")].map((e) => e.textContent.trim())');
+    assert.ok(noms.length >= 60, `${noms.length} entrées`);
+    assert.ok(noms.some((n) => /Haskell/.test(n)) && noms.some((n) => /PowerShell/.test(n)) && noms.some((n) => /Terraform/.test(n)));
+    await echap();
+    await nettoyerEssai2(['essai.hs', 'essai.tex', 'essai.diff', '.gitignore']);
+  });
+
   // ------------------------------------------------------------------------------- éditeur : comme la version lite
   const finDeTexte = () => champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
   const nettoyerEssai = async (...noms) => {

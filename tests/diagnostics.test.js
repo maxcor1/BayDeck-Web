@@ -233,7 +233,7 @@ test('tous les codes produits par le code ont un message et un conseil dans les 
   const { en } = await import('../js/textes-en.js');
   const fichiers = ['diagnostics.js', 'diag-regles.js', 'diag-langages.js'].map((f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8')).join('\n');
   // Tout texte entre apostrophes qui commence par le préfixe d'un code (langage, ou famille d'erreurs).
-  const prefixes = 'json|ferme|ouvert|mauvaise|balise|attribut|doctype|id|bloc|commentaire|regex|gabarit|chaine|catch|affectation|js|rs|c|java|cs|kt|swift|php|sql|lua|sh|go|py|rb|yaml|toml|ini|docker|make|xml|css|html|md';
+  const prefixes = 'json|ferme|ouvert|mauvaise|balise|attribut|doctype|id|bloc|commentaire|regex|gabarit|chaine|catch|affectation|js|rs|c|java|cs|kt|swift|php|sql|lua|sh|go|py|rb|yaml|toml|ini|docker|make|xml|css|html|md|tex|cmake';
   const produits = new Set([...fichiers.matchAll(new RegExp(`'((?:${prefixes})-[a-z0-9]+(?:-[a-z0-9]+)*)'`, 'g'))].map((m) => m[1]).filter((c) => c !== 'non-termine'));
   assert.ok(produits.size >= 120, `${produits.size} codes trouvés`);
   for (const [nom, langue] of [['fr', fr], ['en', en]]) {

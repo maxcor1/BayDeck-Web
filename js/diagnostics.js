@@ -13,7 +13,7 @@ import { creer, masquer } from './diag-base.js';
 import { appliquerRegles, affectationCondition, commentairesAFaire, analyserJsPlus } from './diag-regles.js';
 import {
   analyserPython, analyserGo, analyserRuby, analyserLua, analyserShell, analyserSql, analyserYaml, analyserToml, analyserIni,
-  analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus,
+  analyserDockerfile, analyserMakefile, analyserXml, analyserCss, analyserHtmlPlus, analyserMarkdownPlus, analyserLatex, analyserCmake,
 } from './diag-langages.js';
 
 export const MAX_DIAGNOSTICS = 200;
@@ -212,8 +212,10 @@ function analyserSignes(t, tokens, a, b, problemes) {
 
 /** Les éléments jamais fermés (chaîne, commentaire, gabarit, expression régulière, balise…). */
 function analyserNonTermines(t, tokens, brutes, langue, problemes) {
+  const tolerant = DEFINITIONS[langue]?.tolerant === true; // guillemets ambigus (apostrophes, here-docs…) : seuls les commentaires non fermés sont signalés
   for (const tok of tokens) {
     if (tok.x !== 'non-termine' || tok.t === 'type') continue; // « type » non terminé : une section INI (analyse dédiée)
+    if (tolerant && tok.t !== 'commentaire') continue;
     const dansBrut = brutes.some((r) => tok.d >= r.d && tok.d < r.f);
     let code;
     if ((langue === 'html' || langue === 'xml') && !dansBrut) {
@@ -315,7 +317,16 @@ export function ligneColonne(debuts, decalage) {
 export function analyser(texte, langue, coloration = null) {
   let problemes = [];
   if (langue === 'json') problemes = analyserJson(texte);
-  else if (LANGUES_ANALYSEES.has(langue)) {
+  else if (langue === 'jsonc') {
+    // JSON avec commentaires : on analyse le texte dont les commentaires (et les virgules finales, permises ici) sont remplacés par des espaces.
+    const { tokens } = coloration ?? colorer(texte, langue);
+    let sans = ''; let pos = 0;
+    for (const j of tokens) if (j.t === 'commentaire') { sans += texte.slice(pos, j.d) + texte.slice(j.d, j.f).replace(/[^\n]/g, ' '); pos = j.f; }
+    sans = (sans + texte.slice(pos)).replace(/,(\s*[}\]])/g, ' $1');
+    problemes = analyserJson(sans);
+    analyserNonTermines(texte, tokens.filter((j) => j.t === 'commentaire'), [], langue, problemes);
+    commentairesAFaire(texte, tokens, problemes);
+  } else if (LANGUES_ANALYSEES.has(langue)) {
     const { tokens, balises } = coloration ?? colorer(texte, langue);
     // Les contenus bruts du HTML (<script>, <style>) : la zone où les signes ont un sens.
     const brutes = [];
@@ -357,6 +368,8 @@ export function analyser(texte, langue, coloration = null) {
     else if (langue === 'xml') analyserXml(texte, m, balises, problemes);
     else if (langue === 'css') analyserCss(texte, m, problemes);
     else if (langue === 'md') analyserMarkdownPlus(texte, m, problemes);
+    else if (langue === 'tex') analyserLatex(texte, tokens, problemes);
+    else if (langue === 'cmake') analyserCmake(m, problemes);
   }
   problemes.sort((x, y) => x.d - y.d || x.f - y.f);
   if (problemes.length > MAX_DIAGNOSTICS) problemes = problemes.slice(0, MAX_DIAGNOSTICS);
@@ -373,6 +386,9 @@ export function analyser(texte, langue, coloration = null) {
 export const LANGUES_ANALYSEES = new Set([
   'json', 'js', 'ts', 'css', 'scss', 'less', 'html', 'xml', 'md', 'yaml', 'toml', 'ini', 'py', 'rs', 'go', 'c', 'cpp', 'cs', 'java', 'kt', 'swift',
   'dart', 'php', 'rb', 'lua', 'sh', 'sql', 'dockerfile', 'make',
+  // Ajoutés pour être au niveau de la version native : coloration, signes, textes non terminés ; LaTeX et CMake vérifient aussi leurs blocs.
+  'jsonc', 'tex', 'objc', 'scala', 'groovy', 'zig', 'nim', 'hs', 'ml', 'fs', 'ex', 'erl', 'clj', 'jl', 'r', 'pl', 'sol', 'ps1', 'bat', 'asm',
+  'graphql', 'proto', 'tf', 'nix', 'cmake', 'vim',
 ]);
 /** Les langues où l'on vérifie parenthèses, crochets et accolades (là où ces signes sont toujours appariés). */
 const VERIFIE_LES_SIGNES = new Set(['js', 'ts', 'css', 'scss', 'less', ...Object.keys(DEFINITIONS).filter((k) => DEFINITIONS[k].signes)]);

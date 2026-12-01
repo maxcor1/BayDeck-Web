@@ -691,3 +691,65 @@ export function analyserMarkdownPlus(t, m, problemes) {
     } else tableau = null;
   }
 }
+
+
+// ------------------------------------------------------------------------------------------ LaTeX
+/** LaTeX : chaque « \begin{x} » doit être fermé par « \end{x} » (dans le bon ordre) et les accolades doivent s'équilibrer. */
+export function analyserLatex(t, tokens, problemes) {
+  // Environnements : une commande « \begin » ou « \end » suivie du nom (jeton « type »).
+  const pile = [];
+  for (let k = 0; k + 1 < tokens.length; k++) {
+    const j = tokens[k];
+    if (j.t !== 'motcle' || tokens[k + 1].t !== 'type') continue;
+    const mot = t.slice(j.d, j.f);
+    if (mot !== '\\begin' && mot !== '\\end') continue;
+    const nom = t.slice(tokens[k + 1].d, tokens[k + 1].f);
+    if (mot === '\\begin') { pile.push({ nom, d: j.d, f: tokens[k + 1].f }); continue; }
+    const dessus = pile.at(-1);
+    if (dessus && dessus.nom === nom) { pile.pop(); continue; }
+    const rang = pile.map((x) => x.nom).lastIndexOf(nom);
+    if (rang < 0) problemes.push(creer('tex-fin-sans-debut', E, j.d, tokens[k + 1].f, { nom }));
+    else {
+      problemes.push(creer('tex-environnement-croise', E, j.d, tokens[k + 1].f, { attendu: dessus.nom, trouve: nom }));
+      pile.length = rang; // on repart de l'environnement qui correspond
+    }
+  }
+  for (const p of pile) problemes.push(creer('tex-environnement-non-ferme', E, p.d, p.f, { nom: p.nom }));
+  // Accolades : hors commentaires et textes bruts ; « \{ » et « \\ » protègent le signe suivant.
+  const ouvertes = [];
+  let ti = 0;
+  for (let i = 0; i < t.length; i++) {
+    while (ti < tokens.length && tokens[ti].f <= i) ti++;
+    const tok = tokens[ti];
+    if (tok && tok.d <= i && (tok.t === 'commentaire' || tok.t === 'code')) { i = tok.f - 1; continue; }
+    const c = t[i];
+    if (c === '\\') { i++; continue; }
+    if (c === '{') ouvertes.push(i);
+    else if (c === '}') { if (ouvertes.length > 0) ouvertes.pop(); else problemes.push(creer('ferme-sans-ouvrir', E, i, i + 1, { c: '}' })); }
+  }
+  for (const d of ouvertes) problemes.push(creer('ouvert-non-ferme', E, d, d + 1, { c: '{' }));
+}
+
+// ------------------------------------------------------------------------------------------ CMake
+const BLOCS_CMAKE = ['if', 'foreach', 'while', 'function', 'macro', 'block'];
+
+/** CMake : chaque « if( », « foreach( », « function( »… doit être fermé par son « endif( », « endforeach( »… */
+export function analyserCmake(m, problemes) {
+  const pile = [];
+  for (const l of lignes(m)) {
+    if (l.texte.length > LIGNE_MAX) continue;
+    const mot = /^\s*([A-Za-z_]+)\s*\(/.exec(l.texte);
+    if (!mot) continue;
+    const nom = mot[1].toLowerCase();
+    const d = l.d + mot[0].indexOf(mot[1]);
+    const f = d + mot[1].length;
+    if (BLOCS_CMAKE.includes(nom)) { pile.push({ nom, d, f }); continue; }
+    if (!nom.startsWith('end') || !BLOCS_CMAKE.includes(nom.slice(3))) continue;
+    const ouvre = nom.slice(3);
+    const rang = pile.map((x) => x.nom).lastIndexOf(ouvre);
+    if (rang < 0) { problemes.push(creer('cmake-fin-en-trop', E, d, f, { mot: mot[1] })); continue; }
+    for (const p of pile.slice(rang + 1)) problemes.push(creer('cmake-bloc-non-ferme', E, p.d, p.f, { mot: p.nom, ferme: `end${p.nom}` }));
+    pile.length = rang;
+  }
+  for (const p of pile) problemes.push(creer('cmake-bloc-non-ferme', E, p.d, p.f, { mot: p.nom, ferme: `end${p.nom}` }));
+}
