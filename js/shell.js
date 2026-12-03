@@ -50,7 +50,10 @@ export function jokerVersRegex(motif) {
  *                    lireLigne(invite) : promesse du texte tapé pour `read` quand rien n'est redirigé (null : pas de lecture possible),
  *                    executerNode(ent, options) : lance `node` dans un cadre isolé (voir node-isole.js) ; null : la commande `node` n'existe pas }
  */
-export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs }) {
+export function creerShell(optionsShell) {
+  const { disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs, surSortieFond = null } = optionsShell;
+  const partage = optionsShell.partageTaches ?? { vivants: 0, pid: 5000 }; // les tâches de fond de tout le terminal (ce shell et ses copies) : plafond et numéros de processus
+  const profondeur = optionsShell.profondeurTaches ?? 0;
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0'], ['OPTIND', '1']]);
   let cwd = racine;
@@ -352,10 +355,21 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
     dossier: () => [cwd, precedent],
     fixerDossier: ([c, p]) => { cwd = c; precedent = p; env.set('PWD', c); },
     lireLigne: lireLigne ? (invite) => lireLigne(invite) : null,
+    partage, profondeur, surSortieFond,
+    /** « cmd & » : une copie du shell (variables, fonctions, dossier courant copiés ; disque partagé ; pas de lecture au clavier) qui exécute la commande en parallèle. */
+    fork: (etat) => {
+      const enfant = creerShell({ ...optionsShell, lireLigne: null, surSortieFond: null, partageTaches: partage, profondeurTaches: profondeur + 1 });
+      enfant.interne.restaurer(etat);
+      return { lancer: (ast, sur) => enfant.interne.lancer(ast, sur), interrompre: () => enfant.interrompre(), fermer: () => enfant.fermer() };
+    },
   });
   Object.assign(commandes, interprete.builtins);
 
   return {
+    /** Pour fork() : restaurer l'état copié du père, exécuter un arbre (entrée vide). */
+    interne: { restaurer: (p) => interprete.restaurerEnfant(p), lancer: (ast, sur) => interprete.executerArbre(ast, { surSegment: sur, entree: { texte: '', pos: 0 } }) },
+    /** Le terminal se ferme : arrête aussi les tâches de fond. */
+    fermer: () => interprete.fermer(),
     /** Le dossier courant. */
     cwd: () => cwd,
     /** L'invite : le dossier courant, abrégé par « ~ » dans le projet. */
@@ -375,11 +389,15 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
      * Exécute une ligne (ou un script de plusieurs lignes). `surSegment(segment)` est appelé à mesure que la sortie arrive.
      * Retourne { segments: [{ flux, texte }], sortie, erreur, code, effacer, quitter }.
      */
-    async executer(ligne, { surSegment = null } = {}) {
+    async executer(ligne, { surSegment = null, interactif = false } = {}) {
       const texte = ligne.trim();
-      if (texte === '') return { segments: [], sortie: '', erreur: '', code: 0, effacer: false, quitter: false };
+      if (texte === '') { // une ligne vide ne change pas `$?`, mais bash signale quand même les tâches de fond terminées
+        const segments = interactif ? interprete.avisTaches().map((l) => ({ flux: 'erreur', texte: `${l}\n` })) : [];
+        for (const sg of segments) surSegment?.(sg);
+        return { segments, sortie: '', erreur: segments.map((x) => x.texte).join(''), code: 0, effacer: false, quitter: false };
+      }
       if (historique.at(-1) !== texte) historique.push(texte);
-      const r = await interprete.executer(ligne, { surSegment });
+      const r = await interprete.executer(ligne, { surSegment, interactif });
       return {
         segments: r.segments,
         sortie: r.segments.filter((x) => x.flux === 'sortie').map((x) => x.texte).join(''),

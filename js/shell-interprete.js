@@ -14,6 +14,10 @@ import { ErreurDisque } from './disque.js';
 
 export const LIMITE_SORTIE = 1_000_000;
 const MAX_PAS = 5_000_000;
+const MAX_TACHES = 32; // tâches de fond vivantes en même temps (tout le terminal, enfants compris)
+const MAX_PROFONDEUR_FORK = 4; // une tâche de fond qui lance une tâche de fond qui…
+const SIGNAUX = { HUP: 1, INT: 2, QUIT: 3, ILL: 4, TRAP: 5, ABRT: 6, BUS: 7, FPE: 8, KILL: 9, USR1: 10, SEGV: 11, USR2: 12, PIPE: 13, ALRM: 14, TERM: 15, STKFLT: 16, CHLD: 17, CONT: 18, STOP: 19, TSTP: 20, TTIN: 21, TTOU: 22, URG: 23, XCPU: 24, XFSZ: 25, VTALRM: 26, PROF: 27, WINCH: 28, IO: 29, PWR: 30, SYS: 31 };
+const SIGNAUX_IGNORES = new Set([0, 17, 18, 19, 20, 21, 22, 23, 28]); // sans effet ici (pas d'arrêt ni de reprise de tâche)
 const MAX_FONCTIONS_IMBRIQUEES = 100;
 const MAX_SOUS_SHELLS = 200;
 const MAX_ACCOLADES = 10_000;
@@ -111,6 +115,13 @@ export function creerInterprete(h) {
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
   const etat = { effacer: false, quitter: false };
+  // Tâches de fond (« cmd & ») : chacune tourne dans une COPIE du shell (h.fork), comme un vrai sous-shell
+  const partage = h.partage ?? { vivants: 0, pid: 5000 };
+  const jobs = new Map(); // numéro → { num, pid, texte, enfant, promesse, fini, code, signal, vu }
+  const ordreJobs = []; // du plus ancien au plus récent : le dernier est « + » (courant), l'avant-dernier « - »
+  const memoireJobs = new Map(); // pid et « %n » des tâches terminées et déjà attendues → code (pour un deuxième « wait »)
+  let dernierPid = null; let interactif = false;
+  let executionActive = null; const sortieEnAttente = [];
 
   // ------------------------------------------------------------------------------------------ variables
   function lire(nom) {
@@ -119,7 +130,7 @@ export function creerInterprete(h) {
       case '@': case '*': return params.args.join(' ');
       case '0': return params.nom;
       case '$': return '1000';
-      case '!': return '';
+      case '!': return dernierPid === null ? '' : String(dernierPid);
       case '-': return `${options.e ? 'e' : ''}${options.u ? 'u' : ''}${options.x ? 'x' : ''}`;
       case 'RANDOM': return String(Math.floor(Math.random() * 32768));
       case 'SECONDS': return String(Math.floor((Date.now() - debut) / 1000));
@@ -562,6 +573,7 @@ export function creerInterprete(h) {
       case 'et': case 'ou': return etOu(n, io);
       case 'pipe': return tube(n, io);
       case 'simple': return simple(n, io);
+      case 'fond': return lancerFond(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
       case 'pour': return avecRedirs(n.redirs, io, (i) => pour(n, i));
       case 'select': return avecRedirs(n.redirs, io, (i) => selectCmd(n, i));
@@ -642,6 +654,177 @@ export function creerInterprete(h) {
     }
     return code;
   }
+  // ------------------------------------------------------------------------------------------ tâches de fond
+  /** La sortie d'une tâche de fond : dans la commande en cours (elle s'affiche au fil de l'eau), sinon vers le terminal, sinon mise de côté. */
+  function sortirFond(seg) {
+    if (seg.flux === 'effacer' || seg.texte === '') return;
+    if (executionActive) { executionActive.segs.push(seg); executionActive.sur?.(seg); } else if (h.surSortieFond) h.surSortieFond(seg); else if (sortieEnAttente.length < 5000) sortieEnAttente.push(seg);
+  }
+  const courant = () => ordreJobs.at(-1) ?? null;
+  const precedent = () => ordreJobs.at(-2) ?? null;
+  function retirerJob(job) {
+    jobs.delete(job.num);
+    const k = ordreJobs.indexOf(job); if (k >= 0) ordreJobs.splice(k, 1);
+  }
+  function oublier(job, code) {
+    retirerJob(job);
+    memoireJobs.set(String(job.pid), code); memoireJobs.set(`%${job.num}`, code);
+    if (memoireJobs.size > 200) memoireJobs.delete(memoireJobs.keys().next().value);
+  }
+  async function lancerFond(n, io) {
+    if (!h.fork || partage.vivants >= MAX_TACHES || (h.profondeur ?? 0) >= MAX_PROFONDEUR_FORK) { io.err(`${T.script.jobs.trop}\n`); return 1; }
+    const enfant = h.fork(photo());
+    let num = 1; while (jobs.has(num)) num++;
+    const job = { num, pid: ++partage.pid, texte: n.texte, enfant, promesse: null, fini: false, code: null, signal: null, vu: false, abandonne: false };
+    jobs.set(num, job); ordreJobs.push(job); partage.vivants++;
+    dernierPid = job.pid;
+    job.promesse = enfant.lancer(n.cmd, sortirFond).then((r) => r, () => ({ code: 1 })).then((r) => {
+      job.fini = true; job.code = job.signal !== null ? 128 + job.signal : r.code; partage.vivants--;
+      return job.code;
+    });
+    if (interactif && !enScript) io.err(`[${num}] ${job.pid}\n`);
+    return 0;
+  }
+  const texteEtatJob = (job) => {
+    if (!job.fini) return T.script.jobs.enCours;
+    if (job.signal !== null) return T.script.jobs.signal(job.signal);
+    return job.code === 0 ? T.script.jobs.fini : T.script.jobs.sortie(job.code);
+  };
+  function ligneJob(job, { pid = false } = {}) {
+    const marque = job === courant() ? '+' : job === precedent() ? '-' : ' ';
+    return `[${job.num}]${marque}  ${pid ? `${job.pid} ` : ''}${texteEtatJob(job).padEnd(27)}${job.texte}${job.fini ? '' : ' &'}`;
+  }
+  /** Les tâches terminées qu'on n'a pas encore signalées : leurs lignes (« [1]+  Fini … »), et elles quittent la table. */
+  function avisJobs() {
+    const lignes = [];
+    for (const job of [...ordreJobs]) if (job.fini && !job.vu && !job.abandonne) { lignes.push(ligneJob(job)); job.vu = true; }
+    for (const job of [...ordreJobs]) if (job.vu) oublier(job, job.code);
+    return lignes;
+  }
+  /** « %n », « %% », « %+ », « %- », « %texte », « %?texte » ou un numéro de processus. */
+  function trouverJob(spec) {
+    if (spec === undefined || spec === '%' || spec === '%%' || spec === '%+') return courant();
+    if (spec === '%-') return precedent();
+    if (/^%\d+$/.test(spec)) return jobs.get(Number(spec.slice(1))) ?? null;
+    if (/^%\?/.test(spec)) return [...ordreJobs].reverse().find((j) => j.texte.includes(spec.slice(2))) ?? null;
+    if (spec.startsWith('%')) return [...ordreJobs].reverse().find((j) => j.texte.startsWith(spec.slice(1))) ?? null;
+    if (/^\d+$/.test(spec)) return [...jobs.values()].find((j) => j.pid === Number(spec)) ?? null;
+    return null;
+  }
+  /** Attend `promesse` ; Ctrl + C (interruption du shell) arrête seulement l'attente. */
+  async function attendreOuInterrompre(ctx, promesse) {
+    let annuler = () => {};
+    const coupure = new Promise((ok) => { annuler = ctx.surInterruption(() => ok(null)); });
+    try { return await Promise.race([promesse, coupure]); } finally { annuler(); }
+  }
+  async function waitCmd(ctx) {
+    const args = [...ctx.args]; let unSeul = false;
+    while (args[0]?.startsWith('-') && args[0] !== '-' && !/^-\d/.test(args[0])) { const a = args.shift(); if (a === '--') break; if (a.includes('n')) unSeul = true; }
+    if (unSeul) {
+      const vivants = [...jobs.values()].filter((j) => !j.abandonne && !(j.fini && j.vu));
+      if (vivants.length === 0) { ctx.code = 127; return; }
+      const prets = vivants.filter((j) => j.fini);
+      const job = prets[0] ?? null;
+      const code = job ? job.code : await attendreOuInterrompre(ctx, Promise.race(vivants.map((j) => j.promesse)));
+      if (code === null) { ctx.code = 130; return; }
+      const fini = job ?? vivants.find((j) => j.fini);
+      if (fini) oublier(fini, code);
+      ctx.code = code; return;
+    }
+    if (args.length === 0) {
+      for (const job of [...jobs.values()].filter((j) => !j.abandonne)) {
+        const code = await attendreOuInterrompre(ctx, job.promesse);
+        if (code === null) { ctx.code = 130; return; }
+        if (jobs.has(job.num)) oublier(job, code);
+      }
+      ctx.code = 0; return;
+    }
+    let code = 0;
+    for (const a of args) {
+      const job = trouverJob(a);
+      if (!job) {
+        if (memoireJobs.has(a)) { code = memoireJobs.get(a); continue; }
+        ctx.err(T.erreurs.autre('wait', a.startsWith('%') ? T.script.jobs.inexistante(a) : T.script.jobs.pasFils(a))); code = 127; continue;
+      }
+      const r = await attendreOuInterrompre(ctx, job.promesse);
+      if (r === null) { ctx.code = 130; return; }
+      code = r;
+      if (jobs.has(job.num)) oublier(job, r);
+    }
+    ctx.code = code;
+  }
+  function jobsCmd(ctx) {
+    const args = [...ctx.args]; let pids = false; let longue = false; let seulementEnCours = false; let seulementArretes = false; let sansNouveau = false;
+    while (args[0]?.startsWith('-') && args[0] !== '-') {
+      const a = args.shift(); if (a === '--') break;
+      for (const f of a.slice(1)) { if (f === 'p') pids = true; else if (f === 'l') longue = true; else if (f === 'r') seulementEnCours = true; else if (f === 's') seulementArretes = true; else if (f === 'n') sansNouveau = true; else { ctx.err(T.erreurs.option('jobs', `-${f}`)); ctx.code = 2; return; } }
+    }
+    let liste = [...ordreJobs];
+    if (args.length > 0) {
+      liste = [];
+      for (const a of args) { const j = trouverJob(a); if (j) liste.push(j); else { ctx.err(T.erreurs.autre('jobs', T.script.jobs.inexistante(a))); ctx.code = 1; } }
+    }
+    if (seulementArretes) liste = [];
+    if (seulementEnCours) liste = liste.filter((j) => !j.fini);
+    if (sansNouveau) liste = liste.filter((j) => j.fini && !j.vu);
+    for (const j of liste) ctx.out(pids ? `${j.pid}\n` : `${ligneJob(j, { pid: longue })}\n`);
+    for (const j of liste) if (j.fini) { j.vu = true; oublier(j, j.code); }
+  }
+  function numeroSignal(nom) {
+    if (/^\d+$/.test(nom)) return Number(nom) >= 0 && Number(nom) <= 64 ? Number(nom) : null;
+    const k = nom.toUpperCase().replace(/^SIG/, '');
+    return k in SIGNAUX ? SIGNAUX[k] : null;
+  }
+  function killCmd(ctx) {
+    const args = [...ctx.args]; let sig = 15;
+    if (args[0] === '-l' || args[0] === '-L') {
+      const nomDe = (k) => Object.keys(SIGNAUX).find((x) => SIGNAUX[x] === k);
+      if (args.length === 1) { ctx.out(`${Object.entries(SIGNAUX).map(([k, v]) => `${String(v).padStart(2)}) SIG${k}`).join('\n')}\n`); return; }
+      for (const a of args.slice(1)) {
+        if (/^\d+$/.test(a)) { const nom = nomDe(Number(a) > 128 ? Number(a) - 128 : Number(a)); if (nom) ctx.out(`${nom}\n`); else { ctx.err(T.erreurs.autre('kill', T.script.jobs.signalInvalide(a))); ctx.code = 1; } }
+        else { const k = numeroSignal(a); if (k !== null) ctx.out(`${k}\n`); else { ctx.err(T.erreurs.autre('kill', T.script.jobs.signalInvalide(a))); ctx.code = 1; } }
+      }
+      return;
+    }
+    if (args[0] === '-s' || args[0] === '-n') { const v = args[1]; if (v === undefined) { ctx.err(T.erreurs.manque('kill', 'signal')); ctx.code = 2; return; } const k = numeroSignal(v); if (k === null) { ctx.err(T.erreurs.autre('kill', T.script.jobs.signalInvalide(v))); ctx.code = 1; return; } sig = k; args.splice(0, 2); }
+    else if (/^-[A-Za-z0-9]+$/.test(args[0] ?? '')) { const k = numeroSignal(args[0].slice(1)); if (k === null) { ctx.err(T.erreurs.autre('kill', T.script.jobs.signalInvalide(args[0].slice(1)))); ctx.code = 1; return; } sig = k; args.shift(); }
+    if (args[0] === '--') args.shift();
+    if (args.length === 0) { ctx.err(T.erreurs.manque('kill', 'pid')); ctx.code = 2; return; }
+    for (const a of args) {
+      const j = trouverJob(a);
+      if (!j) { ctx.err(T.erreurs.autre('kill', a.startsWith('%') ? T.script.jobs.inexistante(a) : T.script.jobs.pasProcessus(a))); ctx.code = 1; continue; }
+      if (j.fini || sig === 0 || SIGNAUX_IGNORES.has(sig)) continue;
+      j.signal = sig; j.enfant.interrompre();
+    }
+  }
+  async function fgCmd(ctx) {
+    if (!interactif || enScript) { ctx.err(T.erreurs.autre('fg', T.script.jobs.pasDeControle)); ctx.code = 1; return; }
+    const spec = ctx.args[0];
+    const job = trouverJob(spec);
+    if (!job) { ctx.err(T.erreurs.autre('fg', spec === undefined ? T.script.jobs.aucuneCourante : T.script.jobs.inexistante(spec))); ctx.code = 1; return; }
+    ctx.out(`${job.texte}\n`);
+    const r = await attendreOuInterrompre(ctx, job.promesse);
+    if (r === null) { job.signal = 2; job.enfant.interrompre(); const code = await job.promesse; oublier(job, code); ctx.code = 130; return; } // Ctrl + C va à la tâche au premier plan
+    if (jobs.has(job.num)) oublier(job, r);
+    ctx.code = r;
+  }
+  function bgCmd(ctx) {
+    if (!interactif || enScript) { ctx.err(T.erreurs.autre('bg', T.script.jobs.pasDeControle)); ctx.code = 1; return; }
+    const spec = ctx.args[0];
+    const job = trouverJob(spec);
+    if (!job) { ctx.err(T.erreurs.autre('bg', spec === undefined ? T.script.jobs.aucuneCourante : T.script.jobs.inexistante(spec))); ctx.code = 1; return; }
+    if (job.fini) { ctx.err(T.erreurs.autre('bg', T.script.jobs.dejaTerminee(job.num))); ctx.code = 1; return; }
+    ctx.out(`[${job.num}]${job === courant() ? '+' : job === precedent() ? '-' : ' '} ${job.texte} &\n`);
+  }
+  function disownCmd(ctx) {
+    const args = ctx.args.filter((a) => !/^-[ahr]+$/.test(a));
+    const tout = ctx.args.some((a) => /^-[a-z]*a/.test(a));
+    const cibles = tout ? [...ordreJobs] : args.length === 0 ? [courant()].filter(Boolean) : args.map((a) => { const j = trouverJob(a); if (!j) { ctx.err(T.erreurs.autre('disown', T.script.jobs.inexistante(a))); ctx.code = 1; } return j; }).filter(Boolean);
+    if (cibles.length === 0 && args.length === 0 && !tout) { ctx.err(T.erreurs.autre('disown', T.script.jobs.aucuneCourante)); ctx.code = 1; return; }
+    for (const j of cibles) { j.abandonne = true; retirerJob(j); }
+  }
+  function fermerTaches() { for (const j of jobs.values()) if (!j.fini) { j.signal = 1; j.enfant.fermer(); } }
+
   /** `select nom in mots; do …; done` : un menu numéroté (sur l'erreur standard), PS3, REPLY ; mêmes règles que bash (voir tests/shell-select.test.js). */
   async function selectCmd(n, io) {
     const items = n.mots === null ? [...params.args] : await developperMots(n.mots, io);
@@ -1121,8 +1304,12 @@ export function creerInterprete(h) {
         if (action === '-' || action === '') pieges.delete('EXIT'); else pieges.set('EXIT', action);
       }
     },
-    wait() {},
-    jobs() {},
+    wait(ctx) { return waitCmd(ctx); },
+    jobs(ctx) { jobsCmd(ctx); },
+    kill(ctx) { killCmd(ctx); },
+    fg(ctx) { return fgCmd(ctx); },
+    bg(ctx) { bgCmd(ctx); },
+    disown(ctx) { disownCmd(ctx); },
     async sleep(ctx) {
       const v = Number.parseFloat(ctx.args[0] ?? '');
       if (!(v >= 0)) { ctx.err(T.erreurs.nombre('sleep', ctx.args[0] ?? '')); ctx.code = 1; return; }
@@ -1505,10 +1692,21 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------- interface
   /** Exécute une ligne (ou un script) tapé dans le terminal. */
-  async function executer(texte, { surSegment = null } = {}) {
+  async function executer(texte, options2 = {}) {
+    const r = analyserScript(texte);
+    return executerArbre(r.erreur ? null : r.ast, options2, r.erreur ?? null);
+  }
+  /** Exécute un arbre déjà analysé (ou, si `ast` est null, affiche l'erreur d'analyse). `interactif` : terminal d'un utilisateur ([1] 4242 au lancement d'une tâche de fond, « Fini » avant l'invite, fg et bg). */
+  async function executerArbre(ast, opts, erreurAnalyse = null) {
+    try { return await executerArbreInterne(ast, opts, erreurAnalyse); } finally { executionActive = null; interactif = false; }
+  }
+  async function executerArbreInterne(ast, { surSegment = null, interactif: inter = false, entree = null } = {}, erreurAnalyse = null) {
     const segmentsSortie = [];
     etat.effacer = false; etat.quitter = false;
     interrompu = false; pas = 0; sortieTotale = 0; enCondition = 0; echecTolere = false;
+    interactif = inter;
+    executionActive = { segs: segmentsSortie, sur: surSegment };
+    for (const sg of sortieEnAttente.splice(0)) { segmentsSortie.push(sg); surSegment?.(sg); } // ce que les tâches de fond ont écrit entre deux commandes
     const pousser = (flux, s) => {
       if (s === '') return;
       let t = s;
@@ -1523,12 +1721,12 @@ export function creerInterprete(h) {
       segmentsSortie.push(sg); surSegment?.(sg);
     };
     etat.signalerEffacer = () => { const sg = { flux: 'effacer', texte: '' }; segmentsSortie.push(sg); surSegment?.(sg); };
-    const io = { entree: null, tty: true, out: (s) => pousser('sortie', s), err: (s) => pousser('erreur', s) };
+    const io = { entree, tty: true, out: (s) => pousser('sortie', s), err: (s) => pousser('erreur', s) };
+    const pousserSecurise = (t) => { try { pousser('erreur', t); } catch { /* sortie trop longue : rien de plus */ } };
     let code = 0;
     const erreur = (m) => { const sg = { flux: 'erreur', texte: `${m}\n` }; segmentsSortie.push(sg); surSegment?.(sg); };
-    const r = analyserScript(texte);
-    if (r.erreur) { erreur(messageAnalyse(r.erreur)); code = 2; } else {
-      try { code = await exec(r.ast, io); } catch (e) {
+    if (erreurAnalyse) { erreur(messageAnalyse(erreurAnalyse)); code = 2; } else {
+      try { code = await exec(ast, io); } catch (e) {
         if (e instanceof Sortie) { code = e.code; etat.quitter = true; try { await finDeScript(code, io); } catch { /* ignoré */ } }
         else if (e instanceof Retour) code = e.code;
         else if (e instanceof Rupture) code = 0;
@@ -1537,13 +1735,20 @@ export function creerInterprete(h) {
         else throw e;
       }
     }
+    if (inter && !etat.quitter) for (const l of avisJobs()) pousserSecurise(`${l}\n`); // comme bash : juste avant l'invite suivante
     portees = []; profFonctions = 0; profSousShells = 0; etat.signalerEffacer = null;
+    executionActive = null; interactif = false;
     vars.set('?', String(code));
     return { segments: segmentsSortie, code, effacer: etat.effacer, quitter: etat.quitter };
   }
 
   return {
     executer,
+    executerArbre,
+    avisTaches: () => avisJobs(),
+    photo, restaurerEnfant(p) { restaurer(p); pieges.clear(); },
+    /** Le terminal se ferme : les tâches de fond s'arrêtent avec lui. */
+    fermer() { fermerTaches(); interrompu = true; for (const f of [...surInterruptions]) f(); },
     interrompre() { interrompu = true; for (const f of [...surInterruptions]) f(); },
     builtins,
     noms: () => [...fonctions.keys(), ...alias.keys()],

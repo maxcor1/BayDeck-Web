@@ -9,7 +9,7 @@
 //   { t: 'ar', expr, q }   arithmétique « $((…)) »
 //   { t: 'tabl', nom, ajout, elems }   littéral de tableau passé à declare / local / readonly (« declare -A m=([a]=1) »)
 // Une variable avec indice (« ${a[i]} ») porte `idx` (texte) ; une affectation « a=(…) » porte `tableau` (éléments { cle, valeur, ajout }), « a[i]=v » porte `idx` (mot).
-// Les nœuds de l'arbre : seq, et, ou, pipe, simple, si, pour, select, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
+// Les nœuds de l'arbre : seq, et, ou, pipe, simple, fond (« cmd & » : { t, cmd, texte }), si, pour, select, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
 // (pour et select ont la même forme : { t, nom, mots | null, corps, redirs })
 
 export class ErreurAnalyse extends Error {
@@ -297,7 +297,10 @@ function lexer(src) {
     }
     heredocs.length = 0;
   }
+  let marque = 0; let debutTour = 0; // positions (d, f) de chaque jeton dans le texte : le texte d'une tâche de fond (« jobs ») en a besoin
+  const poserPositions = () => { for (let q = marque; q < jetons.length; q++) { jetons[q].d = debutTour; jetons[q].f = i; } marque = jetons.length; };
   while (i < n) {
+    poserPositions(); debutTour = i;
     const c = src[i];
     if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
     if (c === '\\' && src[i + 1] === '\n') { i += 2; ligne++; continue; }
@@ -344,6 +347,7 @@ function lexer(src) {
     else if (brut === ']]' && condition) condition = false;
     jetons.push({ k: 'mot', parts: m.parts, brut, ligne });
   }
+  poserPositions();
   if (heredocs.length > 0) echec('heredoc', heredocs[0].delim, true);
   return jetons;
 }
@@ -351,7 +355,7 @@ function lexer(src) {
 // ----------------------------------------------------------------------------------------------- grammaire
 const texteJeton = (t) => (t.k === 'op' ? (t.v === '\n' ? 'newline' : t.v) : t.k === 'mot' ? (t.brut ?? '?') : t.k === 'redir' ? t.op : '((');
 
-function analyserJetons(jetons) {
+function analyserJetons(jetons, src) {
   let p = 0;
   const pk = () => jetons[p];
   const estOp = (t, v) => t !== undefined && t.k === 'op' && t.v === v;
@@ -369,8 +373,11 @@ function analyserJetons(jetons) {
       const t = pk();
       if (t === undefined || estFin(t, fins)) break;
       if (estOp(t, ';') || estOp(t, '&')) inattendu(); // séparateur sans commande avant lui
-      cmds.push(etOu());
+      const p0 = p;
+      const cmd = etOu();
       const s = pk();
+      // « cmd & » : la commande part en tâche de fond (son texte sert à « jobs »)
+      cmds.push(estOp(s, '&') ? { t: 'fond', cmd, texte: src.slice(jetons[p0].d, jetons[p - 1].f).trim() } : cmd);
       if (s === undefined || estFin(s, fins)) break;
       if (estOp(s, ';') || estOp(s, '&') || estOp(s, '\n')) { p++; continue; }
       inattendu();
@@ -630,7 +637,7 @@ function analyserJetons(jetons) {
 }
 
 function analyserInterne(src) {
-  return analyserJetons(lexer(src));
+  return analyserJetons(lexer(src), src);
 }
 
 /** @returns {{ ast } | { erreur: { type, pres, incomplet } }} */
