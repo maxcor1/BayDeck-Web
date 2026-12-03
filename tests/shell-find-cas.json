@@ -1,0 +1,287 @@
+[
+ {
+  "src": "find . | sort",
+  "sortie": ".\n./.cache\n./a.txt\n./b.js\n./c.JS\n./node_modules\n./node_modules/p\n./node_modules/p/i.js\n./sp ace\n./sp ace/f g.txt\n./src\n./src/deep\n./src/deep/y.md\n./src/deep/z.js\n./src/m.js\n./src/n.txt\n./vide\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name '*.js' | sort",
+  "sortie": "./b.js\n./node_modules/p/i.js\n./src/deep/z.js\n./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -iname '*.JS' | sort",
+  "sortie": "./b.js\n./c.JS\n./node_modules/p/i.js\n./src/deep/z.js\n./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.txt' | sort",
+  "sortie": "./a.txt\n./sp ace/f g.txt\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type d | sort",
+  "sortie": ".\n./node_modules\n./node_modules/p\n./sp ace\n./src\n./src/deep\n./vide\n",
+  "code": 0
+ },
+ {
+  "src": "find src -type f | sort",
+  "sortie": "src/deep/y.md\nsrc/deep/z.js\nsrc/m.js\nsrc/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -maxdepth 1 | sort",
+  "sortie": ".\n./.cache\n./a.txt\n./b.js\n./c.JS\n./node_modules\n./sp ace\n./src\n./vide\n",
+  "code": 0
+ },
+ {
+  "src": "find . -mindepth 2 -maxdepth 2 | sort",
+  "sortie": "./node_modules/p\n./sp ace/f g.txt\n./src/deep\n./src/m.js\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name node_modules -prune -o -type f -print | sort",
+  "sortie": "./.cache\n./a.txt\n./b.js\n./c.JS\n./sp ace/f g.txt\n./src/deep/y.md\n./src/deep/z.js\n./src/m.js\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -path './src/*' -type f | sort",
+  "sortie": "./src/deep/y.md\n./src/deep/z.js\n./src/m.js\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -path '*deep*' | sort",
+  "sortie": "./src/deep\n./src/deep/y.md\n./src/deep/z.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . ! -name '*.js' -type f | sort",
+  "sortie": "./.cache\n./a.txt\n./c.JS\n./sp ace/f g.txt\n./src/deep/y.md\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f \\( -name '*.js' -o -name '*.md' \\) | sort",
+  "sortie": "./b.js\n./node_modules/p/i.js\n./src/deep/y.md\n./src/deep/z.js\n./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.js' -not -path './node_modules/*' | sort",
+  "sortie": "./b.js\n./src/deep/z.js\n./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -empty | sort",
+  "sortie": "./c.JS\n./src/deep/y.md\n./vide\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -empty | sort",
+  "sortie": "./c.JS\n./src/deep/y.md\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -size +1k | sort",
+  "sortie": "./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -size -1c | sort",
+  "sortie": "./c.JS\n./src/deep/y.md\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -size 3c | sort",
+  "sortie": "./a.txt\n./b.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -size -2 | sort",
+  "sortie": "./.cache\n./a.txt\n./b.js\n./c.JS\n./node_modules/p/i.js\n./sp ace/f g.txt\n./src/deep/y.md\n./src/deep/z.js\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.js' -exec echo got {} \\; | sort",
+  "sortie": "got ./b.js\ngot ./node_modules/p/i.js\ngot ./src/deep/z.js\ngot ./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.js' -exec echo {} + | tr ' ' '\\n' | sort",
+  "sortie": "./b.js\n./node_modules/p/i.js\n./src/deep/z.js\n./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find src -type f -exec basename {} \\; | sort",
+  "sortie": "m.js\nn.txt\ny.md\nz.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.txt' -exec grep -l a {} \\; | sort",
+  "sortie": "./a.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name '*.js' -exec test -s {} \\; -print | sort",
+  "sortie": "./b.js\n./node_modules/p/i.js\n./src/deep/z.js\n./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.js' -exec sh -c 'echo \"<$0>\"' {} \\; | sort",
+  "sortie": "<./b.js>\n<./node_modules/p/i.js>\n<./src/deep/z.js>\n<./src/m.js>\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -print0 | xargs -0 -n1 echo | sort",
+  "sortie": "./.cache\n./a.txt\n./b.js\n./c.JS\n./node_modules/p/i.js\n./sp ace/f g.txt\n./src/deep/y.md\n./src/deep/z.js\n./src/m.js\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -printf '%p|%f|%h|%s|%y|%d\\n' | sort",
+  "sortie": "./.cache|.cache|.|1|f|1\n./a.txt|a.txt|.|3|f|1\n./b.js|b.js|.|3|f|1\n./c.JS|c.JS|.|0|f|1\n./node_modules/p/i.js|i.js|./node_modules/p|1|f|3\n./sp ace/f g.txt|f g.txt|./sp ace|1|f|2\n./src/deep/y.md|y.md|./src/deep|0|f|3\n./src/deep/z.js|z.js|./src/deep|1|f|3\n./src/m.js|m.js|./src|2000|f|2\n./src/n.txt|n.txt|./src|1|f|2\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -printf '%P\\n' | sort",
+  "sortie": ".cache\na.txt\nb.js\nc.JS\nnode_modules/p/i.js\nsp ace/f g.txt\nsrc/deep/y.md\nsrc/deep/z.js\nsrc/m.js\nsrc/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -maxdepth 1 -type f -printf '%f\\n' | sort",
+  "sortie": ".cache\na.txt\nb.js\nc.JS\n",
+  "code": 0
+ },
+ {
+  "src": "find . -depth -type d | sort",
+  "sortie": ".\n./node_modules\n./node_modules/p\n./sp ace\n./src\n./src/deep\n./vide\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name '*.js' -o -name '*.txt' | sort",
+  "sortie": "./a.txt\n./b.js\n./node_modules/p/i.js\n./sp ace/f g.txt\n./src/deep/z.js\n./src/m.js\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name 'a.*' -true -a -name '*.txt'",
+  "sortie": "./a.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.js' , -type f -name '*.md' | sort",
+  "sortie": "./src/deep/y.md\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name '[ab].*' | sort",
+  "sortie": "./a.txt\n./b.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name '?.txt' | sort",
+  "sortie": "./a.txt\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find 'sp ace' -type f -exec echo \"[{}]\" \\;",
+  "sortie": "[sp ace/f g.txt]\n",
+  "code": 0
+ },
+ {
+  "src": "find nope; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "find src nope a.txt 2>/dev/null | sort; echo \"code=$?\"",
+  "sortie": "a.txt\nsrc\nsrc/deep\nsrc/deep/y.md\nsrc/deep/z.js\nsrc/m.js\nsrc/n.txt\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.js' -quit | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name node_modules -prune | sort",
+  "sortie": "./node_modules\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name '*.txt' -exec false {} \\; ; echo \"code=$?\"",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -name '*.js' -exec echo a {} b \\; | sort",
+  "sortie": "a ./b.js b\na ./node_modules/p/i.js b\na ./src/deep/z.js b\na ./src/m.js b\n",
+  "code": 0
+ },
+ {
+  "src": "cp -r src cp1; find cp1 -type f -delete; find cp1 | sort",
+  "sortie": "cp1\ncp1/deep\n",
+  "code": 0
+ },
+ {
+  "src": "cp -r src cp2; find cp2 -delete; ls | grep -c cp2",
+  "sortie": "0\n",
+  "code": 1
+ },
+ {
+  "src": "mkdir -p dd/e; find dd -type d -empty -delete; ls dd 2>/dev/null; echo \"code=$?\" | wc -l",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -newer a.txt | sort | head -0; echo ok",
+  "sortie": "ok\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -mtime +1 | wc -l; find . -type f -mtime -1 | wc -l; find . -type f -mmin -5 | wc -l",
+  "sortie": "0\n10\n10\n",
+  "code": 0
+ },
+ {
+  "src": "find src/ -name '*.js' | sort",
+  "sortie": "src/deep/z.js\nsrc/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find ./src/../src -name n.txt",
+  "sortie": "./src/../src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "cd src && find . -type f | sort && find ..  -maxdepth 1 -name a.txt",
+  "sortie": "./deep/y.md\n./deep/z.js\n./m.js\n./n.txt\n../a.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name '*.js' -prune -o -type f -print | sort",
+  "sortie": "./.cache\n./a.txt\n./c.JS\n./sp ace/f g.txt\n./src/deep/y.md\n./src/n.txt\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type f -a -name '*.js' -a ! -name 'b*' | sort",
+  "sortie": "./node_modules/p/i.js\n./src/deep/z.js\n./src/m.js\n",
+  "code": 0
+ },
+ {
+  "src": "find . -type x 2>&1 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "find . -name; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "find . -exec echo {}; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "find . ( -name a.txt ; echo \"code=$?\"",
+  "sortie": "",
+  "code": 2
+ }
+]

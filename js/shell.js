@@ -8,6 +8,7 @@ import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerCommandeNode } from './shell-commande-node.js';
+import { creerFind } from './shell-find.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
 import { estIncomplet } from './shell-analyse.js';
 
@@ -51,7 +52,7 @@ export function jokerVersRegex(motif) {
  */
 export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs }) {
   const T = textes;
-  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
+  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0'], ['OPTIND', '1']]);
   let cwd = racine;
   let precedent = racine;
   const historique = [];
@@ -231,33 +232,6 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
       lignes.forEach((r) => ecrire(r, r.nom));
       if (lignes.length > 1) ecrire(total, 'total');
     },
-    find(ctx) {
-      const args = [...ctx.args];
-      const chemins = [];
-      while (args.length > 0 && !args[0].startsWith('-')) chemins.push(args.shift());
-      let nom = null; let typeVoulu = null; let profMax = Infinity;
-      while (args.length > 0) {
-        const a = args.shift();
-        if (a === '-name' || a === '-iname') { nom = args.shift(); if (nom === undefined) { ctx.err(T.erreurs.manque('find', 'motif')); ctx.code = 1; return; } if (a === '-iname') nom = `(?i)${nom}`; }
-        else if (a === '-type') typeVoulu = args.shift();
-        else if (a === '-maxdepth') { const v = nombreOk(args.shift() ?? ''); if (v === null) { ctx.err(T.erreurs.nombre('find', '-maxdepth')); ctx.code = 1; return; } profMax = v; }
-        else { ctx.err(T.erreurs.option('find', a)); ctx.code = 1; return; }
-      }
-      const insensible = nom?.startsWith('(?i)');
-      const re = nom === null ? null : new RegExp(jokerVersRegex(insensible ? nom.slice(4) : nom).source, insensible ? 'i' : '');
-      for (const arg of chemins.length > 0 ? chemins : ['.']) {
-        const c = chemin(arg);
-        if (!existe(c)) { ctx.err(T.erreurs.introuvable('find', arg)); ctx.code = 1; continue; }
-        const accepter = (nomFichier, t) => (re === null || re.test(nomFichier)) && (typeVoulu === null || (typeVoulu === 'f' ? t === 'fichier' : typeVoulu === 'd' ? t === 'dossier' : true));
-        if (accepter(nomDe(c) || '/', type(c))) ctx.out(`${arg}\n`);
-        if (type(c) !== 'dossier') continue;
-        for (const e of sousFichiers(c)) {
-          const rel = e.chemin.slice(c.length + 1);
-          if (rel.split('/').length > profMax) continue;
-          if (accepter(nomDe(e.chemin), e.type)) ctx.out(`${arg === '.' ? '.' : arg.replace(/\/$/, '')}/${rel}\n`);
-        }
-      }
-    },
     stat(ctx) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
       for (const arg of ctx.args) {
@@ -297,8 +271,9 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
   const outils = {
     T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk,
     commandes: () => commandes,
+    lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {

@@ -1,0 +1,57 @@
+[
+ {
+  "src": "printf '%s|' $'a\\tb' $'x\\ny' $'it\\'s' $'q\\\"q' $'\\\\' ; echo",
+  "sortie": "a\tb|x\ny|it's|q\"q|\\|\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s|' $'\\x41\\x4a' $'\\101\\60' $'\\u00e9' $'\\U0001F600' $'\\xc3\\xa9' $'\\e[1m' $'\\a' | base64",
+  "sortie": "QUp8QTB8w6l88J+YgHzDqXwbWzFtfAd8\n",
+  "code": 0
+ },
+ {
+  "src": "x=$'l1\\nl2'; echo \"$x\"; echo ${#x}",
+  "sortie": "l1\nl2\n5\n",
+  "code": 0
+ },
+ {
+  "src": "echo $'a b' $'' end; printf '[%s]' $'' x; echo",
+  "sortie": "a b  end\n[][x]\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'a\\0b' $'c\\cA' $'\\q\\z' $'\\x' $'\\u'",
+  "sortie": "a\nc\u0001\n\\q\\z\n\\x\n\\u\n",
+  "code": 0
+ },
+ {
+  "src": "IFS=$'\\n'; set -- $(printf 'a b\\nc d'); echo $# \"$1\"; IFS=$' \\t\\n'",
+  "sortie": "2 a b\n",
+  "code": 0
+ },
+ {
+  "src": "echo \"$'no'\" '$'\"'\"'x'\"'\"; echo a$'b'c$'\\n'd",
+  "sortie": "$'no' $'x'\nabc\nd\n",
+  "code": 0
+ },
+ {
+  "src": "case $'a\\tb' in *$'\\t'*) echo tab;; esac; [[ $'x\\ny' == *$'\\n'* ]] && echo nl",
+  "sortie": "tab\nnl\n",
+  "code": 0
+ },
+ {
+  "src": "echo $(echo $'p\\'q')",
+  "sortie": "p'q\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s' $'a\\nb' | wc -l; printf '%s\\n' $'\\x7e\\x7E'",
+  "sortie": "1\n~~\n",
+  "code": 0
+ },
+ {
+  "src": "f=$'sp ace'; echo \"[$f]\" [$f]; for w in $'a b' c; do echo \"<$w>\"; done",
+  "sortie": "[sp ace] [sp ace]\n<a b>\n<c>\n",
+  "code": 0
+ }
+]

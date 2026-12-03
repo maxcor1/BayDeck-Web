@@ -2856,6 +2856,17 @@ try {
     assert.match(await sortieTerm(), /\ndeclare -a fruits=\(\[0\]="pomme" \[1\]="poire verte" \[2\]="prune" \[3\]="kiwi"\)\n/);
   });
 
+  await essai('terminal : $\'…\', find -exec et getopts', async () => {
+    await termCmd("printf '<%s>' $'a\\tb' $'c\\x41'; echo");
+    assert.match(await sortieTerm(), /\n<a\tb><cA>\n/);
+    await termCmd("mkdir -p fx/s; echo 1 > fx/a.txt; echo 2 > fx/s/b.txt; find fx -name '*.txt' -exec cat {} \\;");
+    assert.match(await sortieTerm(), /\n1\n2\n/);
+    await termCmd('find fx -type f -exec echo {} + | tr " " "\\n" | sort');
+    assert.match(await sortieTerm(), /\nfx\/a\.txt\nfx\/s\/b\.txt\n/);
+    await termCmd('set -- -a -b val rest; while getopts "ab:" o; do echo "$o=$OPTARG"; done');
+    assert.match(await sortieTerm(), /\na=\nb=val\n/);
+  });
+
   await essai('terminal : node fichier.js (Worker dans un cadre isolé : écrit le projet, réseau et IDE inaccessibles, boucle infinie arrêtée par Ctrl + C)', async () => {
     const CHAMP = `${SESSION} .terminal-champ`;
     const script = [

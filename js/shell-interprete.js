@@ -105,6 +105,7 @@ export function creerInterprete(h) {
   const debut = Date.now();
   let portees = [];
   let params = { args: [], nom: 'devsh' };
+  let getoptsSp = 0; // `getopts` : position dans un argument groupé (« -abc ») ; 0 = au début d'un argument
   let options = { e: false, u: false, x: false, pipefail: false };
   let profFonctions = 0; let profSousShells = 0;
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
@@ -133,6 +134,7 @@ export function creerInterprete(h) {
   }
   function affecter(nom, valeur) {
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    if (nom === 'OPTIND') getoptsSp = 0; // une nouvelle valeur d'OPTIND recommence l'analyse, comme dans bash
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); if (v instanceof Tab) v.m.set(v.assoc ? '0' : 0, valeur); else portees[i].set(nom, valeur); return; }
     const t = tabs.get(nom);
     if (t) { t.m.set(t.assoc ? '0' : 0, valeur); return; }
@@ -202,7 +204,7 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -212,7 +214,7 @@ export function creerInterprete(h) {
     alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
     lectureSeule.clear(); for (const k of p.lectureSeule) lectureSeule.add(k);
     pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v);
-    portees = p.portees; params = p.params; options = p.options;
+    portees = p.portees; params = p.params; options = p.options; getoptsSp = p.getoptsSp;
     h.fixerDossier(p.dossier);
   }
   /** Exécute `f` dans un sous-shell : ce qu'elle change (variables, dossier…) disparaît ensuite. `exit` ne ferme que ce sous-shell. */
@@ -1069,6 +1071,7 @@ export function creerInterprete(h) {
       await attendre(Math.min(v, 5) * 1000);
     },
     xargs(ctx) { return xargsCmd(ctx); },
+    getopts(ctx) { getoptsCmd(ctx); },
     mapfile(ctx) { mapfileCmd(ctx, 'mapfile'); },
     readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
   };
@@ -1145,7 +1148,7 @@ export function creerInterprete(h) {
           if (lit) { if (!lit.ajout) tab.m.clear(); remplirTab(tab, lit.items, lit.ajout); }
         } else {
           if (v !== undefined && entier) v = String(calculer(v));
-          if (local) portees.at(-1).set(nom, v ?? (opts.herite === false ? '' : lire(nom) ?? ''));
+          if (local) { portees.at(-1).set(nom, v ?? (opts.herite === false ? '' : lire(nom) ?? '')); if (nom === 'OPTIND') getoptsSp = 0; }
           else if (v !== undefined) affecter(nom, v); else if (!vars.has(nom) && !trouverTab(nom)) vars.set(nom, '');
         }
       } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre(nomCmd, e.message)); ctx.code = 1; continue; } throw e; }
@@ -1281,6 +1284,53 @@ export function creerInterprete(h) {
       reste = reste.slice(q);
     });
     ctx.code = l.complet ? 0 : 1;
+  }
+
+  /** getopts optstring nom [arguments] : une option par appel (OPTIND, OPTARG, OPTERR comme dans bash) ; code 1 quand il n'y en a plus. */
+  function getoptsCmd(ctx) {
+    const a = [...ctx.args];
+    if (a.length < 2) { ctx.err(T.erreurs.manque('getopts', a.length === 0 ? 'optstring' : 'nom')); ctx.code = 2; return; }
+    const [spec, nom, ...liste] = a;
+    if (!estId(nom)) { ctx.err(T.erreurs.autre('getopts', T.script.identifiant(nom))); ctx.code = 1; return; }
+    const args = a.length > 2 ? liste : params.args;
+    const silencieux = spec.startsWith(':');
+    const opts = silencieux ? spec.slice(1) : spec;
+    let optind = Number.parseInt(lire('OPTIND') ?? '1', 10);
+    if (!(optind >= 1)) optind = 1;
+    const prog = params.nom;
+    const afficher = !silencieux && lire('OPTERR') !== '0';
+    try {
+      const rendre = (indice, sp, valeurNom, optarg, code) => {
+        affecter('OPTIND', String(indice)); getoptsSp = sp;
+        affecter(nom, valeurNom);
+        if (optarg === undefined) { if (!lectureSeule.has('OPTARG')) supprimerVar('OPTARG'); } else affecter('OPTARG', optarg);
+        ctx.code = code;
+      };
+      let sp = getoptsSp;
+      const arg = args[optind - 1];
+      if (sp > 0 && (arg === undefined || sp >= arg.length)) sp = 0;
+      if (sp === 0) {
+        if (arg === undefined || arg === '-' || !arg.startsWith('-')) { rendre(optind, 0, '?', undefined, 1); return; }
+        if (arg === '--') { rendre(optind + 1, 0, '?', undefined, 1); return; }
+        sp = 1;
+      }
+      const c = arg[sp++];
+      const fini = sp >= arg.length; // dernier caractère de cet argument
+      const idx = c === ':' ? -1 : opts.indexOf(c);
+      if (idx < 0) {
+        if (afficher) ctx.err(T.script.optionInvalide(prog, c));
+        if (fini) rendre(optind + 1, 0, '?', silencieux ? c : undefined, 0); else rendre(optind, sp, '?', silencieux ? c : undefined, 0);
+        return;
+      }
+      if (opts[idx + 1] !== ':') { // sans valeur
+        if (fini) rendre(optind + 1, 0, c, undefined, 0); else rendre(optind, sp, c, undefined, 0);
+        return;
+      }
+      if (!fini) { rendre(optind + 1, 0, c, arg.slice(sp), 0); return; } // « -ovaleur »
+      if (optind < args.length) { rendre(optind + 2, 0, c, args[optind], 0); return; } // « -o valeur »
+      if (afficher) ctx.err(T.script.optionSansValeur(prog, c));
+      if (silencieux) rendre(optind + 1, 0, ':', c, 0); else rendre(optind + 1, 0, '?', undefined, 0);
+    } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre('getopts', e.message)); ctx.code = 1; } else throw e; }
   }
 
   /** mapfile / readarray [-t] [-n N] [-s N] [-O origine] [-d délim] [nom] : les lignes de l'entrée dans un tableau (MAPFILE par défaut). */

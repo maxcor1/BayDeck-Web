@@ -4204,6 +4204,16 @@ const terminalFr = {
     indisponible: (c) => `${c} : fonction indisponible dans ce navigateur`,
     desordre: (c, n, l) => `${c} : ligne ${n} : désordre : ${l}`,
   },
+    find: {
+      manque: (a) => `argument manquant pour « ${a} »`,
+      parenthese: 'parenthèse « ( » non fermée',
+      parentheseFermante: 'parenthèse « ) » inattendue',
+      execSansFin: (a) => `« ${a} » doit se terminer par « ; » (ou « {} + ») et contenir une commande`,
+      typeInvalide: (t) => `type inconnu : « ${t} » (f, d, l, b, c, p, s)`,
+      tailleInvalide: (t) => `taille invalide : « ${t} » (exemples : +10k, -2M, 100c)`,
+      apresExpression: (a) => `les chemins doivent venir avant l’expression : « ${a} »`,
+      supprimerCourant: (p) => `impossible de supprimer « ${p} » : c’est le dossier courant ou l’un de ses parents`,
+    },
   script: {
     lectureSeule: (n) => `${n} : variable en lecture seule`,
     nonLie: (n) => `${n} : variable non définie`,
@@ -4217,6 +4227,8 @@ const terminalFr = {
     signalNonPris: (s) => `${s} : seul EXIT est pris en charge`,
     indiceInvalide: (i) => `${i} : indice de tableau incorrect`,
     sousNegative: (n) => `${n} : expression de sous-chaîne négative`,
+    optionInvalide: (p, c) => `${p} : option invalide -- ${c}`,
+    optionSansValeur: (p, c) => `${p} : l’option exige un argument -- ${c}`,
     pasTrouve: (n) => `${n} : introuvable`,
     descripteur: 'seuls les flux 1 (sortie) et 2 (erreurs) sont pris en charge',
     aucunFichier: 'aucun fichier ou dossier de ce type',
@@ -4356,7 +4368,7 @@ const terminalFr = {
       tail: 'tail [-n N | -n +N] [-c N] [fichier…] : les N dernières lignes (10 par défaut)',
       wc: 'wc [-l] [-w] [-c] [fichier…] : compte lignes, mots, octets',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e motif] motif [fichier…] : cherche du texte (--color, --include=…)',
-      find: 'find [chemin] [-name motif] [-type f|d] [-maxdepth N] : cherche des fichiers',
+      find: 'find [chemin…] [tests] [actions] : cherche des fichiers (-name -iname -path -type -size -empty -newer -mtime -mindepth -maxdepth, ! -a -o ( ), -print -print0 -printf -delete -prune -exec cmd {} ; ou +)',
       tree: 'tree [-a] [-d] [-L N] [-I motif] [chemin] : affiche l’arborescence',
       sort: 'sort [-rnufbhV] [-k champ] [-t sép] [-o fichier] [fichier…] : trie des lignes',
       uniq: 'uniq [-c] [-d] [-u] [-i] [fichier] : retire les lignes consécutives en double',
@@ -4410,6 +4422,7 @@ const terminalFr = {
       bash: 'bash [-c texte | fichier] [arguments] : comme sh',
       eval: 'eval texte… : exécute le texte comme une commande',
       read: 'read [-r] [-p invite] [-n N] [-d délim] [-a tableau] [nom…] : lit une ligne dans des variables ou un tableau (REPLY par défaut)',
+      getopts: 'getopts optstring nom [arguments] : lit une option à chaque appel (OPTARG, OPTIND ; « : » au début = erreurs silencieuses)',
       mapfile: 'mapfile [-t] [-n N] [-s N] [-O début] [-d délim] [tableau] : lit les lignes de l’entrée dans un tableau (MAPFILE par défaut)',
       readarray: 'readarray : comme mapfile',
       shift: 'shift [n] : décale les arguments $1, $2…',
@@ -5728,6 +5741,16 @@ const terminalEn = {
     indisponible: (c) => `${c}: not available in this browser`,
     desordre: (c, n, l) => `${c}: line ${n}: disorder: ${l}`,
   },
+    find: {
+      manque: (a) => `missing argument to \`${a}'`,
+      parenthese: 'unclosed parenthesis \'(\'',
+      parentheseFermante: 'unexpected \')\'',
+      execSansFin: (a) => `\`${a}' must end with \`;' (or \`{} +') and contain a command`,
+      typeInvalide: (t) => `unknown type: '${t}' (f, d, l, b, c, p, s)`,
+      tailleInvalide: (t) => `invalid size: '${t}' (examples: +10k, -2M, 100c)`,
+      apresExpression: (a) => `paths must precede the expression: '${a}'`,
+      supprimerCourant: (p) => `cannot delete '${p}': it is the current directory or one of its parents`,
+    },
   script: {
     lectureSeule: (n) => `${n}: readonly variable`,
     nonLie: (n) => `${n}: unbound variable`,
@@ -5741,6 +5764,8 @@ const terminalEn = {
     signalNonPris: (s) => `${s}: only EXIT is supported`,
     indiceInvalide: (i) => `${i}: bad array subscript`,
     sousNegative: (n) => `${n}: substring expression < 0`,
+    optionInvalide: (p, c) => `${p}: illegal option -- ${c}`,
+    optionSansValeur: (p, c) => `${p}: option requires an argument -- ${c}`,
     pasTrouve: (n) => `${n}: not found`,
     descripteur: 'only streams 1 (output) and 2 (errors) are supported',
     aucunFichier: 'no such file or directory',
@@ -5880,7 +5905,7 @@ const terminalEn = {
       tail: 'tail [-n N | -n +N] [-c N] [file…]: the last N lines (10 by default)',
       wc: 'wc [-l] [-w] [-c] [file…]: counts lines, words, bytes',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e pattern] pattern [file…]: searches text (--color, --include=…)',
-      find: 'find [path] [-name pattern] [-type f|d] [-maxdepth N]: finds files',
+      find: 'find [path…] [tests] [actions]: finds files (-name -iname -path -type -size -empty -newer -mtime -mindepth -maxdepth, ! -a -o ( ), -print -print0 -printf -delete -prune -exec cmd {} ; or +)',
       tree: 'tree [-a] [-d] [-L N] [-I pattern] [path]: shows the folder tree',
       sort: 'sort [-rnufbhV] [-k field] [-t sep] [-o file] [file…]: sorts lines',
       uniq: 'uniq [-c] [-d] [-u] [-i] [file]: removes consecutive duplicate lines',
@@ -5934,6 +5959,7 @@ const terminalEn = {
       bash: 'bash [-c text | file] [arguments]: same as sh',
       eval: 'eval text…: runs the text as a command',
       read: 'read [-r] [-p prompt] [-n N] [-d delim] [-a array] [name…]: reads a line into variables or an array (REPLY by default)',
+      getopts: 'getopts optstring name [arguments]: reads one option per call (OPTARG, OPTIND; a leading \':\' silences errors)',
       mapfile: 'mapfile [-t] [-n N] [-s N] [-O start] [-d delim] [array]: reads the input lines into an array (MAPFILE by default)',
       readarray: 'readarray: same as mapfile',
       shift: 'shift [n]: shifts the arguments $1, $2…',
@@ -19972,11 +19998,58 @@ const SPECIAUX = '?#@*$!-';
 
 // -------------------------------------------------------------------------------------------- parties de mots
 /** Position du signe fermant qui correspond à une ouverture déjà lue (guillemets, échappements et imbrications compris). */
+/** Fin d'un « $'…' » : l'indice de l'apostrophe fermante (« \\' » ne ferme pas), à partir de ce qui suit « $' » ; -1 si elle manque. */
+function finAnsiC(src, depart) {
+  for (let j = depart; j < src.length; j++) {
+    if (src[j] === '\\') { j++; continue; }
+    if (src[j] === "'") return j;
+  }
+  return -1;
+}
+
+const ANSI_SIMPLES = { a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', '\\': '\\', "'": "'", '"': '"', '?': '?' };
+/** Le texte d'un « $'…' » : \n \t \e \\ \' \" \nnn (octal) \xHH \uHHHH \UHHHHHHHH \cX ; le reste est gardé tel quel. Un \0 coupe la chaîne, comme dans bash. */
+function decoderAnsiC(t) {
+  const octets = []; const enc = new TextEncoder();
+  const ajouter = (x) => { for (const o of enc.encode(x)) octets.push(o); };
+  let i = 0; let coupe = false;
+  while (i < t.length && !coupe) {
+    const c = t[i];
+    if (c !== '\\' || i + 1 >= t.length) { const cp = t.codePointAt(i); const ch = String.fromCodePoint(cp); ajouter(ch); i += ch.length; continue; }
+    const d = t[i + 1];
+    if (d in ANSI_SIMPLES) { ajouter(ANSI_SIMPLES[d]); i += 2; continue; }
+    if (d >= '0' && d <= '7') {
+      const m = /^[0-7]{1,3}/.exec(t.slice(i + 1))[0];
+      const v = parseInt(m, 8) & 255;
+      if (v === 0) coupe = true; else octets.push(v);
+      i += 1 + m.length; continue;
+    }
+    if (d === 'x') {
+      const m = /^[0-9a-fA-F]{1,2}/.exec(t.slice(i + 2));
+      if (!m) { ajouter('\\x'); i += 2; continue; }
+      const v = parseInt(m[0], 16);
+      if (v === 0) coupe = true; else octets.push(v);
+      i += 2 + m[0].length; continue;
+    }
+    if (d === 'u' || d === 'U') {
+      const m = (d === 'u' ? /^[0-9a-fA-F]{1,4}/ : /^[0-9a-fA-F]{1,8}/).exec(t.slice(i + 2));
+      if (!m) { ajouter(`\\${d}`); i += 2; continue; }
+      const v = parseInt(m[0], 16);
+      if (v === 0) coupe = true; else if (v <= 0x10ffff && !(v >= 0xd800 && v <= 0xdfff)) ajouter(String.fromCodePoint(v)); else ajouter('\ufffd');
+      i += 2 + m[0].length; continue;
+    }
+    if (d === 'c' && i + 2 < t.length) { const o = t.charCodeAt(i + 2) & 31; if (o === 0) coupe = true; else octets.push(o); i += 3; continue; }
+    ajouter(`\\${d}`); i += 2;
+  }
+  return new TextDecoder().decode(new Uint8Array(octets));
+}
+
 function fermer(src, depart, ouvre, ferme) {
   let profondeur = 0;
   for (let j = depart; j < src.length; j++) {
     const c = src[j];
     if (c === '\\') { j++; continue; }
+    if (c === '$' && src[j + 1] === "'") { const f = finAnsiC(src, j + 2); if (f < 0) echec('guillemet', '', true); j = f; continue; }
     if (c === "'") { const f = src.indexOf("'", j + 1); if (f < 0) echec('guillemet', '', true); j = f; continue; }
     if (c === '"') {
       let k = j + 1;
@@ -20136,6 +20209,13 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false } = {})
       vider();
       if (dedans.length === 0) parts.push({ t: 'lit', s: '', q: 'd' }); else parts.push(...dedans);
       i = j + 1; continue;
+    }
+    if (c === '$' && src[i + 1] === "'" && mode !== 'dq') {
+      const f = finAnsiC(src, i + 2);
+      if (f < 0) echec('guillemet', '', true);
+      const texte = decoderAnsiC(src.slice(i + 2, f));
+      if (texte === '') parts.push({ t: 'lit', s: '', q: 's' }); else lit(texte, 's');
+      i = f + 1; continue;
     }
     if (c === '$') {
       const r = lireDollar(src, i, mode === 'dq' ? 'd' : 'n');
@@ -20540,7 +20620,7 @@ function estIncomplet(src) {
   const r = analyserScript(src);
   return r.erreur?.incomplet === true;
 }
-return { ErreurAnalyse, analyserMotBrut, analyserScript, estIncomplet };
+return { ErreurAnalyse, decoderAnsiC, analyserMotBrut, analyserScript, estIncomplet };
 };
 __defs['js/shell-arith.js'] = () => {
 // Arithmétique du shell : `$(( … ))`, `(( … ))`, `let`. Entiers seulement, comme bash. Aucune page web ici : testé avec `node --test`.
@@ -20933,6 +21013,7 @@ function creerInterprete(h) {
   const debut = Date.now();
   let portees = [];
   let params = { args: [], nom: 'devsh' };
+  let getoptsSp = 0; // `getopts` : position dans un argument groupé (« -abc ») ; 0 = au début d'un argument
   let options = { e: false, u: false, x: false, pipefail: false };
   let profFonctions = 0; let profSousShells = 0;
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
@@ -20961,6 +21042,7 @@ function creerInterprete(h) {
   }
   function affecter(nom, valeur) {
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    if (nom === 'OPTIND') getoptsSp = 0; // une nouvelle valeur d'OPTIND recommence l'analyse, comme dans bash
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); if (v instanceof Tab) v.m.set(v.assoc ? '0' : 0, valeur); else portees[i].set(nom, valeur); return; }
     const t = tabs.get(nom);
     if (t) { t.m.set(t.assoc ? '0' : 0, valeur); return; }
@@ -21030,7 +21112,7 @@ function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -21040,7 +21122,7 @@ function creerInterprete(h) {
     alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
     lectureSeule.clear(); for (const k of p.lectureSeule) lectureSeule.add(k);
     pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v);
-    portees = p.portees; params = p.params; options = p.options;
+    portees = p.portees; params = p.params; options = p.options; getoptsSp = p.getoptsSp;
     h.fixerDossier(p.dossier);
   }
   /** Exécute `f` dans un sous-shell : ce qu'elle change (variables, dossier…) disparaît ensuite. `exit` ne ferme que ce sous-shell. */
@@ -21897,6 +21979,7 @@ function creerInterprete(h) {
       await attendre(Math.min(v, 5) * 1000);
     },
     xargs(ctx) { return xargsCmd(ctx); },
+    getopts(ctx) { getoptsCmd(ctx); },
     mapfile(ctx) { mapfileCmd(ctx, 'mapfile'); },
     readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
   };
@@ -21973,7 +22056,7 @@ function creerInterprete(h) {
           if (lit) { if (!lit.ajout) tab.m.clear(); remplirTab(tab, lit.items, lit.ajout); }
         } else {
           if (v !== undefined && entier) v = String(calculer(v));
-          if (local) portees.at(-1).set(nom, v ?? (opts.herite === false ? '' : lire(nom) ?? ''));
+          if (local) { portees.at(-1).set(nom, v ?? (opts.herite === false ? '' : lire(nom) ?? '')); if (nom === 'OPTIND') getoptsSp = 0; }
           else if (v !== undefined) affecter(nom, v); else if (!vars.has(nom) && !trouverTab(nom)) vars.set(nom, '');
         }
       } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre(nomCmd, e.message)); ctx.code = 1; continue; } throw e; }
@@ -22109,6 +22192,53 @@ function creerInterprete(h) {
       reste = reste.slice(q);
     });
     ctx.code = l.complet ? 0 : 1;
+  }
+
+  /** getopts optstring nom [arguments] : une option par appel (OPTIND, OPTARG, OPTERR comme dans bash) ; code 1 quand il n'y en a plus. */
+  function getoptsCmd(ctx) {
+    const a = [...ctx.args];
+    if (a.length < 2) { ctx.err(T.erreurs.manque('getopts', a.length === 0 ? 'optstring' : 'nom')); ctx.code = 2; return; }
+    const [spec, nom, ...liste] = a;
+    if (!estId(nom)) { ctx.err(T.erreurs.autre('getopts', T.script.identifiant(nom))); ctx.code = 1; return; }
+    const args = a.length > 2 ? liste : params.args;
+    const silencieux = spec.startsWith(':');
+    const opts = silencieux ? spec.slice(1) : spec;
+    let optind = Number.parseInt(lire('OPTIND') ?? '1', 10);
+    if (!(optind >= 1)) optind = 1;
+    const prog = params.nom;
+    const afficher = !silencieux && lire('OPTERR') !== '0';
+    try {
+      const rendre = (indice, sp, valeurNom, optarg, code) => {
+        affecter('OPTIND', String(indice)); getoptsSp = sp;
+        affecter(nom, valeurNom);
+        if (optarg === undefined) { if (!lectureSeule.has('OPTARG')) supprimerVar('OPTARG'); } else affecter('OPTARG', optarg);
+        ctx.code = code;
+      };
+      let sp = getoptsSp;
+      const arg = args[optind - 1];
+      if (sp > 0 && (arg === undefined || sp >= arg.length)) sp = 0;
+      if (sp === 0) {
+        if (arg === undefined || arg === '-' || !arg.startsWith('-')) { rendre(optind, 0, '?', undefined, 1); return; }
+        if (arg === '--') { rendre(optind + 1, 0, '?', undefined, 1); return; }
+        sp = 1;
+      }
+      const c = arg[sp++];
+      const fini = sp >= arg.length; // dernier caractère de cet argument
+      const idx = c === ':' ? -1 : opts.indexOf(c);
+      if (idx < 0) {
+        if (afficher) ctx.err(T.script.optionInvalide(prog, c));
+        if (fini) rendre(optind + 1, 0, '?', silencieux ? c : undefined, 0); else rendre(optind, sp, '?', silencieux ? c : undefined, 0);
+        return;
+      }
+      if (opts[idx + 1] !== ':') { // sans valeur
+        if (fini) rendre(optind + 1, 0, c, undefined, 0); else rendre(optind, sp, c, undefined, 0);
+        return;
+      }
+      if (!fini) { rendre(optind + 1, 0, c, arg.slice(sp), 0); return; } // « -ovaleur »
+      if (optind < args.length) { rendre(optind + 2, 0, c, args[optind], 0); return; } // « -o valeur »
+      if (afficher) ctx.err(T.script.optionSansValeur(prog, c));
+      if (silencieux) rendre(optind + 1, 0, ':', c, 0); else rendre(optind + 1, 0, '?', undefined, 0);
+    } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre('getopts', e.message)); ctx.code = 1; } else throw e; }
   }
 
   /** mapfile / readarray [-t] [-n N] [-s N] [-O origine] [-d délim] [nom] : les lignes de l'entrée dans un tableau (MAPFILE par défaut). */
@@ -22875,6 +23005,265 @@ function creerCommandeNode(o) {
 }
 return { VERSION_NODE, DELAI_NODE_MS, creerCommandeNode };
 };
+__defs['js/shell-find.js'] = () => {
+// La commande `find` du shell simulé : une vraie expression (tests, !, -a, -o, virgule, parenthèses) et des actions
+// (-print, -print0, -printf, -delete, -exec … ; et -exec … +, -prune, -quit), comme GNU find. Les dossiers sont parcourus dans l'ordre
+// alphabétique (le vrai `find` suit l'ordre du disque, qui n'est pas défini : on ne peut pas faire plus ressemblant).
+// Les commandes lancées par -exec passent par le shell lui-même (`o.lancer`) : fonctions, alias et commandes simulées fonctionnent.
+
+const { decoderAnsiC } = __m('js/shell-analyse.js');
+
+const TAILLE_DOSSIER = 4096;
+const MAX_LOT_OCTETS = 100_000; // « -exec … + » : taille maximale d'une commande (le vrai find découpe aussi)
+
+class ErreurFind extends Error {}
+
+
+/** Un motif de `find` (« * », « ? », « [a-z] », « \ ») : « * » traverse aussi les « / » (comme fnmatch sans FNM_PATHNAME). */
+function motifFindVersRegex(motif, insensible = false) {
+  let r = '^';
+  for (let i = 0; i < motif.length; i++) {
+    const c = motif[i];
+    if (c === '*') r += '.*';
+    else if (c === '?') r += '.';
+    else if (c === '\\' && i + 1 < motif.length) { r += motif[i + 1].replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'); i++; }
+    else if (c === '[') {
+      const f = motif.indexOf(']', i + 2);
+      if (f > 0) {
+        let classe = motif.slice(i + 1, f);
+        if (classe[0] === '!' || classe[0] === '^') classe = `^${classe.slice(1)}`;
+        r += `[${classe.replace(/\\/g, '\\\\').replace(/\[/g, '\\[')}]`; i = f;
+      } else r += '\\[';
+    } else r += c.replace(/[.+^${}()|\\/]/g, '\\$&');
+  }
+  try { return new RegExp(`${r}$`, insensible ? 'si' : 's'); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, insensible ? 'si' : 's'); }
+}
+
+const comparer = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** `o` : les outils du shell (voir shell.js) + `lancer(argv, io)` : exécute une commande et rend son code ; `cwd()`. */
+function creerFind(o) {
+  const { T, disque, chemin, existe, type, maintenant, erreurDisque, lancer, cwd } = o;
+
+  async function find(ctx) {
+    const args = [...ctx.args];
+    const echec = (m) => { ctx.err(m); ctx.code = 1; }; // m est un message déjà complet (« find : … »)
+    const fe = (m) => new ErreurFind(T.erreurs.autre('find', m));
+    while (args.length > 0 && (args[0] === '-H' || args[0] === '-L' || args[0] === '-P')) args.shift();
+    const departs = [];
+    while (args.length > 0 && !args[0].startsWith('-') && !['(', ')', '!', ','].includes(args[0])) departs.push(args.shift());
+
+    // ------------------------------------------------------------------------------ analyse de l'expression
+    let profMax = Infinity; let profMin = 0; let profondeurD = false; let aAction = false;
+    const lots = []; // les « -exec … + » : { cmd, chemins }
+    let k = 0;
+    const suivant = () => args[k];
+    const argument = (nom) => { if (k >= args.length) throw fe(T.find.manque(nom)); return args[k++]; };
+    const entier = (nom) => { const v = argument(nom); if (!/^\d+$/.test(v)) throw new ErreurFind(T.erreurs.nombre('find', v)); return Number(v); };
+    const comparaison = (nom, valeur) => { // « n », « +n », « -n » : égal, plus grand, plus petit
+      const m = /^([+-]?)(\d+)$/.exec(valeur);
+      if (!m) throw new ErreurFind(T.erreurs.nombre('find', valeur));
+      const n = Number(m[2]);
+      return m[1] === '+' ? (x) => x > n : m[1] === '-' ? (x) => x < n : (x) => x === n;
+    };
+    const temps = (nom, unite) => {
+      const cmp = comparaison(nom, argument(nom));
+      return (f) => cmp(unite === 'jour' ? Math.floor((maintenant().getTime() - f.modifie) / 86_400_000) : Math.ceil((maintenant().getTime() - f.modifie) / 60_000));
+    };
+    const test = (fn) => ({ k: 'test', fn });
+    const action = (fn) => { aAction = true; return { k: 'test', fn }; };
+
+    function primaire() {
+      const a = args[k++];
+      switch (a) {
+        case '(': {
+          const e = virgule();
+          if (args[k] !== ')') throw fe(T.find.parenthese);
+          k++; return e;
+        }
+        case '-true': return test(() => true);
+        case '-false': return test(() => false);
+        case '-name': case '-iname': { const re = motifFindVersRegex(argument(a), a === '-iname'); return test((f) => re.test(f.nom)); }
+        case '-path': case '-wholename': case '-ipath': case '-iwholename': { const re = motifFindVersRegex(argument(a), a[1] === 'i'); return test((f) => re.test(f.disp)); }
+        case '-type': {
+          const v = argument(a);
+          if (!/^[a-z](,[a-z])*$/.test(v) || [...v.replace(/,/g, '')].some((c) => !'fdlbcpsD'.includes(c))) throw fe(T.find.typeInvalide(v));
+          const voulus = new Set(v.split(','));
+          return test((f) => voulus.has(f.t === 'dossier' ? 'd' : 'f'));
+        }
+        case '-empty': return test((f) => (f.t === 'dossier' ? disque.lister(f.abs).length === 0 : disque.info(f.abs).taille === 0));
+        case '-size': {
+          const v = argument(a);
+          const m = /^([+-]?)(\d+)([bcwkMG]?)$/.exec(v);
+          if (!m) throw fe(T.find.tailleInvalide(v));
+          const unite = { b: 512, c: 1, w: 2, k: 1024, M: 1_048_576, G: 1_073_741_824 }[m[3] || 'b'];
+          const n = Number(m[2]);
+          const cmp = m[1] === '+' ? (x) => x > n : m[1] === '-' ? (x) => x < n : (x) => x === n;
+          return test((f) => cmp(Math.ceil((f.t === 'dossier' ? TAILLE_DOSSIER : disque.info(f.abs).taille) / unite)));
+        }
+        case '-newer': {
+          const ref = argument(a);
+          if (!existe(chemin(ref))) throw new ErreurFind(T.erreurs.introuvable('find', ref));
+          const t = disque.info(chemin(ref)).modifie;
+          return test((f) => f.modifie > t);
+        }
+        case '-mtime': case '-atime': case '-ctime': { const fn = temps(a, 'jour'); return test(fn); }
+        case '-mmin': case '-amin': case '-cmin': { const fn = temps(a, 'minute'); return test(fn); }
+        case '-maxdepth': profMax = entier(a); return test(() => true);
+        case '-mindepth': profMin = entier(a); return test(() => true);
+        case '-depth': profondeurD = true; return test(() => true);
+        case '-xdev': case '-mount': case '-noleaf': case '-ignore_readdir_race': case '-noignore_readdir_race': return test(() => true);
+        case '-prune': return test((f) => { f.elaguer = true; return true; });
+        case '-quit': return action(() => { throw ARRET; }); // une action : pas d'affichage implicite (comme GNU find)
+        case '-print': return action((f) => { ctx.out(`${f.disp}\n`); return true; });
+        case '-print0': return action((f) => { ctx.out(`${f.disp}\0`); return true; });
+        case '-printf': { const fmt = decoderAnsiC(argument(a)); return action((f) => { ctx.out(formater(fmt, f)); return true; }); }
+        case '-delete': profondeurD = true; return action((f) => supprimerNoeud(f));
+        case '-exec': {
+          const cmd = [];
+          let mode = null;
+          while (k < args.length) {
+            const x = args[k++];
+            if (x === ';') { mode = ';'; break; }
+            if (x === '+' && cmd.at(-1) === '{}') { mode = '+'; break; }
+            cmd.push(x);
+          }
+          if (mode === null || cmd.length === 0 || (mode === '+' && cmd.length < 2)) throw fe(T.find.execSansFin(a));
+          if (mode === ';') return action(async (f) => (await executer(cmd.map((x) => x.split('{}').join(f.disp)))) === 0);
+          const lot = { cmd: cmd.slice(0, -1), chemins: [] };
+          lots.push(lot);
+          return action((f) => { lot.chemins.push(f.disp); return true; });
+        }
+        default:
+          if (a.startsWith('-')) throw new ErreurFind(T.erreurs.option('find', a));
+          throw fe(T.find.apresExpression(a));
+      }
+    }
+    function non() {
+      if (k < args.length && (args[k] === '!' || args[k] === '-not')) { k++; const e = non(); return { k: 'non', a: e }; }
+      if (k >= args.length) throw fe(T.find.manque(args.at(-1) ?? 'find'));
+      return primaire();
+    }
+    function et() {
+      let e = non();
+      while (k < args.length && !['-o', '-or', ',', ')'].includes(args[k])) {
+        if (args[k] === '-a' || args[k] === '-and') k++;
+        e = { k: 'et', a: e, b: non() };
+      }
+      return e;
+    }
+    function ou() {
+      let e = et();
+      while (k < args.length && (args[k] === '-o' || args[k] === '-or')) { k++; e = { k: 'ou', a: e, b: et() }; }
+      return e;
+    }
+    function virgule() {
+      let e = ou();
+      while (k < args.length && args[k] === ',') { k++; e = { k: 'virg', a: e, b: ou() }; }
+      return e;
+    }
+
+    let expr = null;
+    try {
+      if (args.length > 0) {
+        expr = virgule();
+        if (k < args.length) throw fe(args[k] === ')' ? T.find.parentheseFermante : T.find.apresExpression(args[k]));
+      }
+    } catch (e) {
+      if (!(e instanceof ErreurFind)) throw e;
+      echec(e.message); return;
+    }
+    const impression = { k: 'test', fn: (f) => { ctx.out(`${f.disp}\n`); return true; } };
+    if (expr === null) expr = impression; else if (!aAction) expr = { k: 'et', a: expr, b: impression };
+
+    // ------------------------------------------------------------------------------ évaluation
+    const ARRET = Symbol('quit');
+    let arret = false;
+    const ioEnfant = { entree: null, tty: false, out: (s) => ctx.out(s), err: (s) => { ctx.flux.erreur += s; } };
+    async function executer(argv) {
+      const c = await lancer(argv, ioEnfant);
+      if (c === 255) { ctx.code = 124; arret = true; throw ARRET; }
+      return c;
+    }
+    function supprimerNoeud(f) {
+      if (f.disp === '.') return true;
+      const dir = cwd();
+      if (f.abs === '/' || dir === f.abs || dir.startsWith(`${f.abs}/`)) { ctx.err(T.erreurs.autre('find', T.find.supprimerCourant(f.disp))); ctx.code = 1; return false; }
+      if (f.t === 'dossier' && disque.lister(f.abs).length > 0) { ctx.err(T.erreurs.nonVide('find', f.disp)); ctx.code = 1; return false; }
+      return disque.supprimer(f.abs).then(() => true, (e) => { erreurDisque('find', ctx, e, f.disp); return false; });
+    }
+    function formater(fmt, f) {
+      let s = '';
+      for (let i = 0; i < fmt.length; i++) {
+        if (fmt[i] !== '%') { s += fmt[i]; continue; }
+        const c = fmt[++i];
+        if (c === '%') s += '%';
+        else if (c === 'p') s += f.disp;
+        else if (c === 'f') s += f.nom;
+        else if (c === 'h') { const j = f.disp.lastIndexOf('/'); s += j < 0 ? '.' : j === 0 ? '/' : f.disp.slice(0, j); }
+        else if (c === 'P') s += f.rel;
+        else if (c === 's') s += String(f.t === 'dossier' ? TAILLE_DOSSIER : disque.info(f.abs).taille);
+        else if (c === 'y') s += f.t === 'dossier' ? 'd' : 'f';
+        else if (c === 'd') s += String(f.prof);
+        else s += `%${c ?? ''}`;
+      }
+      return s;
+    }
+    async function evaluer(n, f) {
+      switch (n.k) {
+        case 'test': return (await n.fn(f)) === true;
+        case 'non': return !(await evaluer(n.a, f));
+        case 'et': return (await evaluer(n.a, f)) && (await evaluer(n.b, f));
+        case 'ou': return (await evaluer(n.a, f)) || (await evaluer(n.b, f));
+        default: await evaluer(n.a, f); return evaluer(n.b, f); // virgule
+      }
+    }
+    async function visiter(abs, disp, nom, prof, rel) {
+      if (arret) return;
+      const t = type(abs);
+      const f = { abs, disp, nom, rel, t, prof, modifie: disque.info(abs).modifie, elaguer: false };
+      const dedans = prof >= profMin;
+      if (!profondeurD && dedans) await evaluer(expr, f);
+      if (t === 'dossier' && prof < profMax && !f.elaguer && !arret) {
+        const base = disp.replace(/\/$/, '');
+        for (const e of disque.lister(abs).sort((a, b) => comparer(a.nom, b.nom))) {
+          await visiter(e.chemin, `${base}/${e.nom}`, e.nom, prof + 1, rel === '' ? e.nom : `${rel}/${e.nom}`);
+          if (arret) return;
+        }
+      }
+      if (profondeurD && dedans && !arret) await evaluer(expr, f);
+    }
+
+    try {
+      for (const arg of departs.length > 0 ? departs : ['.']) {
+        const c = chemin(arg);
+        if (!existe(c)) { ctx.err(T.erreurs.introuvable('find', arg)); ctx.code = 1; continue; }
+        const nom = arg.replace(/\/+$/, '').split('/').pop() || '/';
+        try { await visiter(c, arg, nom, 0, ''); } catch (e) { if (e !== ARRET) throw e; arret = true; }
+        if (arret) break;
+      }
+    } finally {
+      // « -exec … + » : les chemins réunis sont donnés par paquets à une seule commande
+      for (const lot of lots) {
+        let reste = lot.chemins;
+        while (reste.length > 0) {
+          let n = 0; let taille = lot.cmd.join(' ').length;
+          while (n < reste.length && (n === 0 || taille + reste[n].length + 1 <= MAX_LOT_OCTETS)) { taille += reste[n].length + 1; n++; }
+          try {
+            const c = await lancer([...lot.cmd, ...reste.slice(0, n)], ioEnfant);
+            if (c === 255) { ctx.code = 124; break; }
+            if (c !== 0 && ctx.code === 0) ctx.code = 1;
+          } catch (e) { if (e !== ARRET) throw e; break; }
+          reste = reste.slice(n);
+        }
+      }
+    }
+  }
+
+  return { find };
+}
+return { motifFindVersRegex, creerFind };
+};
 __defs['js/shell.js'] = () => {
 // Le shell simulé : les commandes courantes qui agissent sur le disque virtuel, et le lien avec l'interpréteur (shell-interprete.js)
 // qui lit les scripts (variables, tubes, redirections, if/for/while, fonctions…). AUCUN programme n'est lancé : tout est écrit ici en
@@ -22886,6 +23275,7 @@ const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { creerCommandesFichiers } = __m('js/shell-commandes-fichiers.js');
 const { creerCommandesArchives } = __m('js/shell-commandes-archives.js');
 const { creerCommandeNode } = __m('js/shell-commande-node.js');
+const { creerFind } = __m('js/shell-find.js');
 const { creerInterprete, LIMITE_SORTIE: LIMITE } = __m('js/shell-interprete.js');
 const { estIncomplet } = __m('js/shell-analyse.js');
 
@@ -22929,7 +23319,7 @@ function jokerVersRegex(motif) {
  */
 function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs }) {
   const T = textes;
-  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
+  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0'], ['OPTIND', '1']]);
   let cwd = racine;
   let precedent = racine;
   const historique = [];
@@ -23109,33 +23499,6 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
       lignes.forEach((r) => ecrire(r, r.nom));
       if (lignes.length > 1) ecrire(total, 'total');
     },
-    find(ctx) {
-      const args = [...ctx.args];
-      const chemins = [];
-      while (args.length > 0 && !args[0].startsWith('-')) chemins.push(args.shift());
-      let nom = null; let typeVoulu = null; let profMax = Infinity;
-      while (args.length > 0) {
-        const a = args.shift();
-        if (a === '-name' || a === '-iname') { nom = args.shift(); if (nom === undefined) { ctx.err(T.erreurs.manque('find', 'motif')); ctx.code = 1; return; } if (a === '-iname') nom = `(?i)${nom}`; }
-        else if (a === '-type') typeVoulu = args.shift();
-        else if (a === '-maxdepth') { const v = nombreOk(args.shift() ?? ''); if (v === null) { ctx.err(T.erreurs.nombre('find', '-maxdepth')); ctx.code = 1; return; } profMax = v; }
-        else { ctx.err(T.erreurs.option('find', a)); ctx.code = 1; return; }
-      }
-      const insensible = nom?.startsWith('(?i)');
-      const re = nom === null ? null : new RegExp(jokerVersRegex(insensible ? nom.slice(4) : nom).source, insensible ? 'i' : '');
-      for (const arg of chemins.length > 0 ? chemins : ['.']) {
-        const c = chemin(arg);
-        if (!existe(c)) { ctx.err(T.erreurs.introuvable('find', arg)); ctx.code = 1; continue; }
-        const accepter = (nomFichier, t) => (re === null || re.test(nomFichier)) && (typeVoulu === null || (typeVoulu === 'f' ? t === 'fichier' : typeVoulu === 'd' ? t === 'dossier' : true));
-        if (accepter(nomDe(c) || '/', type(c))) ctx.out(`${arg}\n`);
-        if (type(c) !== 'dossier') continue;
-        for (const e of sousFichiers(c)) {
-          const rel = e.chemin.slice(c.length + 1);
-          if (rel.split('/').length > profMax) continue;
-          if (accepter(nomDe(e.chemin), e.type)) ctx.out(`${arg === '.' ? '.' : arg.replace(/\/$/, '')}/${rel}\n`);
-        }
-      }
-    },
     stat(ctx) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
       for (const arg of ctx.args) {
@@ -23175,8 +23538,9 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
   const outils = {
     T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk,
     commandes: () => commandes,
+    lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {

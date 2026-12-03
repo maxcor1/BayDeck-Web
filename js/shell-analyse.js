@@ -22,11 +22,58 @@ const SPECIAUX = '?#@*$!-';
 
 // -------------------------------------------------------------------------------------------- parties de mots
 /** Position du signe fermant qui correspond à une ouverture déjà lue (guillemets, échappements et imbrications compris). */
+/** Fin d'un « $'…' » : l'indice de l'apostrophe fermante (« \\' » ne ferme pas), à partir de ce qui suit « $' » ; -1 si elle manque. */
+function finAnsiC(src, depart) {
+  for (let j = depart; j < src.length; j++) {
+    if (src[j] === '\\') { j++; continue; }
+    if (src[j] === "'") return j;
+  }
+  return -1;
+}
+
+const ANSI_SIMPLES = { a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', '\\': '\\', "'": "'", '"': '"', '?': '?' };
+/** Le texte d'un « $'…' » : \n \t \e \\ \' \" \nnn (octal) \xHH \uHHHH \UHHHHHHHH \cX ; le reste est gardé tel quel. Un \0 coupe la chaîne, comme dans bash. */
+export function decoderAnsiC(t) {
+  const octets = []; const enc = new TextEncoder();
+  const ajouter = (x) => { for (const o of enc.encode(x)) octets.push(o); };
+  let i = 0; let coupe = false;
+  while (i < t.length && !coupe) {
+    const c = t[i];
+    if (c !== '\\' || i + 1 >= t.length) { const cp = t.codePointAt(i); const ch = String.fromCodePoint(cp); ajouter(ch); i += ch.length; continue; }
+    const d = t[i + 1];
+    if (d in ANSI_SIMPLES) { ajouter(ANSI_SIMPLES[d]); i += 2; continue; }
+    if (d >= '0' && d <= '7') {
+      const m = /^[0-7]{1,3}/.exec(t.slice(i + 1))[0];
+      const v = parseInt(m, 8) & 255;
+      if (v === 0) coupe = true; else octets.push(v);
+      i += 1 + m.length; continue;
+    }
+    if (d === 'x') {
+      const m = /^[0-9a-fA-F]{1,2}/.exec(t.slice(i + 2));
+      if (!m) { ajouter('\\x'); i += 2; continue; }
+      const v = parseInt(m[0], 16);
+      if (v === 0) coupe = true; else octets.push(v);
+      i += 2 + m[0].length; continue;
+    }
+    if (d === 'u' || d === 'U') {
+      const m = (d === 'u' ? /^[0-9a-fA-F]{1,4}/ : /^[0-9a-fA-F]{1,8}/).exec(t.slice(i + 2));
+      if (!m) { ajouter(`\\${d}`); i += 2; continue; }
+      const v = parseInt(m[0], 16);
+      if (v === 0) coupe = true; else if (v <= 0x10ffff && !(v >= 0xd800 && v <= 0xdfff)) ajouter(String.fromCodePoint(v)); else ajouter('\ufffd');
+      i += 2 + m[0].length; continue;
+    }
+    if (d === 'c' && i + 2 < t.length) { const o = t.charCodeAt(i + 2) & 31; if (o === 0) coupe = true; else octets.push(o); i += 3; continue; }
+    ajouter(`\\${d}`); i += 2;
+  }
+  return new TextDecoder().decode(new Uint8Array(octets));
+}
+
 function fermer(src, depart, ouvre, ferme) {
   let profondeur = 0;
   for (let j = depart; j < src.length; j++) {
     const c = src[j];
     if (c === '\\') { j++; continue; }
+    if (c === '$' && src[j + 1] === "'") { const f = finAnsiC(src, j + 2); if (f < 0) echec('guillemet', '', true); j = f; continue; }
     if (c === "'") { const f = src.indexOf("'", j + 1); if (f < 0) echec('guillemet', '', true); j = f; continue; }
     if (c === '"') {
       let k = j + 1;
@@ -186,6 +233,13 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false } = {})
       vider();
       if (dedans.length === 0) parts.push({ t: 'lit', s: '', q: 'd' }); else parts.push(...dedans);
       i = j + 1; continue;
+    }
+    if (c === '$' && src[i + 1] === "'" && mode !== 'dq') {
+      const f = finAnsiC(src, i + 2);
+      if (f < 0) echec('guillemet', '', true);
+      const texte = decoderAnsiC(src.slice(i + 2, f));
+      if (texte === '') parts.push({ t: 'lit', s: '', q: 's' }); else lit(texte, 's');
+      i = f + 1; continue;
     }
     if (c === '$') {
       const r = lireDollar(src, i, mode === 'dq' ? 'd' : 'n');

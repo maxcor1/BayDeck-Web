@@ -1,0 +1,152 @@
+[
+ {
+  "src": "set -- -a -b val -cX rest; while getopts \"ab:c\" o; do echo \"o=$o arg=[$OPTARG] ind=$OPTIND\"; done 2>/dev/null; shift $((OPTIND-1)); echo \"reste: $@\"",
+  "sortie": "o=a arg=[] ind=2\no=b arg=[val] ind=4\no=c arg=[] ind=4\no=? arg=[] ind=5\nreste: rest\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -abc -d; while getopts \"abcd\" o; do echo \"$o $OPTIND\"; done; echo end $OPTIND",
+  "sortie": "a 1\nb 1\nc 2\nd 3\nend 3\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -vfname.txt -o out; while getopts \"vf:o:\" o; do echo \"$o=[$OPTARG] $OPTIND\"; done",
+  "sortie": "v=[] 1\nf=[name.txt] 2\no=[out] 4\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -f; while getopts \"f:\" o; do echo \"$o=[$OPTARG] $OPTIND\"; done 2>/dev/null; echo \"end $OPTIND\"",
+  "sortie": "?=[] 2\nend 2\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -f; while getopts \":f:\" o; do echo \"$o=[$OPTARG] $OPTIND\"; done; echo \"end $OPTIND\"",
+  "sortie": ":=[f] 2\nend 2\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -x -a; while getopts \":a\" o; do echo \"$o=[$OPTARG] $OPTIND\"; done",
+  "sortie": "?=[x] 2\na=[] 3\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -x -a; while getopts \"a\" o; do echo \"$o=[$OPTARG] $OPTIND\"; done 2>/dev/null",
+  "sortie": "?=[] 2\na=[] 3\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a -- -b file; while getopts \"ab\" o; do echo \"$o $OPTIND\"; done; echo end $OPTIND; shift $((OPTIND-1)); echo \"$@\"",
+  "sortie": "a 2\nend 3\n-b file\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a file -b; while getopts \"ab\" o; do echo \"$o $OPTIND\"; done; echo end $OPTIND",
+  "sortie": "a 2\nend 2\n",
+  "code": 0
+ },
+ {
+  "src": "set -- - -a; while getopts \"a\" o; do echo \"$o\"; done; echo end $OPTIND",
+  "sortie": "end 1\n",
+  "code": 0
+ },
+ {
+  "src": "set --; while getopts \"a\" o; do echo \"$o\"; done; echo \"end $OPTIND code\"",
+  "sortie": "end 1 code\n",
+  "code": 0
+ },
+ {
+  "src": "getopts \"ab\" o -a -b; echo \"$o $OPTIND\"; getopts \"ab\" o -a -b; echo \"$o $OPTIND\"",
+  "sortie": "a 2\nb 3\n",
+  "code": 0
+ },
+ {
+  "src": "while getopts \"n:v\" o -n 5 -v rest; do echo \"$o=[$OPTARG]\"; done; echo \"$OPTIND\"",
+  "sortie": "n=[5]\nv=[]\n4\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local OPTIND=1 o; while getopts \"ab:\" o; do echo \"f:$o=[$OPTARG]\"; done; }; f -a -b 1; f -b 2 -a; echo \"after $OPTIND\"",
+  "sortie": "f:a=[]\nf:b=[1]\nf:b=[2]\nf:a=[]\nafter 1\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a -b; while getopts \"ab\" o; do echo $o; done; OPTIND=1; while getopts \"ab\" o; do echo again $o; done",
+  "sortie": "a\nb\nagain a\nagain b\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -ab -c; getopts \"abc\" o; echo \"$o $OPTIND\"; OPTIND=1; getopts \"abc\" o; echo \"$o $OPTIND\"",
+  "sortie": "a 1\na 1\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a1 -b 2 -c; while getopts \"a:b:c\" o; do case $o in a) echo \"A=$OPTARG\";; b) echo \"B=$OPTARG\";; c) echo C;; esac; done",
+  "sortie": "A=1\nB=2\nC\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -n -5; while getopts \"n:\" o; do echo \"$o=[$OPTARG]\"; done",
+  "sortie": "n=[-5]\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a -a -a; n=0; while getopts \"a\" o; do n=$((n+1)); done; echo $n",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -:; while getopts \"a\" o; do echo \"[$o][$OPTARG]\"; done 2>/dev/null",
+  "sortie": "[?][]\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -:; while getopts \":a\" o; do echo \"[$o][$OPTARG]\"; done",
+  "sortie": "[?][:]\n",
+  "code": 0
+ },
+ {
+  "src": "OPTERR=0; set -- -z; while getopts \"a\" o; do echo \"[$o]\"; done; echo done",
+  "sortie": "[?]\ndone\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a; getopts \"a\" 1x; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "getopts; echo \"code=$?\"",
+  "sortie": "code=2\n",
+  "code": 0
+ },
+ {
+  "src": "getopts a; echo \"code=$?\"",
+  "sortie": "code=2\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a -b; while getopts \"ab\" opt; do echo $opt; done; echo \"$opt [$OPTARG]\"",
+  "sortie": "a\nb\n? []\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a \"-b val\" ; while getopts \"ab:\" o; do echo \"$o=[$OPTARG]\"; done",
+  "sortie": "a=[]\nb=[ val]\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -b \"\"; while getopts \"b:\" o; do echo \"$o=[$OPTARG] $OPTIND\"; done",
+  "sortie": "b=[] 3\n",
+  "code": 0
+ },
+ {
+  "src": "set -- -a x -b; getopts \"ab\" o; echo $o $OPTIND; getopts \"ab\" o; echo \"$o $OPTIND\"; getopts \"ab\" o; echo \"$o $OPTIND\"",
+  "sortie": "a 2\n? 2\n? 2\n",
+  "code": 0
+ },
+ {
+  "src": "usage() { echo \"usage\"; return 2; }; set -- -h; while getopts \"h\" o; do case $o in h) usage;; esac; done; echo \"code=$?\"",
+  "sortie": "usage\ncode=2\n",
+  "code": 0
+ }
+]
