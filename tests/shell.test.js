@@ -5,13 +5,13 @@ import { Disque } from '../js/disque.js';
 import { terminalFr } from '../js/textes-terminal-fr.js';
 import { terminalEn } from '../js/textes-terminal-en.js';
 
-async function monde(fichiers = {}, racine = '/p') {
+async function monde(fichiers = {}, racine = '/p', avecCouleurs = false) {
   const d = new Disque(null, () => Date.parse('2026-11-30T12:00:00Z'));
   await d.charger();
   await d.creerDossier(racine);
   for (const [chemin, contenu] of Object.entries(fichiers)) await d.ecrire(chemin, contenu);
   const ouverts = [];
-  const sh = creerShell({ disque: d, textes: terminalFr, racine, ouvrir: (c) => ouverts.push(c), maintenant: () => new Date('2026-11-30T12:00:00Z') });
+  const sh = creerShell({ disque: d, textes: terminalFr, racine, ouvrir: (c) => ouverts.push(c), maintenant: () => new Date('2026-11-30T12:00:00Z'), couleurs: avecCouleurs });
   const lancer = async (ligne) => sh.executer(ligne);
   return { d, sh, lancer, ouverts };
 }
@@ -66,9 +66,12 @@ test('pwd, cd, ls : dossier de départ, navigation, invite', async () => {
   const m = await monde({ '/p/a.txt': 'x', '/p/src/b.js': 'y', '/p/src/z/c.js': 'z', '/p/.cache': 'c' });
   assert.equal(await sortie(m, 'pwd'), '/p\n');
   assert.equal(m.sh.invite(), '~');
-  assert.equal(await sortie(m, 'ls'), 'a.txt  src/\n', 'ls : trié, cachés masqués, dossiers marqués d’un /');
-  assert.equal(await sortie(m, 'ls -a'), '.cache  a.txt  src/\n');
-  assert.equal(await sortie(m, 'ls -1 src'), 'b.js\nz/\n');
+  assert.equal(await sortie(m, 'ls'), 'a.txt  src\n', 'ls : trié, cachés masqués');
+  assert.equal(await sortie(m, 'ls -F'), 'a.txt  src/\n', '« -F » marque les dossiers');
+  assert.equal(await sortie(m, 'ls -a'), '.  ..  .cache  a.txt  src\n', '« -a » montre aussi . et ..');
+  assert.equal(await sortie(m, 'ls -A'), '.cache  a.txt  src\n');
+  assert.equal(await sortie(m, 'ls -1 src'), 'b.js\nz\n');
+  assert.equal(await sortie(m, 'ls | wc -l'), '2\n', 'dans un tube : un nom par ligne, comme le vrai ls');
   await m.lancer('cd src/z');
   assert.equal(m.sh.invite(), '~/src/z');
   assert.equal(await sortie(m, 'pwd'), '/p/src/z\n');
@@ -90,9 +93,9 @@ test('pwd, cd, ls : dossier de départ, navigation, invite', async () => {
 test('ls -l, -R, plusieurs cibles, fichier unique, erreurs', async () => {
   const m = await monde({ '/p/a.txt': 'hello', '/p/src/b.js': 'y' });
   const l = await sortie(m, 'ls -l');
-  assert.equal(l, '-         5  2026-11-30 12:00  a.txt\nd         0  2026-11-30 12:00  src/\n');
+  assert.match(l, /^total 8\n-rw-r--r-- 1 dev dev {4}5 30 nov\. \d\d:\d\d a\.txt\ndrwxr-xr-x 2 dev dev 4096 30 nov\. \d\d:\d\d src\n$/);
   assert.equal(await sortie(m, 'ls a.txt'), 'a.txt\n');
-  assert.match(await sortie(m, 'ls -R'), /\.:\na\.txt {2}src\/\n\n\.\/src:\nb\.js\n/);
+  assert.match(await sortie(m, 'ls -R'), /\.:\na\.txt {2}src\n\n\.\/src:\nb\.js\n/);
   const e = await m.lancer('ls nul');
   assert.equal(e.code, 2);
   assert.match(e.erreur, /ls : nul : aucun fichier/);
@@ -125,13 +128,13 @@ test('cat, head, tail, wc, avec fichiers, entrée standard, numéros, erreurs', 
   const m = await monde({ '/p/a.txt': '1\n2\n3\n4\n5\n', '/p/b.txt': 'x y\nz\n', '/p/bin': new Uint8Array([0, 1, 2]) });
   assert.equal(await sortie(m, 'cat b.txt'), 'x y\nz\n');
   assert.equal(await sortie(m, 'cat -n b.txt'), '     1  x y\n     2  z\n');
-  assert.equal(await sortie(m, 'cat a.txt b.txt | wc -l'), '      7\n');
+  assert.equal(await sortie(m, 'cat a.txt b.txt | wc -l'), '7\n');
   assert.equal(await sortie(m, 'head -n 2 a.txt'), '1\n2\n');
   assert.equal(await sortie(m, 'tail -n 2 a.txt'), '4\n5\n');
   assert.equal(await sortie(m, 'cat a.txt | tail -n 1'), '5\n');
   assert.equal(await sortie(m, 'head -n 1 a.txt b.txt'), '==> a.txt <==\n1\n\n==> b.txt <==\nx y\n');
-  assert.equal(await sortie(m, 'wc b.txt'), '      2       3       6 b.txt\n');
-  assert.equal(await sortie(m, 'wc -w b.txt'), '      3 b.txt\n');
+  assert.equal(await sortie(m, 'wc b.txt'), '2 3 6 b.txt\n');
+  assert.equal(await sortie(m, 'wc -w b.txt'), '3 b.txt\n');
   assert.match((await m.lancer('cat nul')).erreur, /cat : nul : aucun fichier/);
   assert.match((await m.lancer('cat bin')).erreur, /fichier binaire/);
   assert.match((await m.lancer('cat src')).erreur, /nul|aucun/);
@@ -217,7 +220,7 @@ test('find et tree', async () => {
   assert.equal(await sortie(m, 'find . -iname "A.JS"'), './a.js\n');
   assert.match((await m.lancer('find . -bidule')).erreur, /option invalide/);
   const t = await sortie(m, 'tree');
-  assert.match(t, /^\.\n\|-- a\.js\n`-- s\/\n {4}\|-- b\.js\n {4}`-- t\/\n {8}`-- c\.txt\n\n2 dossiers, 3 fichiers\n$/);
+  assert.equal(t, '.\n├── a.js\n└── s\n    ├── b.js\n    └── t\n        └── c.txt\n\n2 dossiers, 3 fichiers\n');
 });
 
 test('sort, uniq, cut, basename, dirname, stat, du, type, history, env', async () => {
@@ -251,11 +254,11 @@ test('redirections : >, >>, <, 2>, 2>&1 ; fichier existant écrasé ou complét�
   assert.equal(texteDe(m.d, '/p/f.txt'), 'trois\n', '> écrase');
   assert.equal((await m.lancer('echo x > f.txt')).sortie, '', 'rien à l’écran quand on redirige');
   assert.equal(await sortie(m, 'cat < in.txt'), 'entrée\n');
-  assert.equal(await sortie(m, 'wc -l < in.txt'), '      1\n');
+  assert.equal(await sortie(m, 'wc -l < in.txt'), '1\n');
   await m.lancer('ls nul 2> err.txt');
   assert.match(texteDe(m.d, '/p/err.txt'), /ls : nul : aucun fichier/);
   const r = await m.lancer('ls nul 2>&1 | wc -l');
-  assert.equal(r.sortie, '      1\n', '2>&1 : les erreurs passent dans le tube');
+  assert.equal(r.sortie, '1\n', '2>&1 : les erreurs passent dans le tube');
   const e = await m.lancer('cat < nul');
   assert.equal(e.code, 1);
   assert.match(e.erreur, /nul/);

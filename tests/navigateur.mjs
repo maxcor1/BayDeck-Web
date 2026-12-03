@@ -2632,7 +2632,7 @@ try {
     assert.equal(await texteDe(`${SESSION} .terminal-saisie .terminal-invite`), '~ $');
     assert.match(await sortieTerm(), /Terminal simulé/);
     await termCmd('ls');
-    assert.match(await sortieTerm(), /~ \$ ls\nlisez\.md {2}src\/\n/);
+    assert.match(await sortieTerm(), /~ \$ ls\nlisez\.md {2}src\n/);
     await termCmd('pwd');
     assert.match(await sortieTerm(), /\n\/term-test\n/);
     await termCmd('echo "salut le monde" > a.txt');
@@ -2762,6 +2762,23 @@ try {
     assert.equal(await evaluer(`document.querySelector('${SESSION} a.terminal-lien').target`), '_blank');
     assert.match(await evaluer(`document.querySelector('${SESSION} a.terminal-lien').rel`), /noopener/);
     await capture('terminal-couleurs');
+  });
+
+  await essai('terminal : les commandes colorent leur sortie à l’écran (ls, grep), jamais dans un tube ; sed, sort, diff, seq…', async () => {
+    await termCmd('ls');
+    assert.ok(await evaluer(`document.querySelectorAll('${SESSION} .terminal-texte.ansi-fg-4.ansi-gras').length`) >= 1, 'ls : les dossiers en bleu gras');
+    await termCmd('echo "un deux un" > g.txt');
+    await termCmd('grep un g.txt');
+    assert.equal(await evaluer(`document.querySelectorAll('${SESSION} .terminal-texte.ansi-fg-1.ansi-gras').length`), 2, 'grep : les deux occurrences en rouge gras');
+    await termCmd('echo "un deux un" | grep un');
+    assert.match(await sortieTerm(), /\$ echo "un deux un" \| grep un\nun deux un\n/, 'dans un tube : texte simple');
+    await termCmd('printf "b 2\\na 10\\nc 1\\n" | sort -k2 -n | sed "s/ /=/" | tee t.txt');
+    assert.match(await sortieTerm(), /c=1\na=2\nb=10\n|c=1\nb=2\na=10\n/, 'sort -k2 -n puis sed');
+    await termCmd('seq 3 | paste -s -d+ | tr + " "');
+    assert.match(await sortieTerm(), /1 2 3\n/);
+    await termCmd('date +%Y | wc -c');
+    assert.match(await sortieTerm(), /\$ date \+%Y \| wc -c\n5\n/);
+    await capture('terminal-commandes');
   });
 
   await essai('terminal : recherche dans la sortie (Ctrl + Maj + F), précédent / suivant, aucun résultat, Échap', async () => {

@@ -4199,6 +4199,41 @@ const terminalFr = {
     autre: (c, m) => `${c} : ${m}`,
     redirection: (m) => `redirection impossible : ${m}`,
     trop: 'Sortie trop longue : la suite est ignorée.',
+    date: (c, v) => `${c} : date invalide : « ${v} »`,
+    invalide: (c) => `${c} : entrée invalide`,
+    indisponible: (c) => `${c} : fonction indisponible dans ce navigateur`,
+    desordre: (c, n, l) => `${c} : ligne ${n} : désordre : ${l}`,
+  },
+  codeLangue: 'fr',
+  entreeStandard: '(entrée standard)',
+  which: (n) => `${n} : commande intégrée du terminal simulé`,
+  diff: {
+    seulement: (d, n) => `Seulement dans ${d} : ${n}`,
+    binaires: (a, b) => `Les fichiers binaires ${a} et ${b} sont différents`,
+    differents: (a, b) => `Les fichiers ${a} et ${b} sont différents`,
+    identiques: (a, b) => `Les fichiers ${a} et ${b} sont identiques`,
+    communs: (a, b) => `Sous-dossiers communs : ${a} et ${b}`,
+    typesDifferents: (a, b) => `${a} et ${b} ne sont pas du même type`,
+  },
+  erreursTexte: {
+    classe: 'classe de caractères inconnue',
+    crochet: 'crochet « [ » non fermé',
+    barre: 'barre oblique inversée en fin d’expression',
+    regex: 'expression régulière invalide',
+    intervalle: (d) => `intervalle « ${d} » à l’envers`,
+    inachevee: 'commande inachevée',
+    adresse: 'adresse invalide',
+    manquante: 'commande manquante',
+    accolade: '« } » inattendu',
+    sInachevee: 'commande « s » inachevée',
+    yLongueur: 'les chaînes de « y » n’ont pas la même longueur',
+    etiquette: 'étiquette manquante',
+    inconnue: (d) => `commande inconnue : ${d}`,
+    accoladeOuverte: '« { » sans « } »',
+    aucuneRegex: 'aucune expression régulière précédente',
+    boucle: 'trop d’instructions exécutées (boucle infinie ?)',
+    etiquetteIntrouvable: (d) => `étiquette introuvable : ${d}`,
+    tropDifferents: 'fichiers trop différents pour être comparés ici',
   },
   aide: {
     titre: 'Commandes disponibles (les options entre crochets sont facultatives) :',
@@ -4207,30 +4242,54 @@ const terminalFr = {
       help: 'affiche cette aide',
       pwd: 'affiche le dossier courant',
       cd: 'cd [dossier] : change de dossier (« cd » seul : retour au projet, « cd - » : le précédent)',
-      ls: 'ls [-a] [-l] [-1] [-R] [chemin…] : liste les fichiers (« -a » : cachés aussi)',
+      ls: 'ls [-alAhrtSFdR1] [chemin…] : liste les fichiers (-l : détails, -a : cachés, -t : par date, -S : par taille)',
       cat: 'cat [-n] [fichier…] : affiche des fichiers (ou l’entrée)',
-      echo: 'echo [-n] [texte…] : affiche du texte',
-      printf: 'printf format [valeur…] : affiche avec %s, %d, \\n, \\t',
+      echo: 'echo [-n] [-e] [texte…] : affiche du texte (-e : comprend \\n, \\t, \\e…)',
+      printf: 'printf format [valeur…] : affiche avec %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (le format se répète)',
       mkdir: 'mkdir [-p] dossier… : crée des dossiers',
       touch: 'touch fichier… : crée un fichier vide (ou met à jour sa date)',
       rm: 'rm [-r] [-f] chemin… : supprime (« -r » : dossiers aussi)',
       rmdir: 'rmdir dossier… : supprime des dossiers vides',
       cp: 'cp [-r] source… destination : copie',
       mv: 'mv source… destination : déplace ou renomme',
-      head: 'head [-n N] [fichier…] : les N premières lignes (10 par défaut)',
-      tail: 'tail [-n N] [fichier…] : les N dernières lignes (10 par défaut)',
+      head: 'head [-n N] [-c N] [fichier…] : les N premières lignes (10 par défaut ; -n -N : toutes sauf les N dernières)',
+      tail: 'tail [-n N | -n +N] [-c N] [fichier…] : les N dernières lignes (10 par défaut)',
       wc: 'wc [-l] [-w] [-c] [fichier…] : compte lignes, mots, octets',
-      grep: 'grep [-i] [-n] [-v] [-c] [-l] [-r] motif [fichier…] : cherche du texte',
+      grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e motif] motif [fichier…] : cherche du texte (--color, --include=…)',
       find: 'find [chemin] [-name motif] [-type f|d] [-maxdepth N] : cherche des fichiers',
-      tree: 'tree [chemin] : affiche l’arborescence',
-      sort: 'sort [-r] [-n] [-u] [fichier…] : trie des lignes',
-      uniq: 'uniq [-c] [fichier…] : retire les lignes consécutives en double',
-      cut: 'cut -d séparateur -f champs [fichier…] : extrait des colonnes',
+      tree: 'tree [-a] [-d] [-L N] [-I motif] [chemin] : affiche l’arborescence',
+      sort: 'sort [-rnufbhV] [-k champ] [-t sép] [-o fichier] [fichier…] : trie des lignes',
+      uniq: 'uniq [-c] [-d] [-u] [-i] [fichier] : retire les lignes consécutives en double',
+      cut: 'cut -f champs [-d sép] | -c positions [--complement] [fichier…] : extrait des colonnes',
+      sed: 'sed [-nE] [-i] [-e] script [fichier…] : transforme du texte (s/a/b/g, d, p, y, adresses, a/i/c…)',
+      tr: 'tr [-dsc] ensemble1 [ensemble2] : remplace, supprime ou compresse des caractères (a-z, [:upper:])',
+      diff: 'diff [-u] [-U N] [-i] [-b] [-w] [-q] [-r] [--color] a b : compare deux fichiers ou dossiers',
+      tac: 'tac [fichier…] : affiche les lignes à l’envers (de la dernière à la première)',
+      rev: 'rev [fichier…] : inverse les caractères de chaque ligne',
+      nl: 'nl [-b a|t|n] [-n ln|rn|rz] [-w N] [-s sép] [-v N] [fichier…] : numérote les lignes',
+      paste: 'paste [-s] [-d liste] fichier… : assemble des fichiers colonne par colonne',
+      comm: 'comm [-123] fichier1 fichier2 : compare deux fichiers triés',
+      tee: 'tee [-a] fichier… : copie l’entrée dans des fichiers et à l’écran',
+      seq: 'seq [-w] [-s sép] [début [pas]] fin : affiche une suite de nombres',
+      cal: 'cal [[mois] année] : affiche le calendrier',
+      fold: 'fold [-s] [-w N] [fichier…] : coupe les lignes trop longues',
+      column: 'column -t [-s sép] [fichier…] : aligne en colonnes',
+      base64: 'base64 [-d] [-w N] [fichier…] : encode ou décode en base64',
+      md5sum: 'md5sum [fichier…] : somme de contrôle MD5',
+      sha1sum: 'sha1sum [fichier…] : somme de contrôle SHA-1',
+      sha256sum: 'sha256sum [fichier…] : somme de contrôle SHA-256',
+      sha512sum: 'sha512sum [fichier…] : somme de contrôle SHA-512',
+      uname: 'uname [-asnrmo] : informations sur le système simulé',
+      which: 'which commande… : dit si c’est une commande connue',
+      file: 'file [-b] chemin… : devine le type d’un fichier',
+      realpath: 'realpath [-m] chemin… : le chemin absolu',
+      printenv: 'printenv [NOM…] : affiche des variables',
+      xxd: 'xxd [-l N] [-s N] [fichier…] : affiche en hexadécimal',
       stat: 'stat chemin… : type, taille et date',
       du: 'du [chemin…] : taille en octets',
-      basename: 'basename chemin : le nom du fichier',
+      basename: 'basename chemin [suffixe] : le nom du fichier',
       dirname: 'dirname chemin : le dossier',
-      date: 'affiche la date et l’heure',
+      date: 'date [+format] [-d texte] [-u] [-I] : la date et l’heure (%Y-%m-%d %H:%M:%S…)',
       whoami: 'affiche le nom de l’utilisateur',
       env: 'affiche les variables',
       export: 'export NOM=valeur : définit une variable',
@@ -5529,6 +5588,41 @@ const terminalEn = {
     autre: (c, m) => `${c}: ${m}`,
     redirection: (m) => `cannot redirect: ${m}`,
     trop: 'Output too long: the rest is ignored.',
+    date: (c, v) => `${c}: invalid date: “${v}”`,
+    invalide: (c) => `${c}: invalid input`,
+    indisponible: (c) => `${c}: not available in this browser`,
+    desordre: (c, n, l) => `${c}: line ${n}: disorder: ${l}`,
+  },
+  codeLangue: 'en',
+  entreeStandard: '(standard input)',
+  which: (n) => `${n}: built-in command of the simulated terminal`,
+  diff: {
+    seulement: (d, n) => `Only in ${d}: ${n}`,
+    binaires: (a, b) => `Binary files ${a} and ${b} differ`,
+    differents: (a, b) => `Files ${a} and ${b} differ`,
+    identiques: (a, b) => `Files ${a} and ${b} are identical`,
+    communs: (a, b) => `Common subdirectories: ${a} and ${b}`,
+    typesDifferents: (a, b) => `${a} and ${b} are not the same type`,
+  },
+  erreursTexte: {
+    classe: 'unknown character class',
+    crochet: 'unterminated “[”',
+    barre: 'trailing backslash',
+    regex: 'invalid regular expression',
+    intervalle: (d) => `range “${d}” is reversed`,
+    inachevee: 'unterminated command',
+    adresse: 'invalid address',
+    manquante: 'missing command',
+    accolade: 'unexpected “}”',
+    sInachevee: 'unterminated “s” command',
+    yLongueur: 'the strings of “y” have different lengths',
+    etiquette: 'missing label',
+    inconnue: (d) => `unknown command: ${d}`,
+    accoladeOuverte: '“{” without “}”',
+    aucuneRegex: 'no previous regular expression',
+    boucle: 'too many instructions executed (infinite loop?)',
+    etiquetteIntrouvable: (d) => `label not found: ${d}`,
+    tropDifferents: 'files too different to be compared here',
   },
   aide: {
     titre: 'Available commands (options in brackets are optional):',
@@ -5537,30 +5631,54 @@ const terminalEn = {
       help: 'shows this help',
       pwd: 'shows the current folder',
       cd: 'cd [folder]: changes folder (plain “cd”: back to the project, “cd -”: the previous one)',
-      ls: 'ls [-a] [-l] [-1] [-R] [path…]: lists files (“-a”: hidden ones too)',
+      ls: 'ls [-alAhrtSFdR1] [path…]: lists files (-l: details, -a: hidden, -t: by date, -S: by size)',
       cat: 'cat [-n] [file…]: shows files (or the input)',
-      echo: 'echo [-n] [text…]: shows text',
-      printf: 'printf format [value…]: shows with %s, %d, \\n, \\t',
+      echo: 'echo [-n] [-e] [text…]: prints text (-e: understands \\n, \\t, \\e…)',
+      printf: 'printf format [value…]: prints with %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (the format repeats)',
       mkdir: 'mkdir [-p] folder…: creates folders',
       touch: 'touch file…: creates an empty file (or updates its date)',
       rm: 'rm [-r] [-f] path…: deletes (“-r”: folders too)',
       rmdir: 'rmdir folder…: deletes empty folders',
       cp: 'cp [-r] source… destination: copies',
       mv: 'mv source… destination: moves or renames',
-      head: 'head [-n N] [file…]: the first N lines (10 by default)',
-      tail: 'tail [-n N] [file…]: the last N lines (10 by default)',
+      head: 'head [-n N] [-c N] [file…]: the first N lines (10 by default; -n -N: all but the last N)',
+      tail: 'tail [-n N | -n +N] [-c N] [file…]: the last N lines (10 by default)',
       wc: 'wc [-l] [-w] [-c] [file…]: counts lines, words, bytes',
-      grep: 'grep [-i] [-n] [-v] [-c] [-l] [-r] pattern [file…]: searches text',
+      grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e pattern] pattern [file…]: searches text (--color, --include=…)',
       find: 'find [path] [-name pattern] [-type f|d] [-maxdepth N]: finds files',
-      tree: 'tree [path]: shows the tree',
-      sort: 'sort [-r] [-n] [-u] [file…]: sorts lines',
-      uniq: 'uniq [-c] [file…]: removes consecutive duplicate lines',
-      cut: 'cut -d separator -f fields [file…]: extracts columns',
+      tree: 'tree [-a] [-d] [-L N] [-I pattern] [path]: shows the folder tree',
+      sort: 'sort [-rnufbhV] [-k field] [-t sep] [-o file] [file…]: sorts lines',
+      uniq: 'uniq [-c] [-d] [-u] [-i] [file]: removes consecutive duplicate lines',
+      cut: 'cut -f fields [-d sep] | -c positions [--complement] [file…]: extracts columns',
+      sed: 'sed [-nE] [-i] [-e] script [file…]: transforms text (s/a/b/g, d, p, y, addresses, a/i/c…)',
+      tr: 'tr [-dsc] set1 [set2]: replaces, deletes or squeezes characters (a-z, [:upper:])',
+      diff: 'diff [-u] [-U N] [-i] [-b] [-w] [-q] [-r] [--color] a b: compares two files or folders',
+      tac: 'tac [file…]: prints lines in reverse (last to first)',
+      rev: 'rev [file…]: reverses the characters of each line',
+      nl: 'nl [-b a|t|n] [-n ln|rn|rz] [-w N] [-s sep] [-v N] [file…]: numbers lines',
+      paste: 'paste [-s] [-d list] file…: merges files column by column',
+      comm: 'comm [-123] file1 file2: compares two sorted files',
+      tee: 'tee [-a] file…: copies the input to files and to the screen',
+      seq: 'seq [-w] [-s sep] [first [step]] last: prints a sequence of numbers',
+      cal: 'cal [[month] year]: shows the calendar',
+      fold: 'fold [-s] [-w N] [file…]: wraps long lines',
+      column: 'column -t [-s sep] [file…]: aligns in columns',
+      base64: 'base64 [-d] [-w N] [file…]: encodes or decodes base64',
+      md5sum: 'md5sum [file…]: MD5 checksum',
+      sha1sum: 'sha1sum [file…]: SHA-1 checksum',
+      sha256sum: 'sha256sum [file…]: SHA-256 checksum',
+      sha512sum: 'sha512sum [file…]: SHA-512 checksum',
+      uname: 'uname [-asnrmo]: information about the simulated system',
+      which: 'which command…: tells whether a command is known',
+      file: 'file [-b] path…: guesses the type of a file',
+      realpath: 'realpath [-m] path…: the absolute path',
+      printenv: 'printenv [NAME…]: prints variables',
+      xxd: 'xxd [-l N] [-s N] [file…]: prints in hexadecimal',
       stat: 'stat path…: type, size and date',
       du: 'du [path…]: size in bytes',
-      basename: 'basename path: the file name',
+      basename: 'basename path [suffix]: the file name',
       dirname: 'dirname path: the folder',
-      date: 'shows the date and time',
+      date: 'date [+format] [-d text] [-u] [-I]: the date and time (%Y-%m-%d %H:%M:%S…)',
       whoami: 'shows the user name',
       env: 'shows the variables',
       export: 'export NAME=value: sets a variable',
@@ -17704,6 +17822,1603 @@ function creerApercu(racineEl, { disque }) {
 }
 return { creerApercu };
 };
+__defs['js/shell-texte.js'] = () => {
+// Algorithmes de texte du shell simulé, SANS rapport avec la page : expressions régulières POSIX (BRE / ERE), printf, echo -e,
+// tr, sed, diff, dates (strftime), calendrier. Testés avec `node --test`. Les erreurs sont des `ErreurTexte` (message technique
+// court) que les commandes habillent avec leur nom.
+
+/** Une erreur d'un algorithme de texte : `code` (traduit par l'interface via `textes.erreursTexte[code]`) et `detail` facultatif. */
+class ErreurTexte extends Error {
+  constructor(code, detail = '') { super(code); this.code = code; this.detail = detail; }
+}
+const erreur = (code, detail) => new ErreurTexte(code, detail);
+
+// ------------------------------------------------------------------------------------------- expressions régulières POSIX
+const CLASSES = {
+  alpha: 'a-zA-Z', digit: '0-9', alnum: 'a-zA-Z0-9', upper: 'A-Z', lower: 'a-z', space: ' \\t\\n\\r\\f\\v', blank: ' \\t',
+  punct: '!-\\/:-@\\[-`{-~', print: ' -~', graph: '!-~', cntrl: '\\x00-\\x1f\\x7f', xdigit: '0-9A-Fa-f',
+};
+const echapper = (c) => (/[\\^$.*+?()[\]{}|\/-]/.test(c) ? `\\${c}` : c);
+
+/**
+ * Traduit une expression régulière POSIX (BRE par défaut, ERE avec `etendu`) en expression JavaScript.
+ * @returns {RegExp}
+ */
+function regexPosix(motif, { etendu = false, insensible = false, global = false, multiligne = false } = {}) {
+  let sortie = '';
+  const n = motif.length;
+  let i = 0;
+  let debutPossible = true; // début d'expression (ou après « \( » / « \| ») : « * » y est ordinaire et « ^ » est une ancre
+  while (i < n) {
+    const c = motif[i];
+    if (c === '[') {
+      let j = i + 1; let classe = '[';
+      if (motif[j] === '^') { classe += '^'; j++; }
+      if (motif[j] === ']') { classe += '\\]'; j++; }
+      let ferme = false;
+      while (j < n) {
+        if (motif[j] === ']') { ferme = true; break; }
+        if (motif[j] === '[' && motif[j + 1] === ':') {
+          const f = motif.indexOf(':]', j + 2);
+          if (f > 0) { const nom = motif.slice(j + 2, f); if (!(nom in CLASSES)) throw erreur('classe'); classe += CLASSES[nom]; j = f + 2; continue; }
+        }
+        if (motif[j] === '\\' || motif[j] === '[') { classe += `\\${motif[j]}`; j++; continue; }
+        classe += motif[j]; j++;
+      }
+      if (!ferme) throw erreur('crochet');
+      sortie += `${classe}]`; i = j + 1; debutPossible = false; continue;
+    }
+    if (c === '\\') {
+      const d = motif[i + 1];
+      i += 2;
+      if (d === undefined) throw erreur('barre');
+      if (!etendu && d === '(') { sortie += '('; debutPossible = true; continue; }
+      if (!etendu && d === ')') { sortie += ')'; debutPossible = false; continue; }
+      if (!etendu && d === '|') { sortie += '|'; debutPossible = true; continue; }
+      if (!etendu && (d === '{' || d === '}' || d === '+' || d === '?')) { sortie += d; debutPossible = false; continue; }
+      if (d === '<') sortie += '\\b(?=\\w)';
+      else if (d === '>') sortie += '\\b(?<=\\w)';
+      else if ('wWsSbB'.includes(d)) sortie += `\\${d}`;
+      else if (/[1-9]/.test(d)) sortie += `\\${d}`;
+      else if (d === 'n') sortie += '\\n';
+      else if (d === 't') sortie += '\\t';
+      else sortie += echapper(d);
+      debutPossible = false; continue;
+    }
+    i++;
+    if (c === '*') { sortie += debutPossible && !etendu ? '\\*' : '*'; if (!(debutPossible && !etendu)) debutPossible = false; continue; }
+    if (c === '^') { if (etendu || debutPossible) { sortie += '^'; continue; } sortie += '\\^'; continue; }
+    if (c === '$') {
+      const fin = i >= n || (!etendu && (motif.startsWith('\\)', i) || motif.startsWith('\\|', i)));
+      sortie += etendu || fin ? '$' : '\\$'; debutPossible = false; continue;
+    }
+    if (c === '.') { sortie += '.'; debutPossible = false; continue; }
+    if (etendu) {
+      if (c === '(') { sortie += '('; debutPossible = true; continue; }
+      if (c === '|') { sortie += '|'; debutPossible = true; continue; }
+      if (c === '{') { const m = /^\{\d*(,\d*)?\}/.exec(motif.slice(i - 1)); if (m && m[0] !== '{}' && m[0] !== '{,}') { sortie += m[0]; i += m[0].length - 1; debutPossible = false; continue; } sortie += '\\{'; debutPossible = false; continue; }
+      if (')+?'.includes(c)) { sortie += c; debutPossible = false; continue; }
+    }
+    sortie += echapper(c);
+    debutPossible = false;
+  }
+  try { return new RegExp(sortie, `${global ? 'g' : ''}${insensible ? 'i' : ''}${multiligne ? 'm' : ''}`); } catch { throw erreur('regex'); }
+}
+
+// ------------------------------------------------------------------------------------------------------- échappements
+/** Les séquences d'échappement de `echo -e` et du format de `printf` (\n, \t, \\, \0NNN, \xHH, \uHHHH, \c : fin de la sortie). */
+function echappements(texte, { arret = true } = {}) {
+  let sortie = ''; let fin = false;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i];
+    if (c !== '\\' || i + 1 >= texte.length) { sortie += c; continue; }
+    const d = texte[++i];
+    if (d === 'n') sortie += '\n'; else if (d === 't') sortie += '\t'; else if (d === 'r') sortie += '\r'; else if (d === '\\') sortie += '\\';
+    else if (d === 'a') sortie += '\u0007'; else if (d === 'b') sortie += '\b'; else if (d === 'f') sortie += '\f'; else if (d === 'v') sortie += '\v';
+    else if (d === 'e' || d === 'E') sortie += '\u001b'; else if (d === '"') sortie += '"'; else if (d === "'") sortie += "'";
+    else if (d === 'c' && arret) { fin = true; break; }
+    else if (d === '0') { const m = /^[0-7]{0,3}/.exec(texte.slice(i + 1)); sortie += String.fromCharCode(m[0] === '' ? 0 : parseInt(m[0], 8)); i += m[0].length; }
+    else if (d >= '1' && d <= '7') { const m = /^[0-7]{1,3}/.exec(texte.slice(i)); sortie += String.fromCharCode(parseInt(m[0], 8)); i += m[0].length - 1; }
+    else if (d === 'x') { const m = /^[0-9a-fA-F]{1,2}/.exec(texte.slice(i + 1)); if (m) { sortie += String.fromCharCode(parseInt(m[0], 16)); i += m[0].length; } else sortie += '\\x'; }
+    else if (d === 'u') { const m = /^[0-9a-fA-F]{1,4}/.exec(texte.slice(i + 1)); if (m) { sortie += String.fromCharCode(parseInt(m[0], 16)); i += m[0].length; } else sortie += '\\u'; }
+    else sortie += `\\${d}`;
+  }
+  return { texte: sortie, fin };
+}
+
+/** `printf format arg…` : %s %d %i %u %x %X %o %c %f %e %g %b %q %%, largeur, précision, drapeaux ; le format se répète tant qu'il reste des arguments. */
+function formaterPrintf(format, valeurs) {
+  let sortie = ''; let k = 0; let arret = false;
+  const numero = (v) => { if (v === undefined || v === '') return 0; if (/^['"]./.test(v)) return v.codePointAt(1); const x = Number(/^0[xX]/.test(v) ? v : v.replace(/^\+/, '')); return Number.isNaN(x) ? 0 : x; };
+  const tour = () => {
+    const re = /%(?:([-+ #0]*)(\*|\d+)?(?:\.(\*|\d+)?)?([sdiuxXofeEgGcbq%])|(.?))|\\(?:[0-7]{1,3}|x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|c|.)/gs;
+    let dernier = 0; let consomme = 0; let m;
+    while ((m = re.exec(format)) !== null) {
+      sortie += echappements(format.slice(dernier, m.index), { arret: false }).texte;
+      dernier = m.index + m[0].length;
+      if (m[0][0] === '\\') { const e = echappements(m[0]); sortie += e.texte; if (e.fin) { arret = true; return consomme; } continue; }
+      const [, drap = '', larg, prec, spec] = m;
+      if (spec === undefined) { sortie += m[0]; continue; }
+      if (spec === '%') { sortie += '%'; continue; }
+      const prend = () => { consomme++; return valeurs[k++]; };
+      let largeur = larg === '*' ? numero(prend()) : larg === undefined ? 0 : Number(larg);
+      const precision = prec === '*' ? numero(prend()) : prec === undefined ? (m[0].includes('.') ? 0 : null) : Number(prec);
+      let gauche = drap.includes('-'); if (largeur < 0) { gauche = true; largeur = -largeur; }
+      const v = prend();
+      let t;
+      if (spec === 's') { t = v ?? ''; if (precision !== null) t = t.slice(0, precision); }
+      else if (spec === 'b') { const e = echappements(v ?? ''); t = e.texte; if (e.fin) arret = true; }
+      else if (spec === 'q') t = /^[\w@%+=:,./-]*$/.test(v ?? '') ? (v ?? '') : `'${(v ?? '').replace(/'/g, "'\\''")}'`;
+      else if (spec === 'c') t = (v ?? '').slice(0, 1);
+      else {
+        let x = numero(v);
+        if ('dixXou'.includes(spec)) {
+          x = Math.trunc(x);
+          let chiffres = spec === 'd' || spec === 'i' ? String(Math.abs(x)) : (spec === 'u' ? String(x < 0 ? x + 2 ** 64 : x) : (x < 0 ? BigInt.asUintN(64, BigInt(x)) : BigInt(x)).toString(spec === 'o' ? 8 : 16));
+          if (spec === 'X') chiffres = chiffres.toUpperCase();
+          if (precision !== null) chiffres = chiffres.padStart(precision, '0');
+          if (drap.includes('#') && x !== 0) chiffres = (spec === 'o' ? '0' : spec === 'x' ? '0x' : spec === 'X' ? '0X' : '') + chiffres;
+          const signe = (spec === 'd' || spec === 'i') ? (x < 0 ? '-' : drap.includes('+') ? '+' : drap.includes(' ') ? ' ' : '') : '';
+          t = signe + chiffres;
+          if (drap.includes('0') && !gauche && precision === null && t.length < largeur) t = signe + chiffres.padStart(largeur - signe.length, '0');
+        } else {
+          const p = precision ?? 6;
+          let corps = spec === 'f' ? Math.abs(x).toFixed(p) : spec === 'e' || spec === 'E' ? Math.abs(x).toExponential(p).replace(/e([+-])(\d)$/, 'e$10$2') : String(Number(Math.abs(x).toPrecision(p || 1)));
+          if (spec === 'E') corps = corps.toUpperCase();
+          const signe = x < 0 || Object.is(x, -0) ? '-' : drap.includes('+') ? '+' : drap.includes(' ') ? ' ' : '';
+          t = signe + corps;
+          if (drap.includes('0') && !gauche && t.length < largeur) t = signe + corps.padStart(largeur - signe.length, '0');
+        }
+      }
+      sortie += gauche ? t.padEnd(largeur) : t.padStart(largeur);
+    }
+    sortie += echappements(format.slice(dernier), { arret: false }).texte.replace(/\0$/, '');
+    return consomme;
+  };
+  let c = tour();
+  while (!arret && k < valeurs.length && c > 0) c = tour();
+  return sortie;
+}
+
+// ----------------------------------------------------------------------------------------------------------------- tr
+const CLASSES_TR = {
+  alpha: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', digit: '0123456789', upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower: 'abcdefghijklmnopqrstuvwxyz',
+  alnum: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', space: ' \t\n\r\f\v', blank: ' \t', punct: '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~', xdigit: '0123456789abcdefABCDEF',
+};
+/** Développe un ensemble de `tr` : a-z, [:alpha:], \n, \\, \NNN. */
+function ensembleTr(spec) {
+  const e = []; const s = [...spec];
+  for (let i = 0; i < s.length; i++) {
+    let c = s[i];
+    if (c === '[' && s[i + 1] === ':') { const f = spec.indexOf(':]', i + 2); if (f > 0) { const nom = [...spec].slice(i + 2).join('').slice(0, f - i - 2); if (nom in CLASSES_TR) { e.push(...CLASSES_TR[nom]); i = [...spec.slice(0, f + 2)].length - 1; continue; } } }
+    if (c === '\\' && i + 1 < s.length) {
+      const d = s[++i];
+      if (/[0-7]/.test(d)) { const m = /^[0-7]{1,3}/.exec(s.slice(i).join('')); c = String.fromCharCode(parseInt(m[0], 8)); i += m[0].length - 1; }
+      else c = { n: '\n', t: '\t', r: '\r', '\\': '\\', a: '\u0007', b: '\b', f: '\f', v: '\v' }[d] ?? d;
+    }
+    if (s[i + 1] === '-' && i + 2 < s.length) {
+      let fin = s[i + 2]; let saut = 2;
+      if (fin === '\\' && i + 3 < s.length) { fin = { n: '\n', t: '\t', '\\': '\\' }[s[i + 3]] ?? s[i + 3]; saut = 3; }
+      const a = c.codePointAt(0); const b = fin.codePointAt(0);
+      if (b < a) throw erreur('intervalle', `${c}-${fin}`);
+      for (let x = a; x <= b; x++) e.push(String.fromCodePoint(x));
+      i += saut; continue;
+    }
+    e.push(c);
+  }
+  return e;
+}
+
+/** `tr` : { supprimer, compresser, complementer } ; set2 vide avec `supprimer` ; set2 plus court : son dernier signe est répété. */
+function tr(texte, set1, set2, { supprimer = false, compresser = false, complementer = false } = {}) {
+  let a = ensembleTr(set1);
+  const b = set2 === null ? [] : ensembleTr(set2);
+  const dans = (c) => (complementer ? !a.includes(c) : a.includes(c));
+  let sortie = ''; let precedent = null;
+  const table = new Map();
+  if (!complementer && b.length > 0) a.forEach((c, k) => { if (!table.has(c)) table.set(c, b[Math.min(k, b.length - 1)]); });
+  for (const c of texte) {
+    if (!dans(c)) { sortie += c; precedent = null; continue; }
+    if (supprimer) continue;
+    const r = complementer ? (b.length > 0 ? b.at(-1) : c) : (table.get(c) ?? c);
+    if (compresser && precedent === r) continue;
+    sortie += r; precedent = r;
+  }
+  return sortie;
+}
+
+// ----------------------------------------------------------------------------------------------------------------- sed
+/**
+ * Analyse un script `sed` : un tableau d'instructions { adr1, adr2, nie, cmd, ... }.
+ * Prend en charge : adresses (n, $, /re/, n,m, n,+k, n~k, /a/,/b/, !), {…}, s y d p n N q Q a i c = h H g G x b t T :étiquette z l.
+ */
+function analyserSed(script, { etendu = false } = {}) {
+  const s = script; let i = 0; const out = []; const pile = [];
+  const blancs = () => { while (i < s.length && (s[i] === ' ' || s[i] === '\t')) i++; };
+  const lireDelim = (d, regex) => {
+    let t = '';
+    while (i < s.length && s[i] !== d) {
+      if (s[i] === '\\' && i + 1 < s.length) { if (s[i + 1] === d) { t += d === '\n' ? '\n' : (regex && '.*[]^$+?(){}|'.includes(d) ? `\\${d}` : d); i += 2; continue; } if (s[i + 1] === 'n' && regex) { t += '\n'; i += 2; continue; } t += s[i] + s[i + 1]; i += 2; continue; }
+      if (regex && s[i] === '[') { // dans une classe, le séparateur est ordinaire
+        let j = i + 1; if (s[j] === '^') j++; if (s[j] === ']') j++;
+        while (j < s.length && s[j] !== ']') { if (s[j] === '[' && s[j + 1] === ':') { const f = s.indexOf(':]', j + 2); if (f > 0) { j = f + 2; continue; } } j++; }
+        t += s.slice(i, j + 1); i = j + 1; continue;
+      }
+      t += s[i++];
+    }
+    if (i >= s.length) throw erreur('inachevee');
+    i++; return t;
+  };
+  const adresse = () => {
+    blancs();
+    if (s[i] === '$') { i++; return { t: 'fin' }; }
+    if (/\d/.test(s[i] ?? '')) {
+      const m = /^\d+/.exec(s.slice(i)); i += m[0].length; const n = Number(m[0]);
+      if (s[i] === '~') { i++; const m2 = /^\d+/.exec(s.slice(i)) ?? ['0']; i += m2[0].length; return { t: 'pas', debut: n, pas: Number(m2[0]) }; }
+      return { t: 'n', n };
+    }
+    if (s[i] === '/' || s[i] === '\\') {
+      let d = '/'; if (s[i] === '\\') { i++; d = s[i]; } i++;
+      const motif = lireDelim(d, true); let ins = false;
+      while (s[i] === 'I' || s[i] === 'M') { if (s[i] === 'I') ins = true; i++; }
+      return { t: 're', re: motif === '' ? null : regexPosix(motif, { etendu, insensible: ins }) };
+    }
+    return null;
+  };
+  while (i < s.length) {
+    while (i < s.length && /[\s;]/.test(s[i])) i++;
+    if (i >= s.length) break;
+    if (s[i] === '#') { while (i < s.length && s[i] !== '\n') i++; continue; }
+    const ins = { adr1: null, adr2: null, nie: false, actif: false };
+    ins.adr1 = adresse();
+    if (ins.adr1) {
+      blancs();
+      if (s[i] === ',') {
+        i++; blancs();
+        if (s[i] === '+' || s[i] === '~') { const t = s[i++]; const m = /^\d+/.exec(s.slice(i)); if (!m) throw erreur('adresse'); i += m[0].length; ins.adr2 = { t: t === '+' ? 'plus' : 'multiple', n: Number(m[0]) }; }
+        else { ins.adr2 = adresse(); if (!ins.adr2) throw erreur('adresse'); }
+      }
+    }
+    blancs();
+    while (s[i] === '!') { ins.nie = true; i++; blancs(); }
+    const c = s[i++];
+    if (c === undefined) throw erreur('manquante');
+    ins.cmd = c;
+    if (c === '{') { pile.push(out.length); out.push(ins); continue; }
+    if (c === '}') { const debut = pile.pop(); if (debut === undefined) throw erreur('accolade'); out[debut].fin = out.length; out.push(ins); continue; }
+    if (c === 's') {
+      const d = s[i++]; if (d === undefined || d === '\n' || d === '\\') throw erreur('sInachevee');
+      ins.motif = lireDelim(d, true);
+      let rempl = ''; // le remplacement garde ses \ (traités à l'exécution)
+      while (i < s.length && s[i] !== d) { if (s[i] === '\\' && i + 1 < s.length) { rempl += s[i] + s[i + 1]; i += 2; } else rempl += s[i++]; }
+      if (i >= s.length) throw erreur('sInachevee');
+      i++; ins.rempl = rempl; ins.g = false; ins.p = false; ins.n = 0; let insens = false;
+      while (i < s.length && /[gpiI0-9eMm]/.test(s[i])) {
+        if (s[i] === 'g') ins.g = true; else if (s[i] === 'p') ins.p = true; else if (s[i] === 'i' || s[i] === 'I') insens = true; else if (/\d/.test(s[i])) { const m = /^\d+/.exec(s.slice(i)); ins.n = Number(m[0]); i += m[0].length - 1; }
+        i++;
+      }
+      ins.re = ins.motif === '' ? null : regexPosix(ins.motif, { etendu, insensible: insens, global: true });
+      out.push(ins); continue;
+    }
+    if (c === 'y') {
+      const d = s[i++]; const a = lireDelim(d, false); const b = lireDelim(d, false);
+      const A = [...a.replace(/\\(.)/g, (_, x) => (x === 'n' ? '\n' : x === 't' ? '\t' : x))]; const B = [...b.replace(/\\(.)/g, (_, x) => (x === 'n' ? '\n' : x === 't' ? '\t' : x))];
+      if (A.length !== B.length) throw erreur('yLongueur');
+      ins.table = new Map(A.map((x, k) => [x, B[k]])); out.push(ins); continue;
+    }
+    if (c === 'a' || c === 'i' || c === 'c') {
+      blancs();
+      if (s[i] === '\\') { i++; blancs(); if (s[i] === '\n') i++; }
+      let t = ''; while (i < s.length && s[i] !== '\n') { if (s[i] === '\\' && i + 1 < s.length) { t += s[i + 1] === 'n' ? '\n' : s[i + 1]; i += 2; } else t += s[i++]; }
+      ins.texte = t; out.push(ins); continue;
+    }
+    if (c === 'b' || c === 't' || c === 'T' || c === ':') {
+      blancs(); let nom = ''; while (i < s.length && !/[\n;}]/.test(s[i])) nom += s[i++]; ins.nom = nom.trim();
+      if (c === ':' && ins.nom === '') throw erreur('etiquette');
+      out.push(ins); continue;
+    }
+    if (c === 'q' || c === 'Q') { const m = /^\s*(\d+)/.exec(s.slice(i)); if (m) { ins.code = Number(m[1]); i += m[0].length; } out.push(ins); continue; }
+    if ('dDpPnNg Gh Hx=zl'.replace(/ /g, '').includes(c)) { out.push(ins); continue; }
+    throw erreur('inconnue', c);
+  }
+  if (pile.length > 0) throw erreur('accoladeOuverte');
+  return out;
+}
+
+function remplacement(ins, m, groupes) {
+  let sortie = '';
+  const r = ins.rempl;
+  for (let i = 0; i < r.length; i++) {
+    const c = r[i];
+    if (c === '&') sortie += m;
+    else if (c === '\\' && i + 1 < r.length) {
+      const d = r[++i];
+      if (/\d/.test(d)) sortie += groupes[Number(d)] ?? (d === '0' ? m : '');
+      else if (d === 'n') sortie += '\n'; else if (d === 't') sortie += '\t';
+      else sortie += d;
+    } else sortie += c;
+  }
+  return sortie;
+}
+
+/** Exécute un script `sed` (déjà analysé) sur un tableau de lignes. @returns {{ sortie: string, code: number }} */
+function executerSed(instructions, lignes, { silencieux = false, sansNlFinal = false, fichiers = null } = {}) {
+  const etiquettes = new Map(); instructions.forEach((ins, k) => { if (ins.cmd === ':') etiquettes.set(ins.nom, k); });
+  let sortie = ''; let attente = ''; let tenu = ''; let pos = 0; let code = 0; let arret = false;
+  const total = lignes.length;
+  const emettre = (t) => { sortie += `${t}\n`; };
+  let numero = 0;
+  const correspond = (a, ligne) => {
+    if (a.t === 'n') return numero === a.n;
+    if (a.t === 'fin') return numero === total;
+    if (a.t === 'pas') return a.pas <= 0 ? numero === a.debut : numero >= a.debut && (numero - a.debut) % a.pas === 0;
+    if (a.t === 're') { const re = a.re ?? dernierRe; if (!re) throw erreur('aucuneRegex'); dernierRe = re; re.lastIndex = 0; return re.test(ligne); }
+    return false;
+  };
+  let dernierRe = null;
+  const selectionne = (ins, ligne) => {
+    let ok;
+    if (!ins.adr1) ok = true;
+    else if (!ins.adr2) ok = correspond(ins.adr1, ligne);
+    else if (ins.actif) {
+      if (ins.adr2.t === 'n') { ok = true; if (numero >= ins.adr2.n) ins.actif = false; if (numero > ins.adr2.n) { ins.actif = false; ok = correspond(ins.adr1, ligne); if (ok) ins.actif = ins.adr2.t !== 'n' || ins.adr2.n > numero; } }
+      else if (ins.adr2.t === 'plus') { ok = true; if (numero >= ins.fin2) ins.actif = false; }
+      else if (ins.adr2.t === 'multiple') { ok = true; if (numero % ins.adr2.n === 0) ins.actif = false; }
+      else { ok = true; if (correspond(ins.adr2, ligne)) ins.actif = false; }
+    } else if (correspond(ins.adr1, ligne)) {
+      ok = true;
+      const a2 = ins.adr2;
+      if (a2.t === 'n') ins.actif = a2.n > numero;
+      else if (a2.t === 'plus') { ins.fin2 = numero + a2.n; ins.actif = a2.n > 0; }
+      else if (a2.t === 'multiple') ins.actif = a2.n > 0 && numero % a2.n !== 0;
+      else ins.actif = true;
+    } else ok = false;
+    return ok !== ins.nie;
+  };
+  instructions.forEach((x) => { x.actif = false; });
+  let garde = 0;
+  let relire = true;
+  while ((pos < total || !relire) && !arret) {
+    if (relire) { attente = lignes[pos]; numero = ++pos; } else relire = true; // « D » : on recommence sans lire de nouvelle ligne
+    let substitue = false; let supprime = false; let ajoute = '';
+    let pc = 0;
+    cycle: while (pc < instructions.length) {
+      if (++garde > 5_000_000) throw erreur('boucle');
+      const ins = instructions[pc];
+      if (ins.cmd === '}' || ins.cmd === ':') { pc++; continue; }
+      if (!selectionne(ins, attente)) { pc = ins.cmd === '{' ? ins.fin + 1 : pc + 1; continue; }
+      switch (ins.cmd) {
+        case '{': break;
+        case 's': {
+          const re = ins.re ?? dernierRe; if (!re) throw erreur('aucuneRegex'); dernierRe = re;
+          re.lastIndex = 0; let n = 0; let res = ''; let dernier = 0; let m; let fait = false;
+          while ((m = re.exec(attente)) !== null) {
+            n++;
+            if (m[0] === '' && m.index === re.lastIndex) re.lastIndex++;
+            if (ins.n === 0 || n >= ins.n) {
+              if (ins.n === 0 || n === ins.n || ins.g) { res += attente.slice(dernier, m.index) + remplacement(ins, m[0], m); dernier = m.index + m[0].length; fait = true; if (!ins.g) break; }
+            }
+            if (m[0] === '' && re.lastIndex > attente.length) break;
+          }
+          if (fait) { attente = res + attente.slice(dernier); substitue = true; if (ins.p) emettre(attente); }
+          break;
+        }
+        case 'y': attente = [...attente].map((c) => ins.table.get(c) ?? c).join(''); break;
+        case 'd': supprime = true; break cycle;
+        case 'D': { const k = attente.indexOf('\n'); supprime = true; if (k >= 0) { attente = attente.slice(k + 1); relire = false; } break cycle; }
+        case 'p': emettre(attente); break;
+        case 'P': emettre(attente.split('\n')[0]); break;
+        case '=': sortie += `${numero}\n`; break;
+        case 'l': emettre(`${[...attente].map((c) => (c === '\\' ? '\\\\' : c === '\t' ? '\\t' : c === '\n' ? '\\n' : c < ' ' ? `\\${c.charCodeAt(0).toString(8).padStart(3, '0')}` : c)).join('')}$`); break;
+        case 'n': if (pos >= total) { if (!silencieux) emettre(attente); arret = true; supprime = true; break cycle; } if (!silencieux) emettre(attente); attente = lignes[pos]; numero = ++pos; break;
+        case 'N': if (pos >= total) { arret = true; break cycle; } attente += `\n${lignes[pos]}`; numero = ++pos; break;
+        case 'q': arret = true; if (ins.code) code = ins.code; break cycle;
+        case 'Q': arret = true; supprime = true; if (ins.code) code = ins.code; break cycle;
+        case 'a': ajoute += `${ins.texte}\n`; break;
+        case 'i': sortie += `${ins.texte}\n`; break;
+        case 'c': if (!ins.adr2 || !ins.actif) sortie += `${ins.texte}\n`; supprime = true; break cycle;
+        case 'h': tenu = attente; break;
+        case 'H': tenu += `\n${attente}`; break;
+        case 'g': attente = tenu; break;
+        case 'G': attente += `\n${tenu}`; break;
+        case 'x': [attente, tenu] = [tenu, attente]; break;
+        case 'z': attente = ''; break;
+        case 'b': if (ins.nom === '') break cycle; if (!etiquettes.has(ins.nom)) throw erreur('etiquetteIntrouvable', ins.nom); pc = etiquettes.get(ins.nom); continue cycle;
+        case 't': if (substitue) { substitue = false; if (ins.nom === '') break cycle; if (!etiquettes.has(ins.nom)) throw erreur('etiquetteIntrouvable', ins.nom); pc = etiquettes.get(ins.nom); continue cycle; } break;
+        case 'T': if (!substitue) { if (ins.nom === '') break cycle; pc = etiquettes.get(ins.nom); continue cycle; } substitue = false; break;
+        default: break;
+      }
+      pc++;
+    }
+    if (!supprime && !silencieux) emettre(attente);
+    sortie += ajoute;
+  }
+  if (sansNlFinal && sortie.endsWith('\n') && fichiers === null) sortie = sortie.slice(0, -1);
+  return { sortie, code };
+}
+
+// ----------------------------------------------------------------------------------------------------------------- diff
+/** La plus longue sous-suite commune de deux tableaux de lignes ; retourne des opérations [{ t: '=' | '-' | '+', ligne, i, j }]. */
+function operationsDiff(a, b, { insensible = false, ignorerBlancs = false } = {}) {
+  const norm = (l) => { let x = l; if (ignorerBlancs === 'tout') x = x.replace(/\s+/g, ''); else if (ignorerBlancs) x = x.replace(/\s+/g, ' ').trim(); if (insensible) x = x.toLowerCase(); return x; };
+  const A = a.map(norm); const B = b.map(norm);
+  let debut = 0; while (debut < A.length && debut < B.length && A[debut] === B[debut]) debut++;
+  let fa = A.length; let fb = B.length; while (fa > debut && fb > debut && A[fa - 1] === B[fb - 1]) { fa--; fb--; }
+  const n = fa - debut; const m = fb - debut;
+  if (n * m > 25_000_000) throw erreur('tropDifferents');
+  const t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = A[debut + i] === B[debut + j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const ops = [];
+  for (let i = 0; i < debut; i++) ops.push({ t: '=', ligne: a[i], i, j: i });
+  let i = 0; let j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && A[debut + i] === B[debut + j]) { ops.push({ t: '=', ligne: a[debut + i], i: debut + i, j: debut + j }); i++; j++; }
+    else if (i < n && (j >= m || t[i + 1][j] >= t[i][j + 1])) { ops.push({ t: '-', ligne: a[debut + i], i: debut + i, j: debut + j }); i++; }
+    else { ops.push({ t: '+', ligne: b[debut + j], i: debut + i, j: debut + j }); j++; }
+  }
+  for (let k = fa; k < A.length; k++) ops.push({ t: '=', ligne: a[k], i: k, j: k - fa + fb });
+  return ops;
+}
+
+/** Le diff « normal » (a,b en lignes). */
+function diffNormal(a, b, options) {
+  const ops = operationsDiff(a, b, options); let sortie = '';
+  let k = 0;
+  while (k < ops.length) {
+    if (ops[k].t === '=') { k++; continue; }
+    let f = k; while (f < ops.length && ops[f].t !== '=') f++;
+    const bloc = ops.slice(k, f); const sup = bloc.filter((o) => o.t === '-'); const aj = bloc.filter((o) => o.t === '+');
+    const plage = (x, y) => (x === y ? `${x}` : `${x},${y}`);
+    const i0 = bloc[0].i; const j0 = bloc[0].j;
+    const gauche = sup.length ? plage(i0 + 1, i0 + sup.length) : `${i0}`;
+    const droite = aj.length ? plage(j0 + 1, j0 + aj.length) : `${j0}`;
+    sortie += `${gauche}${sup.length && aj.length ? 'c' : sup.length ? 'd' : 'a'}${droite}\n`;
+    for (const o of sup) sortie += `< ${o.ligne}\n`;
+    if (sup.length && aj.length) sortie += '---\n';
+    for (const o of aj) sortie += `> ${o.ligne}\n`;
+    k = f;
+  }
+  return sortie;
+}
+
+/** Le diff unifié (-u), avec `contexte` lignes autour des changements. */
+function diffUnifie(a, b, nomA, nomB, { contexte = 3, ...options } = {}) {
+  const ops = operationsDiff(a, b, options);
+  if (!ops.some((o) => o.t !== '=')) return '';
+  let sortie = `--- ${nomA}\n+++ ${nomB}\n`;
+  let k = 0;
+  while (k < ops.length) {
+    while (k < ops.length && ops[k].t === '=') k++;
+    if (k >= ops.length) break;
+    const debut = Math.max(0, k - contexte);
+    let fin = k; let dernierChangement = k;
+    while (fin < ops.length) {
+      if (ops[fin].t !== '=') dernierChangement = fin;
+      if (fin - dernierChangement > 2 * contexte) break;
+      fin++;
+    }
+    const finBloc = Math.min(ops.length, dernierChangement + contexte + 1);
+    const bloc = ops.slice(debut, finBloc);
+    const na = bloc.filter((o) => o.t !== '+').length; const nb = bloc.filter((o) => o.t !== '-').length;
+    const ia = bloc.find((o) => o.t !== '+')?.i ?? bloc[0].i; const ib = bloc.find((o) => o.t !== '-')?.j ?? bloc[0].j;
+    const entete = (d, n) => (n === 1 ? `${d + 1}` : `${n === 0 ? d : d + 1},${n}`);
+    sortie += `@@ -${entete(ia, na)} +${entete(ib, nb)} @@\n`;
+    for (const o of bloc) sortie += `${o.t === '=' ? ' ' : o.t}${o.ligne}\n`;
+    k = finBloc;
+  }
+  return sortie;
+}
+
+// ---------------------------------------------------------------------------------------------------------- dates (strftime)
+const JOURS = { fr: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
+const MOIS = { fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
+const JOURS_COURTS = { fr: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+const MOIS_COURTS = { fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+const nomsJours = (langue) => JOURS[langue] ?? JOURS.en;
+const nomsMois = (langue) => MOIS[langue] ?? MOIS.en;
+
+/** Met en forme une date comme `date +FORMAT` (%Y %m %d %H %M %S %a %A %b %B %e %j %p %I %y %Z %z %s %N %F %T %D %R %c %x %X %u %w %n %t %%). */
+function formaterDate(date, format, { utc = false, langue = 'fr' } = {}) {
+  const g = (f) => (utc ? date[`getUTC${f}`]() : date[`get${f}`]());
+  const p2 = (x) => String(x).padStart(2, '0');
+  const jours = nomsJours(langue); const mois = nomsMois(langue);
+  const decal = utc ? 0 : -date.getTimezoneOffset();
+  const jourAnnee = () => { const d0 = utc ? Date.UTC(g('FullYear'), 0, 1) : new Date(g('FullYear'), 0, 1).getTime(); const d1 = utc ? Date.UTC(g('FullYear'), g('Month'), g('Date')) : new Date(g('FullYear'), g('Month'), g('Date')).getTime(); return Math.round((d1 - d0) / 86400000) + 1; };
+  const r = (f) => {
+    switch (f) {
+      case 'Y': return String(g('FullYear')); case 'y': return p2(g('FullYear') % 100); case 'C': return p2(Math.floor(g('FullYear') / 100));
+      case 'm': return p2(g('Month') + 1); case 'd': return p2(g('Date')); case 'e': return String(g('Date')).padStart(2, ' ');
+      case 'H': return p2(g('Hours')); case 'k': return String(g('Hours')).padStart(2, ' '); case 'I': return p2(g('Hours') % 12 || 12); case 'l': return String(g('Hours') % 12 || 12).padStart(2, ' ');
+      case 'M': return p2(g('Minutes')); case 'S': return p2(g('Seconds')); case 'N': return `${String(date.getMilliseconds()).padStart(3, '0')}000000`;
+      case 'p': return g('Hours') < 12 ? 'AM' : 'PM'; case 'P': return g('Hours') < 12 ? 'am' : 'pm';
+      case 'a': return (JOURS_COURTS[langue] ?? JOURS_COURTS.en)[g('Day')]; case 'A': return jours[g('Day')];
+      case 'b': case 'h': return (MOIS_COURTS[langue] ?? MOIS_COURTS.en)[g('Month')]; case 'B': return mois[g('Month')];
+      case 'j': return String(jourAnnee()).padStart(3, '0'); case 'u': return String(g('Day') || 7); case 'w': return String(g('Day'));
+      case 's': return String(Math.floor(date.getTime() / 1000)); case 'n': return '\n'; case 't': return '\t'; case '%': return '%';
+      case 'Z': return utc ? 'UTC' : (/\(([^)]+)\)/.exec(date.toString())?.[1]?.replace(/[a-zé ]+/g, (x) => x[0].toUpperCase()) ?? 'LOC');
+      case 'z': { const a = Math.abs(decal); return `${decal < 0 ? '-' : '+'}${p2(Math.floor(a / 60))}${p2(a % 60)}`; }
+      case 'F': return `${r('Y')}-${r('m')}-${r('d')}`; case 'T': return `${r('H')}:${r('M')}:${r('S')}`; case 'D': return `${r('m')}/${r('d')}/${r('y')}`; case 'R': return `${r('H')}:${r('M')}`;
+      case 'x': return langue === 'fr' ? `${r('d')}/${r('m')}/${r('Y')}` : r('D'); case 'X': return r('T');
+      case 'c': return `${r('a')} ${r('e')} ${r('b')} ${r('T')} ${r('Y')}`;
+      default: return `%${f}`;
+    }
+  };
+  return format.replace(/%([-_0^#]?)([A-Za-z%])/g, (tout, drap, f) => {
+    let t = r(f);
+    if (drap === '-') t = t.replace(/^[0 ]+(?=.)/, ''); else if (drap === '_') t = t.replace(/^0+(?=.)/, (z) => ' '.repeat(z.length)); else if (drap === '^') t = t.toUpperCase();
+    return t;
+  });
+}
+
+/** Analyse une date de `date -d` : ISO, « now », « today », « yesterday », « tomorrow », « @secondes », « +N unités », « N unités ago ». */
+function lireDate(texte, maintenant) {
+  const t = texte.trim().toLowerCase();
+  if (t === '' || t === 'now' || t === 'maintenant') return new Date(maintenant);
+  const j = (d) => new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + d);
+  if (t === 'today' || t === 'aujourd’hui' || t === "aujourd'hui") return j(0);
+  if (t === 'yesterday' || t === 'hier') return j(-1);
+  if (t === 'tomorrow' || t === 'demain') return j(1);
+  let m = /^@(-?\d+)$/.exec(t); if (m) return new Date(Number(m[1]) * 1000);
+  m = /^([+-]?\d+)\s*(second|sec|minute|min|hour|heure|day|jour|week|semaine|month|mois|year|an)s?\s*(ago)?$/.exec(t);
+  if (m) {
+    let n = Number(m[1]) * (m[3] ? -1 : 1); const d = new Date(maintenant); const u = m[2];
+    if (u === 'second' || u === 'sec') d.setSeconds(d.getSeconds() + n); else if (u === 'minute' || u === 'min') d.setMinutes(d.getMinutes() + n);
+    else if (u === 'hour' || u === 'heure') d.setHours(d.getHours() + n); else if (u === 'day' || u === 'jour') d.setDate(d.getDate() + n);
+    else if (u === 'week' || u === 'semaine') d.setDate(d.getDate() + 7 * n); else if (u === 'month' || u === 'mois') d.setMonth(d.getMonth() + n); else d.setFullYear(d.getFullYear() + n);
+    return d;
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?(Z)?$/i.exec(texte.trim());
+  if (iso) { const [, y, mo, d, h = '0', mi = '0', s = '0', z] = iso; return z ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)) : new Date(+y, +mo - 1, +d, +h, +mi, +s); }
+  return null;
+}
+
+/** Le calendrier d'un mois, comme `cal` (semaine commençant le lundi en français, le dimanche en anglais). */
+function calendrier(annee, mois, { langue = 'fr', aujourdhui = null } = {}) {
+  const lundi = langue === 'fr';
+  const premier = new Date(annee, mois, 1).getDay();
+  const decalage = lundi ? (premier + 6) % 7 : premier;
+  const jours = new Date(annee, mois + 1, 0).getDate();
+  const titre = `${nomsMois(langue)[mois]} ${annee}`;
+  const entete = lundi ? ['lu', 'ma', 'me', 'je', 've', 'sa', 'di'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  let sortie = `${' '.repeat(Math.max(0, Math.floor((20 - titre.length) / 2)))}${titre}\n${entete.join(' ')}\n`;
+  let ligne = '   '.repeat(decalage);
+  for (let d = 1; d <= jours; d++) {
+    const n = String(d).padStart(2, ' ');
+    const aujourd = aujourdhui && aujourdhui.getFullYear() === annee && aujourdhui.getMonth() === mois && aujourdhui.getDate() === d;
+    ligne += aujourd ? `\u001b[7m${n}\u001b[0m` : n;
+    if ((decalage + d) % 7 === 0) { sortie += `${ligne}\n`; ligne = ''; } else ligne += ' ';
+  }
+  if (ligne.trim() !== '') sortie += `${ligne.replace(/ $/, '')}\n`;
+  return sortie;
+}
+return { ErreurTexte, regexPosix, echappements, formaterPrintf, ensembleTr, tr, analyserSed, executerSed, operationsDiff, diffNormal, diffUnifie, nomsJours, nomsMois, formaterDate, lireDate, calendrier };
+};
+__defs['js/shell-aides.js'] = () => {
+// Outils communs aux commandes du shell simulé : couleurs ANSI, lecture des options longues (« --ignore-case »),
+// options à valeur répétable, messages d'erreur des algorithmes de texte. Aucune page web ici.
+
+const { ErreurTexte } = __m('js/shell-texte.js');
+
+const lignesDe = (t) => { const l = t.split('\n'); if (l.at(-1) === '') l.pop(); return l; };
+
+/** `outils` : ceux que `creerShell` donne aux commandes (au moins `T`). */
+function creerAides(outils) {
+  const { T } = outils;
+  const C = (actif, code, t) => (actif ? `\u001b[${code}m${t}\u001b[0m` : t);
+  const erreurTexte = (cmd, ctx, e) => {
+    if (e instanceof ErreurTexte) {
+      const m = T.erreursTexte[e.code] ?? e.code;
+      ctx.err(T.erreurs.autre(cmd, typeof m === 'function' ? m(e.detail) : m));
+    } else ctx.err(T.erreurs.autre(cmd, String(e?.message ?? e)));
+    ctx.code = 2;
+  };
+
+  /** Remplace les options longues connues (« --ignore-case ») par leur forme courte ; `=nom` : option « spéciale » rendue à part. */
+  function longues(cmd, args, table, ctx) {
+    const sortie = []; const speciales = {};
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (a === '--') { sortie.push(...args.slice(k)); break; }
+      if (!a.startsWith('--')) { sortie.push(a); continue; }
+      const [nom, ...v] = a.slice(2).split('=');
+      const valeur = v.length > 0 ? v.join('=') : undefined;
+      const t = table[nom];
+      if (t === undefined) { ctx.err(T.erreurs.option(cmd, a)); ctx.code = 2; return null; }
+      if (t.startsWith('=')) speciales[t.slice(1)] = valeur ?? true;
+      else if (valeur !== undefined) sortie.push(`-${t}`, valeur);
+      else sortie.push(`-${t}`);
+    }
+    return { args: sortie, speciales };
+  }
+
+  /** Retire de `args` toutes les occurrences d'une option à valeur répétable (« -e a -e b », « -ka ») ; retourne { args, valeurs }. */
+  function prendre(args, lettre) {
+    const reste = []; const valeurs = [];
+    const re = new RegExp(`^-([a-zA-Z]*)${lettre}(.*)$`);
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (a === '--') { reste.push(...args.slice(k)); break; }
+      const m = a.startsWith('--') ? null : re.exec(a);
+      if (!m) { reste.push(a); continue; }
+      const v = m[2] !== '' ? m[2] : args[++k];
+      if (v === undefined) { reste.push(a); continue; }
+      valeurs.push(v);
+      if (m[1] !== '') reste.push(`-${m[1]}`);
+    }
+    return { args: reste, valeurs };
+  }
+
+  const couleurActive = (speciales, ctx) => {
+    const v = speciales.color;
+    if (v === 'always' || v === 'yes' || v === 'force') return true;
+    if (v === 'never' || v === 'no' || v === 'none') return false;
+    return ctx.couleur === true; // « auto » (et, comme sur la plupart des systèmes, par défaut)
+  };
+
+  const nomsParCategorie = (nom, estDossier) => {
+    if (estDossier) return '1;34';
+    const ext = /\.([^.]+)$/.exec(nom)?.[1]?.toLowerCase();
+    if (!ext) return null;
+    if (['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar', 'zst'].includes(ext)) return '1;31';
+    if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico', 'avif'].includes(ext)) return '1;35';
+    if (['mp3', 'wav', 'ogg', 'flac', 'mp4', 'mkv', 'webm', 'mov'].includes(ext)) return '0;36';
+    if (['sh', 'bash'].includes(ext)) return '1;32';
+    return null;
+  };
+  const colorierNom = (actif, nom, estDossier) => { const c = actif ? nomsParCategorie(nom, estDossier) : null; return c ? `\u001b[${c}m${nom}\u001b[0m` : nom; };
+
+  const comparerNoms = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+
+  return { C, lignesDe, longues, prendre, couleurActive, colorierNom, comparerNoms, erreurTexte };
+}
+return { lignesDe, creerAides };
+};
+__defs['js/shell-commandes-texte.js'] = () => {
+// Les commandes « de texte » du shell simulé (grep, sed, sort, diff, ls, date…). Elles utilisent les algorithmes de
+// shell-texte.js et les outils du shell (`creerShell` les passe dans `outils`). Aucune page web ici : testé avec `node --test`.
+// Une commande reçoit `ctx` : { args, stdin, tty, out(), err(), code, flux }. `ctx.tty` est vrai quand la sortie va à
+// l'écran (dernière commande d'un tube, sans redirection) : seulement alors on ajoute des couleurs, comme les vrais programmes.
+
+const { regexPosix, echappements, formaterPrintf, tr: trTexte, analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, formaterDate, lireDate, calendrier, ErreurTexte } = __m('js/shell-texte.js');
+const { decoder } = __m('js/texte.js');
+const { nomDe } = __m('js/disque.js');
+const { creerAides } = __m('js/shell-aides.js');
+
+const echapperRegex = (t) => t.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+
+function creerCommandesTexte(o) {
+  const { T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk } = o;
+  const { C, lignesDe, longues, prendre, couleurActive, colorierNom, comparerNoms, erreurTexte } = creerAides(o);
+  const encodeur = new TextEncoder();
+  const langue = T.codeLangue ?? 'fr';
+
+  // ===================================================================================================== grep
+  const tableGrep = {
+    'ignore-case': 'i', 'line-number': 'n', 'invert-match': 'v', count: 'c', recursive: 'r', 'dereference-recursive': 'R', 'files-with-matches': 'l',
+    'files-without-match': 'L', 'extended-regexp': 'E', 'fixed-strings': 'F', 'perl-regexp': 'P', 'basic-regexp': 'G', 'only-matching': 'o',
+    'word-regexp': 'w', 'line-regexp': 'x', quiet: 'q', silent: 'q', 'no-messages': 's', 'with-filename': 'H', 'no-filename': 'h',
+    'max-count': 'm', 'after-context': 'A', 'before-context': 'B', context: 'C', regexp: 'e',
+    color: '=color', colour: '=color', include: '=include', exclude: '=exclude', 'exclude-dir': '=excludedir', text: 'a',
+  };
+
+  function grep(ctx) {
+    const L = longues('grep', ctx.args, tableGrep, ctx);
+    if (!L) return;
+    const E = prendre(L.args, 'e');
+    const op = options('grep', E.args, ['i', 'n', 'v', 'c', 'l', 'L', 'r', 'R', 'E', 'G', 'F', 'P', 'o', 'w', 'x', 'q', 's', 'H', 'h', 'a', 'I', 'U'], ['A', 'B', 'C', 'm'], ctx);
+    if (!op) return;
+    const motifs = [...E.valeurs];
+    let reste = op.reste;
+    if (motifs.length === 0) { if (reste.length === 0) { ctx.err(T.erreurs.manque('grep', 'motif')); ctx.code = 2; return; } motifs.push(reste[0]); reste = reste.slice(1); }
+    const nombres = {};
+    for (const k of ['A', 'B', 'C', 'm']) if (op.valeurs[k] !== undefined) { const v = nombreOk(op.valeurs[k]); if (v === null) { ctx.err(T.erreurs.nombre('grep', op.valeurs[k])); ctx.code = 2; return; } nombres[k] = v; }
+    const apres = nombres.A ?? nombres.C ?? 0; const avant = nombres.B ?? nombres.C ?? 0;
+    const maxM = nombres.m ?? Infinity;
+    const insensible = op.opts.has('i');
+    // Le motif : une ou plusieurs expressions (une par ligne ou par -e), réunies en une seule
+    const morceaux = [];
+    try {
+      for (const m of motifs.flatMap((x) => x.split('\n'))) {
+        if (op.opts.has('F')) morceaux.push(echapperRegex(m));
+        else if (op.opts.has('P')) { new RegExp(m); morceaux.push(m); }
+        else morceaux.push(regexPosix(m, { etendu: op.opts.has('E'), insensible }).source);
+      }
+    } catch (e) { ctx.err(T.erreurs.motif('grep', motifs.join(' | '))); ctx.code = 2; return; }
+    let src = morceaux.length === 1 ? morceaux[0] : morceaux.map((m) => `(?:${m})`).join('|');
+    if (op.opts.has('x')) src = `^(?:${src})$`; else if (op.opts.has('w')) src = `(?<![\\w])(?:${src})(?![\\w])`;
+    let reTest; let reTous;
+    try { reTest = new RegExp(src, insensible ? 'i' : ''); reTous = new RegExp(src, `g${insensible ? 'i' : ''}`); } catch { ctx.err(T.erreurs.motif('grep', motifs.join(' | '))); ctx.code = 2; return; }
+
+    const recursif = op.opts.has('r') || op.opts.has('R');
+    const inclure = typeof L.speciales.include === 'string' ? jokerVersRegex(L.speciales.include) : null;
+    const exclure = typeof L.speciales.exclude === 'string' ? jokerVersRegex(L.speciales.exclude) : null;
+    const exclureDossier = typeof L.speciales.excludedir === 'string' ? jokerVersRegex(L.speciales.excludedir) : null;
+    const sources = [];
+    const silence = op.opts.has('s');
+    const erreurFichier = (m) => { if (!silence) ctx.err(m); ctx.code = 2; };
+    if (reste.length === 0 && !recursif) { if (ctx.stdin !== null) sources.push({ nom: T.entreeStandard, texte: ctx.stdin }); }
+    else {
+      for (const arg of reste.length === 0 ? ['.'] : reste) {
+        const c = chemin(arg);
+        if (!existe(c)) { erreurFichier(T.erreurs.introuvable('grep', arg)); continue; }
+        if (type(c) === 'dossier') {
+          if (!recursif) { erreurFichier(T.erreurs.estDossier('grep', arg)); continue; }
+          for (const f of sousFichiers(c).filter((x) => x.type === 'fichier')) {
+            const rel = f.chemin.slice(c.length === 1 ? 1 : c.length + 1);
+            const nom = nomDe(f.chemin);
+            if (inclure && !inclure.test(nom)) continue;
+            if (exclure && exclure.test(nom)) continue;
+            if (exclureDossier && rel.split('/').slice(0, -1).some((d) => exclureDossier.test(d))) continue;
+            const lu = decoder(f.contenu, 50 * 1024 * 1024);
+            if (lu.binaire && !op.opts.has('a')) continue;
+            sources.push({ nom: reste.length === 0 || arg === '.' ? rel : `${arg.replace(/\/$/, '')}/${rel}`, texte: lu.binaire ? new TextDecoder().decode(f.contenu) : lu.texte });
+          }
+        } else {
+          const texte = lireTexteFichier('grep', arg, { err: (m) => erreurFichier(m) });
+          if (texte === null) continue;
+          sources.push({ nom: arg, texte });
+        }
+      }
+    }
+    const couleur = couleurActive(L.speciales, ctx);
+    const prefixer = op.opts.has('H') || (!op.opts.has('h') && (sources.length > 1 || recursif));
+    const inverse = op.opts.has('v');
+    const silencieux = op.opts.has('q');
+    let trouve = false; let imprime = false;
+    const sepNom = (nom, c) => (prefixer ? `${C(couleur, '35', nom)}${C(couleur, '36', c)}` : '');
+    const surligner = (l) => {
+      if (!couleur || inverse) return l;
+      reTous.lastIndex = 0; let res = ''; let dernier = 0; let m;
+      while ((m = reTous.exec(l)) !== null) {
+        if (m[0] === '') { reTous.lastIndex++; continue; }
+        res += l.slice(dernier, m.index) + C(true, '1;31', m[0]); dernier = m.index + m[0].length;
+      }
+      return res + l.slice(dernier);
+    };
+    for (const s of sources) {
+      const lignes = lignesDe(s.texte);
+      const sel = lignes.map((l) => reTest.test(l) !== inverse);
+      if (maxM < Infinity) { let n = 0; for (let k = 0; k < sel.length; k++) { if (sel[k] && ++n === maxM) { for (let j = k + 1; j < sel.length; j++) sel[j] = false; break; } } }
+      const compte = sel.filter(Boolean).length;
+      if (compte > 0) trouve = true;
+      if (silencieux) { if (trouve) break; continue; }
+      if (op.opts.has('l')) { if (compte > 0) { ctx.out(`${C(couleur, '35', s.nom)}\n`); } continue; }
+      if (op.opts.has('L')) { if (compte === 0) ctx.out(`${C(couleur, '35', s.nom)}\n`); continue; }
+      if (op.opts.has('c')) { ctx.out(`${sepNom(s.nom, ':')}${compte}\n`); continue; }
+      if (op.opts.has('o')) {
+        lignes.forEach((l, k) => {
+          if (!sel[k] || inverse) return;
+          reTous.lastIndex = 0; let m;
+          while ((m = reTous.exec(l)) !== null) {
+            if (m[0] === '') { reTous.lastIndex++; continue; }
+            ctx.out(`${sepNom(s.nom, ':')}${op.opts.has('n') ? `${C(couleur, '32', k + 1)}${C(couleur, '36', ':')}` : ''}${C(couleur, '1;31', m[0])}\n`);
+          }
+        });
+        continue;
+      }
+      const genre = new Map();
+      sel.forEach((v, k) => { if (v) { for (let d = 1; d <= avant; d++) if (k - d >= 0 && !genre.has(k - d)) genre.set(k - d, 'c'); for (let d = 1; d <= apres; d++) if (k + d < sel.length && !sel[k + d] && !genre.has(k + d)) genre.set(k + d, 'c'); } });
+      sel.forEach((v, k) => { if (v) genre.set(k, 'm'); });
+      let dernierK = -2;
+      for (const k of [...genre.keys()].sort((a, b) => a - b)) {
+        if ((apres > 0 || avant > 0) && imprime && k !== dernierK + 1) ctx.out(`${C(couleur, '36', '--')}\n`);
+        const c = genre.get(k) === 'm' ? ':' : '-';
+        ctx.out(`${sepNom(s.nom, c)}${op.opts.has('n') ? `${C(couleur, '32', k + 1)}${C(couleur, '36', c)}` : ''}${c === ':' ? surligner(lignes[k]) : lignes[k]}\n`);
+        dernierK = k; imprime = true;
+      }
+    }
+    if (silencieux) { ctx.code = trouve ? 0 : (ctx.code === 2 ? 2 : 1); return; }
+    if (ctx.code === 0 && !trouve) ctx.code = 1;
+    if (ctx.code === 2 && trouve && silencieux) ctx.code = 0;
+  }
+
+  // ===================================================================================================== sort / uniq / cut
+  const tableSort = { reverse: 'r', 'numeric-sort': 'n', unique: 'u', 'ignore-case': 'f', 'ignore-leading-blanks': 'b', 'human-numeric-sort': 'h', 'version-sort': 'V', 'field-separator': 't', key: 'k', output: 'o', stable: 's', check: 'c' };
+  const nombreDebut = (t) => { const m = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)/.exec(t); return m ? Number.parseFloat(m[0]) : 0; };
+  const humain = (t) => { const m = /^\s*([-+]?\d+(?:\.\d+)?)\s*([KMGTPE]?)/i.exec(t); if (!m) return 0; return Number.parseFloat(m[1]) * 1024 ** (m[2] === '' ? 0 : 'KMGTPE'.indexOf(m[2].toUpperCase()) + 1); };
+
+  async function sort(ctx) {
+    const L = longues('sort', ctx.args, tableSort, ctx);
+    if (!L) return;
+    const K = prendre(L.args, 'k');
+    const op = options('sort', K.args, ['r', 'n', 'u', 'f', 'b', 'h', 'V', 's', 'c', 'd', 'g'], ['t', 'o'], ctx);
+    if (!op) return;
+    const cles = [];
+    for (const spec of K.valeurs) {
+      const m = /^(\d+)(?:\.(\d+))?([bdfghnrV]*)(?:,(\d+)(?:\.(\d+))?([bdfghnrV]*))?$/.exec(spec);
+      if (!m || Number(m[1]) < 1) { ctx.err(T.erreurs.option('sort', `-k ${spec}`)); ctx.code = 2; return; }
+      cles.push({ f1: Number(m[1]), c1: Number(m[2] ?? 0), f2: m[4] ? Number(m[4]) : null, c2: Number(m[5] ?? 0), opts: new Set([...(m[3] ?? ''), ...(m[6] ?? '')]) });
+    }
+    const globales = new Set([...op.opts]);
+    if (cles.length === 0) cles.push({ f1: 1, c1: 0, f2: null, c2: 0, opts: new Set(), tout: true });
+    const sep = op.valeurs.t;
+    const champs = (l) => (sep !== undefined ? l.split(sep) : (l.match(/[ \t]*[^ \t]+/g) ?? []));
+    const cle = (l, k) => {
+      let texte;
+      if (k.tout) texte = l;
+      else {
+        const fs = champs(l); const a = k.f1 - 1;
+        if (a >= fs.length) texte = '';
+        else {
+          const sel = fs.slice(a, k.f2 ?? fs.length);
+          if (k.f2 !== null && k.c2 > 0) sel[sel.length - 1] = sel.at(-1).slice(0, k.c2);
+          if (k.c1 > 0) sel[0] = sel[0].slice(k.c1 - 1);
+          texte = sel.join(sep ?? '');
+        }
+      }
+      if (k.opts.has('b') || globales.has('b')) texte = texte.trimStart();
+      return texte;
+    };
+    const comparer = (a, b, k) => {
+      const fo = (x) => k.opts.has(x) || (k.opts.size === 0 && globales.has(x));
+      let r;
+      const x = cle(a, k); const y = cle(b, k);
+      if (fo('n') || fo('g')) r = nombreDebut(x) - nombreDebut(y);
+      else if (fo('h')) r = humain(x) - humain(y);
+      else if (fo('V')) r = x.localeCompare(y, 'en', { numeric: true });
+      else { const p = fo('f') ? x.toLowerCase() : x; const q = fo('f') ? y.toLowerCase() : y; r = p < q ? -1 : p > q ? 1 : 0; }
+      return fo('r') ? -r : r;
+    };
+    const lignes = [];
+    for (const e of entrees('sort', op.reste, ctx)) lignes.push(...lignesDe(e.texte));
+    const cmp = (a, b) => { for (const k of cles) { const r = comparer(a, b, k); if (r !== 0) return r; } return 0; };
+    const dernier = (a, b) => { if (op.opts.has('s')) return 0; const r = a < b ? -1 : a > b ? 1 : 0; return globales.has('r') && cles.every((k) => k.opts.size === 0) ? -r : r; };
+    if (op.opts.has('c')) {
+      for (let k = 1; k < lignes.length; k++) if (cmp(lignes[k - 1], lignes[k]) > 0 || (cmp(lignes[k - 1], lignes[k]) === 0 && op.opts.has('u'))) { ctx.err(T.erreurs.desordre('sort', k + 1, lignes[k])); ctx.code = 1; return; }
+      return;
+    }
+    let tri = lignes.map((l, k) => [l, k]).sort((x, y) => cmp(x[0], y[0]) || dernier(x[0], y[0]) || x[1] - y[1]).map((x) => x[0]);
+    if (op.opts.has('u')) tri = tri.filter((l, k) => k === 0 || cmp(tri[k - 1], l) !== 0);
+    const texte = tri.length > 0 ? `${tri.join('\n')}\n` : '';
+    if (op.valeurs.o !== undefined) {
+      try { await disque.ecrire(chemin(op.valeurs.o), texte); } catch (e) { erreurDisque('sort', ctx, e, op.valeurs.o); }
+    } else ctx.out(texte);
+  }
+
+  function uniq(ctx) {
+    const L = longues('uniq', ctx.args, { count: 'c', repeated: 'd', unique: 'u', 'ignore-case': 'i' }, ctx);
+    if (!L) return;
+    const op = options('uniq', L.args, ['c', 'd', 'u', 'i'], [], ctx);
+    if (!op) return;
+    const ents = entrees('uniq', op.reste.slice(0, 1), ctx);
+    const norm = (l) => (op.opts.has('i') ? l.toLowerCase() : l);
+    for (const e of ents) {
+      const l = lignesDe(e.texte);
+      let k = 0;
+      while (k < l.length) {
+        let m = k; while (m + 1 < l.length && norm(l[m + 1]) === norm(l[k])) m++;
+        const n = m - k + 1;
+        if ((!op.opts.has('d') || n > 1) && (!op.opts.has('u') || n === 1)) ctx.out(`${op.opts.has('c') ? `${String(n).padStart(7)} ` : ''}${l[k]}\n`);
+        k = m + 1;
+      }
+    }
+  }
+
+  function parseListe(spec) {
+    const plages = [];
+    for (const p of spec.split(',')) {
+      const m = /^(\d*)(-?)(\d*)$/.exec(p);
+      if (!m || p === '' || p === '-') return null;
+      const a = m[1] === '' ? 1 : Number(m[1]);
+      const b = m[2] === '' ? a : (m[3] === '' ? Infinity : Number(m[3]));
+      if (a < 1 || b < a) return null;
+      plages.push([a, b]);
+    }
+    return plages;
+  }
+
+  function cut(ctx) {
+    const L = longues('cut', ctx.args, { fields: 'f', delimiter: 'd', characters: 'c', bytes: 'b', 'only-delimited': 's', complement: '=complement', 'output-delimiter': '=sortie' }, ctx);
+    if (!L) return;
+    const op = options('cut', L.args, ['s'], ['f', 'd', 'c', 'b'], ctx);
+    if (!op) return;
+    const modeCar = op.valeurs.c !== undefined || op.valeurs.b !== undefined;
+    const spec = op.valeurs.f ?? op.valeurs.c ?? op.valeurs.b;
+    if (spec === undefined) { ctx.err(T.erreurs.manque('cut', 'liste de champs (-f)')); ctx.code = 1; return; }
+    const plages = parseListe(spec);
+    if (plages === null) { ctx.err(T.erreurs.nombre('cut', spec)); ctx.code = 1; return; }
+    const prendre1 = (i) => plages.some(([a, b]) => i >= a && i <= b) !== (L.speciales.complement === true);
+    const sep = op.valeurs.d ?? '\t';
+    const sortieSep = typeof L.speciales.sortie === 'string' ? L.speciales.sortie : sep;
+    for (const e of entrees('cut', op.reste, ctx)) {
+      for (const ligne of lignesDe(e.texte)) {
+        if (modeCar) { ctx.out(`${[...ligne].filter((_, k) => prendre1(k + 1)).join('')}\n`); continue; }
+        if (!ligne.includes(sep)) { if (!op.opts.has('s')) ctx.out(`${ligne}\n`); continue; }
+        ctx.out(`${ligne.split(sep).filter((_, k) => prendre1(k + 1)).join(sortieSep)}\n`);
+      }
+    }
+  }
+
+  // ===================================================================================================== head / tail
+  function tete(cmd, ctx, debut) {
+    const brut = [];
+    ctx.args.forEach((a, k) => { brut.push(/^-\d+$/.test(a) && !['-n', '-c'].includes(ctx.args[k - 1]) ? `-n${a.slice(1)}` : a); });
+    const L = longues(cmd, brut, { lines: 'n', bytes: 'c', quiet: 'q', silent: 'q', verbose: 'v' }, ctx);
+    if (!L) return;
+    const op = options(cmd, L.args, ['q', 'v'], ['n', 'c'], ctx);
+    if (!op) return;
+    const octets = op.valeurs.c !== undefined;
+    const brutN = octets ? op.valeurs.c : (op.valeurs.n ?? '10');
+    const m = /^([+-]?)(\d+)$/.exec(brutN);
+    if (!m) { ctx.err(T.erreurs.nombre(cmd, brutN)); ctx.code = 1; return; }
+    const n = Number(m[2]); const signe = m[1];
+    const ents = entrees(cmd, op.reste, ctx);
+    const entetes = op.opts.has('v') || (ents.length > 1 && !op.opts.has('q'));
+    ents.forEach((e, k) => {
+      if (entetes) ctx.out(`${k > 0 ? '\n' : ''}==> ${e.nom === '-' ? T.entreeStandard : e.nom} <==\n`);
+      if (octets) {
+        const b = encodeur.encode(e.texte);
+        let part;
+        if (debut) part = signe === '-' ? b.slice(0, Math.max(0, b.length - n)) : b.slice(0, n);
+        else part = signe === '+' ? b.slice(Math.max(0, n - 1)) : b.slice(Math.max(0, b.length - n));
+        ctx.out(new TextDecoder().decode(part));
+        return;
+      }
+      const l = lignesDe(e.texte);
+      let choisies;
+      if (debut) choisies = signe === '-' ? l.slice(0, Math.max(0, l.length - n)) : l.slice(0, n);
+      else choisies = signe === '+' ? l.slice(Math.max(0, n - 1)) : (n === 0 ? [] : l.slice(Math.max(0, l.length - n)));
+      if (choisies.length > 0) ctx.out(`${choisies.join('\n')}\n`);
+    });
+  }
+
+  // ===================================================================================================== echo / printf
+  function echo(ctx) {
+    let args = ctx.args; let nl = true; let esc = false;
+    while (args.length > 0 && /^-[neE]+$/.test(args[0])) {
+      for (const ch of args[0].slice(1)) { if (ch === 'n') nl = false; else esc = ch === 'e'; }
+      args = args.slice(1);
+    }
+    let texte = args.join(' ');
+    if (esc) { const r = echappements(texte); texte = r.texte; if (r.fin) nl = false; }
+    ctx.out(texte + (nl ? '\n' : ''));
+  }
+
+  function printf(ctx) {
+    if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('printf', 'format')); ctx.code = 2; return; }
+    ctx.out(formaterPrintf(ctx.args[0], ctx.args.slice(1)));
+  }
+
+  // ===================================================================================================== basename / dirname
+  const sansBarres = (a) => { const t = a.replace(/\/+$/, ''); return t === '' && a.startsWith('/') ? '/' : t; };
+  function basename(ctx) {
+    const L = longues('basename', ctx.args, { multiple: 'a', suffix: 's', zero: 'z' }, ctx);
+    if (!L) return;
+    const op = options('basename', L.args, ['a', 'z'], ['s'], ctx);
+    if (!op) return;
+    if (op.reste.length === 0) { ctx.err(T.erreurs.manque('basename', 'chemin')); ctx.code = 1; return; }
+    const multiple = op.opts.has('a') || op.valeurs.s !== undefined;
+    const suffixe = op.valeurs.s ?? (multiple ? '' : (op.reste[1] ?? ''));
+    for (const a of multiple ? op.reste : op.reste.slice(0, 1)) {
+      const t = sansBarres(a);
+      let n = t === '/' ? '/' : t.slice(t.lastIndexOf('/') + 1);
+      if (suffixe !== '' && n !== suffixe && n.endsWith(suffixe)) n = n.slice(0, -suffixe.length);
+      ctx.out(`${n}\n`);
+    }
+  }
+  function dirname(ctx) {
+    if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('dirname', 'chemin')); ctx.code = 1; return; }
+    for (const a of ctx.args) {
+      const t = sansBarres(a); const k = t.lastIndexOf('/');
+      ctx.out(`${t === '/' ? '/' : k < 0 ? '.' : k === 0 ? '/' : t.slice(0, k).replace(/\/+$/, '') || '/'}\n`);
+    }
+  }
+
+  // ===================================================================================================== date / cal
+  function date(ctx) {
+    let utc = false; let format = null; let source = null; let iso = null; let rfc = false; let fichier = null;
+    const args = [...ctx.args];
+    while (args.length > 0) {
+      const a = args.shift();
+      if (a === '-u' || a === '--utc' || a === '--universal') utc = true;
+      else if (a === '-d' || a === '--date') { source = args.shift(); if (source === undefined) { ctx.err(T.erreurs.manque('date', 'date')); ctx.code = 1; return; } }
+      else if (a.startsWith('--date=')) source = a.slice(7);
+      else if (a === '-r' || a === '--reference') { fichier = args.shift(); }
+      else if (a === '-I' || a === '--iso-8601') iso = 'date';
+      else if (a.startsWith('-I') || a.startsWith('--iso-8601=')) iso = a.split(/=|^-I/).pop() || 'date';
+      else if (a === '-R' || a === '--rfc-email') rfc = true;
+      else if (a.startsWith('+')) format = a.slice(1);
+      else { ctx.err(T.erreurs.option('date', a)); ctx.code = 1; return; }
+    }
+    let d = maintenant();
+    if (fichier !== null) {
+      const c = chemin(fichier);
+      if (!existe(c)) { ctx.err(T.erreurs.introuvable('date', fichier)); ctx.code = 1; return; }
+      d = new Date(disque.info(c).modifie || 0);
+    } else if (source !== null) {
+      d = lireDate(source, maintenant());
+      if (d === null || Number.isNaN(d.getTime())) { ctx.err(T.erreurs.date('date', source)); ctx.code = 1; return; }
+    }
+    const o2 = { utc, langue };
+    if (iso !== null) {
+      if (iso === 'date') { ctx.out(`${formaterDate(d, '%F', o2)}\n`); return; }
+      const dec = formaterDate(d, '%z', o2).replace(/(\d\d)(\d\d)$/, '$1:$2');
+      const m = { hours: '%FT%H', minutes: '%FT%H:%M', seconds: '%FT%T', ns: '%FT%T,%N' }[iso] ?? '%FT%T';
+      ctx.out(`${formaterDate(d, m, o2)}${dec}\n`); return;
+    }
+    if (rfc) { ctx.out(`${formaterDate(d, '%a, %d %b %Y %T %z', { utc, langue: 'en' })}\n`); return; }
+    ctx.out(`${formaterDate(d, format ?? (langue === 'fr' ? '%a %e %b %Y %T %Z' : '%a %b %e %T %Z %Y'), o2)}\n`);
+  }
+
+  function cal(ctx) {
+    const nombres = ctx.args.filter((a) => /^\d+$/.test(a)).map(Number);
+    if (nombres.length !== ctx.args.length || nombres.length > 2) { ctx.err(T.erreurs.option('cal', ctx.args.join(' '))); ctx.code = 1; return; }
+    const maint = maintenant();
+    let mois; let annee;
+    if (nombres.length === 0) { mois = maint.getMonth(); annee = maint.getFullYear(); }
+    else if (nombres.length === 1) { annee = nombres[0]; mois = null; }
+    else { mois = nombres[0] - 1; annee = nombres[1]; }
+    if (annee < 1 || annee > 9999 || (mois !== null && (mois < 0 || mois > 11))) { ctx.err(T.erreurs.nombre('cal', ctx.args.join(' '))); ctx.code = 1; return; }
+    const colore = ctx.couleur === true;
+    const un = (m) => { const t = calendrier(annee, m, { langue, aujourdhui: maint }); return colore ? t : t.replace(/\u001b\[[0-9;]*m/g, ''); };
+    if (mois !== null) ctx.out(un(mois));
+    else { ctx.out(`${String(annee).padStart(33)}\n`); for (let m = 0; m < 12; m++) ctx.out(`\n${un(m)}`); }
+  }
+
+  return {
+    grep, sort, uniq, cut, echo, printf, basename, dirname, date, cal,
+    head(ctx) { tete('head', ctx, true); },
+    tail(ctx) { tete('tail', ctx, false); },
+  };
+}
+return { creerCommandesTexte };
+};
+__defs['js/shell-commandes-fichiers.js'] = () => {
+// Suite des commandes du shell simulé : listage (ls, tree), édition de flux (sed, tr), comparaison (diff) et petits utilitaires
+// (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, which, file, realpath, printenv, xxd).
+// Mêmes conventions que shell-commandes-texte.js (`ctx.tty` : couleurs seulement quand la sortie va à l'écran).
+
+const { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr: trTexte, formaterDate, echappements } = __m('js/shell-texte.js');
+const { decoder } = __m('js/texte.js');
+const { nomDe, parent, joindre, ErreurDisque } = __m('js/disque.js');
+const { creerAides } = __m('js/shell-aides.js');
+
+const MAX_PROFONDEUR = 40;
+const LIMITE_SEQ = 1_000_000;
+
+/** MD5 (RFC 1321) d'un tableau d'octets : la bibliothèque du navigateur ne l'offre pas. */
+function md5(octets) {
+  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0);
+  const S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+  const n = octets.length;
+  const total = Math.ceil((n + 9) / 64) * 64;
+  const buf = new Uint8Array(total);
+  buf.set(octets); buf[n] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, (n << 3) >>> 0, true);
+  dv.setUint32(total - 4, Math.floor(n / 0x20000000), true);
+  let a0 = 0x67452301; let b0 = 0xefcdab89; let c0 = 0x98badcfe; let d0 = 0x10325476;
+  for (let off = 0; off < total; off += 64) {
+    const M = Array.from({ length: 16 }, (_, i) => dv.getUint32(off + i * 4, true));
+    let A = a0; let B = b0; let C = c0; let D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F; let g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; } else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; } else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; } else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      B = (B + ((F << S[i]) | (F >>> (32 - S[i])))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  const hex = (x) => [0, 8, 16, 24].map((s) => ((x >>> s) & 255).toString(16).padStart(2, '0')).join('');
+  return hex(a0) + hex(b0) + hex(c0) + hex(d0);
+}
+
+const humainTaille = (n) => {
+  if (n < 1024) return String(n);
+  const u = ['K', 'M', 'G', 'T']; let v = n / 1024; let i = 0;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (v < 10 ? (Math.ceil(v * 10) / 10).toFixed(1) : String(Math.ceil(v))) + u[i];
+};
+
+function creerCommandesFichiers(o) {
+  const { T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk, commandes } = o;
+  const { C, lignesDe, longues, couleurActive, colorierNom, comparerNoms, erreurTexte } = creerAides(o);
+  const langue = T.codeLangue ?? 'fr';
+  const encodeur = new TextEncoder();
+  const octetsDe = (e) => (e.octets ?? encodeur.encode(e.texte));
+
+  /** Les entrées en OCTETS (fichiers ou entrée standard) : { nom, octets }. */
+  function entreesOctets(cmd, fichiers, ctx) {
+    if (fichiers.length === 0) return ctx.stdin === null ? [] : [{ nom: '-', octets: encodeur.encode(ctx.stdin) }];
+    const sortie = [];
+    for (const f of fichiers) {
+      if (f === '-') { sortie.push({ nom: '-', octets: encodeur.encode(ctx.stdin ?? '') }); continue; }
+      const c = chemin(f);
+      if (!existe(c)) { ctx.err(T.erreurs.introuvable(cmd, f)); ctx.code = 1; continue; }
+      if (type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(cmd, f)); ctx.code = 1; continue; }
+      sortie.push({ nom: f, octets: lireOctets(c) });
+    }
+    return sortie;
+  }
+
+  // ===================================================================================================== ls
+  function infoDe(c) { try { return disque.info(c); } catch { return { type: 'dossier', taille: 0, modifie: 0 }; } }
+
+  function ls(ctx) {
+    const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
+    if (!L) return;
+    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U'], [], ctx);
+    if (!op) return;
+    const couleur = couleurActive(L.speciales, ctx);
+    const long = op.opts.has('l');
+    const parLigne = long || op.opts.has('1') || ctx.tty !== true;
+    const toutVoir = op.opts.has('a') || op.opts.has('A');
+    const maint = maintenant();
+    const formatDate = (ms) => {
+      const d = new Date(ms || 0);
+      const recent = maint - d >= -3600_000 && maint - d < 182.5 * 86400_000;
+      if (langue === 'fr') return formaterDate(d, recent ? '%e %b %H:%M' : '%e %b  %Y', { langue });
+      return formaterDate(d, recent ? '%b %e %H:%M' : '%b %e  %Y', { langue });
+    };
+    const entreeDe = (e) => ({ nom: e.nom, type: e.type, taille: e.type === 'dossier' ? 4096 : e.taille, modifie: e.modifie, chemin: e.chemin });
+    const trier = (liste) => {
+      const l = [...liste];
+      if (op.opts.has('U')) return l;
+      if (op.opts.has('S')) l.sort((a, b) => b.taille - a.taille || comparerNoms(a.nom, b.nom));
+      else if (op.opts.has('t')) l.sort((a, b) => (b.modifie || 0) - (a.modifie || 0) || comparerNoms(a.nom, b.nom));
+      else l.sort((a, b) => comparerNoms(a.nom, b.nom));
+      if (L.speciales.dirsd) l.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dossier' ? -1 : 1));
+      return op.opts.has('r') ? l.reverse() : l;
+    };
+    const suffixe = (e) => ((op.opts.has('F') || op.opts.has('p')) && e.type === 'dossier' ? '/' : '');
+    const nomAffiche = (e) => colorierNom(couleur, e.nom, e.type === 'dossier') + suffixe(e);
+    const afficher = (liste, avecTotal) => {
+      if (liste.length === 0) return;
+      if (!long) { ctx.out(parLigne ? liste.map((e) => `${nomAffiche(e)}\n`).join('') : `${liste.map(nomAffiche).join('  ')}\n`); return; }
+      const lignes = liste.map((e) => {
+        const dossier = e.type === 'dossier';
+        const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? disque.lister(e.chemin).filter((x) => x.type === 'dossier').length : 0) : 1;
+        return { e, perm: dossier ? 'drwxr-xr-x' : '-rw-r--r--', liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
+      });
+      const w = (k) => Math.max(...lignes.map((l) => l[k].length));
+      const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
+      const user = env.get('USER') ?? 'dev';
+      if (avecTotal) {
+        const blocs = liste.reduce((s, e) => s + Math.max(4, Math.ceil(e.taille / 4096) * 4), 0);
+        ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
+      }
+      for (const l of lignes) ctx.out(`${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e)}\n`);
+    };
+    const parcourir = (arg, c, profondeur, titre) => {
+      if (titre) ctx.out(`${arg}:\n`);
+      let liste = disque.lister(c).filter((e) => toutVoir || !e.nom.startsWith('.')).map(entreeDe);
+      if (op.opts.has('a')) liste = [{ nom: '.', type: 'dossier', taille: 4096, modifie: infoDe(c).modifie, chemin: c }, { nom: '..', type: 'dossier', taille: 4096, modifie: infoDe(parent(c)).modifie, chemin: parent(c) }, ...liste];
+      liste = trier(liste);
+      afficher(liste, true);
+      if (op.opts.has('R') && profondeur < MAX_PROFONDEUR) {
+        for (const e of liste.filter((x) => x.type === 'dossier' && x.nom !== '.' && x.nom !== '..')) { ctx.out('\n'); parcourir(arg === '.' ? `./${e.nom}` : `${arg.replace(/\/$/, '')}/${e.nom}`, e.chemin, profondeur + 1, true); }
+      }
+    };
+    const cibles = op.reste.length > 0 ? op.reste : ['.'];
+    const fichiers = []; const dossiers = [];
+    for (const arg of cibles) {
+      const c = chemin(arg);
+      if (!existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
+      if (type(c) === 'dossier' && !op.opts.has('d')) dossiers.push({ arg, c });
+      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c }); }
+    }
+    afficher(trier(fichiers), false);
+    const titres = cibles.length > 1 || op.opts.has('R');
+    dossiers.forEach((d, k) => { if (k > 0 || fichiers.length > 0) ctx.out('\n'); parcourir(d.arg, d.c, 0, titres); });
+  }
+
+  // ===================================================================================================== tree
+  function tree(ctx) {
+    const op = options('tree', ctx.args, ['a', 'd', 'C', 'F'], ['L', 'I'], ctx);
+    if (!op) return;
+    let profMax = Infinity;
+    if (op.valeurs.L !== undefined) { const v = nombreOk(op.valeurs.L); if (v === null || v < 1) { ctx.err(T.erreurs.nombre('tree', op.valeurs.L)); ctx.code = 1; return; } profMax = v; }
+    const exclus = (op.valeurs.I ?? '').split('|').filter(Boolean).map((g) => jokerVersRegex(g));
+    const couleur = op.opts.has('C') || ctx.couleur === true;
+    const arg = op.reste[0] ?? '.';
+    const c = chemin(arg);
+    if (!existe(c)) { ctx.err(T.erreurs.introuvable('tree', arg)); ctx.code = 1; return; }
+    ctx.out(`${colorierNom(couleur, arg, type(c) === 'dossier')}\n`);
+    let dossiers = 0; let fichiers = 0;
+    const dessiner = (dossier, prefixe, profondeur) => {
+      if (profondeur >= profMax || profondeur > MAX_PROFONDEUR) return;
+      const liste = disque.lister(dossier)
+        .filter((e) => (op.opts.has('a') || !e.nom.startsWith('.')) && !exclus.some((re) => re.test(e.nom)) && (!op.opts.has('d') || e.type === 'dossier'))
+        .sort((a, b) => comparerNoms(a.nom, b.nom));
+      liste.forEach((e, k) => {
+        const dernier = k === liste.length - 1;
+        ctx.out(`${prefixe}${dernier ? '└── ' : '├── '}${colorierNom(couleur, e.nom, e.type === 'dossier')}${op.opts.has('F') && e.type === 'dossier' ? '/' : ''}\n`);
+        if (e.type === 'dossier') { dossiers++; dessiner(e.chemin, `${prefixe}${dernier ? '    ' : '│   '}`, profondeur + 1); } else fichiers++;
+      });
+    };
+    if (type(c) === 'dossier') dessiner(c, '', 0);
+    ctx.out(`\n${T.ls.resume(dossiers, fichiers)}\n`);
+  }
+
+  // ===================================================================================================== sed
+  async function sed(ctx) {
+    const args = ctx.args;
+    let silencieux = false; let etendu = false; let enPlace = null; const scripts = []; const fichiersScript = []; const reste = [];
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (a === '--') { reste.push(...args.slice(k + 1)); break; }
+      if (a.startsWith('--')) {
+        const [n, ...v] = a.slice(2).split('='); const val = v.length > 0 ? v.join('=') : undefined;
+        if (n === 'quiet' || n === 'silent') silencieux = true;
+        else if (n === 'regexp-extended') etendu = true;
+        else if (n === 'expression') scripts.push(val ?? args[++k] ?? '');
+        else if (n === 'file') fichiersScript.push(val ?? args[++k] ?? '');
+        else if (n === 'in-place') enPlace = val ?? '';
+        else if (n === 'separate' || n === 'posix') { /* sans effet ici */ }
+        else { ctx.err(T.erreurs.option('sed', a)); ctx.code = 1; return; }
+        continue;
+      }
+      if (a.length > 1 && a[0] === '-') {
+        for (let m = 1; m < a.length; m++) {
+          const ch = a[m];
+          if (ch === 'n') silencieux = true;
+          else if (ch === 'E' || ch === 'r') etendu = true;
+          else if (ch === 's') { /* fichiers séparés : sans effet ici */ }
+          else if (ch === 'i') { enPlace = a.slice(m + 1); break; }
+          else if (ch === 'e' || ch === 'f') {
+            const v = a.slice(m + 1) || args[++k];
+            if (v === undefined) { ctx.err(T.erreurs.manque('sed', `valeur de -${ch}`)); ctx.code = 1; return; }
+            (ch === 'e' ? scripts : fichiersScript).push(v); break;
+          } else { ctx.err(T.erreurs.option('sed', `-${ch}`)); ctx.code = 1; return; }
+        }
+        continue;
+      }
+      reste.push(a);
+    }
+    if (scripts.length === 0 && fichiersScript.length === 0) {
+      if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'script')); ctx.code = 1; return; }
+      scripts.push(reste.shift());
+    }
+    for (const f of fichiersScript) { const t = lireTexteFichier('sed', f, ctx); if (t === null) { ctx.code = 1; return; } scripts.push(t); }
+    let instructions;
+    try { instructions = analyserSed(scripts.join('\n'), { etendu }); } catch (e) { erreurTexte('sed', ctx, e); return; }
+    const lancer = (texte) => {
+      const l = lignesDe(texte);
+      return executerSed(instructions, l, { silencieux, sansNlFinal: texte !== '' && !texte.endsWith('\n') });
+    };
+    try {
+      if (enPlace !== null) {
+        if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'fichier')); ctx.code = 1; return; }
+        for (const f of reste) {
+          const t = lireTexteFichier('sed', f, ctx);
+          if (t === null) { ctx.code = 1; continue; }
+          const r = lancer(t);
+          if (enPlace !== '') await disque.ecrire(chemin(enPlace.includes('*') ? joindre(parent(chemin(f)), enPlace.replace('*', nomDe(f))) : `${chemin(f)}${enPlace}`), t);
+          try { await disque.ecrire(chemin(f), r.sortie); } catch (e) { erreurDisque('sed', ctx, e, f); }
+          if (r.code) ctx.code = r.code;
+        }
+        return;
+      }
+      const ents = entrees('sed', reste, ctx);
+      const texte = ents.map((e, k) => (k < ents.length - 1 && !e.texte.endsWith('\n') && e.texte !== '' ? `${e.texte}\n` : e.texte)).join('');
+      const r = lancer(texte);
+      ctx.out(r.sortie);
+      if (r.code) ctx.code = r.code;
+    } catch (e) { erreurTexte('sed', ctx, e); }
+  }
+
+  function tr(ctx) {
+    const op = options('tr', ctx.args, ['d', 's', 'c', 'C'], [], ctx);
+    if (!op) return;
+    const [s1, s2 = null] = op.reste;
+    if (s1 === undefined) { ctx.err(T.erreurs.manque('tr', 'ensemble de caractères')); ctx.code = 1; return; }
+    if (s2 === null && !op.opts.has('d') && !op.opts.has('s')) { ctx.err(T.erreurs.manque('tr', 'second ensemble de caractères')); ctx.code = 1; return; }
+    if (ctx.stdin === null) return;
+    try { ctx.out(trTexte(ctx.stdin, s1, op.opts.has('d') ? null : s2, { supprimer: op.opts.has('d'), compresser: op.opts.has('s'), complementer: op.opts.has('c') || op.opts.has('C') })); } catch (e) { erreurTexte('tr', ctx, e); }
+  }
+
+  // ===================================================================================================== diff
+  function diff(ctx) {
+    const L = longues('diff', ctx.args, { unified: '=unifie', 'ignore-case': 'i', 'ignore-space-change': 'b', 'ignore-all-space': 'w', brief: 'q', recursive: 'r', 'report-identical-files': 's', color: '=color', 'new-file': 'N' }, ctx);
+    if (!L) return;
+    const op = options('diff', L.args, ['u', 'i', 'b', 'w', 'q', 'r', 's', 'N'], ['U'], ctx);
+    if (!op) return;
+    if (op.reste.length !== 2) { ctx.err(T.erreurs.manque('diff', op.reste.length === 0 ? 'fichier' : 'second fichier')); ctx.code = 2; return; }
+    let contexte = 3;
+    const brut = op.valeurs.U ?? (typeof L.speciales.unifie === 'string' ? L.speciales.unifie : undefined);
+    if (brut !== undefined) { const v = nombreOk(brut); if (v === null) { ctx.err(T.erreurs.nombre('diff', brut)); ctx.code = 2; return; } contexte = v; }
+    const unifie = op.opts.has('u') || brut !== undefined || L.speciales.unifie === true;
+    const couleur = L.speciales.color !== undefined && couleurActive(L.speciales, ctx);
+    const opts = { insensible: op.opts.has('i'), ignorerBlancs: op.opts.has('w') ? 'tout' : op.opts.has('b') };
+    const reconstitue = ctx.args.filter((a) => a.startsWith('-')).join(' ');
+    let different = false;
+    const horodatage = (c) => `${formaterDate(new Date(infoDe(c).modifie || 0), '%F %T.%N %z')}`;
+    const colorier = (texte) => (!couleur ? texte : texte.split('\n').map((l) => (l.startsWith('---') || l.startsWith('+++') ? C(true, '1', l) : l.startsWith('@@') ? C(true, '36', l) : l.startsWith('-') ? C(true, '31', l) : l.startsWith('+') ? C(true, '32', l) : l.startsWith('<') ? C(true, '31', l) : l.startsWith('>') ? C(true, '32', l) : l)).join('\n'));
+
+    const comparerFichiers = (nomA, cA, nomB, cB, entete) => {
+      const absentA = !existe(cA); const absentB = !existe(cB);
+      if (absentA || absentB) {
+        if (!op.opts.has('N')) { ctx.err(T.erreurs.introuvable('diff', absentA ? nomA : nomB)); ctx.code = 2; return; }
+      }
+      const octA = absentA ? new Uint8Array() : lireOctets(cA); const octB = absentB ? new Uint8Array() : lireOctets(cB);
+      const luA = decoder(octA, 50 * 1024 * 1024); const luB = decoder(octB, 50 * 1024 * 1024);
+      if (luA.binaire || luB.binaire) {
+        const egaux = octA.length === octB.length && octA.every((x, k) => x === octB[k]);
+        if (!egaux) { different = true; ctx.out(`${T.diff.binaires(nomA, nomB)}\n`); }
+        return;
+      }
+      const a = lignesDe(luA.texte); const b = lignesDe(luB.texte);
+      try {
+        if (!operationsDiff(a, b, opts).some((x) => x.t !== '=')) { if (op.opts.has('s')) ctx.out(`${T.diff.identiques(nomA, nomB)}\n`); return; }
+        different = true;
+        if (op.opts.has('q')) { ctx.out(`${T.diff.differents(nomA, nomB)}\n`); return; }
+        if (entete) ctx.out(`${entete}\n`);
+        ctx.out(colorier(unifie
+          ? diffUnifie(a, b, `${nomA}\t${horodatage(cA)}`, `${nomB}\t${horodatage(cB)}`, { contexte, ...opts })
+          : diffNormal(a, b, opts)));
+      } catch (e) { erreurTexte('diff', ctx, e); }
+    };
+    const comparerDossiers = (nomA, cA, nomB, cB) => {
+      const la = new Map(disque.lister(cA).map((e) => [e.nom, e])); const lb = new Map(disque.lister(cB).map((e) => [e.nom, e]));
+      for (const nom of [...new Set([...la.keys(), ...lb.keys()])].sort(comparerNoms)) {
+        const ea = la.get(nom); const eb = lb.get(nom);
+        const pa = `${nomA.replace(/\/$/, '')}/${nom}`; const pb = `${nomB.replace(/\/$/, '')}/${nom}`;
+        if (!ea || !eb) {
+          if (op.opts.has('N')) { comparerFichiers(pa, ea?.chemin ?? `${cA}/${nom}`, pb, eb?.chemin ?? `${cB}/${nom}`, ['diff', reconstitue, pa, pb].filter(Boolean).join(' ')); continue; }
+          different = true; ctx.out(`${T.diff.seulement(ea ? nomA : nomB, nom)}\n`); continue;
+        }
+        if (ea.type === 'dossier' && eb.type === 'dossier') { if (op.opts.has('r')) comparerDossiers(pa, ea.chemin, pb, eb.chemin); else ctx.out(`${T.diff.communs(pa, pb)}\n`); continue; }
+        if (ea.type !== eb.type) { different = true; ctx.out(`${T.diff.typesDifferents(pa, pb)}\n`); continue; }
+        comparerFichiers(pa, ea.chemin, pb, eb.chemin, ['diff', reconstitue, pa, pb].filter(Boolean).join(' '));
+      }
+    };
+    let [nomA, nomB] = op.reste;
+    let cA = chemin(nomA); let cB = chemin(nomB);
+    if (!op.opts.has('N')) for (const [n, c] of [[nomA, cA], [nomB, cB]]) if (!existe(c)) { ctx.err(T.erreurs.introuvable('diff', n)); ctx.code = 2; return; }
+    if (type(cA) === 'dossier' && type(cB) === 'dossier') comparerDossiers(nomA, cA, nomB, cB);
+    else {
+      if (type(cA) === 'dossier') { nomA = `${nomA.replace(/\/$/, '')}/${nomDe(cB)}`; cA = joindre(cA, nomDe(cB)); }
+      else if (type(cB) === 'dossier') { nomB = `${nomB.replace(/\/$/, '')}/${nomDe(cA)}`; cB = joindre(cB, nomDe(cA)); }
+      comparerFichiers(nomA, cA, nomB, cB, null);
+    }
+    if (ctx.code === 0 && different) ctx.code = 1;
+  }
+
+  // ===================================================================================================== petits utilitaires
+  function tac(ctx) { for (const e of entrees('tac', ctx.args, ctx)) { const l = lignesDe(e.texte).reverse(); if (l.length > 0) ctx.out(`${l.join('\n')}\n`); } }
+  function rev(ctx) { for (const e of entrees('rev', ctx.args, ctx)) for (const l of lignesDe(e.texte)) ctx.out(`${[...l].reverse().join('')}\n`); }
+
+  function nl(ctx) {
+    const op = options('nl', ctx.args, [], ['b', 'n', 'w', 's', 'v', 'i'], ctx);
+    if (!op) return;
+    const corps = op.valeurs.b ?? 't'; const format = op.valeurs.n ?? 'rn';
+    const larg = op.valeurs.w === undefined ? 6 : nombreOk(op.valeurs.w); const pas = op.valeurs.i === undefined ? 1 : nombreOk(op.valeurs.i);
+    const debut = op.valeurs.v === undefined ? 1 : Number.parseInt(op.valeurs.v, 10);
+    if (!['a', 't', 'n'].includes(corps) || !['ln', 'rn', 'rz'].includes(format) || larg === null || pas === null || Number.isNaN(debut)) { ctx.err(T.erreurs.option('nl', ctx.args.join(' '))); ctx.code = 1; return; }
+    const sep = op.valeurs.s === undefined ? '\t' : op.valeurs.s;
+    let n = debut;
+    for (const e of entrees('nl', op.reste, ctx)) {
+      for (const l of lignesDe(e.texte)) {
+        if (corps === 'n' || (corps === 't' && l === '')) { ctx.out(`${' '.repeat(larg + sep.length)}${l}\n`); continue; }
+        const num = String(n); n += pas;
+        ctx.out(`${format === 'ln' ? num.padEnd(larg) : format === 'rz' ? num.padStart(larg, '0') : num.padStart(larg)}${sep}${l}\n`);
+      }
+    }
+  }
+
+  function paste(ctx) {
+    const op = options('paste', ctx.args, ['s'], ['d'], ctx);
+    if (!op) return;
+    const delims = [...echappements(op.valeurs.d ?? '\t', { arret: false }).texte];
+    const ents = entrees('paste', op.reste.length > 0 ? op.reste : ['-'], ctx).map((e) => lignesDe(e.texte));
+    const joindreCol = (parts) => parts.map((p, j) => (j < parts.length - 1 ? p + (delims[j % delims.length] ?? '') : p)).join('');
+    if (op.opts.has('s')) { for (const l of ents) ctx.out(`${joindreCol(l)}\n`); return; }
+    const n = Math.max(0, ...ents.map((l) => l.length));
+    for (let i = 0; i < n; i++) ctx.out(`${joindreCol(ents.map((l) => l[i] ?? ''))}\n`);
+  }
+
+  function comm(ctx) {
+    const op = options('comm', ctx.args, ['1', '2', '3'], [], ctx);
+    if (!op) return;
+    if (op.reste.length !== 2) { ctx.err(T.erreurs.manque('comm', op.reste.length === 0 ? 'fichier' : 'second fichier')); ctx.code = 1; return; }
+    const ents = entrees('comm', op.reste, ctx);
+    if (ents.length !== 2) return;
+    const [a, b] = ents.map((e) => lignesDe(e.texte));
+    const s1 = op.opts.has('1'); const s2 = op.opts.has('2'); const s3 = op.opts.has('3');
+    const p2 = s1 ? '' : '\t'; const p3 = `${s1 ? '' : '\t'}${s2 ? '' : '\t'}`;
+    let i = 0; let j = 0;
+    while (i < a.length || j < b.length) {
+      if (j >= b.length || (i < a.length && a[i] < b[j])) { if (!s1) ctx.out(`${a[i]}\n`); i++; }
+      else if (i >= a.length || b[j] < a[i]) { if (!s2) ctx.out(`${p2}${b[j]}\n`); j++; }
+      else { if (!s3) ctx.out(`${p3}${a[i]}\n`); i++; j++; }
+    }
+  }
+
+  async function tee(ctx) {
+    const op = options('tee', ctx.args, ['a'], [], ctx);
+    if (!op) return;
+    const texte = ctx.stdin ?? '';
+    for (const f of op.reste) {
+      const c = chemin(f);
+      try {
+        if (type(c) === 'dossier') throw new ErreurDisque('dossier', c, { chemin: c });
+        const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder().decode(lireOctets(c)) : '';
+        await disque.ecrire(c, avant + texte);
+      } catch (e) { erreurDisque('tee', ctx, e, f); }
+    }
+    ctx.out(texte);
+  }
+
+  function seq(ctx) {
+    const nombres = []; let sep = '\n'; let egaliser = false;
+    const args = [...ctx.args];
+    while (args.length > 0) {
+      const a = args.shift();
+      if (a === '-w' || a === '--equal-width') egaliser = true;
+      else if (a === '-s' || a === '--separator') { sep = echappements(args.shift() ?? '\n', { arret: false }).texte; }
+      else if (a.startsWith('-s') && a.length > 2) sep = echappements(a.slice(2), { arret: false }).texte;
+      else if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(a)) nombres.push(a);
+      else { ctx.err(T.erreurs.option('seq', a)); ctx.code = 1; return; }
+    }
+    if (nombres.length === 0 || nombres.length > 3) { ctx.err(T.erreurs.manque('seq', 'nombre')); ctx.code = 1; return; }
+    const [debut, pas, fin] = nombres.length === 1 ? ['1', '1', nombres[0]] : nombres.length === 2 ? [nombres[0], '1', nombres[1]] : nombres;
+    const d = Number(debut); const p = Number(pas); const f = Number(fin);
+    if (p === 0) { ctx.err(T.erreurs.nombre('seq', pas)); ctx.code = 1; return; }
+    const dec = Math.max(...[debut, pas].map((x) => (x.split('.')[1] ?? '').length));
+    const n = Math.floor((f - d) / p + 1e-9) + 1;
+    if (n <= 0) return;
+    if (n > LIMITE_SEQ) { ctx.err(T.erreurs.autre('seq', T.erreurs.trop)); ctx.code = 1; return; }
+    let valeurs = Array.from({ length: n }, (_, i) => (d + i * p).toFixed(dec));
+    if (egaliser) { const w = Math.max(...valeurs.map((v) => v.length)); valeurs = valeurs.map((v) => (v.startsWith('-') ? `-${v.slice(1).padStart(w - 1, '0')}` : v.padStart(w, '0'))); }
+    ctx.out(`${valeurs.join(sep)}\n`);
+  }
+
+  function fold(ctx) {
+    const op = options('fold', ctx.args, ['s'], ['w'], ctx);
+    if (!op) return;
+    const w = op.valeurs.w === undefined ? 80 : nombreOk(op.valeurs.w);
+    if (w === null || w < 1) { ctx.err(T.erreurs.nombre('fold', op.valeurs.w)); ctx.code = 1; return; }
+    for (const e of entrees('fold', op.reste, ctx)) {
+      for (const ligne of lignesDe(e.texte)) {
+        let reste = [...ligne];
+        if (reste.length === 0) { ctx.out('\n'); continue; }
+        while (reste.length > w) {
+          let coupe = w;
+          if (op.opts.has('s')) { const k = reste.slice(0, w).lastIndexOf(' '); if (k >= 0) coupe = k + 1; }
+          ctx.out(`${reste.slice(0, coupe).join('')}\n`); reste = reste.slice(coupe);
+        }
+        ctx.out(`${reste.join('')}\n`);
+      }
+    }
+  }
+
+  function column(ctx) {
+    const op = options('column', ctx.args, ['t'], ['s'], ctx);
+    if (!op) return;
+    for (const e of entrees('column', op.reste, ctx)) {
+      const lignes = lignesDe(e.texte);
+      if (!op.opts.has('t')) { ctx.out(lignes.map((l) => `${l}\n`).join('')); continue; }
+      const sep = op.valeurs.s;
+      const rangs = lignes.filter((l) => l.trim() !== '').map((l) => (sep === undefined ? l.trim().split(/\s+/) : l.split(new RegExp(`[${sep.replace(/[\]\\^-]/g, '\\$&')}]`))));
+      const larg = []; rangs.forEach((r) => r.forEach((c, k) => { larg[k] = Math.max(larg[k] ?? 0, [...c].length); }));
+      for (const r of rangs) ctx.out(`${r.map((c, k) => (k < r.length - 1 ? c + ' '.repeat(larg[k] - [...c].length) : c)).join('  ')}\n`);
+    }
+  }
+
+  function base64(ctx) {
+    const op = options('base64', ctx.args, ['d'], ['w'], ctx);
+    if (!op) return;
+    const w = op.valeurs.w === undefined ? 76 : nombreOk(op.valeurs.w);
+    if (w === null) { ctx.err(T.erreurs.nombre('base64', op.valeurs.w)); ctx.code = 1; return; }
+    for (const e of entreesOctets('base64', op.reste, ctx)) {
+      if (op.opts.has('d')) {
+        const t = new TextDecoder().decode(e.octets).replace(/\s+/g, '');
+        try { const bin = atob(t); ctx.out(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))); } catch { ctx.err(T.erreurs.invalide('base64')); ctx.code = 1; }
+        continue;
+      }
+      let bin = ''; for (let i = 0; i < e.octets.length; i += 0x8000) bin += String.fromCharCode(...e.octets.subarray(i, i + 0x8000));
+      const b = btoa(bin);
+      if (b === '') continue;
+      ctx.out(`${w === 0 ? b : b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`);
+    }
+  }
+
+  const sommes = {
+    md5sum: async (octets) => md5(octets),
+    sha1sum: (octets) => hachage('SHA-1', octets),
+    sha256sum: (octets) => hachage('SHA-256', octets),
+    sha512sum: (octets) => hachage('SHA-512', octets),
+  };
+  async function hachage(algo, octets) {
+    if (!globalThis.crypto?.subtle) throw new Error('indisponible');
+    return [...new Uint8Array(await globalThis.crypto.subtle.digest(algo, octets))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  const somme = (nom) => async (ctx) => {
+    for (const e of entreesOctets(nom, ctx.args, ctx)) {
+      try { ctx.out(`${await sommes[nom](e.octets)}  ${e.nom}\n`); } catch { ctx.err(T.erreurs.indisponible(nom)); ctx.code = 1; return; }
+    }
+  };
+
+  function uname(ctx) {
+    const op = options('uname', ctx.args, ['a', 's', 'n', 'r', 'm', 'o'], [], ctx);
+    if (!op) return;
+    const infos = { s: 'DevStation', n: env.get('HOSTNAME') ?? 'devstation', r: 'web', m: 'browser', o: 'DevStation' };
+    if (op.opts.has('a')) { ctx.out(`${infos.s} ${infos.n} ${infos.r} ${infos.m}\n`); return; }
+    const choisis = ['s', 'n', 'r', 'm', 'o'].filter((k) => op.opts.has(k));
+    ctx.out(`${(choisis.length > 0 ? choisis : ['s']).map((k) => infos[k]).join(' ')}\n`);
+  }
+
+  function which(ctx) {
+    if (ctx.args.length === 0) { ctx.code = 1; return; }
+    const cmds = commandes();
+    for (const a of ctx.args) { if (Object.hasOwn(cmds, a)) ctx.out(`${T.which(a)}\n`); else ctx.code = 1; }
+  }
+
+  function file(ctx) {
+    const op = options('file', ctx.args, ['b'], [], ctx);
+    if (!op) return;
+    if (op.reste.length === 0) { ctx.err(T.erreurs.manque('file', 'fichier')); ctx.code = 1; return; }
+    for (const arg of op.reste) {
+      const c = chemin(arg);
+      const dire = (d) => ctx.out(`${op.opts.has('b') ? '' : `${arg}: `}${d}\n`);
+      if (!existe(c)) { ctx.err(T.erreurs.introuvable('file', arg)); ctx.code = 1; continue; }
+      if (type(c) === 'dossier') { dire('directory'); continue; }
+      const b = lireOctets(c);
+      if (b.length === 0) { dire('empty'); continue; }
+      const debut = (...x) => x.every((v, k) => b[k] === v);
+      if (debut(0x89, 0x50, 0x4e, 0x47)) dire('PNG image data');
+      else if (debut(0xff, 0xd8, 0xff)) dire('JPEG image data');
+      else if (debut(0x47, 0x49, 0x46, 0x38)) dire('GIF image data');
+      else if (debut(0x25, 0x50, 0x44, 0x46)) dire('PDF document');
+      else if (debut(0x50, 0x4b, 0x03, 0x04)) dire('Zip archive data');
+      else if (debut(0x1f, 0x8b)) dire('gzip compressed data');
+      else {
+        const lu = decoder(b, 50 * 1024 * 1024);
+        if (lu.binaire) { dire('data'); continue; }
+        const ext = /\.([^.]+)$/.exec(arg)?.[1]?.toLowerCase();
+        const ascii = b.every((x) => x < 128);
+        let base = ascii ? 'ASCII text' : 'Unicode text, UTF-8 text';
+        if (lu.finDeLigne === 'crlf') base += ', with CRLF line terminators';
+        const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/.exec(lu.texte);
+        if (ext === 'json') dire('JSON text data');
+        else if (ext === 'svg') dire('SVG Scalable Vector Graphics image');
+        else if (ext === 'html' || ext === 'htm') dire(`HTML document, ${base}`);
+        else if (ext === 'xml') dire(`XML 1.0 document, ${base}`);
+        else if (shebang) dire(`${/\b(ba)?sh$/.test(shebang[1]) || /\b(ba)?sh$/.test(shebang[2] ?? '') ? 'Bourne-Again shell script' : `a ${shebang[1]}${shebang[2] ? ` ${shebang[2]}` : ''} script`}, ${base}`);
+        else dire(base);
+      }
+    }
+  }
+
+  function realpath(ctx) {
+    const op = options('realpath', ctx.args, ['m', 'e', 's', 'q'], [], ctx);
+    if (!op) return;
+    if (op.reste.length === 0) { ctx.err(T.erreurs.manque('realpath', 'chemin')); ctx.code = 1; return; }
+    for (const a of op.reste) {
+      const c = chemin(a);
+      if (!op.opts.has('m') && !existe(c)) { if (!op.opts.has('q')) ctx.err(T.erreurs.introuvable('realpath', a)); ctx.code = 1; continue; }
+      ctx.out(`${c}\n`);
+    }
+  }
+
+  function printenv(ctx) {
+    if (ctx.args.length === 0) { for (const [k, v] of [...env].filter(([k]) => k !== '?').sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`); return; }
+    for (const a of ctx.args) { if (env.has(a) && a !== '?') ctx.out(`${env.get(a)}\n`); else ctx.code = 1; }
+  }
+
+  function xxd(ctx) {
+    const op = options('xxd', ctx.args, [], ['l', 's'], ctx);
+    if (!op) return;
+    const limite = op.valeurs.l === undefined ? Infinity : nombreOk(op.valeurs.l); const saut = op.valeurs.s === undefined ? 0 : nombreOk(op.valeurs.s);
+    if (limite === null || saut === null) { ctx.err(T.erreurs.nombre('xxd', op.valeurs.l ?? op.valeurs.s)); ctx.code = 1; return; }
+    for (const e of entreesOctets('xxd', op.reste, ctx)) {
+      const b = e.octets.slice(saut, Number.isFinite(limite) ? saut + limite : undefined);
+      for (let i = 0; i < b.length; i += 16) {
+        const ligne = b.subarray(i, i + 16);
+        let hex = ''; for (let k = 0; k < 16; k += 2) hex += `${k < ligne.length ? ligne[k].toString(16).padStart(2, '0') : '  '}${k + 1 < ligne.length ? ligne[k + 1].toString(16).padStart(2, '0') : '  '} `;
+        ctx.out(`${(i + saut).toString(16).padStart(8, '0')}: ${hex} ${[...ligne].map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join('')}\n`);
+      }
+    }
+  }
+
+  return {
+    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, realpath, printenv, xxd,
+    md5sum: somme('md5sum'), sha1sum: somme('sha1sum'), sha256sum: somme('sha256sum'), sha512sum: somme('sha512sum'),
+  };
+}
+return { md5, creerCommandesFichiers };
+};
 __defs['js/shell.js'] = () => {
 // Le shell simulé : analyse d'une ligne de commande (guillemets, variables, jokers, tubes, redirections) et commandes
 // courantes qui agissent sur le disque virtuel. AUCUN programme n'est lancé : tout est écrit ici en JavaScript. Fonctions
@@ -17711,6 +19426,8 @@ __defs['js/shell.js'] = () => {
 
 const { normaliser, parent, nomDe, joindre, ErreurDisque } = __m('js/disque.js');
 const { decoder } = __m('js/texte.js');
+const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
+const { creerCommandesFichiers } = __m('js/shell-commandes-fichiers.js');
 
 const LIMITE_SORTIE = 1_000_000;
 const MAX_PROFONDEUR_RECURSION = 40;
@@ -17862,9 +19579,9 @@ function jokerVersRegex(motif) {
  * @param disque    le disque virtuel
  * @param textes    les textes du terminal (textes-terminal-*.js)
  * @param options   { racine : dossier de départ, texteErreurDisque(e), maintenant(), ouvrir(chemin) : ouvre un fichier dans l'éditeur,
- *                    utilisateur, machine }
+ *                    utilisateur, machine, couleurs : ajouter des couleurs ANSI quand la sortie va à l'écran }
  */
-function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null }) {
+function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true }) {
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
   let cwd = racine;
@@ -17949,6 +19666,7 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
     if (fichiers.length === 0) return ctx.stdin === null ? [] : [{ nom: '-', texte: ctx.stdin }];
     const sortie = [];
     for (const f of fichiers) {
+      if (f === '-') { sortie.push({ nom: '-', texte: ctx.stdin ?? '' }); continue; } // « - » : l'entrée standard, comme dans les vrais outils
       const texte = lireTexteFichier(nomCmd, f, ctx);
       if (texte === null) { ctx.code = 1; continue; }
       sortie.push({ nom: f, texte });
@@ -18018,45 +19736,6 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
       if (type(c) !== 'dossier') { ctx.err(T.erreurs.pasDossier('cd', cible)); ctx.code = 1; return; }
       precedent = cwd; cwd = c; env.set('PWD', c);
     },
-    ls(ctx) {
-      const o = options('ls', ctx.args, ['a', 'l', '1', 'R', 'A'], [], ctx);
-      if (!o) return;
-      const cibles = o.reste.length > 0 ? o.reste : ['.'];
-      const afficherNoms = cibles.length > 1 || o.opts.has('R');
-      const formater = (entrees, dossier) => {
-        let liste = entrees.filter((e) => (o.opts.has('a') || o.opts.has('A') ? true : !e.nom.startsWith('.')));
-        liste = liste.sort((a, b) => a.nom.localeCompare(b.nom, 'en', { numeric: true }));
-        if (o.opts.has('l')) {
-          for (const e of liste) {
-            const d = new Date(e.modifie || 0);
-            const date = Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 16).replace('T', ' ');
-            ctx.out(`${e.type === 'dossier' ? 'd' : '-'}  ${String(e.taille).padStart(8)}  ${date}  ${e.nom}${e.type === 'dossier' ? '/' : ''}\n`);
-          }
-        } else if (o.opts.has('1')) {
-          for (const e of liste) ctx.out(`${e.nom}${e.type === 'dossier' ? '/' : ''}\n`);
-        } else if (liste.length > 0) ctx.out(`${liste.map((e) => `${e.nom}${e.type === 'dossier' ? '/' : ''}`).join('  ')}\n`);
-      };
-      const parcourir = (arg, c, profondeur) => {
-        if (afficherNoms) ctx.out(`${arg}:\n`);
-        const liste = disque.lister(c);
-        formater(liste, c);
-        if (o.opts.has('R') && profondeur < MAX_PROFONDEUR_RECURSION) {
-          for (const e of liste.filter((x) => x.type === 'dossier' && (o.opts.has('a') || !x.nom.startsWith('.'))).sort((a, b) => a.nom.localeCompare(b.nom, 'en', { numeric: true }))) {
-            ctx.out('\n');
-            parcourir(arg === '.' ? `./${e.nom}` : `${arg}/${e.nom}`, e.chemin, profondeur + 1);
-          }
-        }
-      };
-      let premier = true;
-      for (const arg of cibles) {
-        const c = chemin(arg);
-        if (!existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
-        if (!premier && afficherNoms) ctx.out('\n');
-        premier = false;
-        if (type(c) === 'dossier') parcourir(arg, c, 0);
-        else ctx.out(`${arg}\n`);
-      }
-    },
     cat(ctx) {
       const o = options('cat', ctx.args, ['n'], [], ctx);
       if (!o) return;
@@ -18069,23 +19748,6 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
           ctx.out(`${utiles.map((l) => `${String(numero++).padStart(6)}  ${l}`).join('\n')}${fin ? '\n' : ''}`);
         } else ctx.out(e.texte);
       }
-    },
-    echo(ctx) {
-      let args = ctx.args; let nl = true;
-      if (args[0] === '-n') { nl = false; args = args.slice(1); }
-      ctx.out(args.join(' ') + (nl ? '\n' : ''));
-    },
-    printf(ctx) {
-      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('printf', 'format')); ctx.code = 2; return; }
-      const [format, ...valeurs] = ctx.args;
-      let k = 0;
-      const sortie = format.replace(/\\([nt\\"]|0\d*)|%([sd%])/g, (tout, esc, spec) => {
-        if (esc) return esc === 'n' ? '\n' : esc === 't' ? '\t' : esc[0] === '0' ? String.fromCharCode(parseInt(esc.slice(1) || '0', 8)) : esc;
-        if (spec === '%') return '%';
-        const v = valeurs[k++] ?? '';
-        return spec === 'd' ? String(Number.parseInt(v, 10) || 0) : v;
-      });
-      ctx.out(sortie);
     },
     async mkdir(ctx) {
       const o = options('mkdir', ctx.args, ['p'], [], ctx);
@@ -18140,80 +19802,20 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
     },
     async cp(ctx) { await copier('cp', ctx, false); },
     async mv(ctx) { await copier('mv', ctx, true); },
-    head(ctx) { tete('head', ctx, true); },
-    tail(ctx) { tete('tail', ctx, false); },
     wc(ctx) {
-      const o = options('wc', ctx.args, ['l', 'w', 'c'], [], ctx);
+      const o = options('wc', ctx.args, ['l', 'w', 'c', 'm', 'L'], [], ctx);
       if (!o) return;
-      const tout = !o.opts.size;
+      const choix = ['l', 'w', 'c'].filter((k) => o.opts.has(k) || o.opts.has('m') && k === 'c');
+      const colonnes = choix.length === 0 ? ['l', 'w', 'c'] : choix;
       const ents = entrees('wc', o.reste, ctx);
       const compter = (t) => ({ l: (t.match(/\n/g) ?? []).length, w: (t.trim() === '' ? 0 : t.trim().split(/\s+/).length), c: new TextEncoder().encode(t).length });
-      const total = { l: 0, w: 0, c: 0 };
-      for (const e of ents) {
-        const r = compter(e.texte);
-        total.l += r.l; total.w += r.w; total.c += r.c;
-        const champs = [];
-        if (tout || o.opts.has('l')) champs.push(String(r.l).padStart(7));
-        if (tout || o.opts.has('w')) champs.push(String(r.w).padStart(7));
-        if (tout || o.opts.has('c')) champs.push(String(r.c).padStart(7));
-        ctx.out(`${champs.join(' ')}${e.nom === '-' ? '' : ` ${e.nom}`}\n`);
-      }
-      if (ents.length > 1) {
-        const champs = [];
-        if (tout || o.opts.has('l')) champs.push(String(total.l).padStart(7));
-        if (tout || o.opts.has('w')) champs.push(String(total.w).padStart(7));
-        if (tout || o.opts.has('c')) champs.push(String(total.c).padStart(7));
-        ctx.out(`${champs.join(' ')} total\n`);
-      }
-    },
-    grep(ctx) {
-      const o = options('grep', ctx.args, ['i', 'n', 'v', 'c', 'l', 'r', 'R', 'E', 'H', 'F'], [], ctx);
-      if (!o) return;
-      if (o.reste.length === 0) { ctx.err(T.erreurs.manque('grep', 'motif')); ctx.code = 2; return; }
-      const [motif, ...fichiers] = o.reste;
-      let re;
-      try { re = o.opts.has('F') ? new RegExp(motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), o.opts.has('i') ? 'i' : '') : new RegExp(motif, o.opts.has('i') ? 'i' : ''); } catch (e) {
-        try { re = new RegExp(motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), o.opts.has('i') ? 'i' : ''); } catch { ctx.err(T.erreurs.motif('grep', motif)); ctx.code = 2; return; }
-      }
-      const recursif = o.opts.has('r') || o.opts.has('R');
-      let sources = [];
-      if (fichiers.length === 0 && !recursif) sources = ctx.stdin === null ? [] : [{ nom: '-', texte: ctx.stdin }];
-      else {
-        const cibles = fichiers.length === 0 ? ['.'] : fichiers;
-        for (const arg of cibles) {
-          const c = chemin(arg);
-          if (!existe(c)) { ctx.err(T.erreurs.introuvable('grep', arg)); ctx.code = 2; continue; }
-          if (type(c) === 'dossier') {
-            if (!recursif) { ctx.err(T.erreurs.estDossier('grep', arg)); ctx.code = 2; continue; }
-            for (const f of sousFichiers(c).filter((x) => x.type === 'fichier')) {
-              const lu = decoder(f.contenu);
-              if (lu.binaire) continue;
-              sources.push({ nom: arg === '.' ? f.chemin.slice(cwd.length === 1 ? 1 : cwd.length + 1) || f.chemin : `${arg}/${f.chemin.slice(c.length + 1)}`, texte: lu.texte });
-            }
-          } else {
-            const texte = lireTexteFichier('grep', arg, ctx);
-            if (texte === null) { ctx.code = 2; continue; }
-            sources.push({ nom: arg, texte });
-          }
-        }
-      }
-      const prefixer = sources.length > 1 || recursif || o.opts.has('H');
-      let trouve = false;
-      for (const s of sources) {
-        let compte = 0;
-        const lignes = s.texte.split('\n');
-        if (lignes.at(-1) === '') lignes.pop();
-        lignes.forEach((l, k) => {
-          const ok = re.test(l) !== o.opts.has('v');
-          if (!ok) return;
-          compte++; trouve = true;
-          if (o.opts.has('c') || o.opts.has('l')) return;
-          ctx.out(`${prefixer ? `${s.nom}:` : ''}${o.opts.has('n') ? `${k + 1}:` : ''}${l}\n`);
-        });
-        if (o.opts.has('c')) ctx.out(`${prefixer ? `${s.nom}:` : ''}${compte}\n`);
-        else if (o.opts.has('l') && compte > 0) ctx.out(`${s.nom}\n`);
-      }
-      if (ctx.code === 0 && !trouve) ctx.code = 1;
+      const lignes = ents.map((e) => ({ nom: e.nom === '-' ? '' : e.nom, ...compter(e.texte) }));
+      const total = lignes.reduce((t, r) => ({ l: t.l + r.l, w: t.w + r.w, c: t.c + r.c }), { l: 0, w: 0, c: 0 });
+      // Largeur des nombres comme GNU wc : 1 pour un seul nombre d'une seule source, 7 pour l'entrée standard, sinon les chiffres du plus grand total d'octets
+      const largeur = colonnes.length === 1 && lignes.length === 1 ? 1 : (o.reste.length === 0 ? 7 : Math.max(1, String(total.c).length));
+      const ecrire = (r, nom) => ctx.out(`${colonnes.map((k) => String(r[k]).padStart(largeur)).join(' ')}${nom ? ` ${nom}` : ''}\n`);
+      lignes.forEach((r) => ecrire(r, r.nom));
+      if (lignes.length > 1) ecrire(total, 'total');
     },
     find(ctx) {
       const args = [...ctx.args];
@@ -18242,54 +19844,6 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
         }
       }
     },
-    tree(ctx) {
-      const arg = ctx.args[0] ?? '.';
-      const c = chemin(arg);
-      if (!existe(c)) { ctx.err(T.erreurs.introuvable('tree', arg)); ctx.code = 1; return; }
-      ctx.out(`${arg}\n`);
-      let dossiers = 0; let fichiers = 0;
-      const dessiner = (dossier, prefixe, profondeur) => {
-        if (profondeur > MAX_PROFONDEUR_RECURSION) return;
-        const liste = disque.lister(dossier).filter((e) => !e.nom.startsWith('.')).sort((a, b) => a.nom.localeCompare(b.nom, 'en', { numeric: true }));
-        liste.forEach((e, k) => {
-          const dernier = k === liste.length - 1;
-          ctx.out(`${prefixe}${dernier ? '`-- ' : '|-- '}${e.nom}${e.type === 'dossier' ? '/' : ''}\n`);
-          if (e.type === 'dossier') { dossiers++; dessiner(e.chemin, `${prefixe}${dernier ? '    ' : '|   '}`, profondeur + 1); } else fichiers++;
-        });
-      };
-      if (type(c) === 'dossier') dessiner(c, '', 0);
-      ctx.out(`\n${T.ls.resume(dossiers, fichiers)}\n`);
-    },
-    sort(ctx) {
-      const o = options('sort', ctx.args, ['r', 'n', 'u'], [], ctx);
-      if (!o) return;
-      let lignes = [];
-      for (const e of entrees('sort', o.reste, ctx)) { const l = e.texte.split('\n'); if (l.at(-1) === '') l.pop(); lignes.push(...l); }
-      lignes.sort(o.opts.has('n') ? (a, b) => (Number.parseFloat(a) || 0) - (Number.parseFloat(b) || 0) : (a, b) => (a < b ? -1 : a > b ? 1 : 0));
-      if (o.opts.has('r')) lignes.reverse();
-      if (o.opts.has('u')) lignes = lignes.filter((l, k) => k === 0 || l !== lignes[k - 1]);
-      if (lignes.length > 0) ctx.out(`${lignes.join('\n')}\n`);
-    },
-    uniq(ctx) {
-      const o = options('uniq', ctx.args, ['c'], [], ctx);
-      if (!o) return;
-      for (const e of entrees('uniq', o.reste, ctx)) {
-        const l = e.texte.split('\n'); if (l.at(-1) === '') l.pop();
-        let k = 0;
-        while (k < l.length) { let m = k; while (m + 1 < l.length && l[m + 1] === l[k]) m++; ctx.out(`${o.opts.has('c') ? `${String(m - k + 1).padStart(7)} ` : ''}${l[k]}\n`); k = m + 1; }
-      }
-    },
-    cut(ctx) {
-      const o = options('cut', ctx.args, [], ['d', 'f'], ctx);
-      if (!o) return;
-      if (o.valeurs.f === undefined) { ctx.err(T.erreurs.manque('cut', 'liste de champs (-f)')); ctx.code = 1; return; }
-      const sep = o.valeurs.d ?? '\t';
-      const champs = o.valeurs.f.split(',').flatMap((p) => { const m = /^(\d+)(?:-(\d+))?$/.exec(p); if (!m) return []; const a = Number(m[1]); const b = m[2] ? Number(m[2]) : a; return Array.from({ length: Math.max(0, b - a + 1) }, (_, k) => a + k); });
-      for (const e of entrees('cut', o.reste, ctx)) {
-        const l = e.texte.split('\n'); if (l.at(-1) === '') l.pop();
-        for (const ligne of l) ctx.out(`${ligne.split(sep).filter((_, k) => champs.includes(k + 1)).join(sep)}\n`);
-      }
-    },
     stat(ctx) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
       for (const arg of ctx.args) {
@@ -18307,9 +19861,6 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
         ctx.out(`${total}\t${arg}\n`);
       }
     },
-    basename(ctx) { if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('basename', 'chemin')); ctx.code = 1; return; } const a = ctx.args[0].replace(/\/+$/, ''); ctx.out(`${a === '' ? '/' : a.slice(a.lastIndexOf('/') + 1)}\n`); },
-    dirname(ctx) { if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('dirname', 'chemin')); ctx.code = 1; return; } const a = ctx.args[0].replace(/\/+$/, ''); const k = a.lastIndexOf('/'); ctx.out(`${k < 0 ? '.' : k === 0 ? '/' : a.slice(0, k)}\n`); },
-    date(ctx) { ctx.out(`${maintenant().toLocaleString()}\n`); },
     whoami(ctx) { ctx.out(`${env.get('USER')}\n`); },
     hostname(ctx) { ctx.out(`${env.get('HOSTNAME')}\n`); },
     env(ctx) { for (const [k, v] of [...env].filter(([k]) => k !== '?').sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`); },
@@ -18348,19 +19899,12 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
     },
   };
 
-  function tete(nomCmd, ctx, debut) {
-    const o = options(nomCmd, ctx.args, [], ['n'], ctx);
-    if (!o) return;
-    let n = 10;
-    if (o.valeurs.n !== undefined) { const v = nombreOk(o.valeurs.n); if (v === null) { ctx.err(T.erreurs.nombre(nomCmd, o.valeurs.n)); ctx.code = 1; return; } n = v; }
-    const ents = entrees(nomCmd, o.reste, ctx);
-    ents.forEach((e, k) => {
-      if (ents.length > 1) ctx.out(`${k > 0 ? '\n' : ''}==> ${e.nom} <==\n`);
-      const l = e.texte.split('\n'); const fin = l.at(-1) === ''; if (fin) l.pop();
-      const choisies = debut ? l.slice(0, n) : l.slice(Math.max(0, l.length - n));
-      if (choisies.length > 0) ctx.out(`${choisies.join('\n')}\n`);
-    });
-  }
+  /** Les outils que les commandes de texte (shell-commandes-texte.js, shell-commandes-fichiers.js) reçoivent. */
+  const outils = {
+    T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk,
+    commandes: () => commandes,
+  };
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils));
 
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f'], [], ctx);
@@ -18410,8 +19954,9 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
       // Mots développés
       const argv = cmd.mots.flatMap((m) => developper(m));
       const nom = argv[0];
+      const versLeFichier = cmd.redirs.some((r) => r.op !== 'dup' && r.op !== '<' && r.fd === 1);
       const ctx = {
-        args: argv.slice(1), stdin, code: 0, effacer: false, quitter: false,
+        args: argv.slice(1), stdin, code: 0, effacer: false, quitter: false, tty: dernier && !versLeFichier, couleur: couleurs && dernier && !versLeFichier,
         flux: { sortie: '', erreur: '' },
         out(s) { this.flux.sortie += s; },
         err(s) { this.flux.erreur += `${s}\n`; },
