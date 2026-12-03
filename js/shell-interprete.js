@@ -564,6 +564,7 @@ export function creerInterprete(h) {
       case 'simple': return simple(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
       case 'pour': return avecRedirs(n.redirs, io, (i) => pour(n, i));
+      case 'select': return avecRedirs(n.redirs, io, (i) => selectCmd(n, i));
       case 'pourArith': return avecRedirs(n.redirs, io, (i) => pourArith(n, i));
       case 'tantque': return avecRedirs(n.redirs, io, (i) => tantque(n, i));
       case 'cas': return avecRedirs(n.redirs, io, (i) => cas(n, i));
@@ -638,6 +639,63 @@ export function creerInterprete(h) {
       const r = await corpsDeBoucle(n.corps, io);
       code = r.code; vars.set('?', String(code));
       if (r.stop) break;
+    }
+    return code;
+  }
+  /** `select nom in mots; do …; done` : un menu numéroté (sur l'erreur standard), PS3, REPLY ; mêmes règles que bash (voir tests/shell-select.test.js). */
+  async function selectCmd(n, io) {
+    const items = n.mots === null ? [...params.args] : await developperMots(n.mots, io);
+    if (items.length === 0) return 0;
+    const largeur = (s) => [...s].length;
+    const chiffres = (x) => String(x).length;
+    const colonnes = Number.parseInt(lire('COLUMNS') ?? '', 10) > 0 ? Number.parseInt(lire('COLUMNS'), 10) : 80;
+    const indices = chiffres(items.length);
+    const maxElem = Math.max(...items.map(largeur)) + indices + 2 + 2;
+    const indenter = (de, vers) => { let s = ''; while (de < vers) { if (Math.floor(vers / 8) > Math.floor(de / 8)) { s += '\t'; de += 8 - (de % 8); } else { s += ' '; de++; } } return s; };
+    const afficherMenu = () => {
+      let cols = Math.max(1, Math.floor(colonnes / maxElem));
+      let rows = Math.floor(items.length / cols) + (items.length % cols !== 0 ? 1 : 0);
+      cols = Math.floor(items.length / rows) + (items.length % rows !== 0 ? 1 : 0);
+      if (rows === 1) { rows = cols; cols = 1; }
+      const premiere = chiffres(rows);
+      let sortie = '';
+      for (let row = 0; row < rows; row++) {
+        let ind = row; let pos = 0;
+        for (;;) {
+          const l = pos === 0 ? premiere : indices;
+          sortie += `${String(ind + 1).padStart(l)}) ${items[ind]}`;
+          const elem = largeur(items[ind]) + l + 2;
+          ind += rows;
+          if (ind >= items.length) break;
+          sortie += indenter(pos + elem, pos + maxElem);
+          pos += maxElem;
+        }
+        sortie += '\n';
+      }
+      io.err(sortie);
+    };
+    const faux = { args: [], entree: io.entree, io, code: 0, out: (s) => io.out(s), err: (s) => io.err(`${s}\n`) };
+    let code = 0; let menu = true;
+    for (;;) {
+      await verifier();
+      let choix = null;
+      for (;;) { // une question : le menu (au besoin), l'invite, une ligne
+        if (menu) afficherMenu();
+        io.err(lire('PS3') ?? '#? ');
+        faux.code = 0;
+        await readCmd(faux);
+        const reponse = lire('REPLY');
+        if (faux.code !== 0 || reponse === undefined) { io.out('\n'); return 1; }
+        if (reponse === '') { menu = true; continue; }
+        const nb = /^\s*[+-]?\d+\s*$/.test(reponse) ? Number(reponse) : NaN;
+        choix = nb >= 1 && nb <= items.length ? items[nb - 1] : '';
+        break;
+      }
+      affecter(n.nom, choix);
+      const r = await corpsDeBoucle(n.corps, io);
+      code = r.code; vars.set('?', String(code));
+      if (r.stop) break;
+      menu = lire('REPLY') === '';
     }
     return code;
   }

@@ -9,7 +9,8 @@
 //   { t: 'ar', expr, q }   arithmétique « $((…)) »
 //   { t: 'tabl', nom, ajout, elems }   littéral de tableau passé à declare / local / readonly (« declare -A m=([a]=1) »)
 // Une variable avec indice (« ${a[i]} ») porte `idx` (texte) ; une affectation « a=(…) » porte `tableau` (éléments { cle, valeur, ajout }), « a[i]=v » porte `idx` (mot).
-// Les nœuds de l'arbre : seq, et, ou, pipe, simple, si, pour, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
+// Les nœuds de l'arbre : seq, et, ou, pipe, simple, si, pour, select, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
+// (pour et select ont la même forme : { t, nom, mots | null, corps, redirs })
 
 export class ErreurAnalyse extends Error {
   constructor(type, pres = '', incomplet = false) { super(type); this.type = type; this.pres = pres; this.incomplet = incomplet; }
@@ -265,7 +266,7 @@ export function analyserMotBrut(texte, dq = false) {
 }
 
 // -------------------------------------------------------------------------------------------------- lexeur
-const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'for', 'in']);
+const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'for', 'select', 'in']);
 
 function lexer(src) {
   const n = src.length; let i = 0; let ligne = 1;
@@ -421,6 +422,7 @@ function analyserJetons(jetons) {
     switch (t.brut) {
       case 'if': return si();
       case 'for': return pour();
+      case 'select': return pour('select');
       case 'while': case 'until': return tantque();
       case 'case': return cas();
       case '{': { p++; const corps = listeNonVide(new Set(['}'])); attendreMot('}'); return { t: 'groupe', corps, redirs: redirections() }; }
@@ -463,10 +465,10 @@ function analyserJetons(jetons) {
     return { t: 'si', branches, sinon, redirs: redirections() };
   }
 
-  function pour() {
+  function pour(genre = 'pour') {
     p++;
     const t = pk();
-    if (t !== undefined && t.k === 'arith') {
+    if (genre === 'pour' && t !== undefined && t.k === 'arith') {
       p++;
       const [init = '', cond = '', pas = ''] = t.expr.split(';');
       if (estOp(pk(), ';')) p++;
@@ -486,7 +488,7 @@ function analyserJetons(jetons) {
     if (estOp(pk(), ';') || estOp(pk(), '\n')) { while (estOp(pk(), ';') || estOp(pk(), '\n')) p++; } else if (pk() !== undefined && !estMot(pk(), 'do')) inattendu();
     attendreMot('do');
     const corps = listeNonVide(new Set(['done'])); attendreMot('done');
-    return { t: 'pour', nom: t.brut, mots, corps, redirs: redirections() };
+    return { t: genre, nom: t.brut, mots, corps, redirs: redirections() };
   }
 
   function tantque() {

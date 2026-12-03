@@ -19985,7 +19985,8 @@ __defs['js/shell-analyse.js'] = () => {
 //   { t: 'ar', expr, q }   arithmétique « $((…)) »
 //   { t: 'tabl', nom, ajout, elems }   littéral de tableau passé à declare / local / readonly (« declare -A m=([a]=1) »)
 // Une variable avec indice (« ${a[i]} ») porte `idx` (texte) ; une affectation « a=(…) » porte `tableau` (éléments { cle, valeur, ajout }), « a[i]=v » porte `idx` (mot).
-// Les nœuds de l'arbre : seq, et, ou, pipe, simple, si, pour, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
+// Les nœuds de l'arbre : seq, et, ou, pipe, simple, si, pour, select, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
+// (pour et select ont la même forme : { t, nom, mots | null, corps, redirs })
 
 class ErreurAnalyse extends Error {
   constructor(type, pres = '', incomplet = false) { super(type); this.type = type; this.pres = pres; this.incomplet = incomplet; }
@@ -20241,7 +20242,7 @@ function analyserMotBrut(texte, dq = false) {
 }
 
 // -------------------------------------------------------------------------------------------------- lexeur
-const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'for', 'in']);
+const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'for', 'select', 'in']);
 
 function lexer(src) {
   const n = src.length; let i = 0; let ligne = 1;
@@ -20397,6 +20398,7 @@ function analyserJetons(jetons) {
     switch (t.brut) {
       case 'if': return si();
       case 'for': return pour();
+      case 'select': return pour('select');
       case 'while': case 'until': return tantque();
       case 'case': return cas();
       case '{': { p++; const corps = listeNonVide(new Set(['}'])); attendreMot('}'); return { t: 'groupe', corps, redirs: redirections() }; }
@@ -20439,10 +20441,10 @@ function analyserJetons(jetons) {
     return { t: 'si', branches, sinon, redirs: redirections() };
   }
 
-  function pour() {
+  function pour(genre = 'pour') {
     p++;
     const t = pk();
-    if (t !== undefined && t.k === 'arith') {
+    if (genre === 'pour' && t !== undefined && t.k === 'arith') {
       p++;
       const [init = '', cond = '', pas = ''] = t.expr.split(';');
       if (estOp(pk(), ';')) p++;
@@ -20462,7 +20464,7 @@ function analyserJetons(jetons) {
     if (estOp(pk(), ';') || estOp(pk(), '\n')) { while (estOp(pk(), ';') || estOp(pk(), '\n')) p++; } else if (pk() !== undefined && !estMot(pk(), 'do')) inattendu();
     attendreMot('do');
     const corps = listeNonVide(new Set(['done'])); attendreMot('done');
-    return { t: 'pour', nom: t.brut, mots, corps, redirs: redirections() };
+    return { t: genre, nom: t.brut, mots, corps, redirs: redirections() };
   }
 
   function tantque() {
@@ -21472,6 +21474,7 @@ function creerInterprete(h) {
       case 'simple': return simple(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
       case 'pour': return avecRedirs(n.redirs, io, (i) => pour(n, i));
+      case 'select': return avecRedirs(n.redirs, io, (i) => selectCmd(n, i));
       case 'pourArith': return avecRedirs(n.redirs, io, (i) => pourArith(n, i));
       case 'tantque': return avecRedirs(n.redirs, io, (i) => tantque(n, i));
       case 'cas': return avecRedirs(n.redirs, io, (i) => cas(n, i));
@@ -21546,6 +21549,63 @@ function creerInterprete(h) {
       const r = await corpsDeBoucle(n.corps, io);
       code = r.code; vars.set('?', String(code));
       if (r.stop) break;
+    }
+    return code;
+  }
+  /** `select nom in mots; do …; done` : un menu numéroté (sur l'erreur standard), PS3, REPLY ; mêmes règles que bash (voir tests/shell-select.test.js). */
+  async function selectCmd(n, io) {
+    const items = n.mots === null ? [...params.args] : await developperMots(n.mots, io);
+    if (items.length === 0) return 0;
+    const largeur = (s) => [...s].length;
+    const chiffres = (x) => String(x).length;
+    const colonnes = Number.parseInt(lire('COLUMNS') ?? '', 10) > 0 ? Number.parseInt(lire('COLUMNS'), 10) : 80;
+    const indices = chiffres(items.length);
+    const maxElem = Math.max(...items.map(largeur)) + indices + 2 + 2;
+    const indenter = (de, vers) => { let s = ''; while (de < vers) { if (Math.floor(vers / 8) > Math.floor(de / 8)) { s += '\t'; de += 8 - (de % 8); } else { s += ' '; de++; } } return s; };
+    const afficherMenu = () => {
+      let cols = Math.max(1, Math.floor(colonnes / maxElem));
+      let rows = Math.floor(items.length / cols) + (items.length % cols !== 0 ? 1 : 0);
+      cols = Math.floor(items.length / rows) + (items.length % rows !== 0 ? 1 : 0);
+      if (rows === 1) { rows = cols; cols = 1; }
+      const premiere = chiffres(rows);
+      let sortie = '';
+      for (let row = 0; row < rows; row++) {
+        let ind = row; let pos = 0;
+        for (;;) {
+          const l = pos === 0 ? premiere : indices;
+          sortie += `${String(ind + 1).padStart(l)}) ${items[ind]}`;
+          const elem = largeur(items[ind]) + l + 2;
+          ind += rows;
+          if (ind >= items.length) break;
+          sortie += indenter(pos + elem, pos + maxElem);
+          pos += maxElem;
+        }
+        sortie += '\n';
+      }
+      io.err(sortie);
+    };
+    const faux = { args: [], entree: io.entree, io, code: 0, out: (s) => io.out(s), err: (s) => io.err(`${s}\n`) };
+    let code = 0; let menu = true;
+    for (;;) {
+      await verifier();
+      let choix = null;
+      for (;;) { // une question : le menu (au besoin), l'invite, une ligne
+        if (menu) afficherMenu();
+        io.err(lire('PS3') ?? '#? ');
+        faux.code = 0;
+        await readCmd(faux);
+        const reponse = lire('REPLY');
+        if (faux.code !== 0 || reponse === undefined) { io.out('\n'); return 1; }
+        if (reponse === '') { menu = true; continue; }
+        const nb = /^\s*[+-]?\d+\s*$/.test(reponse) ? Number(reponse) : NaN;
+        choix = nb >= 1 && nb <= items.length ? items[nb - 1] : '';
+        break;
+      }
+      affecter(n.nom, choix);
+      const r = await corpsDeBoucle(n.corps, io);
+      code = r.code; vars.set('?', String(code));
+      if (r.stop) break;
+      menu = lire('REPLY') === '';
     }
     return code;
   }

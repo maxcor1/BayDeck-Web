@@ -1,0 +1,102 @@
+[
+ {
+  "src": "printf '2\\n9\\nfoo\\n\\n1\\n' | { select x in a b c; do echo \"got=[$x] reply=[$REPLY]\"; done; echo \"code=$?\"; } 2>&1",
+  "sortie": "1) a\n2) b\n3) c\n#? got=[b] reply=[2]\n#? got=[] reply=[9]\n#? got=[] reply=[foo]\n#? 1) a\n2) b\n3) c\n#? got=[a] reply=[1]\n#? \ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '2\\n' | { select x in alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron; do echo \"[$x]\"; break; done; } 2>&1",
+  "sortie": "1) alpha      4) delta\t   7) eta      10) kappa    13) nu\n2) beta\t      5) epsilon   8) theta    11) lambda   14) xi\n3) gamma      6) zeta\t   9) iota     12) mu\t    15) omicron\n#? [beta]\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n' | { PS3=\"choix> \"; select x in a b; do echo \"[$x][$REPLY]\"; done; echo \"after code=$?\"; } 2>&1",
+  "sortie": "1) a\n2) b\nchoix> [a][1]\nchoix> [b][2]\nchoix> \nafter code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n' | { select x in a b; do break; done; echo \"code=$?\"; } 2>&1",
+  "sortie": "1) a\n2) b\n#? code=0\n",
+  "code": 0
+ },
+ {
+  "src": "{ select x in; do echo no; done; echo \"code=$?\"; } 2>&1 </dev/null",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf '3\\n' | { select x in \"un deux\" trois quatre; do echo \"[$x]\"; done; echo \"code=$?\"; } 2>&1",
+  "sortie": "1) un deux\n2) trois\n3) quatre\n#? [quatre]\n#? \ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "set -- p q r; printf '2\\n' | { select x; do echo \"[$x]\"; break; done; } 2>&1",
+  "sortie": "1) p\n2) q\n3) r\n#? [q]\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | { select x in a b c; do case $x in a) continue;; b) echo B;; c) break;; esac; echo \"after $x\"; done; echo \"end $x code=$?\"; } 2>&1",
+  "sortie": "1) a\n2) b\n3) c\n#? #? B\nafter b\n#? end c code=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf ' 2 \\n+1\\n02\\n0\\n4\\n-1\\n' | { select x in a b c; do echo \"[$x][$REPLY]\"; done; } 2>&1",
+  "sortie": "1) a\n2) b\n3) c\n#? [b][ 2 ]\n#? [a][+1]\n#? [b][02]\n#? [][0]\n#? [][4]\n#? [][-1]\n#? \n",
+  "code": 1
+ },
+ {
+  "src": "printf '1' | { select x in a b; do echo \"[$x]\"; done; echo \"code=$?\"; } 2>&1",
+  "sortie": "1) a\n2) b\n#? \ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ select x in a b; do echo \"[$x]\"; done; echo \"code=$?\"; } 2>&1 </dev/null",
+  "sortie": "1) a\n2) b\n#? \ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '2\\n1\\n' | { select f in *.txt; do echo \"[$f]\"; done; } 2>&1",
+  "sortie": "1) *.txt\n#? []\n#? [*.txt]\n#? \n",
+  "code": 1
+ },
+ {
+  "src": "for n in 3 12 30; do COLUMNS=60; printf '' | { select x in $(seq -s ' ' 1 $n); do :; done; } 2>&1; echo \"-- $n\"; done",
+  "sortie": "1) 1\n2) 2\n3) 3\n#? \n-- 3\n1) 1\t 3) 3\t 5) 5\t 7) 7\t 9) 9\t11) 11\n2) 2\t 4) 4\t 6) 6\t 8) 8\t10) 10\t12) 12\n#? \n-- 12\n1) 1\t 6) 6\t11) 11\t16) 16\t21) 21\t26) 26\n2) 2\t 7) 7\t12) 12\t17) 17\t22) 22\t27) 27\n3) 3\t 8) 8\t13) 13\t18) 18\t23) 23\t28) 28\n4) 4\t 9) 9\t14) 14\t19) 19\t24) 24\t29) 29\n5) 5\t10) 10\t15) 15\t20) 20\t25) 25\t30) 30\n#? \n-- 30\n",
+  "code": 0
+ },
+ {
+  "src": "COLUMNS=20; select x in abc def ghi jkl mno; do :; done 2>&1 </dev/null",
+  "sortie": "1) abc\t4) jkl\n2) def\t5) mno\n3) ghi\n#? \n",
+  "code": 1
+ },
+ {
+  "src": "COLUMNS=40; select x in aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff; do :; done 2>&1 </dev/null",
+  "sortie": "1) aaaaaaaaaa  4) dddddddddd\n2) bbbbbbbbbb  5) eeeeeeeeee\n3) cccccccccc  6) ffffffffff\n#? \n",
+  "code": 1
+ },
+ {
+  "src": "select x in a b c d e f g h i j k l m n o p q r s t u v w x y z; do :; done 2>&1 </dev/null",
+  "sortie": "1) a    4) d   7) g  10) j  13) m  16) p  19) s\t 22) v\t25) y\n2) b    5) e   8) h  11) k  14) n  17) q  20) t\t 23) w\t26) z\n3) c    6) f   9) i  12) l  15) o  18) r  21) u\t 24) x\n#? \n",
+  "code": 1
+ },
+ {
+  "src": "printf '2\\n1\\n' | { select x in a b; do echo \"$x\"; done > /tmp/claude-1000/sel.out; cat /tmp/claude-1000/sel.out; } 2>&1",
+  "sortie": "1) a\n2) b\n#? #? #? b\na\n\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\\\ b\\n1\\n' | { select x in a b; do echo \"[$x][$REPLY]\"; done; } 2>&1",
+  "sortie": "1) a\n2) b\n#? [][a b]\n#? [a][1]\n#? \n",
+  "code": 1
+ },
+ {
+  "src": "f() { select x in a b; do echo \"f:$x\"; return 3; done; }; printf '2\\n' | { f; echo \"code=$?\"; } 2>&1",
+  "sortie": "1) a\n2) b\n#? f:b\ncode=3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '2\\n1\\n' | { select x in a b; do echo \"$x\"; PS3=\"more> \"; done; } 2>&1",
+  "sortie": "1) a\n2) b\n#? b\nmore> a\nmore> \n",
+  "code": 1
+ }
+]
