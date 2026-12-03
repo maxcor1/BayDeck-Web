@@ -2824,6 +2824,27 @@ try {
     await capture('terminal-scripts');
   });
 
+  await essai('terminal : archives (tar -czf / -tzf / -xzf, zip -r, unzip -l, gzip), avec la compression du navigateur', async () => {
+    await termCmd('mkdir -p arch/dossier && cd arch');
+    await termCmd(`printf 'ligne de test\\n%.0s' 1 2 3 4 5 6 7 8 9 10 > gros.txt`);
+    await termCmd('echo petit > dossier/p.txt');
+    await termCmd('tar -czvf sauve.tgz gros.txt dossier');
+    assert.match(await sortieTerm(), /\$ tar -czvf sauve\.tgz gros\.txt dossier\ngros\.txt\ndossier\/\ndossier\/p\.txt\n/);
+    await termCmd('tar -tzf sauve.tgz');
+    assert.match(await sortieTerm(), /\$ tar -tzf sauve\.tgz\ngros\.txt\ndossier\/\ndossier\/p\.txt\n/);
+    await termCmd('mkdir ext && tar -xzf sauve.tgz -C ext && cat ext/dossier/p.txt');
+    assert.match(await sortieTerm(), /\npetit\n/);
+    await termCmd('zip -r sauve.zip gros.txt dossier');
+    assert.match(await sortieTerm(), /  adding: gros\.txt \(deflated \d+%\)\n  adding: dossier\/ \(stored 0%\)\n/);
+    await termCmd('unzip -l sauve.zip');
+    assert.match(await sortieTerm(), /Archive:  sauve\.zip\n  Length      Date    Time    Name\n-+  -+ -+   -+\n +\d+  \d{4}-\d\d-\d\d \d\d:\d\d   gros\.txt\n/);
+    await termCmd('gzip -k gros.txt && zcat gros.txt.gz | wc -l && gzip -l gros.txt.gz');
+    assert.match(await sortieTerm(), /\n10\n +compressed +uncompressed +ratio uncompressed_name\n/);
+    await termCmd('gzip -c gros.txt');
+    assert.match(await sortieTerm(), /binaire ne peut pas passer par un tube/);
+    await capture('terminal-archives');
+  });
+
   await essai('terminal : recherche dans la sortie (Ctrl + Maj + F), précédent / suivant, aucun résultat, Échap', async () => {
     const BARRE = `${SESSION} .terminal-recherche`;
     await termCmd('echo alpha beta alpha');

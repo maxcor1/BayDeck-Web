@@ -4244,6 +4244,56 @@ const terminalFr = {
       heredoc: (d) => `here-document non terminé (attendu : « ${d} »)`,
     },
   },
+  archives: {
+    binaireSortie: 'contenu binaire : impossible de l’afficher (utilise « tar -x » ou « unzip » pour l’écrire dans un fichier)',
+    sortieBinaire: 'la sortie binaire ne peut pas passer par un tube (seul le texte y circule) : écris dans un fichier',
+    entreeBinaire: 'l’entrée standard ne transporte que du texte : donne un nom de fichier',
+    erreurs: {
+      'gzip-pas': () => 'ce n’est pas un fichier au format gzip',
+      'gzip-abime': () => 'données compressées abîmées',
+      'gzip-methode': (m) => `méthode de compression inconnue (${m})`,
+      'gzip-crc': () => 'somme de contrôle (CRC) fausse',
+      'gzip-taille': () => 'taille incohérente après décompression',
+      'trop-gros': () => 'trop gros une fois décompressé',
+      'tar-pas': () => 'cela ne ressemble pas à une archive tar',
+      'tar-abime': () => 'en-tête d’archive abîmé',
+      'tar-somme': () => 'en-tête d’archive abîmé (somme de contrôle fausse)',
+      'tar-coupe': () => 'fin d’archive inattendue (fichier coupé)',
+    },
+    gzip: {
+      estDossier: (f) => `${f} est un dossier -- ignoré (option -r pour descendre dedans)`,
+      pasGzip: (f) => `${f} : ce n’est pas un fichier au format gzip`,
+      existeDeja: (f) => `${f} existe déjà ; non écrasé (option -f pour forcer)`,
+      suffixeInconnu: (f) => `${f} : suffixe inconnu -- ignoré`,
+      suffixeDeja: (f) => `${f} a déjà le suffixe .gz -- inchangé`,
+    },
+    tar: {
+      modeManquant: 'il faut indiquer une des options -c (créer), -x (extraire) ou -t (lister)',
+      plusieursModes: 'les options -c, -x et -t sont exclusives : n’en garde qu’une',
+      modeNonPris: (f) => `l’option -${f} n’est pas prise en charge (seuls -c, -x et -t le sont)`,
+      formatNonPris: (f) => `le format ${f} n’est pas pris en charge (seul gzip l’est : option -z)`,
+      archiveVide: 'refus de créer une archive vide (indique les fichiers à archiver)',
+      echecFinal: 'sortie avec un code d’échec à cause d’erreurs précédentes',
+      retraitSlash: 'suppression du « / » initial des noms de membres',
+      statImpossible: (f) => `${f} : impossible de lire : aucun fichier ou dossier de ce type`,
+      estLArchive: (f) => `${f} : c’est l’archive elle-même ; non ajouté`,
+      pasTar: 'cela ne ressemble pas à une archive tar',
+      nomDangereux: (n) => `${n} : le nom contient « .. » ; ignoré`,
+      lienIgnore: (n) => `${n} : lien ou fichier spécial non pris en charge ; ignoré`,
+      existeDeja: (n) => `${n} : impossible de l’écrire : le fichier existe déjà`,
+      estUnDossier: (n) => `${n} : impossible de l’écrire : c’est un dossier`,
+    },
+    zip: {
+      chiffrement: 'le chiffrement n’est pas pris en charge',
+      pasZip: (a) => `${a} : ce n’est pas un fichier zip valide`,
+      nonTrouve: (n) => `« ${n} » : rien ne correspond`,
+      rienAFaire: (a) => `rien à faire ! (${a})`,
+      introuvable: (a) => `impossible de trouver ou d’ouvrir ${a}`,
+      aucunMotif: (p) => `aucun fichier de l’archive ne correspond à « ${p} »`,
+      testOk: (a) => `Aucune erreur détectée dans les données compressées de ${a}.`,
+      existeDeja: (n) => `${n} existe déjà (utilise -o pour l’écraser, -n pour le garder)`,
+    },
+  },
   codeLangue: 'fr',
   entreeStandard: '(entrée standard)',
   which: (n) => `${n} : commande intégrée du terminal simulé`,
@@ -4368,6 +4418,12 @@ const terminalFr = {
       wait: 'wait : ne fait rien (pas de tâches de fond)',
       jobs: 'jobs : ne fait rien (pas de tâches de fond)',
       xargs: 'xargs [-0] [-n N] [-I {}] [-r] [commande…] : construit des commandes à partir de l’entrée',
+      gzip: 'gzip [-dfklrtv1-9] fichier… : compresse en fichier.gz (-k garde l’original, -l liste, -t teste, -d décompresse)',
+      gunzip: 'gunzip [-fkltv] fichier.gz… : décompresse (comme gzip -d)',
+      zcat: 'zcat fichier.gz… : affiche le contenu décompressé',
+      tar: 'tar -c|-x|-t [-zvkO] [-C dossier] [--exclude=motif] [--strip-components=N] -f archive [fichier…] : crée, extrait ou liste une archive tar (gzip pris en charge)',
+      zip: 'zip [-rqj0-9] [-x motif…] archive.zip fichier… : crée ou met à jour un zip (-d retire des entrées)',
+      unzip: 'unzip [-lpotnjq] [-d dossier] [-x motif…] archive.zip [fichier…] : extrait, liste (-l) ou teste (-t) un zip',
       git: 'git sous-commande… : Git sur le projet (git pour la liste)',
     },
   },
@@ -5699,6 +5755,56 @@ const terminalEn = {
       heredoc: (d) => `unterminated here-document (expected “${d}”)`,
     },
   },
+  archives: {
+    binaireSortie: 'binary content: cannot be shown (use “tar -x” or “unzip” to write it to a file)',
+    sortieBinaire: 'binary output cannot go through a pipe (only text does): write to a file instead',
+    entreeBinaire: 'standard input only carries text: give a file name',
+    erreurs: {
+      'gzip-pas': () => 'not in gzip format',
+      'gzip-abime': () => 'compressed data is damaged',
+      'gzip-methode': (m) => `unknown compression method (${m})`,
+      'gzip-crc': () => 'checksum (CRC) mismatch',
+      'gzip-taille': () => 'size mismatch after decompression',
+      'trop-gros': () => 'too big once decompressed',
+      'tar-pas': () => 'this does not look like a tar archive',
+      'tar-abime': () => 'archive header is damaged',
+      'tar-somme': () => 'archive header is damaged (checksum mismatch)',
+      'tar-coupe': () => 'unexpected end of archive (file is truncated)',
+    },
+    gzip: {
+      estDossier: (f) => `${f} is a directory -- ignored (use -r to descend into it)`,
+      pasGzip: (f) => `${f}: not in gzip format`,
+      existeDeja: (f) => `${f} already exists; not overwritten (use -f to force)`,
+      suffixeInconnu: (f) => `${f}: unknown suffix -- ignored`,
+      suffixeDeja: (f) => `${f} already has .gz suffix -- unchanged`,
+    },
+    tar: {
+      modeManquant: 'you must specify one of -c (create), -x (extract) or -t (list)',
+      plusieursModes: 'options -c, -x and -t are mutually exclusive: keep only one',
+      modeNonPris: (f) => `option -${f} is not supported (only -c, -x and -t are)`,
+      formatNonPris: (f) => `the ${f} format is not supported (only gzip is: option -z)`,
+      archiveVide: 'refusing to create an empty archive (give the files to archive)',
+      echecFinal: 'exiting with failure status due to previous errors',
+      retraitSlash: 'removing leading “/” from member names',
+      statImpossible: (f) => `${f}: cannot stat: no such file or directory`,
+      estLArchive: (f) => `${f}: file is the archive; not dumped`,
+      pasTar: 'this does not look like a tar archive',
+      nomDangereux: (n) => `${n}: member name contains “..”; skipped`,
+      lienIgnore: (n) => `${n}: link or special file not supported; skipped`,
+      existeDeja: (n) => `${n}: cannot write: file exists`,
+      estUnDossier: (n) => `${n}: cannot write: is a directory`,
+    },
+    zip: {
+      chiffrement: 'encryption is not supported',
+      pasZip: (a) => `${a}: not a valid zip file`,
+      nonTrouve: (n) => `“${n}”: name not matched`,
+      rienAFaire: (a) => `nothing to do! (${a})`,
+      introuvable: (a) => `cannot find or open ${a}`,
+      aucunMotif: (p) => `no file in the archive matches “${p}”`,
+      testOk: (a) => `No errors detected in compressed data of ${a}.`,
+      existeDeja: (n) => `${n} already exists (use -o to overwrite, -n to keep it)`,
+    },
+  },
   codeLangue: 'en',
   entreeStandard: '(standard input)',
   which: (n) => `${n}: built-in command of the simulated terminal`,
@@ -5823,6 +5929,12 @@ const terminalEn = {
       wait: 'wait: does nothing (no background jobs)',
       jobs: 'jobs: does nothing (no background jobs)',
       xargs: 'xargs [-0] [-n N] [-I {}] [-r] [command…]: builds commands from the input',
+      gzip: 'gzip [-dfklrtv1-9] file…: compresses to file.gz (-k keeps the original, -l lists, -t tests, -d decompresses)',
+      gunzip: 'gunzip [-fkltv] file.gz…: decompresses (same as gzip -d)',
+      zcat: 'zcat file.gz…: shows the decompressed content',
+      tar: 'tar -c|-x|-t [-zvkO] [-C dir] [--exclude=pattern] [--strip-components=N] -f archive [file…]: creates, extracts or lists a tar archive (gzip supported)',
+      zip: 'zip [-rqj0-9] [-x pattern…] archive.zip file…: creates or updates a zip (-d removes entries)',
+      unzip: 'unzip [-lpotnjq] [-d dir] [-x pattern…] archive.zip [file…]: extracts, lists (-l) or tests (-t) a zip',
       git: 'git subcommand…: Git on the project (git for the list)',
     },
   },
@@ -7541,6 +7653,7 @@ async function transformer(octets, flux) {
   return sortie;
 }
 
+/** Compresse en « deflate » brut (sans en-tête) : sert au zip et au gzip. */
 const compresser = (o) => transformer(o, new CompressionStream('deflate-raw'));
 
 /** Décompresse en s'arrêtant dès que la taille annoncée est dépassée (bombe de décompression). */
@@ -7591,8 +7704,9 @@ function msDeDos(date, heure) {
 /**
  * Crée une archive. `entrees` : [{ chemin: '/a/b.txt', type: 'fichier' | 'dossier', contenu, modifie }].
  * Les chemins sont écrits sans « / » initial ; un dossier se termine par « / ».
+ * `infos` (tableau facultatif) reçoit, pour chaque entrée, { chemin, type, methode (0 stockée, 8 deflate), taille, compressee }.
  */
-async function creerZip(entrees, { compression = true } = {}) {
+async function creerZip(entrees, { compression = true, infos = null } = {}) {
   const morceaux = [];
   const centrale = [];
   let decalage = 0;
@@ -7607,6 +7721,7 @@ async function creerZip(entrees, { compression = true } = {}) {
       const c = await compresser(brut);
       if (c.length < brut.length) { donnees = c; methode = 8; }
     }
+    infos?.push({ chemin: e.chemin, type: e.type, methode, taille: brut.length, compressee: donnees.length });
     const { date, heure } = dateDos(e.modifie);
     const crc = dossier ? 0 : crc32(brut);
     const local = vue(30);
@@ -7668,7 +7783,7 @@ function cheminSur(nomBrut) {
 }
 
 /**
- * Lit une archive ; retourne [{ chemin, type, contenu, modifie }]. Lance ErreurDisque('zip', …) si
+ * Lit une archive ; retourne [{ chemin, type, contenu, modifie, methode, compressee }] (méthode : 0 stockée, 8 deflate). Lance ErreurDisque('zip', …) si
  * elle est abîmée, trop grosse ou dangereuse.
  */
 async function lireZip(octets, limites = LIMITES) {
@@ -7736,11 +7851,11 @@ async function lireZip(octets, limites = LIMITES) {
       if (contenu.length !== taille) throw invalide(`taille incohérente pour « ${nomBrut} »`, 'tailles', nomBrut);
     }
     if (crc32(contenu) !== crc) throw invalide(`contrôle d’intégrité (CRC) faux pour « ${nomBrut} »`, 'crc', nomBrut);
-    entrees.push({ chemin, type: 'fichier', contenu, modifie: msDeDos(date, heure) });
+    entrees.push({ chemin, type: 'fichier', contenu, modifie: msDeDos(date, heure), methode, compressee });
   }
   return entrees;
 }
-return { crc32, creerZip, lireZip };
+return { crc32, compresser, decompresser, creerZip, lireZip };
 };
 __defs['js/dialogues.js'] = () => {
 // Petites boîtes de dialogue (saisie d'un nom, confirmation) construites sur <dialog> : le navigateur
@@ -19551,6 +19666,261 @@ function creerCommandesFichiers(o) {
 }
 return { md5, creerCommandesFichiers };
 };
+__defs['js/archives.js'] = () => {
+// Archives « gzip » et « tar » : lecture et écriture d'octets, sans dépendance (la compression vient de CompressionStream /
+// DecompressionStream du navigateur et de Node, comme pour le zip). Aucune page web ici : testé avec `node --test`.
+// Une archive vient de l'extérieur : on ne lui fait jamais confiance (fausses tailles, bombes de décompression, sommes fausses).
+//
+// Pas pris en charge : bzip2, xz, zstd ; gzip à plusieurs « membres » collés ; tar avec liens, fichiers spéciaux ou fichiers creux
+// (ils sont signalés et ignorés à la lecture, jamais créés).
+
+const { crc32, compresser, decompresser } = __m('js/zip.js');
+const { LIMITES } = __m('js/disque.js');
+
+const encodeur = new TextEncoder();
+const decodeur = new TextDecoder('utf-8', { fatal: false });
+
+/** Erreur d'archive : `code` ∈ gzip-pas, gzip-abime, gzip-methode, gzip-crc, gzip-taille, trop-gros, tar-pas, tar-abime, tar-somme, tar-coupe. */
+class ErreurArchive extends Error {
+  constructor(code, detail = '') { super(code); this.name = 'ErreurArchive'; this.code = code; this.detail = detail; }
+}
+
+// ------------------------------------------------------------------------------------------------------------ gzip
+const estGzip = (octets) => octets.length >= 2 && octets[0] === 0x1f && octets[1] === 0x8b;
+
+/** Lit l'en-tête d'un gzip : { debut (début des données), nom, modifie (ms) } ; lance ErreurArchive s'il est faux. */
+function enteteGzip(octets) {
+  if (!estGzip(octets) || octets.length < 18) throw new ErreurArchive('gzip-pas');
+  if (octets[2] !== 8) throw new ErreurArchive('gzip-methode', String(octets[2]));
+  const drapeaux = octets[3];
+  if (drapeaux & 0xe0) throw new ErreurArchive('gzip-abime');
+  const vue = new DataView(octets.buffer, octets.byteOffset, octets.byteLength);
+  const modifie = vue.getUint32(4, true) * 1000;
+  let pos = 10;
+  if (drapeaux & 4) { if (pos + 2 > octets.length) throw new ErreurArchive('gzip-abime'); pos += 2 + vue.getUint16(pos, true); }
+  let nom = null;
+  const chaine = () => {
+    const f = octets.indexOf(0, pos);
+    if (f < 0) throw new ErreurArchive('gzip-abime');
+    const t = decodeur.decode(octets.subarray(pos, f));
+    pos = f + 1;
+    return t;
+  };
+  if (drapeaux & 8) nom = chaine();
+  if (drapeaux & 16) chaine();
+  if (drapeaux & 2) pos += 2;
+  if (pos > octets.length - 8) throw new ErreurArchive('gzip-abime');
+  return { debut: pos, nom, modifie, vue };
+}
+
+/** Compresse en gzip (en-tête avec le nom et la date, comme `gzip`). `nom` : nom d'origine du fichier (facultatif). */
+async function gzip(octets, { nom = null, modifie = 0 } = {}) {
+  const nomOctets = nom ? encodeur.encode(nom.replace(/^.*\//, '')) : null;
+  const entete = new Uint8Array(10 + (nomOctets ? nomOctets.length + 1 : 0));
+  entete.set([0x1f, 0x8b, 8, nomOctets ? 8 : 0]);
+  new DataView(entete.buffer).setUint32(4, Math.floor((modifie || 0) / 1000) >>> 0, true);
+  entete[9] = 3; // système : Unix
+  if (nomOctets) entete.set(nomOctets, 10);
+  const donnees = octets.length === 0 ? new Uint8Array([3, 0]) : await compresser(octets); // « 3, 0 » : le flux deflate vide
+  const fin = new DataView(new ArrayBuffer(8));
+  fin.setUint32(0, crc32(octets), true);
+  fin.setUint32(4, octets.length >>> 0, true);
+  const sortie = new Uint8Array(entete.length + donnees.length + 8);
+  sortie.set(entete); sortie.set(donnees, entete.length); sortie.set(new Uint8Array(fin.buffer), entete.length + donnees.length);
+  return sortie;
+}
+
+/** Décompresse un gzip : { contenu, nom, modifie }. `max` : taille décompressée au-delà de laquelle on refuse (bombe). */
+async function gunzip(octets, { max = LIMITES.octetsFichier } = {}) {
+  const { debut, nom, modifie, vue } = enteteGzip(octets);
+  const crc = vue.getUint32(octets.length - 8, true);
+  const taille = vue.getUint32(octets.length - 4, true);
+  if (taille > max) throw new ErreurArchive('trop-gros');
+  let contenu;
+  if (taille === 0) contenu = new Uint8Array(0);
+  else {
+    try { contenu = await decompresser(octets.subarray(debut, octets.length - 8), taille); } catch { throw new ErreurArchive('gzip-abime'); }
+  }
+  if (contenu.length !== taille) throw new ErreurArchive('gzip-taille');
+  if (crc32(contenu) !== crc) throw new ErreurArchive('gzip-crc');
+  return { contenu, nom, modifie };
+}
+
+/** Pour `gzip -l` : { nom, modifie, compresse (octets du fichier .gz), taille (octets décompressés), crc } sans rien décompresser. */
+function infoGzip(octets) {
+  const { nom, modifie, vue } = enteteGzip(octets);
+  return { nom, modifie, compresse: octets.length, taille: vue.getUint32(octets.length - 4, true), crc: vue.getUint32(octets.length - 8, true) };
+}
+
+// ------------------------------------------------------------------------------------------------------------- tar
+const BLOC = 512;
+
+const octal = (n, longueur) => `${Math.max(0, Math.floor(n)).toString(8).padStart(longueur - 1, '0')}\0`;
+
+function ecrireTexte(bloc, pos, longueur, texte) {
+  const o = encodeur.encode(texte);
+  bloc.set(o.subarray(0, longueur), pos);
+}
+
+/** Coupe un nom trop long en { prefixe, nom } pour l'en-tête « ustar » (nom ≤ 100 octets, préfixe ≤ 155) ; null si impossible. */
+function couperNom(nom) {
+  const o = encodeur.encode(nom);
+  if (o.length <= 100) return { prefixe: '', nom };
+  for (let i = nom.length - 1; i > 0; i--) {
+    if (nom[i] !== '/') continue;
+    const p = encodeur.encode(nom.slice(0, i)); const n = encodeur.encode(nom.slice(i + 1));
+    if (p.length <= 155 && n.length > 0 && n.length <= 100) return { prefixe: nom.slice(0, i), nom: nom.slice(i + 1) };
+  }
+  return null;
+}
+
+function enteteTar({ nom, prefixe = '', mode, taille, modifie, type, utilisateur }) {
+  const b = new Uint8Array(BLOC);
+  ecrireTexte(b, 0, 100, nom);
+  ecrireTexte(b, 100, 8, octal(mode, 8));
+  ecrireTexte(b, 108, 8, octal(1000, 8));
+  ecrireTexte(b, 116, 8, octal(1000, 8));
+  ecrireTexte(b, 124, 12, octal(taille, 12));
+  ecrireTexte(b, 136, 12, octal(Math.floor((modifie || 0) / 1000), 12));
+  b.fill(0x20, 148, 156); // la somme se calcule avec des espaces à sa place
+  b[156] = type.charCodeAt(0);
+  ecrireTexte(b, 257, 6, 'ustar\0');
+  ecrireTexte(b, 263, 2, '00');
+  ecrireTexte(b, 265, 32, utilisateur);
+  ecrireTexte(b, 297, 32, utilisateur);
+  ecrireTexte(b, 345, 155, prefixe);
+  let somme = 0;
+  for (const x of b) somme += x;
+  ecrireTexte(b, 148, 8, `${somme.toString(8).padStart(6, '0')}\0 `);
+  return b;
+}
+
+const bourrage = (n) => new Uint8Array((BLOC - (n % BLOC)) % BLOC);
+
+/** Un enregistrement PAX « longueur clé=valeur\n » (la longueur compte ses propres chiffres). */
+function enregistrementPax(cle, valeur) {
+  const corps = encodeur.encode(` ${cle}=${valeur}\n`);
+  let l = corps.length + 1;
+  while (String(l).length + corps.length !== l) l = String(l).length + corps.length;
+  return encodeur.encode(`${l} ${cle}=${valeur}\n`);
+}
+
+/**
+ * Crée une archive tar (format « ustar », noms longs en PAX, comme GNU tar : l'archive est complétée à 10 Ko).
+ * `entrees` : [{ chemin (sans « / » initial), type: 'fichier' | 'dossier', contenu, modifie (ms), mode? }].
+ */
+function creerTar(entrees, { utilisateur = 'dev' } = {}) {
+  const morceaux = [];
+  for (const e of entrees) {
+    const dossier = e.type === 'dossier';
+    const nom = e.chemin.replace(/\/+$/, '') + (dossier ? '/' : '');
+    const contenu = dossier ? new Uint8Array(0) : e.contenu;
+    const mode = e.mode ?? (dossier ? 0o755 : 0o644);
+    let coupe = couperNom(nom);
+    if (!coupe) {
+      const pax = enregistrementPax('path', nom);
+      morceaux.push(enteteTar({ nom: 'PaxHeader/pax', mode: 0o644, taille: pax.length, modifie: e.modifie, type: 'x', utilisateur }), pax, bourrage(pax.length));
+      coupe = { prefixe: '', nom: encodeur.encode(nom).length > 100 ? decodeur.decode(encodeur.encode(nom).subarray(0, 100)) : nom };
+    }
+    morceaux.push(enteteTar({ ...coupe, mode, taille: contenu.length, modifie: e.modifie, type: dossier ? '5' : '0', utilisateur }));
+    if (!dossier) morceaux.push(contenu, bourrage(contenu.length));
+  }
+  morceaux.push(new Uint8Array(BLOC * 2));
+  let total = morceaux.reduce((s, p) => s + p.length, 0);
+  const reste = (10240 - (total % 10240)) % 10240;
+  if (reste > 0) { morceaux.push(new Uint8Array(reste)); total += reste; }
+  const sortie = new Uint8Array(total);
+  let pos = 0;
+  for (const p of morceaux) { sortie.set(p, pos); pos += p.length; }
+  return sortie;
+}
+
+function lireOctal(bloc, pos, longueur) {
+  if (bloc[pos] & 0x80) { // base 256 (fichiers énormes) : tout est refusé plus loin, on ne garde que « très gros »
+    let v = 0;
+    for (let i = pos + 1; i < pos + longueur; i++) v = v * 256 + bloc[i];
+    return v;
+  }
+  const t = decodeur.decode(bloc.subarray(pos, pos + longueur)).replace(/\0.*$/s, '').trim();
+  if (t === '') return 0;
+  if (!/^[0-7]+$/.test(t)) return Number.NaN;
+  return parseInt(t, 8);
+}
+
+const texteBloc = (bloc, pos, longueur) => decodeur.decode(bloc.subarray(pos, pos + longueur)).replace(/\0.*$/s, '');
+
+function lirePax(donnees) {
+  const r = {};
+  let pos = 0;
+  while (pos < donnees.length) {
+    const sp = donnees.indexOf(0x20, pos);
+    if (sp < 0) break;
+    const l = Number(decodeur.decode(donnees.subarray(pos, sp)));
+    if (!Number.isInteger(l) || l <= sp - pos + 1 || pos + l > donnees.length) break;
+    const t = decodeur.decode(donnees.subarray(sp + 1, pos + l - 1));
+    const eg = t.indexOf('=');
+    if (eg > 0) r[t.slice(0, eg)] = t.slice(eg + 1);
+    pos += l;
+  }
+  return r;
+}
+
+/**
+ * Lit une archive tar. Retourne [{ chemin (tel quel dans l'archive), type: 'fichier' | 'dossier' | 'lien' | 'autre', contenu, modifie (ms),
+ * mode, utilisateur, groupe, cible (pour un lien) }]. Lance ErreurArchive si elle est abîmée ou trop grosse.
+ */
+function lireTar(octets, limites = LIMITES) {
+  const entrees = [];
+  let pos = 0;
+  let total = 0;
+  let nomLong = null; let cibleLongue = null; let pax = {};
+  while (pos + BLOC <= octets.length) {
+    const bloc = octets.subarray(pos, pos + BLOC);
+    if (bloc.every((x) => x === 0)) break;
+    let somme = 0; let sommeSignee = 0;
+    for (let i = 0; i < BLOC; i++) {
+      const x = i >= 148 && i < 156 ? 0x20 : bloc[i];
+      somme += x; sommeSignee += x > 127 ? x - 256 : x;
+    }
+    const attendue = lireOctal(bloc, 148, 8);
+    if (!(attendue === somme || attendue === sommeSignee)) throw new ErreurArchive(entrees.length === 0 && pos === 0 ? 'tar-pas' : 'tar-somme');
+    const taille = pax.size !== undefined ? Number(pax.size) : lireOctal(bloc, 124, 12);
+    if (!Number.isFinite(taille) || taille < 0) throw new ErreurArchive('tar-abime');
+    const typeFlag = bloc[156] === 0 ? '0' : String.fromCharCode(bloc[156]);
+    const donneesTaille = ['0', '7', 'L', 'K', 'x', 'g'].includes(typeFlag) ? taille : 0;
+    if (donneesTaille > limites.octetsFichier) throw new ErreurArchive('trop-gros');
+    const debut = pos + BLOC;
+    const fin = debut + donneesTaille;
+    if (fin > octets.length) throw new ErreurArchive('tar-coupe');
+    const donnees = octets.subarray(debut, fin);
+    pos = debut + Math.ceil(donneesTaille / BLOC) * BLOC;
+    if (pos > octets.length) throw new ErreurArchive('tar-coupe');
+    if (typeFlag === 'L') { nomLong = decodeur.decode(donnees).replace(/\0.*$/s, ''); continue; }
+    if (typeFlag === 'K') { cibleLongue = decodeur.decode(donnees).replace(/\0.*$/s, ''); continue; }
+    if (typeFlag === 'x') { pax = { ...pax, ...lirePax(donnees) }; continue; }
+    if (typeFlag === 'g') continue;
+    const ustar = texteBloc(bloc, 257, 5) === 'ustar';
+    const prefixe = ustar ? texteBloc(bloc, 345, 155) : '';
+    const nomBrut = texteBloc(bloc, 0, 100);
+    let chemin = nomLong ?? pax.path ?? (prefixe ? `${prefixe}/${nomBrut}` : nomBrut);
+    const modifie = (pax.mtime !== undefined ? Number(pax.mtime) : lireOctal(bloc, 136, 12)) * 1000;
+    const mode = lireOctal(bloc, 100, 8);
+    let type = typeFlag === '5' || (typeFlag === '0' && chemin.endsWith('/')) ? 'dossier' : (typeFlag === '0' || typeFlag === '7') ? 'fichier' : (typeFlag === '1' || typeFlag === '2') ? 'lien' : 'autre';
+    if (type === 'dossier') chemin = chemin.replace(/\/+$/, '') || '/';
+    const cible = type === 'lien' ? (cibleLongue ?? pax.linkpath ?? texteBloc(bloc, 157, 100)) : null;
+    nomLong = null; cibleLongue = null; pax = {};
+    if (entrees.length >= limites.nombre) throw new ErreurArchive('trop-gros');
+    if (type === 'fichier') { total += donnees.length; if (total > limites.octetsTotal) throw new ErreurArchive('trop-gros'); }
+    entrees.push({
+      chemin, type, contenu: type === 'fichier' ? donnees.slice() : null, modifie: Number.isFinite(modifie) ? modifie : 0, mode: Number.isFinite(mode) ? mode : 0,
+      utilisateur: texteBloc(bloc, 265, 32), groupe: texteBloc(bloc, 297, 32), cible,
+    });
+  }
+  if (entrees.length === 0 && octets.length > 0 && !(octets.length >= BLOC && octets.subarray(0, BLOC).every((x) => x === 0))) throw new ErreurArchive('tar-pas');
+  return entrees;
+}
+return { ErreurArchive, estGzip, gzip, gunzip, infoGzip, creerTar, lireTar };
+};
 __defs['js/shell-analyse.js'] = () => {
 // Analyse d'un script shell : texte → arbre. Guillemets, échappements, `$var`, `${…}`, `$(…)`, `$((…))`, `` `…` ``, tubes, `&&` `||` `;`,
 // redirections et here-documents, `if` `for` `while` `until` `case`, fonctions, `{ }`, `( )`, `(( ))`, `[[ ]]`.
@@ -21498,6 +21868,510 @@ function creerInterprete(h) {
 }
 return { LIMITE_SORTIE, globVersRegex, creerInterprete };
 };
+__defs['js/shell-commandes-archives.js'] = () => {
+// Commandes d'archives du shell simulé : gzip, gunzip, zcat, tar, zip, unzip. Les formats viennent de archives.js (gzip, tar) et de zip.js
+// (zip) ; ici : les options, les messages et le lien avec le disque virtuel. Les tubes ne transportent que du texte : une sortie ou une
+// entrée binaire (`gzip -c`, `tar -cf -`, `tar -xf -`) est refusée avec un message qui dit de passer par un fichier.
+// Pas pris en charge : bzip2, xz, zstd, chiffrement du zip, liens et fichiers spéciaux dans un tar.
+
+const { gzip, gunzip, infoGzip, estGzip, creerTar, lireTar, ErreurArchive } = __m('js/archives.js');
+const { creerZip, lireZip } = __m('js/zip.js');
+const { globVersRegex } = __m('js/shell-interprete.js');
+const { decoder } = __m('js/texte.js');
+const { LIMITES } = __m('js/disque.js');
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const dateCourte = (ms) => { const d = new Date(ms || 0); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`; };
+const droits = (mode, dossier) => {
+  const m = mode & 0o777;
+  return (dossier ? 'd' : '-') + [0o400, 0o200, 0o100, 0o040, 0o020, 0o010, 0o004, 0o002, 0o001].map((b, k) => (m & b ? 'rwx'[k % 3] : '-')).join('');
+};
+const sansBarreFinale = (n) => n.replace(/\/+$/, '');
+
+function creerCommandesArchives(o) {
+  const { T, chemin, existe, type, lireOctets, disque, erreurDisque, sousFichiers } = o;
+  const A = T.archives;
+
+  // ---------------------------------------------------------------------------------------------- outils communs
+  const erreur = (ctx, cmd, msg) => ctx.err(T.erreurs.autre(cmd, msg));
+  const decrire = (ctx, cmd, e, arg) => {
+    if (e instanceof ErreurArchive) { erreur(ctx, cmd, `${arg} : ${A.erreurs[e.code]?.(e.detail) ?? e.code}`.replace(/^ : /, '')); ctx.code = Math.max(ctx.code, cmd === 'tar' ? 2 : 1); } else erreurDisque(cmd, ctx, e, arg);
+  };
+  /** Les octets d'un fichier donné en argument, ou null (message écrit). */
+  function octetsDe(cmd, arg, ctx) {
+    const c = chemin(arg);
+    if (!existe(c)) { ctx.err(T.erreurs.introuvable(cmd, arg)); ctx.code = Math.max(ctx.code, cmd === 'tar' ? 2 : 1); return null; }
+    if (type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(cmd, arg)); ctx.code = Math.max(ctx.code, cmd === 'tar' ? 2 : 1); return null; }
+    return lireOctets(c);
+  }
+  /** Un texte pour la sortie standard à partir d'octets ; null (message écrit) si c'est du binaire. */
+  function texteOuRefus(cmd, octets, nom, ctx) {
+    const lu = decoder(octets, LIMITES.octetsTotal);
+    if (lu.binaire) { erreur(ctx, cmd, `${nom} : ${A.binaireSortie}`); ctx.code = Math.max(ctx.code, cmd === 'tar' ? 2 : 1); return null; }
+    return lu.texte;
+  }
+  const regexExclusion = (motifs) => motifs.map((m) => globVersRegex(m));
+  /** Un nom est exclu si le motif correspond au nom entier, à une fin de nom (après un « / ») ou à un début de nom. */
+  function exclu(nom, regs) {
+    if (regs.length === 0) return false;
+    const n = sansBarreFinale(nom);
+    const morceaux = n.split('/');
+    const candidats = [n];
+    for (let i = 1; i < morceaux.length; i++) candidats.push(morceaux.slice(i).join('/'));
+    for (let i = 1; i < morceaux.length; i++) candidats.push(morceaux.slice(0, i).join('/'));
+    return regs.some((re) => candidats.some((c) => re.test(c)));
+  }
+  /** Les entrées à archiver pour `arg` : le fichier ou le dossier avec tout son contenu (`recursif`). */
+  function rassembler(arg, nom, recursif, regs, rejet) {
+    const c = chemin(arg);
+    const sortie = [];
+    const info = disque.info(c);
+    if (exclu(nom, regs)) return sortie;
+    if (info.type === 'dossier') {
+      sortie.push({ chemin: sansBarreFinale(nom), type: 'dossier', contenu: null, modifie: info.modifie, source: c });
+      if (recursif) {
+        for (const e of sousFichiers(c)) {
+          const n = `${sansBarreFinale(nom)}/${e.chemin.slice(c.length + 1)}`;
+          if (exclu(n, regs)) continue;
+          if (rejet?.(e.chemin)) continue;
+          sortie.push({ chemin: n, type: e.type, contenu: e.type === 'fichier' ? e.contenu : null, modifie: e.modifie, source: e.chemin });
+        }
+      }
+    } else sortie.push({ chemin: nom, type: 'fichier', contenu: lireOctets(c), modifie: info.modifie, source: c });
+    return sortie;
+  }
+
+  // ------------------------------------------------------------------------------------------------------- gzip
+  const SUFFIXES = [['.tgz', '.tar'], ['.taz', '.tar'], ['.gz', ''], ['.z', ''], ['.Z', ''], ['-gz', ''], ['-z', ''], ['_z', '']];
+  const pourcent = (avant, apres) => (avant === 0 ? '0.0' : ((1 - apres / avant) * 100).toFixed(1));
+
+  async function gzipCommun(ctx, nomCmd, { decompresser = false, versSortie = false } = {}) {
+    let force = false; let garder = false; let verbeux = false; let lister = false; let tester = false; let recursif = false; let silence = false;
+    const fichiers = [];
+    let finOptions = false;
+    for (const a of ctx.args) {
+      if (finOptions || a === '-' || !a.startsWith('-')) { fichiers.push(a); continue; }
+      if (a === '--') { finOptions = true; continue; }
+      if (a.startsWith('--')) {
+        const longues = { '--decompress': () => { decompresser = true; }, '--uncompress': () => { decompresser = true; }, '--stdout': () => { versSortie = true; }, '--to-stdout': () => { versSortie = true; }, '--keep': () => { garder = true; }, '--force': () => { force = true; }, '--verbose': () => { verbeux = true; }, '--list': () => { lister = true; }, '--test': () => { tester = true; }, '--recursive': () => { recursif = true; }, '--quiet': () => { silence = true; }, '--fast': () => {}, '--best': () => {}, '--no-name': () => {}, '--name': () => {} };
+        if (!longues[a]) { ctx.err(T.erreurs.option(nomCmd, a)); ctx.code = 1; return; }
+        longues[a](); continue;
+      }
+      for (const f of a.slice(1)) {
+        if (f === 'd') decompresser = true; else if (f === 'c') versSortie = true; else if (f === 'k') garder = true; else if (f === 'f') force = true;
+        else if (f === 'v') verbeux = true; else if (f === 'l') lister = true; else if (f === 't') tester = true; else if (f === 'r') recursif = true; else if (f === 'q') silence = true;
+        else if (/[1-9nN]/.test(f)) { /* niveau et noms : sans effet ici */ } else { ctx.err(T.erreurs.option(nomCmd, `-${f}`)); ctx.code = 1; return; }
+      }
+    }
+    if (fichiers.length === 0) { erreur(ctx, nomCmd, A.entreeBinaire); ctx.code = 1; return; }
+    if (versSortie && !decompresser && !lister && !tester) { erreur(ctx, nomCmd, A.sortieBinaire); ctx.code = 1; return; }
+    const alerte = (m) => { if (!silence) erreur(ctx, nomCmd, m); };
+    const total = { c: 0, u: 0 };
+    let nombre = 0;
+
+    const liste = [];
+    for (const f of fichiers) {
+      const c = chemin(f);
+      if (!existe(c)) { ctx.err(T.erreurs.introuvable(nomCmd, f)); ctx.code = Math.max(ctx.code, 1); continue; }
+      if (type(c) === 'dossier') {
+        if (!recursif) { alerte(A.gzip.estDossier(f)); ctx.code = Math.max(ctx.code, 2); continue; }
+        for (const e of sousFichiers(c)) if (e.type === 'fichier') liste.push({ arg: `${sansBarreFinale(f)}/${e.chemin.slice(c.length + 1)}`, c: e.chemin });
+        continue;
+      }
+      liste.push({ arg: f, c });
+    }
+
+    for (const { arg, c } of liste) {
+      const octets = lireOctets(c);
+      try {
+        if (lister) {
+          if (!estGzip(octets)) { erreur(ctx, nomCmd, A.gzip.pasGzip(arg)); ctx.code = 1; continue; }
+          const i = infoGzip(octets);
+          if (nombre === 0) ctx.out(`${'compressed'.padStart(19)} ${'uncompressed'.padStart(19)} ${'ratio'.padStart(6)} uncompressed_name\n`);
+          const nom = SUFFIXES.reduce((n, [s, r]) => (n.endsWith(s) && n !== s ? n.slice(0, -s.length) + r : n), arg);
+          ctx.out(`${String(i.compresse).padStart(19)} ${String(i.taille).padStart(19)} ${`${pourcent(i.taille, i.compresse)}%`.padStart(6)} ${nom}\n`);
+          total.c += i.compresse; total.u += i.taille; nombre++;
+          continue;
+        }
+        if (tester) { await gunzip(octets); if (verbeux) ctx.err(`${arg}:\t OK`); continue; }
+        if (decompresser) {
+          const suf = SUFFIXES.find(([s]) => arg.endsWith(s) && arg !== s);
+          if (!suf && !versSortie) { alerte(A.gzip.suffixeInconnu(arg)); ctx.code = Math.max(ctx.code, 2); continue; }
+          if (!estGzip(octets)) { erreur(ctx, nomCmd, A.gzip.pasGzip(arg)); ctx.code = Math.max(ctx.code, 1); continue; }
+          const { contenu } = await gunzip(octets);
+          if (versSortie) { const t = texteOuRefus(nomCmd, contenu, arg, ctx); if (t !== null) ctx.out(t); continue; }
+          const cible = c.slice(0, -suf[0].length) + suf[1];
+          if (existe(cible) && !force) { erreur(ctx, nomCmd, A.gzip.existeDeja(arg.slice(0, -suf[0].length) + suf[1])); ctx.code = Math.max(ctx.code, 2); continue; }
+          await disque.ecrire(cible, contenu);
+          if (!garder) await disque.supprimer(c);
+          if (verbeux) ctx.err(`${arg}:\t ${pourcent(contenu.length, octets.length)}% -- ${garder ? 'created' : 'replaced with'} ${arg.slice(0, -suf[0].length) + suf[1]}`);
+        } else {
+          if (/\.(gz|tgz)$/.test(arg) && !force) { alerte(A.gzip.suffixeDeja(arg)); ctx.code = Math.max(ctx.code, 2); continue; }
+          const cible = `${c}.gz`;
+          if (existe(cible) && !force) { erreur(ctx, nomCmd, A.gzip.existeDeja(`${arg}.gz`)); ctx.code = Math.max(ctx.code, 2); continue; }
+          const g = await gzip(octets, { nom: arg, modifie: disque.info(c).modifie });
+          await disque.ecrire(cible, g);
+          if (!garder) await disque.supprimer(c);
+          if (verbeux) ctx.err(`${arg}:\t ${pourcent(octets.length, g.length)}% -- ${garder ? 'created' : 'replaced with'} ${arg}.gz`);
+        }
+      } catch (e) { decrire(ctx, nomCmd, e, arg); }
+    }
+    if (lister && nombre > 1) ctx.out(`${String(total.c).padStart(19)} ${String(total.u).padStart(19)} ${`${pourcent(total.u, total.c)}%`.padStart(6)} (totals)\n`);
+  }
+
+  // -------------------------------------------------------------------------------------------------------- tar
+  const MODES = { c: 'creer', x: 'extraire', t: 'lister' };
+  const NON_PRIS = { r: 'r', u: 'u', A: 'A', d: 'd' };
+
+  /** Lit les options de tar (style ancien « xzf archive » ou « -xzf archive », options longues). Retourne null (message écrit) si elles sont fausses. */
+  function analyserTar(ctx) {
+    const op = { mode: null, fichier: null, verbeux: false, z: false, auto: false, dir: null, exclus: [], strip: 0, stdout: false, garder: false, membres: [] };
+    const args = [...ctx.args];
+    const echec = (m) => { ctx.err(m); ctx.code = 2; return null; };
+    const lettre = (f, avecValeur) => {
+      if (f === 'z') op.z = true; else if (f === 'a') op.auto = true; else if (f === 'v') op.verbeux = true; else if (f === 'O') op.stdout = true; else if (f === 'k') op.garder = true;
+      else if (MODES[f]) { if (op.mode && op.mode !== MODES[f]) return echec(erreurTar(ctx, A.tar.plusieursModes)); op.mode = MODES[f]; } else if (NON_PRIS[f]) return echec(erreurTar(ctx, A.tar.modeNonPris(f)));
+      else if (f === 'j' || f === 'J') return echec(erreurTar(ctx, A.tar.formatNonPris(f === 'j' ? 'bzip2' : 'xz')));
+      else if ('pPhmoSsw'.includes(f)) { /* sans effet ici */ } else if (f === 'f' || f === 'C') return avecValeur(f);
+      else return echec(T.erreurs.option('tar', `-${f}`));
+      return true;
+    };
+    const prendre = (f, v) => { if (f === 'f') op.fichier = v; else op.dir = v; };
+    // Style ancien : le premier mot, sans « - », est un paquet de lettres ; « f » et « C » prennent les arguments suivants dans l'ordre
+    if (args.length > 0 && !args[0].startsWith('-') && /^[A-Za-z]+$/.test(args[0])) {
+      const lettres = args.shift();
+      for (const f of lettres) {
+        const r = lettre(f, (g) => { const v = args.shift(); if (v === undefined) return echec(T.erreurs.manque('tar', `valeur de -${g}`)); prendre(g, v); return true; });
+        if (r === null) return null;
+      }
+    }
+    let fin = false;
+    while (args.length > 0) {
+      const a = args.shift();
+      if (fin || a === '-' || !a.startsWith('-')) { op.membres.push(a); continue; }
+      if (a === '--') { fin = true; continue; }
+      if (a.startsWith('--')) {
+        const [nom, ...v] = a.split('=');
+        const valeur = () => (v.length > 0 ? v.join('=') : args.shift());
+        const sim = { '--create': 'c', '--extract': 'x', '--get': 'x', '--list': 't', '--verbose': 'v', '--gzip': 'z', '--gunzip': 'z', '--ungzip': 'z', '--to-stdout': 'O', '--keep-old-files': 'k', '--auto-compress': 'a' };
+        if (sim[nom]) { if (lettre(sim[nom], () => true) === null) return null; continue; }
+        if (nom === '--file') { op.fichier = valeur(); if (op.fichier === undefined) return echec(T.erreurs.manque('tar', 'valeur de --file')); continue; }
+        if (nom === '--directory') { op.dir = valeur(); if (op.dir === undefined) return echec(T.erreurs.manque('tar', 'valeur de --directory')); continue; }
+        if (nom === '--exclude') { const m = valeur(); if (m === undefined) return echec(T.erreurs.manque('tar', 'valeur de --exclude')); op.exclus.push(m); continue; }
+        if (nom === '--strip-components') { const m = Number(valeur()); if (!Number.isInteger(m) || m < 0) return echec(T.erreurs.nombre('tar', '--strip-components')); op.strip = m; continue; }
+        if (['--bzip2', '--xz', '--zstd', '--lzma'].includes(nom)) return echec(erreurTar(ctx, A.tar.formatNonPris(nom.slice(2))));
+        if (['--preserve-permissions', '--same-owner', '--no-same-owner', '--numeric-owner', '--overwrite', '--wildcards', '--no-recursion', '--totals'].includes(nom)) continue;
+        return echec(T.erreurs.option('tar', nom));
+      }
+      for (let k = 1; k < a.length; k++) {
+        const f = a[k];
+        const reste = a.slice(k + 1);
+        let consomme = false;
+        const r = lettre(f, (g) => {
+          const v = reste !== '' ? reste : args.shift();
+          if (v === undefined) return echec(T.erreurs.manque('tar', `valeur de -${g}`));
+          prendre(g, v); consomme = true; return true;
+        });
+        if (r === null) return null;
+        if (consomme) break;
+      }
+    }
+    if (!op.mode) return echec(erreurTar(ctx, A.tar.modeManquant));
+    return op;
+  }
+  const erreurTar = (ctx, m) => T.erreurs.autre('tar', m);
+
+  const aSlashInitial = (n) => n.startsWith('/');
+
+  async function tar(ctx) {
+    const op = analyserTar(ctx);
+    if (!op) return;
+    const base = (arg) => (op.dir !== null && !arg.startsWith('/') ? chemin(`${op.dir}/${arg}`) : chemin(arg));
+    let echecs = false;
+    const fin = () => { if (echecs) { ctx.err(erreurTar(ctx, A.tar.echecFinal)); ctx.code = 2; } };
+    const regs = regexExclusion(op.exclus);
+    if (op.dir !== null) {
+      const d = chemin(op.dir);
+      if (!existe(d) || type(d) !== 'dossier') { ctx.err(T.erreurs.introuvable('tar', op.dir)); ctx.code = 2; return; }
+    }
+
+    // ---- créer
+    if (op.mode === 'creer') {
+      if (op.fichier === null || op.fichier === '-') { erreur(ctx, 'tar', A.sortieBinaire); ctx.code = 2; return; }
+      if (op.membres.length === 0) { erreur(ctx, 'tar', A.tar.archiveVide); ctx.code = 2; return; }
+      const archive = chemin(op.fichier); // le nom de l'archive se lit depuis le dossier courant, pas depuis -C (comme GNU tar)
+      const lot = [];
+      let avertiSlash = false;
+      for (const arg of op.membres) {
+        let nom = arg;
+        if (aSlashInitial(nom)) { nom = nom.replace(/^\/+/, ''); if (!avertiSlash) { ctx.err(erreurTar(ctx, A.tar.retraitSlash)); avertiSlash = true; } }
+        if (nom === '') { ctx.err(T.erreurs.racine('tar')); echecs = true; continue; }
+        const c = base(arg);
+        if (!existe(c)) { ctx.err(erreurTar(ctx, A.tar.statImpossible(arg))); echecs = true; continue; }
+        lot.push(...rassembler(arg.startsWith('/') || op.dir === null ? arg : `${op.dir}/${arg}`, nom, true, regs));
+      }
+      const entrees = lot.filter((e) => e.source !== archive);
+      for (const e of lot) if (e.source === archive) ctx.err(erreurTar(ctx, A.tar.estLArchive(op.fichier)));
+      let octets = creerTar(entrees, { utilisateur: o.env.get('USER') ?? 'dev' });
+      const compresse = op.z || (op.auto && /\.(gz|tgz)$/.test(op.fichier));
+      try {
+        if (compresse) octets = await gzip(octets);
+        await disque.ecrire(archive, octets);
+        if (op.verbeux) for (const e of entrees) ctx.out(`${e.chemin}${e.type === 'dossier' ? '/' : ''}\n`);
+      } catch (e) { decrire(ctx, 'tar', e, op.fichier); }
+      fin();
+      return;
+    }
+
+    // ---- lister / extraire : lire l'archive
+    if (op.fichier === null || op.fichier === '-') { erreur(ctx, 'tar', A.entreeBinaire); ctx.code = 2; return; }
+    let octets = octetsDe('tar', op.fichier, ctx);
+    if (octets === null) { ctx.code = 2; return; }
+    let entrees;
+    try {
+      if (estGzip(octets)) octets = (await gunzip(octets, { max: LIMITES.octetsTotal })).contenu;
+      else if (op.z) { erreur(ctx, 'tar', A.gzip.pasGzip(op.fichier)); ctx.code = 2; return; }
+      entrees = lireTar(octets);
+    } catch (e) {
+      if (e instanceof ErreurArchive && e.code === 'tar-pas') erreur(ctx, 'tar', A.tar.pasTar); else decrire(ctx, 'tar', e, op.fichier);
+      ctx.code = 2; return;
+    }
+    // membres demandés : un nom, un dossier (avec tout son contenu) ou un motif
+    const voulu = (nom) => op.membres.length === 0 || op.membres.some((m) => {
+      const mm = sansBarreFinale(m.replace(/^\.\//, ''));
+      const nn = sansBarreFinale(nom.replace(/^\.\//, ''));
+      return nn === mm || nn.startsWith(`${mm}/`) || (/[*?[]/.test(mm) && globVersRegex(mm).test(nn));
+    });
+    const dejaVus = new Set(); let avertiSlash = false;
+    for (const e of entrees) {
+      if (!voulu(e.chemin) || exclu(e.chemin, regs)) continue;
+      if (op.mode === 'lister') {
+        if (op.verbeux) {
+          const ug = `${e.utilisateur || '0'}/${e.groupe || '0'}`;
+          const taille = String(e.type === 'fichier' ? e.contenu.length : 0);
+          ctx.out(`${droits(e.mode, e.type === 'dossier')} ${ug}${taille.padStart(Math.max(taille.length + 1, 19 - ug.length))} ${dateCourte(e.modifie)} ${e.chemin}${e.type === 'dossier' && !e.chemin.endsWith('/') ? '/' : ''}\n`);
+        } else ctx.out(`${e.chemin}${e.type === 'dossier' && !e.chemin.endsWith('/') ? '/' : ''}\n`);
+        continue;
+      }
+      // extraire : on nettoie le nom (jamais de « / » initial ni de « .. »), puis on retire les composants demandés
+      let nom = e.chemin;
+      if (aSlashInitial(nom)) { nom = nom.replace(/^\/+/, ''); if (!avertiSlash) { ctx.err(erreurTar(ctx, A.tar.retraitSlash)); avertiSlash = true; } }
+      let morceaux = nom.split('/').filter((m) => m !== '' && m !== '.');
+      if (morceaux.includes('..')) { ctx.err(erreurTar(ctx, A.tar.nomDangereux(e.chemin))); echecs = true; continue; }
+      morceaux = morceaux.slice(op.strip);
+      if (morceaux.length === 0) continue;
+      if (e.type === 'lien' || e.type === 'autre') { ctx.err(erreurTar(ctx, A.tar.lienIgnore(e.chemin))); echecs = true; continue; }
+      const nomFinal = morceaux.join('/');
+      if (op.stdout) {
+        if (e.type === 'fichier') { const t = texteOuRefus('tar', e.contenu, e.chemin, ctx); if (t !== null) ctx.out(t); }
+        continue;
+      }
+      const cible = base(nomFinal);
+      if (dejaVus.has(cible) && e.type === 'dossier') continue;
+      dejaVus.add(cible);
+      try {
+        if (e.type === 'dossier') {
+          if (existe(cible) && type(cible) !== 'dossier') throw Object.assign(new Error('x'), { archive: A.tar.existeDeja(nomFinal) });
+          if (!existe(cible)) await disque.creerDossier(cible);
+        } else {
+          if (existe(cible) && type(cible) === 'dossier') throw Object.assign(new Error('x'), { archive: A.tar.estUnDossier(nomFinal) });
+          if (existe(cible) && op.garder) throw Object.assign(new Error('x'), { archive: A.tar.existeDeja(nomFinal) });
+          await disque.ecrire(cible, e.contenu);
+        }
+        if (op.verbeux) ctx.out(`${e.chemin}\n`);
+      } catch (x) {
+        if (x.archive) ctx.err(erreurTar(ctx, x.archive)); else decrire(ctx, 'tar', x, nomFinal);
+        echecs = true;
+      }
+    }
+    fin();
+  }
+
+  // -------------------------------------------------------------------------------------------------------- zip
+  async function zip(ctx) {
+    let recursif = false; let silence = false; let aplatir = false; let supprimer = false; let compression = true;
+    const exclus = []; const args = []; let enExclusion = false; let finOptions = false;
+    for (const a of ctx.args) {
+      if (finOptions) { args.push(a); continue; }
+      if (a === '--') { finOptions = true; continue; }
+      if (a.startsWith('-') && a.length > 1) {
+        enExclusion = false;
+        if (a === '-x' || a === '-i') { enExclusion = a === '-x'; continue; }
+        for (const f of a.slice(1)) {
+          if (f === 'r') recursif = true; else if (f === 'q') silence = true; else if (f === 'j') aplatir = true; else if (f === 'd') supprimer = true;
+          else if (f === '0') compression = false; else if (/[1-9]/.test(f)) compression = true; else if (f === 'e' || f === 'P') { erreur(ctx, 'zip', A.zip.chiffrement); ctx.code = 16; return; }
+          else if ('XyD'.includes(f)) { /* attributs : sans effet ici */ } else { ctx.err(T.erreurs.option('zip', `-${f}`)); ctx.code = 16; return; }
+        }
+        continue;
+      }
+      if (enExclusion) exclus.push(a); else args.push(a);
+    }
+    if (args.length === 0) { ctx.err(T.erreurs.manque('zip', 'archive')); ctx.code = 16; return; }
+    let nomArchive = args[0];
+    if (!/\.[^/.]+$/.test(nomArchive.replace(/^.*\//, ''))) nomArchive += '.zip';
+    const archive = chemin(nomArchive);
+    const demandes = args.slice(1);
+    const regs = regexExclusion(exclus);
+    let existants = [];
+    try {
+      if (existe(archive)) {
+        if (type(archive) === 'dossier') { ctx.err(T.erreurs.estDossier('zip', nomArchive)); ctx.code = 16; return; }
+        const octets = lireOctets(archive);
+        if (octets.length > 0) existants = (await lireZip(octets)).map((e) => ({ ...e, chemin: e.chemin.replace(/^\/+/, '') }));
+      }
+    } catch (e) {
+      if (e?.code === 'zip' && e.details?.motif === 'pas-zip') { erreur(ctx, 'zip', A.zip.pasZip(nomArchive)); ctx.code = 3; return; }
+      decrire(ctx, 'zip', e, nomArchive); ctx.code = 3; return;
+    }
+    const dire = (m) => { if (!silence) ctx.out(`${m}\n`); };
+
+    // -d : retirer des entrées
+    if (supprimer) {
+      if (demandes.length === 0) { ctx.err(T.erreurs.manque('zip', 'nom')); ctx.code = 16; return; }
+      const restantes = []; const retirees = new Set();
+      for (const e of existants) {
+        const n = e.chemin;
+        const vise = demandes.some((d) => globVersRegex(sansBarreFinale(d)).test(sansBarreFinale(n)));
+        if (vise) { retirees.add(n); dire(`deleting: ${n}${e.type === 'dossier' ? '/' : ''}`); } else restantes.push(e);
+      }
+      for (const d of demandes) if (!existants.some((e) => globVersRegex(sansBarreFinale(d)).test(sansBarreFinale(e.chemin)))) ctx.err(T.erreurs.autre('zip', A.zip.nonTrouve(d)));
+      if (retirees.size === 0) { erreur(ctx, 'zip', A.zip.rienAFaire(nomArchive)); ctx.code = 12; return; }
+      try { await disque.ecrire(archive, await creerZip(restantes, { compression })); } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
+      return;
+    }
+
+    // ajouter ou remplacer
+    if (demandes.length === 0) { erreur(ctx, 'zip', A.zip.rienAFaire(nomArchive)); ctx.code = 12; return; }
+    const ajouts = [];
+    for (const arg of demandes) {
+      const c = chemin(arg);
+      if (!existe(c)) { ctx.err(T.erreurs.autre('zip', A.zip.nonTrouve(arg))); continue; }
+      const nom = arg.replace(/^\/+/, '').replace(/^(\.\/)+/, '');
+      if (nom === '' || nom === '.') {
+        // « zip -r a.zip . » : le contenu du dossier courant, sans le dossier lui-même
+        for (const e of rassembler(arg, '.', recursif, regs, (p) => p === archive)) { if (e.chemin === '.') continue; ajouts.push({ ...e, chemin: e.chemin.replace(/^\.\//, '') }); }
+        continue;
+      }
+      for (const e of rassembler(arg, nom, recursif, regs, (p) => p === archive)) if (e.source !== archive) ajouts.push(e);
+    }
+    const finals = aplatir ? ajouts.filter((e) => e.type === 'fichier').map((e) => ({ ...e, chemin: e.chemin.replace(/^.*\//, '') })) : ajouts;
+    if (finals.length === 0) { erreur(ctx, 'zip', A.zip.rienAFaire(nomArchive)); ctx.code = 12; return; }
+    const parNom = new Map(existants.map((e) => [e.chemin, e]));
+    const infos = [];
+    const maj = new Set();
+    for (const e of finals) {
+      const nom = sansBarreFinale(e.chemin);
+      if (parNom.has(nom)) maj.add(nom);
+      parNom.set(nom, { chemin: nom, type: e.type, contenu: e.contenu, modifie: e.modifie });
+    }
+    try {
+      const octets = await creerZip([...parNom.values()], { compression, infos });
+      for (const e of finals) {
+        const nom = sansBarreFinale(e.chemin);
+        const i = infos.find((x) => sansBarreFinale(x.chemin.replace(/^\/+/, '')) === nom);
+        const pct = i && i.taille > 0 && i.methode === 8 ? Math.round(((i.taille - i.compressee) / i.taille) * 100) : 0;
+        dire(`  ${maj.has(nom) ? 'updating' : 'adding'}: ${nom}${e.type === 'dossier' ? '/' : ''} (${i?.methode === 8 ? 'deflated' : 'stored'} ${pct}%)`);
+      }
+      await disque.ecrire(archive, octets);
+    } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
+  }
+
+  // ------------------------------------------------------------------------------------------------------ unzip
+  async function unzip(ctx) {
+    let lister = false; let versSortie = false; let ecraser = false; let jamais = false; let silence = false; let tester = false; let aplatir = false; let dest = null;
+    const exclus = []; const args = []; let enExclusion = false;
+    const liste = [...ctx.args];
+    while (liste.length > 0) {
+      const a = liste.shift();
+      if (a.startsWith('-') && a.length > 1) {
+        enExclusion = false;
+        if (a === '-x') { enExclusion = true; continue; }
+        if (a === '-d') { dest = liste.shift(); if (dest === undefined) { ctx.err(T.erreurs.manque('unzip', 'dossier')); ctx.code = 10; return; } continue; }
+        if (a.startsWith('-d') && a.length > 2) { dest = a.slice(2); continue; }
+        for (const f of a.slice(1)) {
+          if (f === 'l' || f === 'v') lister = true; else if (f === 'p') versSortie = true; else if (f === 'o') ecraser = true; else if (f === 'n') jamais = true; else if (f === 'q') silence = true;
+          else if (f === 't') tester = true; else if (f === 'j') aplatir = true; else if ('ULaCsXKV'.includes(f)) { /* sans effet ici */ } else { ctx.err(T.erreurs.option('unzip', `-${f}`)); ctx.code = 10; return; }
+        }
+        continue;
+      }
+      if (enExclusion) exclus.push(a); else args.push(a);
+    }
+    if (args.length === 0) { ctx.err(T.erreurs.manque('unzip', 'archive')); ctx.code = 10; return; }
+    let nomArchive = args[0];
+    if (!existe(chemin(nomArchive)) && existe(chemin(`${nomArchive}.zip`))) nomArchive += '.zip';
+    const c = chemin(nomArchive);
+    if (!existe(c)) { erreur(ctx, 'unzip', A.zip.introuvable(nomArchive)); ctx.code = 9; return; }
+    if (type(c) === 'dossier') { ctx.err(T.erreurs.estDossier('unzip', nomArchive)); ctx.code = 9; return; }
+    let entrees;
+    try { entrees = await lireZip(lireOctets(c)); } catch (e) {
+      if (e?.code === 'zip' && e.details?.motif === 'pas-zip') erreur(ctx, 'unzip', A.zip.pasZip(nomArchive)); else decrire(ctx, 'unzip', e, nomArchive);
+      ctx.code = 9; return;
+    }
+    const motifs = args.slice(1);
+    const regsM = motifs.map((m) => globVersRegex(sansBarreFinale(m)));
+    const regsX = regexExclusion(exclus);
+    const voulu = (n) => {
+      const nn = sansBarreFinale(n);
+      return (motifs.length === 0 || regsM.some((re) => re.test(nn) || re.test(`${nn}/`))) && !regsX.some((re) => re.test(nn) || re.test(`${nn}/`));
+    };
+    const choisies = entrees.map((e) => ({ ...e, nom: e.chemin.replace(/^\/+/, '') })).filter((e) => voulu(e.nom));
+    if (choisies.length === 0 && (motifs.length > 0 || entrees.length > 0)) {
+      if (motifs.length > 0) { ctx.err(T.erreurs.autre('unzip', A.zip.aucunMotif(motifs.join(' ')))); ctx.code = 11; return; }
+    }
+    if (!silence && !versSortie) ctx.out(`Archive:  ${nomArchive}\n`);
+    if (lister) {
+      ctx.out('  Length      Date    Time    Name\n---------  ---------- -----   ----\n');
+      let somme = 0;
+      for (const e of choisies) {
+        const taille = e.type === 'fichier' ? e.contenu.length : 0;
+        somme += taille;
+        ctx.out(`${String(taille).padStart(9)}  ${dateCourte(e.modifie)}   ${e.nom}${e.type === 'dossier' ? '/' : ''}\n`);
+      }
+      ctx.out(`---------                     -------\n${String(somme).padStart(9)}                     ${choisies.length} file${choisies.length === 1 ? '' : 's'}\n`);
+      return;
+    }
+    if (tester) {
+      for (const e of choisies) if (!silence && e.type === 'fichier') ctx.out(`    testing: ${e.nom}   OK\n`);
+      ctx.out(`${A.zip.testOk(nomArchive)}\n`);
+      return;
+    }
+    if (versSortie) {
+      for (const e of choisies) if (e.type === 'fichier') { const t = texteOuRefus('unzip', e.contenu, e.nom, ctx); if (t !== null) ctx.out(t); }
+      return;
+    }
+    const racine = dest !== null ? chemin(dest) : chemin('.');
+    let avertissement = false;
+    for (const e of choisies) {
+      if (aplatir && e.type === 'dossier') continue;
+      const nom = aplatir ? e.nom.replace(/^.*\//, '') : sansBarreFinale(e.nom);
+      const cible = `${racine === '/' ? '' : racine}/${nom}`;
+      try {
+        if (e.type === 'dossier') {
+          if (existe(cible) && type(cible) !== 'dossier') { erreur(ctx, 'unzip', A.zip.existeDeja(nom)); avertissement = true; continue; }
+          if (!existe(cible)) { await disque.creerDossier(cible); if (!silence) ctx.out(`   creating: ${sansBarreFinale(e.nom)}/\n`); }
+          continue;
+        }
+        if (existe(cible)) {
+          if (type(cible) === 'dossier') { erreur(ctx, 'unzip', A.zip.existeDeja(nom)); avertissement = true; continue; }
+          if (jamais) continue;
+          if (!ecraser) { erreur(ctx, 'unzip', A.zip.existeDeja(nom)); avertissement = true; continue; }
+        }
+        await disque.ecrire(cible, e.contenu);
+        if (!silence) ctx.out(`${e.methode === 8 ? '  inflating' : ' extracting'}: ${e.nom}\n`);
+      } catch (x) { decrire(ctx, 'unzip', x, nom); avertissement = true; }
+    }
+    if (avertissement) ctx.code = Math.max(ctx.code, 1);
+  }
+
+  return {
+    gzip: (ctx) => gzipCommun(ctx, 'gzip'),
+    gunzip: (ctx) => gzipCommun(ctx, 'gunzip', { decompresser: true }),
+    zcat: (ctx) => gzipCommun(ctx, 'zcat', { decompresser: true, versSortie: true }),
+    tar, zip, unzip,
+  };
+}
+return { creerCommandesArchives };
+};
 __defs['js/shell.js'] = () => {
 // Le shell simulé : les commandes courantes qui agissent sur le disque virtuel, et le lien avec l'interpréteur (shell-interprete.js)
 // qui lit les scripts (variables, tubes, redirections, if/for/while, fonctions…). AUCUN programme n'est lancé : tout est écrit ici en
@@ -21507,6 +22381,7 @@ const { normaliser, parent, nomDe, joindre, ErreurDisque } = __m('js/disque.js')
 const { decoder } = __m('js/texte.js');
 const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { creerCommandesFichiers } = __m('js/shell-commandes-fichiers.js');
+const { creerCommandesArchives } = __m('js/shell-commandes-archives.js');
 const { creerInterprete, LIMITE_SORTIE: LIMITE } = __m('js/shell-interprete.js');
 const { estIncomplet } = __m('js/shell-analyse.js');
 
@@ -21796,7 +22671,7 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
     T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk,
     commandes: () => commandes,
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils));
 
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f'], [], ctx);

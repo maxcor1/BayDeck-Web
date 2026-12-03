@@ -6,6 +6,7 @@ import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
 import { decoder } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
+import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
 import { estIncomplet } from './shell-analyse.js';
 
@@ -295,7 +296,7 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
     T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk,
     commandes: () => commandes,
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils));
 
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f'], [], ctx);

@@ -50,10 +50,11 @@ async function transformer(octets, flux) {
   return sortie;
 }
 
-const compresser = (o) => transformer(o, new CompressionStream('deflate-raw'));
+/** Compresse en « deflate » brut (sans en-tête) : sert au zip et au gzip. */
+export const compresser = (o) => transformer(o, new CompressionStream('deflate-raw'));
 
 /** Décompresse en s'arrêtant dès que la taille annoncée est dépassée (bombe de décompression). */
-async function decompresser(octets, tailleAttendue) {
+export async function decompresser(octets, tailleAttendue) {
   const flux = new DecompressionStream('deflate-raw');
   const ecrivain = flux.writable.getWriter();
   const ecriture = ecrivain.write(octets).then(() => ecrivain.close()).catch(() => {});
@@ -100,8 +101,9 @@ function msDeDos(date, heure) {
 /**
  * Crée une archive. `entrees` : [{ chemin: '/a/b.txt', type: 'fichier' | 'dossier', contenu, modifie }].
  * Les chemins sont écrits sans « / » initial ; un dossier se termine par « / ».
+ * `infos` (tableau facultatif) reçoit, pour chaque entrée, { chemin, type, methode (0 stockée, 8 deflate), taille, compressee }.
  */
-export async function creerZip(entrees, { compression = true } = {}) {
+export async function creerZip(entrees, { compression = true, infos = null } = {}) {
   const morceaux = [];
   const centrale = [];
   let decalage = 0;
@@ -116,6 +118,7 @@ export async function creerZip(entrees, { compression = true } = {}) {
       const c = await compresser(brut);
       if (c.length < brut.length) { donnees = c; methode = 8; }
     }
+    infos?.push({ chemin: e.chemin, type: e.type, methode, taille: brut.length, compressee: donnees.length });
     const { date, heure } = dateDos(e.modifie);
     const crc = dossier ? 0 : crc32(brut);
     const local = vue(30);
@@ -177,7 +180,7 @@ function cheminSur(nomBrut) {
 }
 
 /**
- * Lit une archive ; retourne [{ chemin, type, contenu, modifie }]. Lance ErreurDisque('zip', …) si
+ * Lit une archive ; retourne [{ chemin, type, contenu, modifie, methode, compressee }] (méthode : 0 stockée, 8 deflate). Lance ErreurDisque('zip', …) si
  * elle est abîmée, trop grosse ou dangereuse.
  */
 export async function lireZip(octets, limites = LIMITES) {
@@ -245,7 +248,7 @@ export async function lireZip(octets, limites = LIMITES) {
       if (contenu.length !== taille) throw invalide(`taille incohérente pour « ${nomBrut} »`, 'tailles', nomBrut);
     }
     if (crc32(contenu) !== crc) throw invalide(`contrôle d’intégrité (CRC) faux pour « ${nomBrut} »`, 'crc', nomBrut);
-    entrees.push({ chemin, type: 'fichier', contenu, modifie: msDeDos(date, heure) });
+    entrees.push({ chemin, type: 'fichier', contenu, modifie: msDeDos(date, heure), methode, compressee });
   }
   return entrees;
 }
