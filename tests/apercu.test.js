@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { construirePage, resoudre, pagesDuProjet, versBase64, mimeDe } from '../js/apercu.js';
+import { construirePage, resoudre, pagesDuProjet, versBase64, mimeDe, APPAREILS, orienter, echelle } from '../js/apercu.js';
 import { Disque } from '../js/disque.js';
 import { colorer } from '../js/coloration.js';
 
@@ -219,4 +219,18 @@ test('construirePage : le cache évite de relire et de recoder une image qui n�
   const trois = construirePage({ disque: d, racine: '/p', page: '/p/index.html', cache });
   assert.equal(lectures, 3, 'une image modifiée est relue (et seulement elle)');
   assert.notEqual(trois.html, un.html);
+});
+
+test('tailles d’appareil : mêmes que la version native, pivotées en paysage', () => {
+  assert.deepEqual(APPAREILS.map((a) => [a.id, a.largeur, a.hauteur]), [['mobile', 375, 667], ['mobileLarge', 430, 932], ['tablette', 768, 1024], ['ordinateur', 1280, 800]]);
+  assert.deepEqual(orienter(APPAREILS[0], false), APPAREILS[0]);
+  assert.deepEqual(orienter(APPAREILS[0], true), { id: 'mobile', largeur: 667, hauteur: 375 });
+});
+
+test('échelle : réduit pour entrer dans le panneau, n’agrandit jamais, reste sûre sans place', () => {
+  assert.equal(echelle(375, 667, 1000, 1000), 1);
+  assert.equal(echelle(1280, 800, 640, 800), 0.5);
+  assert.equal(echelle(375, 667, 1000, 333.5), 0.5, 'la hauteur limite');
+  assert.equal(echelle(375, 667, 0, 500), 1, 'panneau sans largeur : pas de division par zéro');
+  assert.equal(echelle(375, 667, NaN, 500), 1);
 });

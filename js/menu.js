@@ -16,7 +16,7 @@ export function fermerMenu() {
 
 /**
  * @param {HTMLElement} ancre  le bouton qui ouvre le menu
- * @param {Array<{ texte, action, coche?, danger? }>} elements
+ * @param {Array<{ texte, action, coche?, casea?, danger? }>} elements  (`casea` : une case à cocher, pas un choix parmi d'autres)
  * @param {{ x, y, marquerAncre? }} [position]  au lieu de sous le bouton : à cet endroit (clic droit) ; `marquerAncre: false`
  *   quand l'ancre a déjà son propre aria-expanded (une ligne d'arbre)
  * @param {{ auDessus }} [options]  s'ouvre AU-DESSUS du bouton (barre d'état, en bas d'une fenêtre), comme dans l'appli native
@@ -30,7 +30,7 @@ export function ouvrirMenu(ancre, elements, position = null, { auDessus = false 
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `menu-element${e.danger ? ' danger' : ''}`;
-    b.setAttribute('role', e.coche === undefined ? 'menuitem' : 'menuitemradio');
+    b.setAttribute('role', e.coche === undefined ? 'menuitem' : e.casea ? 'menuitemcheckbox' : 'menuitemradio');
     if (e.coche !== undefined) b.setAttribute('aria-checked', String(e.coche));
     const texte = document.createElement('span');
     texte.textContent = e.texte;

@@ -2322,7 +2322,7 @@ try {
     assert.equal(await attendreMessage(/Erreur : .*boum/), true, 'l’erreur de la page est signalée');
     assert.equal(await evaluer('!document.querySelector(".apercu-console").hidden'), true, 'la console s’ouvre sur une erreur');
     assert.equal(await evaluer('document.querySelector(".apercu-compteur").classList.contains("erreur")'), true);
-    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), '/apercu-test/index.html');
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), 'index.html', 'l’adresse montre le chemin de la page dans le projet');
     await capture('apercu');
   });
 
@@ -2354,11 +2354,11 @@ try {
     })()`);
     await pause(900);
     assert.equal(await attendreMessage(/^page2 chargée$/, 30), true, 'le clic sur le lien a chargé page2.html');
-    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), '/apercu-test/page2.html');
-    assert.deepEqual(await evaluer('[...document.querySelectorAll(".apercu-page option")].map((o) => o.textContent)'), ['index.html', 'page2.html']);
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), 'page2.html');
+    assert.deepEqual(await evaluer('[...document.querySelectorAll("#apercu-pages option")].map((o) => o.value)'), ['index.html', 'page2.html'], 'la liste propose les pages du projet');
     await evaluer(`${d}.ecrire('/apercu-test/app.js', '// plus de clic automatique')`);
     await pause(700);
-    await evaluer(`document.querySelector(".apercu-page").value = "/apercu-test/index.html"; document.querySelector(".apercu-page").dispatchEvent(new Event("change"))`);
+    await evaluer(`document.querySelector(".apercu-page").value = "index.html"; document.querySelector(".apercu-page").dispatchEvent(new Event("change"))`);
     await pause(500);
     assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-test/index.html');
   });
@@ -2429,6 +2429,120 @@ try {
     await pause(300);
     await evaluer('window.devstationWeb.disque.supprimer("/apercu-rapide")');
   });
+  const adresseApercu = (valeur) => evaluer(`(() => { const c = document.querySelector(".apercu-page"); c.value = ${JSON.stringify(valeur)}; c.dispatchEvent(new Event("change")); })()`);
+
+  await essai('aperçu : précédent / suivant et adresse (chemin dans le projet) ; une adresse inconnue est signalée sans rien changer', async () => {
+    await evaluer(`(async () => {
+      const d = window.devstationWeb.disque;
+      await d.ecrire('/apercu-menu/index.html', '<!doctype html><html><body><p>i</p><script>console.log("page index");</script></body></html>');
+      await d.ecrire('/apercu-menu/a.html', '<!doctype html><html><body><p>a</p><script>console.log("page a");</script></body></html>');
+      await d.ecrire('/apercu-menu/b.html', '<!doctype html><html><body><p>b</p><script>console.log("page b");</script></body></html>');
+      await d.ecrire('/apercu-menu/style.css', 'p { color: red; }');
+    })()`);
+    await evaluer('location.hash = "#projet/apercu-menu"');
+    await pause(700);
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), 'index.html');
+    assert.equal(await evaluer('document.querySelector(".apercu-precedent").disabled'), true, 'rien avant la première page');
+    assert.equal(await evaluer('document.querySelector(".apercu-suivant").disabled'), true);
+    await adresseApercu('a.html');
+    await pause(500);
+    assert.equal(await attendreMessage(/^page a$/, 30), true);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html');
+    assert.equal(await evaluer('document.querySelector(".apercu-precedent").disabled'), false);
+    await cliquer('.apercu-precedent');
+    await pause(500);
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), 'index.html', 'précédent revient à la page d’avant');
+    assert.equal(await evaluer('document.querySelector(".apercu-suivant").disabled'), false);
+    await cliquer('.apercu-suivant');
+    await pause(500);
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), 'a.html');
+    await adresseApercu('/b.html'); // un chemin commençant par « / » part de la racine du projet
+    await pause(500);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/b.html');
+    await cliquer('.apercu-precedent');
+    await pause(400);
+    await adresseApercu('index.html'); // une nouvelle page après un retour en arrière coupe la suite de l'historique
+    await pause(400);
+    assert.equal(await evaluer('document.querySelector(".apercu-suivant").disabled'), true);
+    assert.deepEqual(await evaluer(`${apercuMs}.etat().historique.liste`), ['/apercu-menu/index.html', '/apercu-menu/a.html', '/apercu-menu/index.html']);
+    // Une adresse inconnue ou qui n'est pas une page : message dans la console, adresse remise, page inchangée
+    await adresseApercu('nulle.html');
+    await pause(200);
+    assert.equal(await evaluer('document.querySelector(".apercu-page").value'), 'index.html');
+    assert.equal(await attendreMessage(/Page introuvable dans le projet : nulle\.html/, 20), true);
+    await adresseApercu('style.css');
+    assert.equal(await attendreMessage(/n’est pas une page HTML : style\.css/, 20), true);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/index.html');
+  });
+
+  await essai('aperçu : suit le fichier HTML actif de l’éditeur, une fois par fichier', async () => {
+    const E = 'window.devstationWeb.editeurs.get("apercu-menu")';
+    await evaluer(`${E}.ouvrir("/apercu-menu/b.html")`);
+    await pause(600);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/b.html', 'ouvrir b.html dans l’éditeur l’affiche dans l’aperçu');
+    await adresseApercu('a.html');
+    await pause(400);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html');
+    await evaluer(`${E}.ouvrir("/apercu-menu/style.css")`); // un fichier qui n'est pas une page : l'aperçu ne bouge pas
+    await pause(400);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html');
+    await evaluer(`${E}.ouvrir("/apercu-menu/b.html")`); // b.html a déjà été suivi : pas de nouveau saut
+    await pause(400);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html', 'une page choisie à la main n’est pas défaite pour le même fichier');
+    await evaluer(`${E}.ouvrir("/apercu-menu/index.html")`);
+    await pause(400);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/index.html');
+  });
+
+  await essai('aperçu : tailles d’appareil, pivoter, retour à la taille du panneau', async () => {
+    const choix = () => evaluer('[...document.querySelectorAll(".menu-element")].map((b) => b.textContent)');
+    const clic = (texte) => evaluer(`[...document.querySelectorAll('.menu-element')].find((b) => b.textContent.includes(${JSON.stringify(texte)})).click()`);
+    const style = (prop) => evaluer(`document.querySelector('.apercu-cadre').style.${prop}`);
+    await cliquer('.apercu-reglages');
+    assert.deepEqual(await choix(), ['Taille adaptée au panneau', 'Mobile (375×667)', 'Mobile large (430×932)', 'Tablette (768×1024)', 'Ordinateur (1280×800)', 'Recharger à l’enregistrement'], 'pas de « Pivoter » sans appareil');
+    await clic('Mobile (375×667)');
+    assert.equal(await evaluer('document.querySelector(".apercu-corps").classList.contains("avec-appareil")'), true);
+    assert.equal(await style('width'), '375px');
+    assert.equal(await style('height'), '667px');
+    const k = Number((await style('transform')).match(/scale\(([\d.]+)\)/)[1]);
+    assert.ok(k > 0 && k <= 1, `réduit pour entrer dans le panneau (échelle ${k})`);
+    assert.equal(await evaluer('document.querySelector(".apercu-ecran").style.width'), `${Math.round(375 * k)}px`);
+    await capture('apercu-mobile');
+    await cliquer('.apercu-reglages');
+    assert.equal((await choix()).includes('Pivoter (portrait / paysage)'), true);
+    await clic('Pivoter');
+    assert.equal(await style('width'), '667px');
+    assert.equal(await style('height'), '375px');
+    assert.equal(await evaluer(`${apercuMs}.etat().pivote`), true);
+    await cliquer('.apercu-reglages');
+    await clic('Taille adaptée');
+    assert.equal(await evaluer('document.querySelector(".apercu-corps").classList.contains("avec-appareil")'), false);
+    assert.equal(await style('width'), '');
+    assert.equal(await evaluer(`${apercuMs}.etat().appareil`), null);
+    assert.equal(await evaluer(`${apercuMs}.etat().pivote`), false, 'revenir à la taille du panneau remet le portrait');
+  });
+
+  await essai('aperçu : « Recharger à l’enregistrement » décoché : seul le bouton recharge ; recoché : automatique', async () => {
+    const clic = (texte) => evaluer(`[...document.querySelectorAll('.menu-element')].find((b) => b.textContent.includes(${JSON.stringify(texte)})).click()`);
+    const d = 'window.devstationWeb.disque';
+    await cliquer('.apercu-reglages');
+    await clic('Recharger à l’enregistrement');
+    assert.equal(await evaluer(`${apercuMs}.etat().rechargerAuto`), false);
+    await evaluer(`${d}.ecrire('/apercu-menu/index.html', '<!doctype html><html><body><script>console.log("v2");</script></body></html>')`);
+    await pause(900);
+    assert.equal((await messagesApercu()).some((m) => m === 'v2'), false, 'l’enregistrement ne recharge plus la page');
+    await cliquer('.apercu-recharger');
+    assert.equal(await attendreMessage(/^v2$/, 30), true, 'le bouton recharge');
+    await cliquer('.apercu-reglages');
+    await clic('Recharger à l’enregistrement');
+    assert.equal(await evaluer(`${apercuMs}.etat().rechargerAuto`), true);
+    await evaluer(`${d}.ecrire('/apercu-menu/index.html', '<!doctype html><html><body><script>console.log("v3");</script></body></html>')`);
+    assert.equal(await attendreMessage(/^v3$/, 40), true, 'de nouveau automatique');
+    await evaluer('location.hash = ""');
+    await pause(300);
+    await evaluer(`${d}.supprimer("/apercu-menu")`);
+  });
+
   await essai('aperçu : nettoyage (supprime le projet de test)', async () => {
     await evaluer('window.devstationWeb.editeurs.get("apercu-test")?.enregistrerTout()');
     await evaluer('window.devstationWeb.disque.supprimer("/apercu-test")');

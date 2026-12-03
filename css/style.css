@@ -249,8 +249,11 @@ div.diagnostic:hover { background: transparent; }
 .apercu { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .apercu-barre { display: flex; flex: none; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panneau); border-bottom: 1px solid var(--bordure); }
 .apercu-page { flex: 1; min-width: 0; padding: 3px 6px; font: inherit; font-size: 12.5px; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
-.apercu-recharger { flex: none; width: 28px; height: 28px; }
-.apercu-recharger:disabled { opacity: .4; pointer-events: none; }
+.apercu-recharger, .apercu-precedent, .apercu-suivant, .apercu-reglages { flex: none; width: 28px; height: 28px; }
+.apercu-recharger:disabled, .apercu-precedent:disabled, .apercu-suivant:disabled { opacity: .4; pointer-events: none; }
+.apercu-precedent svg { transform: rotate(180deg); }
+.apercu-reglages svg { transition: transform .1s; }
+.apercu-reglages[aria-expanded="true"] svg { transform: rotate(90deg); }
 .apercu-bascule-console { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px 8px; font: inherit; font-size: 12.5px; color: var(--discret); background: transparent; border: 1px solid var(--bordure); cursor: pointer; }
 .apercu-bascule-console[aria-expanded="true"] { color: var(--texte); background: var(--surface); }
 .apercu-console-icone { display: inline-flex; }
@@ -258,7 +261,11 @@ div.diagnostic:hover { background: transparent; }
 .apercu-compteur:empty { display: none; }
 .apercu-compteur.erreur { background: var(--danger); }
 .apercu-corps { position: relative; display: flex; flex: 1; min-height: 0; background: #fff; }
-.apercu-cadre { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+.apercu-ecran { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.apercu-ecran:has(.apercu-cadre[hidden]) { display: none; }
+.apercu-corps.avec-appareil { align-items: center; justify-content: center; background: var(--fond); }
+.avec-appareil .apercu-ecran { flex: none; overflow: hidden; box-shadow: 0 0 0 1px var(--bordure); }
+.apercu-cadre { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
 .apercu-cadre[hidden] { display: none; }
 .apercu-vide { flex: 1; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--discret); background: var(--fond); }
 .apercu-vide[hidden] { display: none; }

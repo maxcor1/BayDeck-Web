@@ -351,7 +351,7 @@ function editeurDe(nom) {
     // Les réglages d'indicateurs sont ceux du projet de CET éditeur (le nom suit un éventuel renommage).
     const nomProjet = () => [...editeurs].find(([, x]) => x === e)?.[0] ?? null;
     e = creerEditeur(contenuEditeur, disque, {
-      auDiagnostics: majPanneau,
+      auDiagnostics: () => { majPanneau(); apercu?.suivre(editeurs.get(projetCourant)?.actif() ?? null); },
       surMarque: (chemin, ligne) => { if (!fenetres.visible('diagnostics')) fenetres.basculer('diagnostics'); panneauDiagnostics.mettreEnValeur(chemin, ligne); },
       soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
@@ -420,6 +420,7 @@ function ouvrirProjetPage(nom) {
     });
     majPanneau();
     apercu?.definirRacine(`/${nom}`);
+    apercu?.suivre(editeur.actif());
     terminal?.definirRacine(`/${nom}`);
     majGit();
   }

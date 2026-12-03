@@ -356,3 +356,20 @@ export function pagesDuProjet(disque, racine) {
       return ia - ib || (a < b ? -1 : 1);
     });
 }
+
+/** Les tailles d'écran proposées par le menu de l'aperçu (mêmes que la version native). */
+export const APPAREILS = [
+  { id: 'mobile', largeur: 375, hauteur: 667 },
+  { id: 'mobileLarge', largeur: 430, hauteur: 932 },
+  { id: 'tablette', largeur: 768, hauteur: 1024 },
+  { id: 'ordinateur', largeur: 1280, hauteur: 800 },
+];
+
+/** La taille d'un appareil, en portrait ou (pivoté) en paysage. */
+export const orienter = (appareil, pivote) => (pivote ? { ...appareil, largeur: appareil.hauteur, hauteur: appareil.largeur } : appareil);
+
+/** Le facteur de réduction qui fait entrer un écran de `largeur` × `hauteur` dans l'espace disponible (jamais d'agrandissement). */
+export function echelle(largeur, hauteur, dispoLargeur, dispoHauteur) {
+  if (!(dispoLargeur > 0) || !(dispoHauteur > 0)) return 1;
+  return Math.min(1, dispoLargeur / largeur, dispoHauteur / hauteur);
+}
