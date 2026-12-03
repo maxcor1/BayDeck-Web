@@ -1,0 +1,1150 @@
+// L'interpréteur du shell simulé : exécute l'arbre produit par shell-analyse.js. Variables et portées, développements
+// (`$var`, `${…}`, `$(…)`, `$((…))`, `~`, `{a,b}`, jokers), tubes (chaque étape dans un sous-shell, comme bash), redirections,
+// `if` `for` `while` `until` `case`, fonctions, `break` `continue` `return` `exit`, et les commandes qui touchent à l'état du shell
+// (`read`, `shift`, `local`, `set`, `alias`, `source`, `sh`, `eval`, `xargs`, `test`, `expr`…).
+// Les commandes « de fichiers » (ls, grep…) restent dans shell.js et shell-commandes-*.js : l'interpréteur les appelle.
+// Aucune page web ici (les accès au disque passent par les crochets `h`) : testé avec `node --test`.
+
+import { analyserScript, analyserMotBrut } from './shell-analyse.js';
+import { evaluerArith, ErreurArith } from './shell-arith.js';
+import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
+import { regexPosix, formaterPrintf } from './shell-texte.js';
+import { decoder } from './texte.js';
+import { ErreurDisque } from './disque.js';
+
+export const LIMITE_SORTIE = 1_000_000;
+const MAX_PAS = 5_000_000;
+const MAX_FONCTIONS_IMBRIQUEES = 100;
+const MAX_SOUS_SHELLS = 200;
+const MAX_ACCOLADES = 10_000;
+
+class Signal extends Error {}
+class Sortie extends Signal { constructor(code) { super('exit'); this.code = code; } }
+class Retour extends Signal { constructor(code) { super('return'); this.code = code; } }
+class Rupture extends Signal { constructor(genre, n) { super(genre); this.genre = genre; this.n = n; } }
+class Interruption extends Signal { constructor(trop = false) { super('interruption'); this.trop = trop; } }
+/** Une erreur de l'exécution dont le message est prêt à être affiché (variable non définie, division par zéro…). */
+class ErreurExec extends Error {}
+
+const echapperRegex = (c) => c.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+const CLASSES_GLOB = { alpha: 'a-zA-Z', digit: '0-9', alnum: 'a-zA-Z0-9', upper: 'A-Z', lower: 'a-z', space: ' \\t\\n\\r\\f\\v', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f' };
+const memoGlob = new Map();
+/** Un motif de joker (avec « \x » pour un signe littéral) en expression régulière qui doit couvrir tout le texte. */
+export function globVersRegex(motif) {
+  let re = memoGlob.get(motif);
+  if (re) return re;
+  let r = '';
+  for (let i = 0; i < motif.length; i++) {
+    const c = motif[i];
+    if (c === '\\' && i + 1 < motif.length) r += echapperRegex(motif[++i]);
+    else if (c === '*') r += '.*';
+    else if (c === '?') r += '.';
+    else if (c === '[') {
+      let j = i + 1;
+      if (motif[j] === '!' || motif[j] === '^') j++;
+      if (motif[j] === ']') j++;
+      while (j < motif.length && motif[j] !== ']') { if (motif[j] === '[' && motif[j + 1] === ':') { const f = motif.indexOf(':]', j + 2); if (f > 0) { j = f + 2; continue; } } j++; }
+      if (j >= motif.length) { r += '\\['; continue; }
+      let classe = motif.slice(i + 1, j); let nie = false;
+      if (classe[0] === '!' || classe[0] === '^') { nie = true; classe = classe.slice(1); }
+      classe = classe.replace(/\[:(\w+):\]/g, (t, nom) => CLASSES_GLOB[nom] ?? '').replace(/\\/g, '\\\\').replace(/\]/g, (k, pos) => (pos === 0 ? '\\]' : k));
+      r += `[${nie ? '^' : ''}${classe}]`; i = j;
+    } else r += echapperRegex(c);
+  }
+  re = new RegExp(`^${r}$`, 's');
+  if (memoGlob.size > 1000) memoGlob.clear();
+  memoGlob.set(motif, re);
+  return re;
+}
+
+const estId = (n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n);
+const guillemeter = (v) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replace(/'/g, "'\\''")}'`);
+
+/**
+ * @param h  les crochets fournis par creerShell :
+ *   T, env (Map des variables), exportes (Set), commandes (objet nom → fonction(ctx)), disque, chemin(arg), existe(c), type(c), lireOctets(c),
+ *   texteErreurDisque(e), glob(texte, masque) → liste, dossier() → [cwd, précédent], fixerDossier([cwd, précédent]), couleurs,
+ *   lireLigne(invite) → promesse de texte | null (lecture interactive, facultatif), maintenant()
+ */
+export function creerInterprete(h) {
+  const { T, env: vars, exportes, commandes } = h;
+  const lectureSeule = new Set();
+  const fonctions = new Map();
+  const alias = new Map();
+  const pieges = new Map();
+  const debut = Date.now();
+  let portees = [];
+  let params = { args: [], nom: 'devsh' };
+  let options = { e: false, u: false, x: false, pipefail: false };
+  let profFonctions = 0; let profSousShells = 0;
+  let pas = 0; let interrompu = false; let sortieTotale = 0;
+  let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
+  const etat = { effacer: false, quitter: false };
+
+  // ------------------------------------------------------------------------------------------ variables
+  function lire(nom) {
+    switch (nom) {
+      case '#': return String(params.args.length);
+      case '@': case '*': return params.args.join(' ');
+      case '0': return params.nom;
+      case '$': return '1000';
+      case '!': return '';
+      case '-': return `${options.e ? 'e' : ''}${options.u ? 'u' : ''}${options.x ? 'x' : ''}`;
+      case 'RANDOM': return String(Math.floor(Math.random() * 32768));
+      case 'SECONDS': return String(Math.floor((Date.now() - debut) / 1000));
+      case 'LINENO': return String(ligneCourante);
+      default: break;
+    }
+    if (/^[1-9][0-9]*$/.test(nom)) return params.args[Number(nom) - 1];
+    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) return portees[i].get(nom);
+    return vars.get(nom);
+  }
+  function affecter(nom, valeur) {
+    if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { portees[i].set(nom, valeur); return; }
+    vars.set(nom, valeur);
+  }
+  function supprimerVar(nom) {
+    if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { portees[i].delete(nom); return; }
+    vars.delete(nom); exportes.delete(nom);
+  }
+  const calculer = (expr) => {
+    try { return evaluerArith(expr, { get: (n) => lire(n), set: (n, v) => affecter(n, String(v)) }); } catch (e) {
+      if (e instanceof ErreurArith) { const m = T.script.arith[e.code] ?? e.code; throw new ErreurExec(`${expr.trim()} : ${typeof m === 'function' ? m(e.detail) : m}`); }
+      throw e;
+    }
+  };
+
+  /** Une expression de `$(( ))`, `(( ))` ou `for ((;;))` : les `$var` et `$(…)` qu'elle contient sont développés avant le calcul. */
+  async function calculerDev(expr, io) {
+    return calculer(/[$`]/.test(expr) ? await developperTexteDe(analyserMotBrut(expr, true), io) : expr);
+  }
+
+  // ------------------------------------------------------------------------------------------ sous-shell
+  function photo() {
+    return { vars: new Map(vars), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map((m) => new Map(m)), params, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+  }
+  function restaurer(p) {
+    vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
+    exportes.clear(); for (const k of p.exportes) exportes.add(k);
+    fonctions.clear(); for (const [k, v] of p.fonctions) fonctions.set(k, v);
+    alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
+    lectureSeule.clear(); for (const k of p.lectureSeule) lectureSeule.add(k);
+    pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v);
+    portees = p.portees; params = p.params; options = p.options;
+    h.fixerDossier(p.dossier);
+  }
+  /** Exécute `f` dans un sous-shell : ce qu'elle change (variables, dossier…) disparaît ensuite. `exit` ne ferme que ce sous-shell. */
+  async function sousShell(f) {
+    if (++profSousShells > MAX_SOUS_SHELLS) { profSousShells--; throw new ErreurExec(T.script.recursion); }
+    const p = photo();
+    try { return await f(); } catch (e) {
+      if (e instanceof Sortie) return e.code;
+      if (e instanceof Retour) return e.code;
+      if (e instanceof Rupture) return 0;
+      throw e;
+    } finally { profSousShells--; restaurer(p); }
+  }
+
+  // ------------------------------------------------------------------------------------------ contrôle
+  async function verifier() {
+    if (interrompu) throw new Interruption();
+    if (++pas > MAX_PAS) throw new ErreurExec(T.script.tropLong);
+    if (pas % 200 === 0) { await new Promise((ok) => setTimeout(ok, 0)); if (interrompu) throw new Interruption(); }
+  }
+  const attendre = async (ms) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (interrompu) throw new Interruption(); await new Promise((ok) => setTimeout(ok, Math.min(50, Math.max(1, fin - Date.now())))); } };
+
+  // ---------------------------------------------------------------------------------------- développements
+  function sansFinDeLigne(t) { return t.replace(/\n+$/, ''); }
+
+  async function substitution(ast, io) {
+    let tampon = '';
+    const io2 = { entree: io.entree, out: (s) => { tampon += s; }, err: io.err, tty: false };
+    const code = await sousShell(() => exec(ast, io2));
+    vars.set('?', String(code)); codeSub = code;
+    return sansFinDeLigne(tampon);
+  }
+
+  const motif = (texte) => globVersRegex(texte);
+  function retirerPrefixe(v, m, long) {
+    const re = motif(m);
+    if (long) { for (let k = v.length; k >= 0; k--) if (re.test(v.slice(0, k))) return v.slice(k); } else { for (let k = 0; k <= v.length; k++) if (re.test(v.slice(0, k))) return v.slice(k); }
+    return v;
+  }
+  function retirerSuffixe(v, m, long) {
+    const re = motif(m);
+    if (long) { for (let k = 0; k <= v.length; k++) if (re.test(v.slice(k))) return v.slice(0, k); } else { for (let k = v.length; k >= 0; k--) if (re.test(v.slice(k))) return v.slice(0, k); }
+    return v;
+  }
+  function remplacerMotif(v, m, rempl, tout, ancre) {
+    if (m === '') return v;
+    const re = motif(m);
+    const n = v.length; let sortie = ''; let i = 0; let fait = false;
+    while (i <= n) {
+      if (fait && !tout) break;
+      if (ancre === '#' && i > 0) break;
+      let trouve = -1;
+      for (let k = n; k > i; k--) { if ((ancre !== '%' || k === n) && re.test(v.slice(i, k))) { trouve = k; break; } }
+      if (trouve > i) { sortie += rempl; i = trouve; fait = true; if (ancre) break; } else { if (i < n) sortie += v[i]; i++; }
+    }
+    return fait ? sortie + (i < n ? v.slice(i) : '') : v;
+  }
+
+  /** La valeur d'une partie « variable » : { s } (texte) ou { at: liste } pour « $@ ». */
+  async function valeurVar(part, io) {
+    const { nom, mod } = part;
+    const dq = part.q === 'd';
+    const arg = (a) => developperTexteDe(analyserMotBrut(a, dq), io);
+    let v = lire(nom);
+    if (mod === null) {
+      if (nom === '@') return dq ? { at: [...params.args] } : { s: params.args.join(' ') };
+      if (nom === '*') return { s: params.args.join(dq ? (lire('IFS') ?? ' ')[0] ?? '' : ' ') };
+      if (v === undefined && options.u && /^[A-Za-z_]/.test(nom)) throw new ErreurExec(T.script.nonLie(nom));
+      return { s: v ?? '' };
+    }
+    switch (mod.op) {
+      case 'longueur': return { s: String([...(v ?? '')].length) };
+      case 'indirect': { const c = lire(v ?? ''); return { s: c ?? '' }; }
+      case 'defaut': return { s: v === undefined || (mod.deuxPoints && v === '') ? await arg(mod.arg) : v };
+      case 'affecte': {
+        if (v === undefined || (mod.deuxPoints && v === '')) { const d = await arg(mod.arg); if (/^[A-Za-z_]/.test(nom)) affecter(nom, d); return { s: d }; }
+        return { s: v };
+      }
+      case 'alt': return { s: v === undefined || (mod.deuxPoints && v === '') ? '' : await arg(mod.arg) };
+      case 'erreur': {
+        if (v === undefined || (mod.deuxPoints && v === '')) throw new ErreurExec(T.script.parametreVide(nom, await arg(mod.arg)));
+        return { s: v };
+      }
+      case 'prefixe': return { s: retirerPrefixe(v ?? '', await patternDe(mod.arg, io), mod.long) };
+      case 'suffixe': return { s: retirerSuffixe(v ?? '', await patternDe(mod.arg, io), mod.long) };
+      case 'remplace': return { s: remplacerMotif(v ?? '', await patternDe(mod.motif, io), await arg(mod.rempl), mod.tout, mod.ancre) };
+      case 'sous': {
+        const off = calculer(await arg(mod.off)); const len = mod.len === null ? null : calculer(await arg(mod.len));
+        if (nom === '@' || nom === '*') {
+          const liste = [off === 0 ? params.nom : undefined, ...params.args].filter((x) => x !== undefined);
+          const d = off === 0 ? 0 : off > 0 ? off - 1 : Math.max(0, params.args.length + off);
+          const base = off === 0 ? liste : params.args;
+          const part2 = base.slice(off === 0 ? 0 : d, len === null ? undefined : (off === 0 ? 0 : d) + len);
+          return dq && nom === '@' ? { at: part2 } : { s: part2.join(' ') };
+        }
+        const t = [...(v ?? '')];
+        const d = off < 0 ? Math.max(0, t.length + off) : off;
+        const f = len === null ? t.length : len < 0 ? t.length + len : d + len;
+        return { s: t.slice(d, Math.max(d, f)).join('') };
+      }
+      case 'casse': {
+        const t = [...(v ?? '')];
+        const f = (c) => (mod.haut ? c.toUpperCase() : c.toLowerCase());
+        return { s: mod.tout ? t.map(f).join('') : (t.length ? f(t[0]) + t.slice(1).join('') : '') };
+      }
+      default: return { s: v ?? '' };
+    }
+  }
+
+  /** Un motif (texte avec « \x » pour les signes littéraux) à partir d'un texte brut d'opérande. */
+  async function patternDe(brut, io) { return texteMotif(analyserMotBrut(brut, false), io); }
+
+  /** Les segments d'un mot développé : { s, prot (ni découpe ni joker), div (à découper) } ou { at: liste }. */
+  async function segments(mot, io) {
+    const segs = [];
+    for (let k = 0; k < mot.length; k++) {
+      const part = mot[k];
+      if (part.t === 'lit') {
+        let s = part.s;
+        if (k === 0 && part.q === 'n' && (s === '~' || s.startsWith('~/'))) { segs.push({ s: vars.get('HOME') ?? '/', prot: true, div: false }); s = s.slice(1); }
+        if (s !== '' || part.q !== 'n') segs.push({ s, prot: part.q !== 'n', div: false });
+      } else if (part.t === 'var') {
+        const r = await valeurVar(part, io);
+        if (r.at) segs.push({ at: r.at }); else segs.push({ s: r.s, prot: part.q === 'd', div: part.q === 'n' });
+      } else if (part.t === 'sub') segs.push({ s: await substitution(part.ast, io), prot: part.q === 'd', div: part.q === 'n' });
+      else segs.push({ s: String(await calculerDev(part.expr, io)), prot: part.q === 'd', div: part.q === 'n' });
+    }
+    return segs;
+  }
+
+  async function developperTexteDe(mot, io) {
+    return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : x.s)).join('');
+  }
+  async function texteMotif(mot, io) {
+    return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : (x.prot ? x.s.replace(/[\\*?[\]]/g, '\\$&') : x.s))).join('');
+  }
+
+  /** « {a,b} » et « {1..3} » dans les morceaux sans guillemets d'un mot. */
+  function accolades(texte) {
+    const resultat = [];
+    const parcourir = (s) => {
+      if (resultat.length > MAX_ACCOLADES) return;
+      let i = s.indexOf('{');
+      while (i >= 0) {
+        let prof = 0; let j = i; const virgules = [];
+        for (; j < s.length; j++) {
+          if (s[j] === '{') prof++;
+          else if (s[j] === '}') { prof--; if (prof === 0) break; } else if (s[j] === ',' && prof === 1) virgules.push(j);
+        }
+        if (j < s.length && prof === 0) {
+          const dedans = s.slice(i + 1, j); let alts = null;
+          if (virgules.length > 0) { alts = []; let d = i + 1; for (const v of virgules) { alts.push(s.slice(d, v)); d = v + 1; } alts.push(s.slice(d, j)); }
+          else {
+            const m = /^(-?\d+|[a-zA-Z])\.\.(-?\d+|[a-zA-Z])(?:\.\.(-?\d+))?$/.exec(dedans);
+            if (m) {
+              alts = [];
+              if (/\d/.test(m[1]) && /\d/.test(m[2])) {
+                const a = Number(m[1]); const b = Number(m[2]); const pasN = Math.max(1, Math.abs(Number(m[3] ?? 1)));
+                const large = /^-?0\d/.test(m[1]) || /^-?0\d/.test(m[2]) ? Math.max(m[1].length, m[2].length) : 0;
+                for (let x = a; a <= b ? x <= b : x >= b; x += a <= b ? pasN : -pasN) { alts.push(large ? String(x).padStart(large, '0') : String(x)); if (alts.length > MAX_ACCOLADES) break; }
+              } else if (!/\d/.test(m[1]) && !/\d/.test(m[2])) {
+                const a = m[1].charCodeAt(0); const b = m[2].charCodeAt(0);
+                for (let x = a; a <= b ? x <= b : x >= b; x += a <= b ? 1 : -1) alts.push(String.fromCharCode(x));
+              } else alts = null;
+            }
+          }
+          if (alts) { for (const a of alts) parcourir(s.slice(0, i) + a + s.slice(j + 1)); return; }
+        }
+        i = s.indexOf('{', i + 1);
+      }
+      resultat.push(s);
+    };
+    parcourir(texte);
+    return resultat;
+  }
+  function motsAccolades(mot) {
+    if (!mot.some((p) => p.t === 'lit' && p.q === 'n' && p.s.includes('{'))) return [mot];
+    let sortie = [[]];
+    for (const p of mot) {
+      const variantes = p.t === 'lit' && p.q === 'n' && p.s.includes('{') ? accolades(p.s).map((s) => ({ t: 'lit', s, q: 'n' })) : [p];
+      sortie = sortie.flatMap((m) => variantes.map((v) => [...m, v]));
+      if (sortie.length > MAX_ACCOLADES) break;
+    }
+    return sortie;
+  }
+
+  /** Développe un mot en une liste de champs : accolades, variables, découpage, jokers. */
+  async function developperMot(mot, io) {
+    const sortie = [];
+    for (const m of motsAccolades(mot)) {
+      const segs = await segments(m, io);
+      const ifs = lire('IFS') ?? ' \t\n';
+      const champs = []; let cur = null;
+      const ajouter = (c, glob) => { (cur ??= []).push({ c, glob }); };
+      const finChamp = () => { if (cur !== null) { champs.push(cur); cur = null; } };
+      for (const seg of segs) {
+        if (seg.at) {
+          if (seg.at.length === 0) continue;
+          seg.at.forEach((x, k) => { if (k > 0) finChamp(); cur ??= []; for (const c of x) cur.push({ c, glob: false }); });
+          continue;
+        }
+        if (seg.prot) { cur ??= []; for (const c of seg.s) cur.push({ c, glob: false }); continue; }
+        if (!seg.div) { for (const c of seg.s) ajouter(c, true); continue; }
+        for (const c of seg.s) {
+          if (ifs.includes(c)) { if (/\s/.test(c)) finChamp(); else { champs.push(cur ?? []); cur = null; } } else ajouter(c, true);
+        }
+      }
+      finChamp();
+      for (const ch of champs) {
+        const texte = ch.map((x) => x.c).join('');
+        if (ch.some((x) => x.glob && '*?['.includes(x.c))) for (const r of h.glob(texte, ch.map((x) => x.glob && '*?['.includes(x.c)))) sortie.push(r);
+        else sortie.push(texte);
+      }
+    }
+    return sortie;
+  }
+  async function developperMots(mots, io) { const sortie = []; for (const m of mots) sortie.push(...await developperMot(m, io)); return sortie; }
+
+  // ------------------------------------------------------------------------------------------ redirections
+  const DEV_NULL = '/dev/null';
+  async function redirections(redirs, io) {
+    const cibles = { 1: { k: 'parent', vers: 'out' }, 2: { k: 'parent', vers: 'err' } };
+    let entree = io.entree;
+    const fichiers = new Map();
+    const echecs = [];
+    const dest = async (texte, ajout) => {
+      if (texte === DEV_NULL) return { k: 'null' };
+      if (texte === '/dev/stdout') return cibles[1];
+      if (texte === '/dev/stderr') return cibles[2];
+      const c = h.chemin(texte);
+      let d = fichiers.get(c);
+      if (!d) { d = { k: 'fichier', chemin: c, arg: texte, ajout, tampon: '' }; fichiers.set(c, d); }
+      return d;
+    };
+    for (const r of redirs) {
+      const texte = r.cible === null || r.cible === undefined ? '' : await developperTexteDe(r.cible, io);
+      if (r.op === '<<' || r.op === '<<-') { entree = { texte: await developperTexteDe(r.corps ?? [], io), pos: 0 }; continue; }
+      if (r.op === '<<<') { entree = { texte: `${texte}\n`, pos: 0 }; continue; }
+      if (r.op === '<') {
+        if (texte === DEV_NULL) { entree = { texte: '', pos: 0 }; continue; }
+        const c = h.chemin(texte);
+        if (!h.existe(c) || h.type(c) === 'dossier') { throw new ErreurExec(h.type(c) === 'dossier' ? T.erreurs.estDossier('', texte).replace(/^ ?: ?/, '') : T.erreurs.introuvable('', texte).replace(/^ ?: ?/, '')); }
+        const lu = decoder(h.lireOctets(c));
+        if (lu.binaire) throw new ErreurExec(T.erreurs.binaire('', texte).replace(/^ ?: ?/, ''));
+        entree = { texte: lu.texte, pos: 0 }; continue;
+      }
+      if (r.op === '<&') continue;
+      if (r.op === '>&' && /^(\d|-)$/.test(texte)) {
+        if (![1, 2].includes(r.fd)) throw new ErreurExec(T.erreurs.redirection(T.script.descripteur));
+        cibles[r.fd] = texte === '-' ? { k: 'null' } : (cibles[Number(texte)] ?? { k: 'null' });
+        continue;
+      }
+      if (r.op === '>&' && !/^\d$/.test(texte)) { const d = await dest(texte, false); cibles[1] = d; cibles[2] = d; continue; }
+      if (r.op === '&>' || r.op === '&>>') { const d = await dest(texte, r.op === '&>>'); cibles[1] = d; cibles[2] = d; continue; }
+      if (r.op === '>' || r.op === '>>') {
+        if (![1, 2].includes(r.fd)) throw new ErreurExec(T.erreurs.redirection(T.script.descripteur));
+        const d = await dest(texte, r.op === '>>');
+        if (d.k === 'fichier' && r.op === '>>') d.ajout = true;
+        cibles[r.fd] = d; continue;
+      }
+      throw new ErreurExec(T.erreurs.redirection(r.op));
+    }
+    const ecrire = (cible, s) => {
+      if (cible.k === 'null') return;
+      if (cible.k === 'fichier') { cible.tampon += s; return; }
+      if (cible.vers === 'err') io.err(s); else io.out(s);
+    };
+    const io2 = {
+      entree, tty: cibles[1].k === 'parent' && cibles[1].vers === 'out' && io.tty === true,
+      out: (s) => ecrire(cibles[1], s), err: (s) => ecrire(cibles[2], s),
+    };
+    const fin = async () => {
+      for (const d of fichiers.values()) {
+        try {
+          const existant = d.ajout && h.type(d.chemin) === 'fichier' ? new TextDecoder().decode(h.lireOctets(d.chemin)) : '';
+          if (h.type(d.chemin) === 'dossier') throw new ErreurDisque('dossier', d.chemin, { chemin: d.chemin });
+          await h.disque.ecrire(d.chemin, existant + d.tampon);
+        } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); echecs.push(d.arg); }
+      }
+      return echecs.length === 0 ? 0 : 1;
+    };
+    return { io: io2, fin };
+  }
+  async function avecRedirs(redirs, io, f) {
+    if (!redirs || redirs.length === 0) return f(io);
+    let R;
+    try { R = await redirections(redirs, io); } catch (e) { if (e instanceof ErreurExec) { io.err(`${e.message}\n`); return 1; } throw e; }
+    let code;
+    try { code = await f(R.io); } finally { const c = await R.fin(); if (code === 0 && c !== 0) code = c; }
+    return code;
+  }
+
+  // --------------------------------------------------------------------------------------------- exécution
+  async function exec(n, io) {
+    switch (n.t) {
+      case 'seq': return seq(n, io);
+      case 'et': case 'ou': return etOu(n, io);
+      case 'pipe': return tube(n, io);
+      case 'simple': return simple(n, io);
+      case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
+      case 'pour': return avecRedirs(n.redirs, io, (i) => pour(n, i));
+      case 'pourArith': return avecRedirs(n.redirs, io, (i) => pourArith(n, i));
+      case 'tantque': return avecRedirs(n.redirs, io, (i) => tantque(n, i));
+      case 'cas': return avecRedirs(n.redirs, io, (i) => cas(n, i));
+      case 'groupe': return avecRedirs(n.redirs, io, (i) => exec(n.corps, i));
+      case 'sous': return avecRedirs(n.redirs, io, (i) => sousShell(() => exec(n.corps, i)));
+      case 'fonction': fonctions.set(n.nom, n.corps); return 0;
+      case 'arith': return avecRedirs(n.redirs, io, async (i) => { ligneCourante = n.ligne; return (await calculerDev(n.expr, i)) !== 0 ? 0 : 1; });
+      case 'cond': return avecRedirs(n.redirs, io, (i) => condition(n, i));
+      default: throw new ErreurExec(`nœud inconnu : ${n.t}`);
+    }
+  }
+
+  async function seq(n, io) {
+    let code = 0;
+    for (const c of n.cmds) {
+      echecTolere = false;
+      code = await exec(c, io);
+      vars.set('?', String(code));
+      if (options.e && code !== 0 && enCondition === 0 && !echecTolere) throw new Sortie(code);
+    }
+    return code;
+  }
+  async function enCond(f) { enCondition++; try { return await f(); } finally { enCondition--; } }
+
+  async function etOu(n, io) {
+    const g = await enCond(() => exec(n.g, io));
+    vars.set('?', String(g));
+    if (n.t === 'et' ? g === 0 : g !== 0) return exec(n.d, io);
+    echecTolere = true;
+    return g;
+  }
+
+  async function tube(n, io) {
+    let entree = io.entree; const codes = [];
+    for (let k = 0; k < n.cmds.length; k++) {
+      const dernier = k === n.cmds.length - 1;
+      let tampon = '';
+      const ioK = { entree, tty: dernier ? io.tty : false, out: dernier ? io.out : (s) => { tampon += s; }, err: io.err };
+      codes.push(n.cmds.length === 1 ? await exec(n.cmds[k], ioK) : await sousShell(() => exec(n.cmds[k], ioK)));
+      if (!dernier) entree = { texte: tampon, pos: 0 };
+    }
+    let code = options.pipefail ? (codes.findLast((c) => c !== 0) ?? 0) : codes.at(-1);
+    if (n.nie) { code = code === 0 ? 1 : 0; echecTolere = true; }
+    return code;
+  }
+
+  async function si(n, io) {
+    for (const b of n.branches) {
+      const c = await enCond(() => exec(b.cond, io));
+      vars.set('?', String(c));
+      if (c === 0) return exec(b.corps, io);
+    }
+    return n.sinon ? exec(n.sinon, io) : 0;
+  }
+
+  /** Les « break » / « continue » : `true` pour sortir de la boucle ; relance ce qui concerne une boucle plus extérieure. */
+  function gererRupture(e) {
+    if (!(e instanceof Rupture)) throw e;
+    if (e.n > 1) { e.n--; throw e; }
+    return e.genre === 'break';
+  }
+  async function corpsDeBoucle(corps, io) {
+    try { return { code: await exec(corps, io), stop: false }; } catch (e) { const stop = gererRupture(e); return { code: 0, stop }; }
+  }
+
+  async function pour(n, io) {
+    const items = n.mots === null ? [...params.args] : await developperMots(n.mots, io);
+    let code = 0;
+    for (const v of items) {
+      await verifier();
+      affecter(n.nom, v);
+      const r = await corpsDeBoucle(n.corps, io);
+      code = r.code; vars.set('?', String(code));
+      if (r.stop) break;
+    }
+    return code;
+  }
+  async function pourArith(n, io) {
+    ligneCourante = 0;
+    if (n.init.trim() !== '') await calculerDev(n.init, io);
+    let code = 0;
+    for (;;) {
+      await verifier();
+      if (n.cond.trim() !== '' && (await calculerDev(n.cond, io)) === 0) break;
+      const r = await corpsDeBoucle(n.corps, io);
+      code = r.code;
+      if (r.stop) break;
+      if (n.pas.trim() !== '') await calculerDev(n.pas, io);
+    }
+    return code;
+  }
+  async function tantque(n, io) {
+    let code = 0;
+    for (;;) {
+      await verifier();
+      const c = await enCond(() => exec(n.cond, io));
+      if (n.jusqua ? c === 0 : c !== 0) break;
+      const r = await corpsDeBoucle(n.corps, io);
+      code = r.code; vars.set('?', String(code));
+      if (r.stop) break;
+    }
+    return code;
+  }
+
+  async function cas(n, io) {
+    const valeur = await developperTexteDe(n.mot, io);
+    for (const b of n.branches) {
+      for (const m of b.motifs) {
+        if (globVersRegex(await texteMotif(m, io)).test(valeur)) return exec(b.corps, io);
+      }
+    }
+    return 0;
+  }
+
+  const hooksTest = () => ({
+    type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
+    taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
+    glob: (t, m) => globVersRegex(m).test(t),
+    regex: (t, m) => regexPosix(m, { etendu: true }).test(t),
+    variable: (nom) => lire(nom) !== undefined,
+  });
+  function erreurTest(e) {
+    const m = T.script.test[e.code] ?? e.code;
+    return `${typeof m === 'function' ? m(e.detail) : m}`;
+  }
+  async function condition(n, io) {
+    ligneCourante = n.ligne;
+    const items = [];
+    for (const it of n.items) {
+      if (it.op !== null) { items.push({ t: it.op, c: false }); continue; }
+      const texte = await developperTexteDe(it.parts, io);
+      const cite = it.parts.some((p) => p.q !== 'n');
+      items.push({ t: texte, c: cite, motif: await texteMotif(it.parts, io) });
+    }
+    try { return evaluerCondition(items, hooksTest()) ? 0 : 1; } catch (e) {
+      if (e instanceof ErreurTest) { io.err(`${T.erreurs.autre('[[', erreurTest(e))}\n`); return 2; }
+      throw e;
+    }
+  }
+
+  // -------------------------------------------------------------------------------------- commandes simples
+  async function simple(n, io) {
+    await verifier();
+    ligneCourante = n.ligne;
+    echecTolere = false;
+    codeSub = null;
+    const argv = await developperMots(n.mots, io);
+    if (options.x) io.err(`+ ${[...n.affectations.map((a) => `${a.nom}=`), ...argv].map(guillemeter).join(' ')}\n`);
+    if (argv.length === 0) {
+      return avecRedirs(n.redirs, io, async () => {
+        for (const a of n.affectations) {
+          let v = await developperTexteDe(a.valeur, io);
+          if (a.ajout) v = (lire(a.nom) ?? '') + v;
+          affecter(a.nom, v);
+        }
+        return codeSub ?? 0;
+      });
+    }
+    // « X=1 commande » : valable pendant la commande seulement
+    const anciennes = [];
+    for (const a of n.affectations) {
+      let v = await developperTexteDe(a.valeur, io);
+      if (a.ajout) v = (lire(a.nom) ?? '') + v;
+      anciennes.push([a.nom, vars.get(a.nom), vars.has(a.nom)]);
+      vars.set(a.nom, v);
+      exportes.add(a.nom);
+    }
+    try {
+      return await avecRedirs(n.redirs, io, (i) => lancerArgv(argv, i));
+    } finally {
+      for (const [nom, ancienne, existait] of anciennes.reverse()) { if (existait) vars.set(nom, ancienne); else { vars.delete(nom); exportes.delete(nom); } }
+    }
+  }
+
+  async function lancerArgv(argv, io, { sansFonctions = false, dejaAlias = new Set() } = {}) {
+    const nom = argv[0];
+    // alias : remplacé une fois (pas de boucle)
+    if (!sansFonctions && alias.has(nom) && !dejaAlias.has(nom)) {
+      const r = analyserScript(alias.get(nom));
+      const unique = r.ast?.cmds.length === 1 && r.ast.cmds[0].t === 'simple' ? r.ast.cmds[0] : null;
+      if (unique && unique.mots.length > 0) {
+        const debutArgv = await developperMots(unique.mots, io);
+        return lancerArgv([...debutArgv, ...argv.slice(1)], io, { sansFonctions, dejaAlias: new Set([...dejaAlias, nom]) });
+      }
+      if (r.ast) return exec(r.ast, io);
+    }
+    if (!sansFonctions && fonctions.has(nom)) return appelerFonction(fonctions.get(nom), argv.slice(1), io, nom);
+    if (Object.hasOwn(commandes, nom)) return appelerCommande(commandes[nom], nom, argv.slice(1), io);
+    if (nom.includes('/')) {
+      const c = h.chemin(nom);
+      if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
+      if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
+      const lu = decoder(h.lireOctets(c));
+      if (!lu.binaire && (/^#!\s*\S*\/?(env\s+)?(ba)?sh\b/.test(lu.texte) || /\.sh$/.test(nom))) return lancerScript(lu.texte, nom, argv.slice(1), io);
+      io.err(`${T.erreurs.autre(nom, T.script.nonExecutable)}\n`); return 126;
+    }
+    io.err(`${T.erreurs.inconnue(nom)}\n`);
+    return 127;
+  }
+
+  async function appelerFonction(corps, args, io, nom) {
+    if (profFonctions >= MAX_FONCTIONS_IMBRIQUEES) throw new ErreurExec(T.script.recursion);
+    profFonctions++;
+    const ancien = params;
+    params = { args, nom: ancien.nom };
+    portees.push(new Map());
+    try { return await exec(corps, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { portees.pop(); params = ancien; profFonctions--; }
+  }
+
+  async function appelerCommande(f, nom, args, io) {
+    const entree = io.entree; let lu = false;
+    const ctx = {
+      args, code: 0, effacer: false, quitter: false, tty: io.tty === true, couleur: io.tty === true && h.couleurs !== false, entree, io,
+      flux: { sortie: '', erreur: '' },
+      out(s) { this.flux.sortie += s; },
+      err(s) { this.flux.erreur += `${s}\n`; },
+    };
+    Object.defineProperty(ctx, 'stdin', { get() { lu = true; return entree ? entree.texte.slice(entree.pos) : null; }, enumerable: true });
+    const livrer = () => {
+      if (lu && entree) entree.pos = entree.texte.length;
+      if (ctx.effacer) { etat.effacer = true; etat.signalerEffacer?.(); }
+      if (ctx.quitter) etat.quitter = true;
+      if (ctx.flux.erreur) io.err(ctx.flux.erreur);
+      if (ctx.flux.sortie) io.out(ctx.flux.sortie);
+    };
+    try { await f(ctx); } catch (e) {
+      if (e instanceof Signal || e instanceof ErreurExec) { livrer(); throw e; }
+      ctx.err(T.erreurs.autre(nom, String(e?.message ?? e))); ctx.code = 1;
+    }
+    livrer();
+    return ctx.code;
+  }
+
+  /** Exécute un texte de script (sh, source, eval). `sous` : dans un sous-shell (sh) ou dans le shell courant (source, eval). */
+  async function executerTexte(texte, io, { nom = null, args = null } = {}) {
+    const r = analyserScript(texte);
+    if (r.erreur) { io.err(`${messageAnalyse(r.erreur)}\n`); return 2; }
+    const ancien = params;
+    if (args !== null) params = { args, nom: nom ?? ancien.nom };
+    try { return await exec(r.ast, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { if (args !== null) params = ancien; }
+  }
+  /** Un script lancé dans son propre sous-shell : `exit` ne le quitte que lui, et son piège EXIT s'exécute à la fin. */
+  async function lancerScript(texte, nom, args, io) {
+    return sousShell(async () => {
+      pieges.delete('EXIT');
+      const avant = enScript; enScript = true;
+      let code;
+      try { code = await executerTexte(texte, io, { nom, args }); } catch (e) { if (e instanceof Sortie) code = e.code; else throw e; } finally { enScript = avant; }
+      return finDeScript(code, io);
+    });
+  }
+  async function finDeScript(code, io) {
+    const p = pieges.get('EXIT');
+    if (p) { pieges.delete('EXIT'); await executerTexte(p, io); }
+    return code;
+  }
+
+  function messageAnalyse(e) {
+    if (e.type === 'guillemet') return T.erreurs.guillemet;
+    if (e.type === 'subst') return T.erreurs.syntaxe(T.script.analyse.subst(e.pres));
+    if (e.type === 'tableau') return T.erreurs.syntaxe(T.script.analyse.tableau);
+    if (e.type === 'heredoc') return T.erreurs.syntaxe(T.script.analyse.heredoc(e.pres));
+    return T.erreurs.syntaxe(e.pres === '' ? T.script.analyse.fin : T.erreurs.pres(e.pres));
+  }
+
+  // ---------------------------------------------------------------------------------------------- builtins
+  const lireLigneDe = async (ctx, invite) => {
+    if (ctx.entree) {
+      const e = ctx.entree;
+      if (e.pos >= e.texte.length) return null;
+      let f = e.texte.indexOf('\n', e.pos);
+      const fin = f < 0;
+      if (fin) f = e.texte.length;
+      const l = e.texte.slice(e.pos, f);
+      e.pos = fin ? f : f + 1;
+      return { texte: l, complet: !fin };
+    }
+    if (h.lireLigne) { const l = await h.lireLigne(invite); return l === null ? null : { texte: l, complet: true }; }
+    return null;
+  };
+
+  const builtins = {
+    ':': () => {},
+    true: () => {},
+    false(ctx) { ctx.code = 1; },
+    test(ctx) { return testCmd(ctx, ctx.args, 'test'); },
+    '['(ctx) {
+      if (ctx.args.at(-1) !== ']') { ctx.err(T.erreurs.autre('[', T.script.test.fermeture)); ctx.code = 2; return undefined; }
+      return testCmd(ctx, ctx.args.slice(0, -1), '[');
+    },
+    exit(ctx) {
+      const v = ctx.args[0];
+      if (v !== undefined && !/^-?\d+$/.test(v)) { ctx.err(T.erreurs.nombre('exit', v)); throw new Sortie(2); }
+      throw new Sortie(v === undefined ? Number(vars.get('?') ?? 0) : ((Number(v) % 256) + 256) % 256);
+    },
+    return(ctx) {
+      if (profFonctions === 0 && !enScript) { ctx.err(T.erreurs.autre('return', T.script.retour)); ctx.code = 2; return; }
+      const v = ctx.args[0];
+      throw new Retour(v === undefined ? Number(vars.get('?') ?? 0) : Number(v) || 0);
+    },
+    break(ctx) { rupture(ctx, 'break'); },
+    continue(ctx) { rupture(ctx, 'continue'); },
+    shift(ctx) {
+      const k = ctx.args[0] === undefined ? 1 : Number(ctx.args[0]);
+      if (!Number.isInteger(k) || k < 0) { ctx.err(T.erreurs.nombre('shift', ctx.args[0])); ctx.code = 1; return; }
+      if (k > params.args.length) { ctx.code = 1; return; }
+      params = { ...params, args: params.args.slice(k) };
+    },
+    local(ctx) {
+      if (portees.length === 0) { ctx.err(T.erreurs.autre('local', T.script.localHorsFonction)); ctx.code = 1; return; }
+      for (const a of ctx.args) {
+        const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(a);
+        if (!m) { ctx.err(T.erreurs.autre('local', T.script.identifiant(a))); ctx.code = 1; continue; }
+        portees.at(-1).set(m[1], m[2] ?? '');
+      }
+    },
+    declare(ctx) { declarer(ctx, 'declare'); },
+    typeset(ctx) { declarer(ctx, 'typeset'); },
+    readonly(ctx) {
+      for (const a of ctx.args) {
+        const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(a);
+        if (!m) { ctx.err(T.erreurs.autre('readonly', T.script.identifiant(a))); ctx.code = 1; continue; }
+        if (m[2] !== undefined) affecter(m[1], m[2]);
+        lectureSeule.add(m[1]);
+      }
+    },
+    export(ctx) {
+      let afficher = ctx.args.length === 0;
+      for (const a of ctx.args) {
+        if (a === '-p') { afficher = true; continue; }
+        if (a.startsWith('-') && a !== '-') continue;
+        const m = /^([A-Za-z_]\w*)(\+?)=(.*)$/s.exec(a);
+        if (m) { affecter(m[1], (m[2] ? (lire(m[1]) ?? '') : '') + m[3]); exportes.add(m[1]); } else if (estId(a)) exportes.add(a);
+        else { ctx.err(T.erreurs.autre('export', T.script.identifiant(a))); ctx.code = 1; }
+      }
+      if (afficher) for (const k of [...exportes].sort()) if (vars.has(k)) ctx.out(`declare -x ${k}="${vars.get(k).replace(/(["\\$`])/g, '\\$1')}"\n`);
+    },
+    unset(ctx) {
+      let fonction = false;
+      for (const a of ctx.args) {
+        if (a === '-f') { fonction = true; continue; }
+        if (a === '-v') { fonction = false; continue; }
+        if (fonction) fonctions.delete(a); else if (a !== '?') { try { supprimerVar(a); } catch (e) { if (e instanceof ErreurExec) { ctx.err(e.message); ctx.code = 1; } else throw e; } }
+      }
+    },
+    set(ctx) { return setCmd(ctx); },
+    env(ctx) {
+      const args = [...ctx.args]; const aff = [];
+      while (args.length > 0 && /^[A-Za-z_]\w*=/.test(args[0])) aff.push(args.shift());
+      if (args.length === 0) {
+        for (const k of [...exportes].sort()) if (vars.has(k)) ctx.out(`${k}=${vars.get(k)}\n`);
+        return undefined;
+      }
+      return (async () => {
+        const anciennes = aff.map((a) => { const [k, ...v] = a.split('='); const o = [k, vars.get(k), vars.has(k)]; vars.set(k, v.join('=')); return o; });
+        try { ctx.code = await lancerArgv(args, ctx.io); } finally { for (const [k, v, e] of anciennes) { if (e) vars.set(k, v); else vars.delete(k); } }
+      })();
+    },
+    printenv(ctx) {
+      if (ctx.args.length === 0) { for (const k of [...exportes].sort()) if (vars.has(k)) ctx.out(`${k}=${vars.get(k)}\n`); return; }
+      for (const a of ctx.args) { if (exportes.has(a) && vars.has(a)) ctx.out(`${vars.get(a)}\n`); else ctx.code = 1; }
+    },
+    alias(ctx) {
+      if (ctx.args.length === 0) { for (const [k, v] of [...alias].sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`alias ${k}=${guillemeter(v)}\n`); return; }
+      for (const a of ctx.args) {
+        const i = a.indexOf('=');
+        if (i < 0) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else { ctx.err(T.erreurs.autre('alias', T.script.aliasInconnu(a))); ctx.code = 1; } continue; }
+        const nom = a.slice(0, i);
+        if (!/^[^\s=$`'"\\|&;<>()]+$/.test(nom)) { ctx.err(T.erreurs.autre('alias', T.script.identifiant(nom))); ctx.code = 1; continue; }
+        alias.set(nom, a.slice(i + 1));
+      }
+    },
+    unalias(ctx) {
+      for (const a of ctx.args) { if (a === '-a') alias.clear(); else if (!alias.delete(a)) { ctx.err(T.erreurs.autre('unalias', T.script.aliasInconnu(a))); ctx.code = 1; } }
+    },
+    type(ctx) {
+      let court = false;
+      for (const a of ctx.args) {
+        if (a === '-t') { court = true; continue; }
+        if (alias.has(a)) ctx.out(court ? 'alias\n' : `${T.script.type.alias(a, alias.get(a))}\n`);
+        else if (fonctions.has(a)) ctx.out(court ? 'function\n' : `${T.script.type.fonction(a)}\n`);
+        else if (Object.hasOwn(commandes, a)) ctx.out(court ? 'builtin\n' : `${a}: ${T.type}\n`);
+        else { if (!court) ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; }
+      }
+    },
+    command(ctx) {
+      const args = [...ctx.args]; let v = false;
+      while (args[0] && /^-[vV]$/.test(args[0])) { v = true; args.shift(); }
+      while (args[0] === '-p' || args[0] === '--') args.shift();
+      if (args.length === 0) return undefined;
+      if (v) { for (const a of args) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else if (fonctions.has(a) || Object.hasOwn(commandes, a)) ctx.out(`${a}\n`); else ctx.code = 1; } return undefined; }
+      return (async () => { ctx.code = await lancerArgv(args, ctx.io, { sansFonctions: true }); })();
+    },
+    eval(ctx) { return (async () => { ctx.code = await executerTexte(ctx.args.join(' '), ctx.io); })(); },
+    source(ctx) { return sourceCmd(ctx, 'source'); },
+    '.'(ctx) { return sourceCmd(ctx, '.'); },
+    sh(ctx) { return shCmd(ctx, 'sh'); },
+    bash(ctx) { return shCmd(ctx, 'bash'); },
+    read(ctx) { return readCmd(ctx); },
+    let(ctx) {
+      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('let', 'expression')); ctx.code = 1; return; }
+      let v = 0;
+      for (const a of ctx.args) v = calculer(a);
+      ctx.code = v !== 0 ? 0 : 1;
+    },
+    expr(ctx) { exprCmd(ctx); },
+    printf(ctx) {
+      if (ctx.args[0] === '-v') {
+        const nom = ctx.args[1];
+        if (nom === undefined || !estId(nom) || ctx.args.length < 3) { ctx.err(T.erreurs.manque('printf', 'variable et format')); ctx.code = 2; return; }
+        affecter(nom, formaterPrintf(ctx.args[2], ctx.args.slice(3)));
+        return;
+      }
+      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('printf', 'format')); ctx.code = 2; return; }
+      ctx.out(formaterPrintf(ctx.args[0], ctx.args.slice(1)));
+    },
+    trap(ctx) {
+      if (ctx.args.length === 0) { for (const [k, v] of pieges) ctx.out(`trap -- ${guillemeter(v)} ${k}\n`); return; }
+      const [action, ...signaux] = ctx.args;
+      for (const s of signaux.length === 0 ? [] : signaux) {
+        const nom = String(s).replace(/^SIG/, '').toUpperCase();
+        if (nom !== 'EXIT' && nom !== '0') { ctx.err(T.erreurs.autre('trap', T.script.signalNonPris(s))); ctx.code = 1; continue; }
+        if (action === '-' || action === '') pieges.delete('EXIT'); else pieges.set('EXIT', action);
+      }
+    },
+    wait() {},
+    jobs() {},
+    async sleep(ctx) {
+      const v = Number.parseFloat(ctx.args[0] ?? '');
+      if (!(v >= 0)) { ctx.err(T.erreurs.nombre('sleep', ctx.args[0] ?? '')); ctx.code = 1; return; }
+      await attendre(Math.min(v, 5) * 1000);
+    },
+    xargs(ctx) { return xargsCmd(ctx); },
+  };
+  let enScript = false;
+
+  function rupture(ctx, genre) {
+    const k = ctx.args[0] === undefined ? 1 : Number(ctx.args[0]);
+    if (!Number.isInteger(k) || k < 1) { ctx.err(T.erreurs.nombre(genre, ctx.args[0])); ctx.code = 1; return; }
+    throw new Rupture(genre, k);
+  }
+
+  function testCmd(ctx, args, nom) {
+    try { ctx.code = evaluerTest(args, hooksTest()) ? 0 : 1; } catch (e) {
+      if (e instanceof ErreurTest) { ctx.err(T.erreurs.autre(nom, erreurTest(e))); ctx.code = 2; } else throw e;
+    }
+  }
+
+  function declarer(ctx, nomCmd) {
+    let entier = false; let ro = false; let ex = false; let afficher = false; let local = portees.length > 0;
+    const noms = [];
+    for (const a of ctx.args) {
+      if (/^-[a-zA-Z]+$/.test(a)) {
+        for (const f of a.slice(1)) {
+          if (f === 'i') entier = true; else if (f === 'r') ro = true; else if (f === 'x') ex = true; else if (f === 'p') afficher = true; else if (f === 'g') local = false;
+          else if (f === 'f' || f === 'F') { for (const k of fonctions.keys()) ctx.out(`${f === 'F' ? 'declare -f ' : ''}${k}${f === 'F' ? '' : ' ()'}\n`); return; }
+          else { ctx.err(T.erreurs.autre(nomCmd, T.script.tableauxNonPris)); ctx.code = 1; return; }
+        }
+      } else noms.push(a);
+    }
+    if (noms.length === 0 || afficher) {
+      const liste = noms.length ? noms : [...vars.keys()].filter((k) => k !== '?').sort();
+      for (const k of liste) { const v = lire(k); if (v !== undefined) ctx.out(`declare ${exportes.has(k) ? '-x ' : '-- '}${k}="${v.replace(/(["\\$`])/g, '\\$1')}"\n`); }
+      return;
+    }
+    for (const a of noms) {
+      const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(a);
+      if (!m) { ctx.err(T.erreurs.autre(nomCmd, T.script.identifiant(a))); ctx.code = 1; continue; }
+      let v = m[2];
+      if (v !== undefined && entier) v = String(calculer(v));
+      if (local) portees.at(-1).set(m[1], v ?? lire(m[1]) ?? ''); else if (v !== undefined) affecter(m[1], v); else if (!vars.has(m[1])) vars.set(m[1], '');
+      if (ex) exportes.add(m[1]);
+      if (ro) lectureSeule.add(m[1]);
+    }
+  }
+
+  function setCmd(ctx) {
+    const args = [...ctx.args];
+    if (args.length === 0) { for (const k of [...vars.keys()].filter((x) => x !== '?').sort()) ctx.out(`${k}=${guillemeter(vars.get(k))}\n`); return; }
+    while (args.length > 0) {
+      const a = args.shift();
+      if (a === '--') { params = { ...params, args }; return; }
+      if (a === '-o' || a === '+o') {
+        const o = args.shift();
+        if (o === undefined) { ctx.out(`pipefail ${options.pipefail ? 'on' : 'off'}\n`); return; }
+        if (o === 'pipefail') options.pipefail = a === '-o'; else if (o === 'errexit') options.e = a === '-o'; else if (o === 'nounset') options.u = a === '-o'; else if (o === 'xtrace') options.x = a === '-o';
+        else { ctx.err(T.erreurs.option('set', `${a} ${o}`)); ctx.code = 2; return; }
+        continue;
+      }
+      if (/^[-+][a-zA-Z]+$/.test(a)) {
+        for (const f of a.slice(1)) {
+          if (f === 'e') options.e = a[0] === '-'; else if (f === 'u') options.u = a[0] === '-'; else if (f === 'x') options.x = a[0] === '-';
+          else if (f === 'f' || f === 'C' || f === 'v' || f === 'm' || f === 'b' || f === 'B' || f === 'h') { /* sans effet ici */ } else { ctx.err(T.erreurs.option('set', `${a[0]}${f}`)); ctx.code = 2; return; }
+        }
+        continue;
+      }
+      params = { ...params, args: [a, ...args] }; return;
+    }
+  }
+
+  async function sourceCmd(ctx, nom) {
+    if (ctx.args.length === 0) { ctx.err(T.erreurs.manque(nom, 'fichier')); ctx.code = 2; return; }
+    const c = h.chemin(ctx.args[0]);
+    if (!h.existe(c)) { ctx.err(T.erreurs.introuvable(nom, ctx.args[0])); ctx.code = 1; return; }
+    if (h.type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(nom, ctx.args[0])); ctx.code = 1; return; }
+    const lu = decoder(h.lireOctets(c));
+    if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, ctx.args[0])); ctx.code = 1; return; }
+    const avant = enScript; enScript = true;
+    try { ctx.code = await executerTexte(lu.texte, ctx.io, ctx.args.length > 1 ? { args: ctx.args.slice(1), nom: params.nom } : {}); } finally { enScript = avant; }
+  }
+
+  async function shCmd(ctx, nom) {
+    const args = [...ctx.args];
+    let texte = null; let nomScript = nom; let reste = [];
+    while (args.length > 0 && /^-[a-zA-Z]+$/.test(args[0]) ) {
+      const a = args.shift();
+      if (a.includes('c')) { texte = args.shift(); if (texte === undefined) { ctx.err(T.erreurs.manque(nom, 'commande')); ctx.code = 2; return; } if (args.length > 0) { nomScript = args.shift(); } reste = args.splice(0); break; }
+      for (const f of a.slice(1)) {
+        if (f === 'e') options.e = true; else if (f === 'u') options.u = true; else if (f === 'x') options.x = true;
+        else if (!'sivl'.includes(f)) { ctx.err(T.erreurs.option(nom, a)); ctx.code = 2; return; }
+      }
+    }
+    if (texte === null) {
+      if (args.length === 0) {
+        if (ctx.entree) { texte = ctx.stdin ?? ''; } else { ctx.err(T.erreurs.manque(nom, 'fichier')); ctx.code = 2; return; }
+      } else {
+        const f = args.shift(); nomScript = f; reste = args;
+        const c = h.chemin(f);
+        if (!h.existe(c)) { ctx.err(T.erreurs.introuvable(nom, f)); ctx.code = 127; return; }
+        if (h.type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(nom, f)); ctx.code = 126; return; }
+        const lu = decoder(h.lireOctets(c));
+        if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, f)); ctx.code = 126; return; }
+        texte = lu.texte;
+      }
+    }
+    const t = texte;
+    ctx.code = await lancerScript(t, nomScript, reste, ctx.io);
+  }
+
+  async function readCmd(ctx) {
+    let brut = false; let invite = ''; let delim = '\n'; let nbCar = null;
+    const args = [...ctx.args]; const noms = [];
+    while (args.length > 0) {
+      const a = args.shift();
+      if (a === '--') { noms.push(...args.splice(0)); break; }
+      if (/^-[a-zA-Z]+$/.test(a)) {
+        for (let k = 1; k < a.length; k++) {
+          const f = a[k];
+          if (f === 'r') brut = true; else if (f === 's') { /* pas d'écho : rien à masquer ici */ }
+          else if (f === 'p') { invite = a.slice(k + 1) || args.shift() || ''; break; }
+          else if (f === 'd') { delim = a.slice(k + 1) || args.shift() || '\n'; break; }
+          else if (f === 'n' || f === 'N') { const v = a.slice(k + 1) || args.shift(); nbCar = Number(v); if (!Number.isInteger(nbCar) || nbCar < 0) { ctx.err(T.erreurs.nombre('read', v)); ctx.code = 2; return; } break; }
+          else if (f === 't' || f === 'u') { args.shift(); break; }
+          else { ctx.err(T.erreurs.option('read', `-${f}`)); ctx.code = 2; return; }
+        }
+        continue;
+      }
+      noms.push(a);
+    }
+    for (const nom of noms) if (!estId(nom)) { ctx.err(T.erreurs.autre('read', T.script.identifiant(nom))); ctx.code = 1; return; }
+    let l;
+    if (ctx.entree && (delim !== '\n' || nbCar !== null)) {
+      const e = ctx.entree;
+      if (e.pos >= e.texte.length) l = null;
+      else if (nbCar !== null) { l = { texte: e.texte.slice(e.pos, e.pos + nbCar), complet: true }; e.pos += nbCar; }
+      else { let f = e.texte.indexOf(delim, e.pos); const fin = f < 0; if (fin) f = e.texte.length; l = { texte: e.texte.slice(e.pos, f), complet: !fin }; e.pos = fin ? f : f + delim.length; }
+    } else {
+      if (invite !== '' && !ctx.entree) { ctx.io.err(invite); }
+      l = await lireLigneDe(ctx, invite);
+      if (l && !brut) { // « \ » en fin de ligne : la ligne continue
+        while (l.texte.endsWith('\\') && l.complet) { const s = await lireLigneDe(ctx, ''); if (!s) break; l = { texte: l.texte.slice(0, -1) + s.texte, complet: s.complet }; }
+        l = { ...l, texte: l.texte.replace(/\\(.)/g, '$1') };
+      }
+    }
+    if (l === null) { for (const nom of noms.length ? noms : ['REPLY']) affecter(nom, ''); ctx.code = 1; return; }
+    if (noms.length === 0) { affecter('REPLY', l.texte); ctx.code = l.complet ? 0 : 1; return; }
+    const ifs = lire('IFS') ?? ' \t\n';
+    let reste = l.texte;
+    const blancs = (c) => ifs.includes(c) && /\s/.test(c);
+    reste = reste.replace(new RegExp(`^[${[...ifs].filter(blancs).map(echapperRegex).join('')}]+`), ifs.split('').some(blancs) ? '' : '$&');
+    noms.forEach((nom, k) => {
+      if (k === noms.length - 1) { affecter(nom, reste.replace(new RegExp(`[${[...ifs].filter(blancs).map(echapperRegex).join('') || '\\0'}]+$`), '')); return; }
+      let j = 0;
+      while (j < reste.length && !ifs.includes(reste[j])) j++;
+      affecter(nom, reste.slice(0, j));
+      let q = j;
+      while (q < reste.length && blancs(reste[q])) q++;
+      if (q < reste.length && ifs.includes(reste[q]) && !blancs(reste[q])) { q++; while (q < reste.length && blancs(reste[q])) q++; }
+      reste = reste.slice(q);
+    });
+    ctx.code = l.complet ? 0 : 1;
+  }
+
+  function exprCmd(ctx) {
+    const a = ctx.args;
+    if (a.length === 0) { ctx.err(T.erreurs.manque('expr', 'expression')); ctx.code = 2; return; }
+    const sortie = (v) => { ctx.out(`${v}\n`); ctx.code = v === '' || v === '0' ? 1 : 0; };
+    if (a[0] === 'length' && a.length === 2) { sortie(String([...a[1]].length)); return; }
+    if (a[0] === 'substr' && a.length === 4) { const p = Number(a[2]); const n = Number(a[3]); sortie([...a[1]].slice(Math.max(0, p - 1), Math.max(0, p - 1 + n)).join('')); return; }
+    if (a[0] === 'index' && a.length === 3) { const k = [...a[1]].findIndex((c) => a[2].includes(c)); sortie(String(k + 1)); return; }
+    if (a.length === 3 && a[1] === ':') { const m = regexPosix(`^${a[2]}`, {}).exec(a[0]); sortie(m ? (m[1] ?? String(m[0].length)) : (/\\\(/.test(a[2]) ? '' : '0')); return; }
+    if (a.length === 3 && ['=', '!=', '<', '>', '<=', '>='].includes(a[1])) {
+      const num = /^-?\d+$/.test(a[0]) && /^-?\d+$/.test(a[2]);
+      const x = num ? Number(a[0]) : a[0]; const y = num ? Number(a[2]) : a[2];
+      const r = { '=': x === y, '!=': x !== y, '<': x < y, '>': x > y, '<=': x <= y, '>=': x >= y }[a[1]];
+      sortie(r ? '1' : '0'); return;
+    }
+    try { sortie(String(evaluerArith(a.join(' ').replace(/\\([()*<>|&])/g, '$1'), { get: () => undefined, set: () => {} }))); } catch (e) {
+      if (e instanceof ErreurArith) { ctx.err(T.erreurs.autre('expr', T.script.exprInvalide)); ctx.code = 2; } else throw e;
+    }
+  }
+
+  async function xargsCmd(ctx) {
+    const args = [...ctx.args];
+    let n = null; let rempl = null; let nul = false; let delim = null; let sansRien = false; let echo = false;
+    while (args.length > 0 && args[0].startsWith('-') && args[0] !== '-') {
+      const a = args.shift();
+      if (a === '--') break;
+      if (a === '-0' || a === '--null') nul = true;
+      else if (a === '-r' || a === '--no-run-if-empty') sansRien = true;
+      else if (a === '-t' || a === '--verbose') echo = true;
+      else if (a === '-n') { n = Number(args.shift()); } else if (/^-n\d+$/.test(a)) n = Number(a.slice(2));
+      else if (a === '-I' || a === '-i') rempl = a === '-i' ? '{}' : args.shift(); else if (a.startsWith('-I')) rempl = a.slice(2);
+      else if (a === '-d') delim = args.shift(); else if (a === '-P' || a === '-s' || a === '-L') args.shift();
+      else { ctx.err(T.erreurs.option('xargs', a)); ctx.code = 1; return; }
+    }
+    if ((n !== null && (!Number.isInteger(n) || n < 1))) { ctx.err(T.erreurs.nombre('xargs', String(n))); ctx.code = 1; return; }
+    const cmd = args.length > 0 ? args : ['echo'];
+    const texte = ctx.stdin ?? '';
+    let items;
+    if (nul) items = texte.split('\0').filter((x, k, t) => x !== '' || k < t.length - 1);
+    else if (delim !== null) items = texte.split(echappementDelim(delim)).filter((x) => x !== '');
+    else if (rempl !== null) items = texte.split('\n').filter((x) => x.trim() !== '').map((x) => x.replace(/^\s+/, ''));
+    else items = decouperMots(texte);
+    if (items.length === 0 && sansRien) return;
+    const lots = [];
+    if (rempl !== null) for (const it of items) lots.push(cmd.map((c) => c.split(rempl).join(it)));
+    else if (n !== null) for (let i = 0; i < items.length; i += n) lots.push([...cmd, ...items.slice(i, i + n)]);
+    else lots.push([...cmd, ...items]);
+    if (lots.length === 0) lots.push(cmd);
+    let echec = 0;
+    for (const l of lots) {
+      await verifier();
+      if (echo) ctx.io.err(`${l.map(guillemeter).join(' ')}\n`);
+      const ioX = { entree: null, tty: false, out: (s) => ctx.out(s), err: (s) => { ctx.flux.erreur += s; } };
+      const c = await lancerArgv(l, ioX);
+      if (c === 255) { ctx.code = 124; return; }
+      if (c !== 0) echec = 123;
+    }
+    ctx.code = echec;
+  }
+  const echappementDelim = (d) => d.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  function decouperMots(texte) {
+    const mots = []; let cur = null; let i = 0;
+    while (i < texte.length) {
+      const c = texte[i];
+      if (/\s/.test(c)) { if (cur !== null) { mots.push(cur); cur = null; } i++; continue; }
+      if (c === "'" || c === '"') { const f = texte.indexOf(c, i + 1); if (f < 0) { cur = (cur ?? '') + texte.slice(i + 1); break; } cur = (cur ?? '') + texte.slice(i + 1, f); i = f + 1; continue; }
+      if (c === '\\' && i + 1 < texte.length) { cur = (cur ?? '') + texte[i + 1]; i += 2; continue; }
+      cur = (cur ?? '') + c; i++;
+    }
+    if (cur !== null) mots.push(cur);
+    return mots;
+  }
+
+  // ------------------------------------------------------------------------------------------- interface
+  /** Exécute une ligne (ou un script) tapé dans le terminal. */
+  async function executer(texte, { surSegment = null } = {}) {
+    const segmentsSortie = [];
+    etat.effacer = false; etat.quitter = false;
+    interrompu = false; pas = 0; sortieTotale = 0; enCondition = 0; echecTolere = false;
+    const pousser = (flux, s) => {
+      if (s === '') return;
+      let t = s;
+      if (sortieTotale + t.length > LIMITE_SORTIE) {
+        t = t.slice(0, Math.max(0, LIMITE_SORTIE - sortieTotale));
+        sortieTotale = LIMITE_SORTIE;
+        if (t) { const sg = { flux, texte: t }; segmentsSortie.push(sg); surSegment?.(sg); }
+        throw new Interruption(true);
+      }
+      sortieTotale += t.length;
+      const sg = { flux, texte: t };
+      segmentsSortie.push(sg); surSegment?.(sg);
+    };
+    etat.signalerEffacer = () => { const sg = { flux: 'effacer', texte: '' }; segmentsSortie.push(sg); surSegment?.(sg); };
+    const io = { entree: null, tty: true, out: (s) => pousser('sortie', s), err: (s) => pousser('erreur', s) };
+    let code = 0;
+    const erreur = (m) => { const sg = { flux: 'erreur', texte: `${m}\n` }; segmentsSortie.push(sg); surSegment?.(sg); };
+    const r = analyserScript(texte);
+    if (r.erreur) { erreur(messageAnalyse(r.erreur)); code = 2; } else {
+      try { code = await exec(r.ast, io); } catch (e) {
+        if (e instanceof Sortie) { code = e.code; etat.quitter = true; try { await finDeScript(code, io); } catch { /* ignoré */ } }
+        else if (e instanceof Retour) code = e.code;
+        else if (e instanceof Rupture) code = 0;
+        else if (e instanceof Interruption) { if (e.trop) erreur(T.erreurs.trop); else erreur(T.interrompu); code = e.trop ? 1 : 130; }
+        else if (e instanceof ErreurExec) { erreur(e.message); code = 1; }
+        else throw e;
+      }
+    }
+    portees = []; profFonctions = 0; profSousShells = 0; etat.signalerEffacer = null;
+    vars.set('?', String(code));
+    return { segments: segmentsSortie, code, effacer: etat.effacer, quitter: etat.quitter };
+  }
+
+  return {
+    executer,
+    interrompre() { interrompu = true; },
+    builtins,
+    noms: () => [...fonctions.keys(), ...alias.keys()],
+    lancerArgv: (argv, io) => lancerArgv(argv, io),
+    developper: (mot, io) => developperMot(mot, io),
+  };
+}
+

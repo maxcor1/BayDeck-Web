@@ -127,10 +127,17 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     saisie.append(invite, champ);
     const rech = creerBarreRecherche();
     element.append(sortie, saisie, rech.barre);
-    const shell = creerShell({
-      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git,
+    // `read` sans redirection : le terminal attend une ligne tapée (promesse résolue par lancer(), ou par null avec Ctrl+C)
+    const lireLigne = () => new Promise((ok) => {
+      s.lecture = { ok };
+      s.invite.textContent = '';
+      s.champ.readOnly = false;
+      s.champ.focus();
     });
-    const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, bouton: null, dossier, style: STYLE_VIDE, rech, ranges: [], courant: -1 };
+    const shell = creerShell({
+      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git, lireLigne,
+    });
+    const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, attente: null, lecture: null, bouton: null, dossier, style: STYLE_VIDE, rech, ranges: [], courant: -1 };
     rech.brancher(s);
     element.hidden = true;
     corps.append(element);
@@ -149,14 +156,43 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     s.champ.value = '';
     s.pos = -1;
     s.brouillon = '';
+    // Une commande attend une ligne (`read`) : on la lui remet, sans rien exécuter
+    if (s.lecture) {
+      const { ok } = s.lecture;
+      s.lecture = null;
+      s.champ.readOnly = true;
+      ecrire(s, `${ligne}\n`);
+      ok(ligne);
+      return;
+    }
+    // Commande inachevée (guillemet ouvert, « if » sans « fi », « | » final…) : on demande la suite, comme « > » dans un vrai shell
+    const texte = s.attente === null ? ligne : `${s.attente}\n${ligne}`;
     ligneDeCommande(s, ligne);
+    if (ligne.trim() !== '' || s.attente !== null) {
+      if (s.shell.estIncomplet(texte)) { s.attente = texte; s.invite.textContent = '>'; return; }
+    }
+    s.attente = null;
     s.style = STYLE_VIDE; // chaque commande repart d'un texte sans couleur
     s.occupe = true;
     s.champ.readOnly = true;
+    // La sortie arrive à mesure (une boucle longue s'affiche au fil de l'eau) ; on la regroupe pour ne pas redessiner à chaque ligne
+    let tampon = []; let minuterie = null;
+    const vider = () => {
+      minuterie = null;
+      if (tampon.length === 0) return;
+      for (const seg of tampon) ecrire(s, seg.texte, seg.flux === 'erreur' ? 'terminal-erreur' : '');
+      tampon = [];
+    };
+    const surSegment = (seg) => {
+      if (seg.flux === 'effacer') { tampon = []; s.sortie.replaceChildren(); s.style = STYLE_VIDE; return; }
+      tampon.push(seg);
+      if (minuterie === null) minuterie = setTimeout(vider, 30);
+    };
     let resultat;
-    try { resultat = await s.shell.executer(ligne); } catch (e) { resultat = { segments: [{ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }], effacer: false, quitter: false }; }
-    if (resultat.effacer) { s.sortie.replaceChildren(); s.style = STYLE_VIDE; }
-    for (const seg of resultat.segments) ecrire(s, seg.texte, seg.flux === 'erreur' ? 'terminal-erreur' : '');
+    try { resultat = await s.shell.executer(texte, { surSegment }); } catch (e) { tampon.push({ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }); resultat = { quitter: false }; }
+    if (minuterie !== null) clearTimeout(minuterie);
+    vider();
+    s.lecture = null;
     s.occupe = false;
     s.champ.readOnly = false;
     majInvite(s);
@@ -192,8 +228,23 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
       if (k === '-' || k === '_') { e.preventDefault(); zoomer(-1); return; }
       if (k === '0' && !e.shiftKey) { e.preventDefault(); zoomer(0); return; }
     }
-    if (e.isComposing || s.occupe) { if (s.occupe && e.key !== 'Tab') e.preventDefault(); return; }
     const mod = e.ctrlKey || e.metaKey;
+    if (s.occupe) {
+      // Pendant qu'une commande tourne : Ctrl+C l'arrête ; si elle attend une ligne (`read`), on peut la taper ; le reste est bloqué
+      if (!e.isComposing && mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c' && s.champ.selectionStart === s.champ.selectionEnd) {
+        e.preventDefault();
+        s.shell.interrompre();
+        if (s.lecture) { const { ok } = s.lecture; s.lecture = null; s.champ.readOnly = true; s.champ.value = ''; ok(null); }
+        return;
+      }
+      if (s.lecture && !e.isComposing) {
+        if (e.key === 'Enter') { e.preventDefault(); lancer(s); }
+        return;
+      }
+      if (e.key !== 'Tab') e.preventDefault();
+      return;
+    }
+    if (e.isComposing) return;
     if (e.key === 'Enter') { e.preventDefault(); lancer(s); return; }
     if (e.key === 'Escape') { tabLibre = true; return; }
     if (e.key === 'Tab' && !mod && !e.altKey && !e.shiftKey) {
@@ -221,6 +272,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
         e.preventDefault();
         ligneDeCommande(s, `${s.champ.value}${X.interrompu}`);
         s.champ.value = ''; s.pos = -1;
+        if (s.attente !== null) { s.attente = null; majInvite(s); }
       } else if (k === 'l') { e.preventDefault(); s.sortie.replaceChildren(); s.style = STYLE_VIDE; } else if (k === 'u') { e.preventDefault(); s.champ.value = ''; }
     }
   }

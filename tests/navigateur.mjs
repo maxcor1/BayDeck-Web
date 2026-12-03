@@ -2665,7 +2665,7 @@ try {
     await touche('c', 'KeyC', 67, 2);
     assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), '', 'Ctrl+C annule la ligne');
     assert.match(await sortieTerm(), /cat a\.txt xyz\^C/);
-    await taper('l');
+    await taper('ls');
     await touche('Tab', 'Tab', 9);
     await taper('s');
     await touche('Tab', 'Tab', 9);
@@ -2779,6 +2779,49 @@ try {
     await termCmd('date +%Y | wc -c');
     assert.match(await sortieTerm(), /\$ date \+%Y \| wc -c\n5\n/);
     await capture('terminal-commandes');
+  });
+
+  await essai('terminal : scripts sur plusieurs lignes (invite « > »), for, fonctions, read interactif, Ctrl + C sur une boucle infinie', async () => {
+    const INVITE = `${SESSION} .terminal-saisie .terminal-invite`;
+    const CHAMP = `${SESSION} .terminal-champ`;
+    await termCmd('for i in 1 2 3; do');
+    assert.equal(await texteDe(INVITE), '>', 'commande inachevée : l’invite devient « > »');
+    await termCmd('  echo "n=$i"');
+    assert.equal(await texteDe(INVITE), '>');
+    await termCmd('done');
+    assert.equal(await texteDe(INVITE), '~ $', 'commande complète : l’invite revient');
+    assert.match(await sortieTerm(), /~ \$ for i in 1 2 3; do\n> {1,3}echo "n=\$i"\n> done\nn=1\nn=2\nn=3\n/);
+    await termCmd('double() { echo $(( $1 * 2 )); }; double 21');
+    assert.match(await sortieTerm(), /\n42\n/);
+    // Ctrl + C annule une commande à moitié tapée
+    await termCmd('if true; then');
+    assert.equal(await texteDe(INVITE), '>');
+    await cliquer(CHAMP);
+    await touche('c', 'KeyC', 67, 2);
+    assert.equal(await texteDe(INVITE), '~ $', 'Ctrl + C abandonne la saisie en cours');
+    // read : le terminal attend une ligne, puis la remet à la commande
+    await termCmd('read -p "Ton nom ? " nom; echo "Salut $nom"');
+    assert.equal(await evaluer(`document.querySelector('${CHAMP}').readOnly`), false, 'le champ est libre pour répondre');
+    await taper('Zoé');
+    await entree();
+    await pause(500);
+    assert.match(await sortieTerm(), /Ton nom \? Zoé\nSalut Zoé\n/);
+    // Boucle infinie : Ctrl + C l'arrête, le terminal reste utilisable
+    await termCmd('while true; do echo -n "."; done');
+    await pause(400);
+    assert.equal(await evaluer(`document.querySelector('${CHAMP}').readOnly`), true, 'la commande tourne : le champ est bloqué');
+    assert.ok((await sortieTerm()).includes('....'), 'la sortie arrive pendant que ça tourne');
+    await touche('c', 'KeyC', 67, 2);
+    await pause(500);
+    assert.equal(await evaluer(`document.querySelector('${CHAMP}').readOnly`), false, 'Ctrl + C a arrêté la boucle');
+    assert.match(await sortieTerm(), /\^C\n/);
+    await termCmd('echo encore là');
+    assert.match(await sortieTerm(), /\nencore là\n/);
+    // Un script écrit sur le disque, lancé comme un programme
+    await termCmd(`printf '#!/bin/sh\\nfor f in "$@"; do echo "fichier: $f"; done\\n' > lister.sh`);
+    await termCmd('sh lister.sh a b');
+    assert.match(await sortieTerm(), /fichier: a\nfichier: b\n/);
+    await capture('terminal-scripts');
   });
 
   await essai('terminal : recherche dans la sortie (Ctrl + Maj + F), précédent / suivant, aucun résultat, Échap', async () => {

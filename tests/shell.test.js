@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerShell, analyserLigne, resoudreChemin, jokerVersRegex, LIMITE_SORTIE } from '../js/shell.js';
+import { creerShell, resoudreChemin, jokerVersRegex, LIMITE_SORTIE } from '../js/shell.js';
+import { analyserScript } from '../js/shell-analyse.js';
 import { Disque } from '../js/disque.js';
 import { terminalFr } from '../js/textes-terminal-fr.js';
 import { terminalEn } from '../js/textes-terminal-en.js';
@@ -18,36 +19,37 @@ async function monde(fichiers = {}, racine = '/p', avecCouleurs = false) {
 const sortie = async (m, ligne) => (await m.lancer(ligne)).sortie;
 const texteDe = (d, c) => new TextDecoder().decode(d.lire(c));
 
-test('analyserLigne : mots, guillemets, échappements, commentaires', () => {
-  const mots = (ligne) => analyserLigne(ligne).listes[0].pipeline[0].mots.map((m) => m.map((p) => p.t).join(''));
+test('analyse : mots, guillemets, échappements, commentaires', () => {
+  const mots = (ligne) => analyserScript(ligne).ast.cmds[0].mots.map((m) => m.map((p) => p.s).join(''));
   assert.deepEqual(mots('echo a  b\tc'), ['echo', 'a', 'b', 'c']);
   assert.deepEqual(mots('echo "a  b" \'c d\' e\\ f'), ['echo', 'a  b', 'c d', 'e f']);
   assert.deepEqual(mots('echo ab"cd"\'ef\''), ['echo', 'abcdef'], 'des parties collées forment un seul mot');
   assert.deepEqual(mots('echo a # un commentaire'), ['echo', 'a']);
   assert.deepEqual(mots('echo a#b'), ['echo', 'a#b'], '# au milieu d’un mot');
   assert.deepEqual(mots('echo ""'), ['echo', ''], 'un mot vide entre guillemets existe');
-  assert.deepEqual(analyserLigne('').listes, []);
-  assert.deepEqual(analyserLigne('   ').listes, []);
+  assert.deepEqual(analyserScript('').ast.cmds, []);
+  assert.deepEqual(analyserScript('   ').ast.cmds, []);
 });
 
-test('analyserLigne : tubes, enchaînements, redirections', () => {
-  const a = analyserLigne('cat f | grep x > out.txt; ls && pwd || echo non');
-  assert.equal(a.listes.length, 4);
-  assert.equal(a.listes[0].pipeline.length, 2);
-  assert.deepEqual(a.listes[0].pipeline[1].redirs.map((r) => [r.fd, r.op]), [[1, '>']]);
-  assert.deepEqual(a.listes.map((l) => l.lien), [null, ';', '&&', '||']);
-  const b = analyserLigne('cmd 2> err.txt >> out.txt < in.txt 2>&1');
-  assert.deepEqual(b.listes[0].pipeline[0].redirs.map((r) => [r.fd, r.op]), [[2, '>'], [1, '>>'], [0, '<'], [2, 'dup']]);
-  assert.deepEqual(analyserLigne('echo a>b').listes[0].pipeline[0].redirs.map((r) => r.op), ['>'], '« > » collé');
-  assert.deepEqual(analyserLigne('echo 2').listes[0].pipeline[0].mots.length, 2, 'un chiffre seul est un mot');
+test('analyse : tubes, enchaînements, redirections', () => {
+  const a = analyserScript('cat f | grep x > out.txt; ls && pwd || echo non').ast;
+  assert.equal(a.cmds.length, 2);
+  assert.equal(a.cmds[0].t, 'pipe');
+  assert.deepEqual(a.cmds[0].cmds[1].redirs.map((r) => [r.fd, r.op]), [[1, '>']]);
+  assert.deepEqual(a.cmds.map((c) => c.t), ['pipe', 'ou']);
+  assert.equal(a.cmds[1].g.t, 'et', '« && » lie plus fort que « || » ? non : même niveau, de gauche à droite');
+  const b = analyserScript('cmd 2> err.txt >> out.txt < in.txt 2>&1').ast.cmds[0];
+  assert.deepEqual(b.redirs.map((r) => [r.fd, r.op]), [[2, '>'], [1, '>>'], [0, '<'], [2, '>&']]);
+  assert.deepEqual(analyserScript('echo a>b').ast.cmds[0].redirs.map((r) => r.op), ['>'], '« > » collé');
+  assert.equal(analyserScript('echo 2').ast.cmds[0].mots.length, 2, 'un chiffre seul est un mot');
 });
 
-test('analyserLigne : erreurs de syntaxe', () => {
-  assert.equal(analyserLigne('echo "a').erreur.type, 'guillemet');
-  assert.equal(analyserLigne("echo 'a").erreur.type, 'guillemet');
-  for (const l of ['| a', 'a |', 'a ||', '&& a', 'a > ', 'a | | b', '; a', 'a ; ; b', 'a && && b', 'a | ; b']) assert.equal(analyserLigne(l).erreur?.type, 'syntaxe', l);
-  for (const l of ['a ;', 'a;b', 'a && b || c', 'a | b | c', 'a > b', 'a\nb']) assert.equal(analyserLigne(l).erreur, undefined, l);
-  assert.equal(analyserLigne('a ;').listes.length, 1, 'un point-virgule final est permis');
+test('analyse : erreurs de syntaxe', () => {
+  assert.equal(analyserScript('echo "a').erreur.type, 'guillemet');
+  assert.equal(analyserScript("echo 'a").erreur.type, 'guillemet');
+  for (const l of ['| a', 'a |', 'a ||', '&& a', 'a > ', 'a | | b', '; a', 'a ; ; b', 'a && && b', 'a | ; b']) assert.equal(analyserScript(l).erreur?.type, 'syntaxe', l);
+  for (const l of ['a ;', 'a;b', 'a && b || c', 'a | b | c', 'a > b', 'a\nb']) assert.equal(analyserScript(l).erreur, undefined, l);
+  assert.equal(analyserScript('a ;').ast.cmds.length, 1, 'un point-virgule final est permis');
 });
 
 test('resoudreChemin et jokerVersRegex', () => {

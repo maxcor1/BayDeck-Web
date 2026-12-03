@@ -1,0 +1,527 @@
+// Analyse d'un script shell : texte → arbre. Guillemets, échappements, `$var`, `${…}`, `$(…)`, `$((…))`, `` `…` ``, tubes, `&&` `||` `;`,
+// redirections et here-documents, `if` `for` `while` `until` `case`, fonctions, `{ }`, `( )`, `(( ))`, `[[ ]]`.
+// Aucune page web ici : testé avec `node --test`. Rien n'est exécuté.
+//
+// Un MOT est une liste de parties :
+//   { t: 'lit', s, q }   texte ; q : 'n' (nu), 's' (apostrophes), 'd' (guillemets), 'e' (échappé)
+//   { t: 'var', nom, q, mod }   variable ; mod : null ou { op, … } (voir `analyserParam`)
+//   { t: 'sub', ast, q }   substitution de commande « $(…) »
+//   { t: 'ar', expr, q }   arithmétique « $((…)) »
+// Les nœuds de l'arbre : seq, et, ou, pipe, simple, si, pour, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
+
+export class ErreurAnalyse extends Error {
+  constructor(type, pres = '', incomplet = false) { super(type); this.type = type; this.pres = pres; this.incomplet = incomplet; }
+}
+const echec = (type, pres, incomplet) => { throw new ErreurAnalyse(type, pres, incomplet); };
+
+const NOM_VAR = /^[A-Za-z_][A-Za-z0-9_]*/;
+const SPECIAUX = '?#@*$!-';
+
+// -------------------------------------------------------------------------------------------- parties de mots
+/** Position du signe fermant qui correspond à une ouverture déjà lue (guillemets, échappements et imbrications compris). */
+function fermer(src, depart, ouvre, ferme) {
+  let profondeur = 0;
+  for (let j = depart; j < src.length; j++) {
+    const c = src[j];
+    if (c === '\\') { j++; continue; }
+    if (c === "'") { const f = src.indexOf("'", j + 1); if (f < 0) echec('guillemet', '', true); j = f; continue; }
+    if (c === '"') {
+      let k = j + 1;
+      for (; k < src.length && src[k] !== '"'; k++) {
+        if (src[k] === '\\') k++;
+        else if (src[k] === '$' && src[k + 1] === '(') { k = fermer(src, k + 2, '(', ')'); }
+      }
+      if (k >= src.length) echec('guillemet', '', true);
+      j = k; continue;
+    }
+    if (c === ouvre) profondeur++;
+    else if (c === ferme) { if (profondeur === 0) return j; profondeur--; }
+  }
+  return echec('syntaxe', '', true);
+}
+
+/** Fin de « $(( … ))» : l'indice de la première « ) » du « )) » fermant, ou -1 si ce n'est pas une arithmétique. */
+function fermerArith(src, depart) {
+  let profondeur = 0;
+  for (let j = depart; j < src.length; j++) {
+    if (src[j] === '(') profondeur++;
+    else if (src[j] === ')') { if (profondeur === 0) return src[j + 1] === ')' ? j : -1; profondeur--; }
+  }
+  return -1;
+}
+
+const MODS_CASSE = { '^^': ['haut', true], '^': ['haut', false], ',,': ['bas', true], ',': ['bas', false] };
+
+/** Le contenu d'un « ${ … } ». */
+function analyserParam(contenu, q) {
+  let nom; let reste; let prefixe = null;
+  if (contenu.length > 1 && (contenu[0] === '#' || contenu[0] === '!') && /^[A-Za-z_0-9]/.test(contenu[1])) { prefixe = contenu[0]; contenu = contenu.slice(1); }
+  const m = NOM_VAR.exec(contenu) ?? /^[0-9]+/.exec(contenu);
+  if (m) { nom = m[0]; reste = contenu.slice(nom.length); } else if (contenu !== '' && SPECIAUX.includes(contenu[0])) { nom = contenu[0]; reste = contenu.slice(1); } else echec('subst', `\${${contenu}}`);
+  if (reste.startsWith('[')) echec('tableau', `\${${contenu}}`);
+  const base = { t: 'var', nom, q, mod: null };
+  if (prefixe === '#') { if (reste !== '') echec('subst', `\${#${nom}${reste}}`); base.mod = { op: 'longueur' }; return base; }
+  if (prefixe === '!') { if (reste !== '') echec('subst', `\${!${nom}${reste}}`); base.mod = { op: 'indirect' }; return base; }
+  if (reste === '') return base;
+  const deux = reste[0] === ':';
+  const r1 = deux ? reste.slice(1) : reste;
+  const defauts = { '-': 'defaut', '=': 'affecte', '+': 'alt', '?': 'erreur' };
+  if (r1 !== '' && defauts[r1[0]]) base.mod = { op: defauts[r1[0]], deuxPoints: deux, arg: r1.slice(1) };
+  else if (deux) { const k = r1.indexOf(':'); base.mod = { op: 'sous', off: k < 0 ? r1 : r1.slice(0, k), len: k < 0 ? null : r1.slice(k + 1) }; }
+  else if (reste.startsWith('##') || reste.startsWith('%%')) base.mod = { op: reste[0] === '#' ? 'prefixe' : 'suffixe', long: true, arg: reste.slice(2) };
+  else if (reste[0] === '#' || reste[0] === '%') base.mod = { op: reste[0] === '#' ? 'prefixe' : 'suffixe', long: false, arg: reste.slice(1) };
+  else if (reste[0] === '/') {
+    let k = 1; let tout = false; let ancre = '';
+    if (reste[1] === '/') { tout = true; k = 2; } else if (reste[1] === '#' || reste[1] === '%') { ancre = reste[1]; k = 2; }
+    let f = k;
+    while (f < reste.length && reste[f] !== '/') { if (reste[f] === '\\') f++; f++; }
+    base.mod = { op: 'remplace', tout, ancre, motif: reste.slice(k, f), rempl: f < reste.length ? reste.slice(f + 1) : '' };
+  } else if (MODS_CASSE[reste.slice(0, 2)] || MODS_CASSE[reste[0]]) {
+    const cle = MODS_CASSE[reste.slice(0, 2)] ? reste.slice(0, 2) : reste[0];
+    base.mod = { op: 'casse', haut: MODS_CASSE[cle][0] === 'haut', tout: MODS_CASSE[cle][1], arg: reste.slice(cle.length) };
+  } else echec('subst', `\${${contenu}}`);
+  return base;
+}
+
+/** « $… » à partir de src[i] === '$' : { part, fin } ou null (le « $ » reste un simple signe). */
+function lireDollar(src, i, q) {
+  const c = src[i + 1];
+  if (c === '(') {
+    if (src[i + 2] === '(') {
+      const f = fermerArith(src, i + 3);
+      if (f >= 0) return { part: { t: 'ar', expr: src.slice(i + 3, f), q }, fin: f + 2 };
+    }
+    // La « ) » fermante est la première qui laisse un texte complet (les « ) » d'un `case` ne comptent pas)
+    let depart = i + 2;
+    for (;;) {
+      const f = fermer(src, depart, '(', ')');
+      try { return { part: { t: 'sub', ast: analyserInterne(src.slice(i + 2, f)), q }, fin: f + 1 }; } catch (e) {
+        if (e instanceof ErreurAnalyse && e.incomplet) { depart = f + 1; continue; }
+        throw e;
+      }
+    }
+  }
+  if (c === '{') { const f = fermer(src, i + 2, '{', '}'); return { part: analyserParam(src.slice(i + 2, f), q), fin: f + 1 }; }
+  const m = NOM_VAR.exec(src.slice(i + 1, i + 80));
+  if (m) return { part: { t: 'var', nom: m[0], q, mod: null }, fin: i + 1 + m[0].length };
+  if (c !== undefined && /[0-9]/.test(c)) return { part: { t: 'var', nom: c, q, mod: null }, fin: i + 2 };
+  if (c !== undefined && SPECIAUX.includes(c)) return { part: { t: 'var', nom: c, q, mod: null }, fin: i + 2 };
+  return null;
+}
+
+/** « `…` » à partir de src[i] === '`'. */
+function lireAccentGrave(src, i, q) {
+  let j = i + 1; let interne = '';
+  while (j < src.length && src[j] !== '`') {
+    if (src[j] === '\\' && '`\\$'.includes(src[j + 1] ?? '')) { interne += src[j + 1]; j += 2; continue; }
+    interne += src[j++];
+  }
+  if (j >= src.length) echec('guillemet', '', true);
+  return { part: { t: 'sub', ast: analyserInterne(interne), q }, fin: j + 1 };
+}
+
+/**
+ * Lit un mot à partir de src[i].
+ * mode 'cmd' : s'arrête aux blancs et aux opérateurs ; 'raw' : jusqu'à la fin du texte (apostrophes, guillemets et $ compris) ;
+ * 'dq' : le contenu d'une chaîne entre guillemets (ou d'un here-document) : seuls $, ` et \ ont un sens.
+ * @returns {{ parts: object[], fin: number }}
+ */
+function lireMot(src, depart, mode, { heredoc = false, condition = false } = {}) {
+  const parts = []; let i = depart; const n = src.length;
+  const lit = (s, q) => { if (s === '') return; const d = parts.at(-1); if (d && d.t === 'lit' && d.q === q) d.s += s; else parts.push({ t: 'lit', s, q }); };
+  while (i < n) {
+    const c = src[i];
+    if (mode === 'cmd') {
+      if (' \t\r\n'.includes(c)) break;
+      if (!condition && '|&;()<>'.includes(c)) break;
+    }
+    if (c === '\\') {
+      const d = src[i + 1];
+      if (d === undefined) { if (mode === 'cmd') echec('syntaxe', '', true); lit('\\', mode === 'dq' ? 'd' : 'n'); i++; continue; }
+      if (mode === 'dq') {
+        if (d === '\n') { i += 2; continue; }
+        if ('$`\\'.includes(d) || (!heredoc && d === '"')) { lit(d, 'd'); i += 2; continue; }
+        lit('\\', 'd'); i++; continue;
+      }
+      if (d === '\n') { i += 2; continue; }
+      lit(d, 'e'); i += 2; continue;
+    }
+    if (c === "'" && mode !== 'dq') {
+      const f = src.indexOf("'", i + 1);
+      if (f < 0) echec('guillemet', '', true);
+      if (f === i + 1) parts.push({ t: 'lit', s: '', q: 's' }); else lit(src.slice(i + 1, f), 's');
+      i = f + 1; continue;
+    }
+    if (c === '"' && mode !== 'dq') {
+      let j = i + 1; let ferme = false; const dedans = [];
+      let tampon = '';
+      const vider = () => { if (tampon !== '') { dedans.push({ t: 'lit', s: tampon, q: 'd' }); tampon = ''; } };
+      while (j < n) {
+        const x = src[j];
+        if (x === '"') { ferme = true; break; }
+        if (x === '\\') {
+          const y = src[j + 1];
+          if (y === undefined) break;
+          if (y === '\n') { j += 2; continue; }
+          if ('$`\\"'.includes(y)) { tampon += y; j += 2; continue; }
+          tampon += '\\'; j++; continue;
+        }
+        if (x === '$') { const r = lireDollar(src, j, 'd'); if (r) { vider(); dedans.push(r.part); j = r.fin; continue; } }
+        if (x === '`') { const r = lireAccentGrave(src, j, 'd'); vider(); dedans.push(r.part); j = r.fin; continue; }
+        tampon += x; j++;
+      }
+      if (!ferme) echec('guillemet', '', true);
+      vider();
+      if (dedans.length === 0) parts.push({ t: 'lit', s: '', q: 'd' }); else parts.push(...dedans);
+      i = j + 1; continue;
+    }
+    if (c === '$') {
+      const r = lireDollar(src, i, mode === 'dq' ? 'd' : 'n');
+      if (r) { parts.push(r.part); i = r.fin; continue; }
+    }
+    if (c === '`') { const r = lireAccentGrave(src, i, mode === 'dq' ? 'd' : 'n'); parts.push(r.part); i = r.fin; continue; }
+    lit(c, mode === 'dq' ? 'd' : 'n'); i++;
+  }
+  return { parts, fin: i };
+}
+
+const memoMots = new Map();
+/** Un texte (opérande de « ${x:-…} », motif…) lu comme un mot : `dq` si l'ensemble est entre guillemets. */
+export function analyserMotBrut(texte, dq = false) {
+  const cle = `${dq ? 'd' : 'n'}${texte}`;
+  let m = memoMots.get(cle);
+  if (!m) {
+    m = lireMot(texte, 0, dq ? 'dq' : 'raw').parts;
+    if (memoMots.size > 2000) memoMots.clear();
+    memoMots.set(cle, m);
+  }
+  return m;
+}
+
+// -------------------------------------------------------------------------------------------------- lexeur
+const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'for', 'in']);
+
+function lexer(src) {
+  const n = src.length; let i = 0; let ligne = 1;
+  const jetons = []; const heredocs = [];
+  let condition = false;
+  const derniere = () => jetons.at(-1);
+  const debutDeCommande = () => {
+    const t = derniere();
+    if (!t) return true;
+    if (t.k === 'op') return true;
+    if (t.k === 'mot' && t.brut !== null && RESERVES_DEBUT.has(t.brut)) return true;
+    return false;
+  };
+  function lireHeredocs() {
+    for (const h of heredocs) {
+      let corps = '';
+      for (;;) {
+        if (i >= n) echec('heredoc', h.delim, true);
+        let f = src.indexOf('\n', i); if (f < 0) f = n;
+        let l = src.slice(i, f);
+        i = Math.min(n, f + 1); ligne++;
+        const cmp = h.strip ? l.replace(/^\t+/, '') : l;
+        if (cmp === h.delim) break;
+        corps += `${h.strip ? l.replace(/^\t+/, '') : l}\n`;
+        if (f >= n) echec('heredoc', h.delim, true);
+      }
+      h.jeton.corps = h.cite ? [{ t: 'lit', s: corps, q: 's' }] : lireMot(corps, 0, 'dq', { heredoc: true }).parts;
+    }
+    heredocs.length = 0;
+  }
+  while (i < n) {
+    const c = src[i];
+    if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+    if (c === '\\' && src[i + 1] === '\n') { i += 2; ligne++; continue; }
+    if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
+    if (c === '\n') { jetons.push({ k: 'op', v: '\n', ligne }); i++; ligne++; if (heredocs.length > 0) lireHeredocs(); continue; }
+    if (condition && (c === '&' || c === '|' || c === '(' || c === ')' || c === '<' || c === '>')) {
+      const deux = src.slice(i, i + 2);
+      const t = (deux === '&&' || deux === '||') ? deux : c;
+      jetons.push({ k: 'mot', parts: [{ t: 'lit', s: t, q: 'n' }], brut: t, ligne }); i += t.length; continue;
+    }
+    if (c === '(' && src[i + 1] === '(' && (debutDeCommande() || (derniere()?.brut === 'for'))) {
+      const f = fermerArith(src, i + 2);
+      if (f >= 0) { jetons.push({ k: 'arith', expr: src.slice(i + 2, f), ligne }); i = f + 2; continue; }
+    }
+    if ('|&;()'.includes(c)) {
+      const deux = src.slice(i, i + 2);
+      let v;
+      if (deux === '||' || deux === '&&' || deux === ';;') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
+      if (v !== null) { jetons.push({ k: 'op', v, ligne }); i += v.length; continue; }
+    }
+    // redirections : n> n>> n< n>&m &> &>> << <<- <<<
+    const r = /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
+    if (r) {
+      i += r[0].length;
+      const op = r[2] === '>|' ? '>' : r[2];
+      const fd = r[1] === '' ? (op[0] === '<' ? 0 : 1) : Number(r[1]);
+      while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
+      if (i >= n || '\n|&;()'.includes(src[i]) || (src[i] === '<' || src[i] === '>')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
+      const mot = lireMot(src, i, 'cmd');
+      i = mot.fin;
+      const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne };
+      if (op === '<<' || op === '<<-') {
+        jeton.cible = null;
+        heredocs.push({ jeton, delim: mot.parts.map((p) => p.s ?? '').join(''), cite: mot.parts.some((p) => p.q !== 'n'), strip: op === '<<-' });
+      }
+      jetons.push(jeton); continue;
+    }
+    const debut = i;
+    const m = lireMot(src, i, 'cmd', { condition });
+    i = m.fin;
+    if (i === debut) { i++; continue; }
+    const brut = m.parts.length === 1 && m.parts[0].t === 'lit' && m.parts[0].q === 'n' ? m.parts[0].s : null;
+    if (brut === '[[' && debutDeCommande()) condition = true;
+    else if (brut === ']]' && condition) condition = false;
+    jetons.push({ k: 'mot', parts: m.parts, brut, ligne });
+  }
+  if (heredocs.length > 0) echec('heredoc', heredocs[0].delim, true);
+  return jetons;
+}
+
+// ----------------------------------------------------------------------------------------------- grammaire
+const texteJeton = (t) => (t.k === 'op' ? (t.v === '\n' ? 'newline' : t.v) : t.k === 'mot' ? (t.brut ?? '?') : t.k === 'redir' ? t.op : '((');
+
+function analyserJetons(jetons) {
+  let p = 0;
+  const pk = () => jetons[p];
+  const estOp = (t, v) => t !== undefined && t.k === 'op' && t.v === v;
+  const estMot = (t, brut) => t !== undefined && t.k === 'mot' && t.brut === brut;
+  const inattendu = () => { const t = pk(); return echec('syntaxe', t === undefined ? '' : texteJeton(t), t === undefined); };
+  const attendreMot = (brut) => { if (!estMot(pk(), brut)) inattendu(); p++; };
+  const sauterLignes = () => { while (estOp(pk(), '\n')) p++; };
+  const estFin = (t, fins) => t !== undefined && fins !== null && ((t.k === 'mot' && t.brut !== null && fins.has(t.brut)) || (t.k === 'op' && fins.has(t.v)));
+
+  /** Une suite de commandes séparées par « ; », « & » ou un retour à la ligne, jusqu'à un des mots / signes de `fins`. */
+  function liste(fins) {
+    const cmds = [];
+    for (;;) {
+      while (estOp(pk(), '\n')) p++;
+      const t = pk();
+      if (t === undefined || estFin(t, fins)) break;
+      if (estOp(t, ';') || estOp(t, '&')) inattendu(); // séparateur sans commande avant lui
+      cmds.push(etOu());
+      const s = pk();
+      if (s === undefined || estFin(s, fins)) break;
+      if (estOp(s, ';') || estOp(s, '&') || estOp(s, '\n')) { p++; continue; }
+      inattendu();
+    }
+    return { t: 'seq', cmds };
+  }
+  function listeNonVide(fins) { const l = liste(fins); if (l.cmds.length === 0) inattendu(); return l; }
+
+  function etOu() {
+    let g = tube();
+    while (pk() !== undefined && pk().k === 'op' && (pk().v === '&&' || pk().v === '||')) {
+      const op = pk().v; p++; sauterLignes();
+      if (pk() === undefined) echec('syntaxe', '', true);
+      const d = tube();
+      g = { t: op === '&&' ? 'et' : 'ou', g, d };
+    }
+    return g;
+  }
+
+  function tube() {
+    let nie = false;
+    while (estMot(pk(), '!')) { nie = !nie; p++; }
+    const cmds = [commande()];
+    while (estOp(pk(), '|')) { p++; sauterLignes(); if (pk() === undefined) echec('syntaxe', '', true); cmds.push(commande()); }
+    return cmds.length === 1 && !nie ? cmds[0] : { t: 'pipe', cmds, nie };
+  }
+
+  function redirections() {
+    const redirs = [];
+    while (pk() !== undefined && pk().k === 'redir') redirs.push(jetonRedir(jetons[p++]));
+    return redirs;
+  }
+  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne });
+
+  function commande() {
+    const t = pk();
+    if (t === undefined) echec('syntaxe', '', true);
+    if (t.k === 'op') {
+      if (t.v === '(') {
+        p++; const corps = listeNonVide(new Set([')']));
+        if (!estOp(pk(), ')')) inattendu();
+        p++;
+        return { t: 'sous', corps, redirs: redirections() };
+      }
+      return inattendu();
+    }
+    if (t.k === 'arith') { p++; return { t: 'arith', expr: t.expr, redirs: redirections(), ligne: t.ligne }; }
+    if (t.k === 'redir') return simple();
+    switch (t.brut) {
+      case 'if': return si();
+      case 'for': return pour();
+      case 'while': case 'until': return tantque();
+      case 'case': return cas();
+      case '{': { p++; const corps = listeNonVide(new Set(['}'])); attendreMot('}'); return { t: 'groupe', corps, redirs: redirections() }; }
+      case 'function': return fonctionMotCle();
+      case '[[': return condition();
+      case 'then': case 'fi': case 'else': case 'elif': case 'do': case 'done': case 'esac': case '}': case 'in': return inattendu();
+      default: break;
+    }
+    // « nom ( ) corps »
+    if (t.brut !== null && /^[A-Za-z_][\w.-]*$/.test(t.brut) && estOp(jetons[p + 1], '(') && estOp(jetons[p + 2], ')')) {
+      p += 3; sauterLignes();
+      const corps = commande();
+      return { t: 'fonction', nom: t.brut, corps };
+    }
+    return simple();
+  }
+
+  function fonctionMotCle() {
+    p++;
+    const nom = pk();
+    if (nom === undefined || nom.k !== 'mot' || nom.brut === null) inattendu();
+    p++;
+    if (estOp(pk(), '(')) { p++; if (!estOp(pk(), ')')) inattendu(); p++; }
+    sauterLignes();
+    return { t: 'fonction', nom: nom.brut, corps: commande() };
+  }
+
+  function si() {
+    p++;
+    const branches = []; let sinon = null;
+    let cond = listeNonVide(new Set(['then'])); attendreMot('then');
+    let corps = listeNonVide(new Set(['elif', 'else', 'fi']));
+    branches.push({ cond, corps });
+    for (;;) {
+      if (estMot(pk(), 'elif')) { p++; cond = listeNonVide(new Set(['then'])); attendreMot('then'); corps = listeNonVide(new Set(['elif', 'else', 'fi'])); branches.push({ cond, corps }); continue; }
+      if (estMot(pk(), 'else')) { p++; sinon = listeNonVide(new Set(['fi'])); }
+      break;
+    }
+    attendreMot('fi');
+    return { t: 'si', branches, sinon, redirs: redirections() };
+  }
+
+  function pour() {
+    p++;
+    const t = pk();
+    if (t !== undefined && t.k === 'arith') {
+      p++;
+      const [init = '', cond = '', pas = ''] = t.expr.split(';');
+      if (estOp(pk(), ';')) p++;
+      sauterLignes(); attendreMot('do');
+      const corps = listeNonVide(new Set(['done'])); attendreMot('done');
+      return { t: 'pourArith', init, cond, pas, corps, redirs: redirections() };
+    }
+    if (t === undefined) echec('syntaxe', '', true);
+    if (t.k !== 'mot' || t.brut === null || !/^[A-Za-z_]\w*$/.test(t.brut)) inattendu();
+    p++;
+    let mots = null;
+    sauterLignes();
+    if (estMot(pk(), 'in')) {
+      p++; mots = [];
+      while (pk() !== undefined && pk().k === 'mot') mots.push(jetons[p++].parts);
+    }
+    if (estOp(pk(), ';') || estOp(pk(), '\n')) { while (estOp(pk(), ';') || estOp(pk(), '\n')) p++; } else if (pk() !== undefined && !estMot(pk(), 'do')) inattendu();
+    attendreMot('do');
+    const corps = listeNonVide(new Set(['done'])); attendreMot('done');
+    return { t: 'pour', nom: t.brut, mots, corps, redirs: redirections() };
+  }
+
+  function tantque() {
+    const jusqua = pk().brut === 'until'; p++;
+    const cond = listeNonVide(new Set(['do'])); attendreMot('do');
+    const corps = listeNonVide(new Set(['done'])); attendreMot('done');
+    return { t: 'tantque', jusqua, cond, corps, redirs: redirections() };
+  }
+
+  function cas() {
+    p++;
+    const m = pk();
+    if (m === undefined) echec('syntaxe', '', true);
+    if (m.k !== 'mot') inattendu();
+    p++; sauterLignes(); attendreMot('in'); sauterLignes();
+    const branches = [];
+    while (!estMot(pk(), 'esac')) {
+      if (pk() === undefined) echec('syntaxe', '', true);
+      if (estOp(pk(), '(')) p++;
+      const motifs = [];
+      for (;;) {
+        const t = pk();
+        if (t === undefined) echec('syntaxe', '', true);
+        if (t.k !== 'mot') inattendu();
+        motifs.push(t.parts); p++;
+        if (estOp(pk(), '|')) { p++; continue; }
+        break;
+      }
+      if (!estOp(pk(), ')')) inattendu();
+      p++;
+      const corps = liste(new Set([';;', 'esac']));
+      branches.push({ motifs, corps });
+      if (estOp(pk(), ';;')) { p++; sauterLignes(); } else if (!estMot(pk(), 'esac')) { if (pk() === undefined) echec('syntaxe', '', true); inattendu(); }
+    }
+    p++;
+    return { t: 'cas', mot: m.parts, branches, redirs: redirections() };
+  }
+
+  function condition() {
+    const ligne = pk().ligne; p++;
+    const items = [];
+    for (;;) {
+      const t = pk();
+      if (t === undefined) echec('syntaxe', '', true);
+      if (estMot(t, ']]')) { p++; break; }
+      if (t.k === 'op' && t.v === '\n') inattendu();
+      if (t.k !== 'mot') inattendu();
+      items.push({ parts: t.parts, op: t.brut !== null && ['&&', '||', '(', ')', '!'].includes(t.brut) ? t.brut : null });
+      p++;
+    }
+    return { t: 'cond', items, redirs: redirections(), ligne };
+  }
+
+  function simple() {
+    const affectations = []; const mots = []; const redirs = [];
+    const ligne = pk().ligne;
+    for (;;) {
+      const t = pk();
+      if (t === undefined) break;
+      if (t.k === 'redir') { redirs.push(jetonRedir(t)); p++; continue; }
+      if (t.k !== 'mot') break;
+      if (mots.length === 0) {
+        const a = affectation(t);
+        if (a) { affectations.push(a); p++; continue; }
+      }
+      mots.push(t.parts); p++;
+    }
+    if (affectations.length === 0 && mots.length === 0 && redirs.length === 0) inattendu();
+    return { t: 'simple', affectations, mots, redirs, ligne };
+  }
+
+  function affectation(t) {
+    const premier = t.parts[0];
+    if (!premier || premier.t !== 'lit' || premier.q !== 'n') return null;
+    const m = /^([A-Za-z_]\w*)(\+?)=/.exec(premier.s);
+    if (!m) return null;
+    const reste = premier.s.slice(m[0].length);
+    const valeur = [...(reste === '' ? [] : [{ t: 'lit', s: reste, q: 'n' }]), ...t.parts.slice(1)];
+    if (valeur.length === 0 && estOp(jetons[p + 1], '(')) echec('tableau', m[1]); // « a=(1 2) » : tableau
+    return { nom: m[1], ajout: m[2] === '+', valeur };
+  }
+
+  const ast = liste(null);
+  if (p < jetons.length) inattendu();
+  return ast;
+}
+
+function analyserInterne(src) {
+  return analyserJetons(lexer(src));
+}
+
+/** @returns {{ ast } | { erreur: { type, pres, incomplet } }} */
+export function analyserScript(src) {
+  try { return { ast: analyserInterne(src) }; } catch (e) {
+    if (e instanceof ErreurAnalyse) return { erreur: { type: e.type, pres: e.pres, incomplet: e.incomplet } };
+    throw e;
+  }
+}
+
+/** Vrai si le texte tapé est inachevé (guillemet ouvert, « if » sans « fi », « | » final…) : le terminal attend la suite. */
+export function estIncomplet(src) {
+  const r = analyserScript(src);
+  return r.erreur?.incomplet === true;
+}

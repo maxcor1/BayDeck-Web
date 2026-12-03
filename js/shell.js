@@ -1,130 +1,16 @@
-// Le shell simulé : analyse d'une ligne de commande (guillemets, variables, jokers, tubes, redirections) et commandes
-// courantes qui agissent sur le disque virtuel. AUCUN programme n'est lancé : tout est écrit ici en JavaScript. Fonctions
-// sans page web, testées avec `node --test`. Les messages viennent d'un objet de textes (voir textes-terminal-*.js).
+// Le shell simulé : les commandes courantes qui agissent sur le disque virtuel, et le lien avec l'interpréteur (shell-interprete.js)
+// qui lit les scripts (variables, tubes, redirections, if/for/while, fonctions…). AUCUN programme n'est lancé : tout est écrit ici en
+// JavaScript. Fonctions sans page web, testées avec `node --test`. Les messages viennent d'un objet de textes (voir textes-terminal-*.js).
 
 import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
 import { decoder } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
+import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
+import { estIncomplet } from './shell-analyse.js';
 
-export const LIMITE_SORTIE = 1_000_000;
-const MAX_PROFONDEUR_RECURSION = 40;
+export const LIMITE_SORTIE = LIMITE;
 
-// --------------------------------------------------------------------------------------- analyse d'une ligne
-/**
- * Découpe une ligne en listes de pipelines. Un mot est une suite de parties { t, q } (q : 'aucun' | 'double' | 'simple' | 'echappe') :
- * ce qui est entre apostrophes ou échappé ne subit ni variable, ni joker, ni tilde.
- * @returns { listes: [{ lien: null|';'|'&&'|'||', pipeline: [{ mots, redirs }] }] } ou { erreur: { type, ... } }
- */
-export function analyserLigne(ligne) {
-  const listes = [];
-  let pipeline = [];
-  let commande = { mots: [], redirs: [] };
-  let mot = null;
-  let lien = null;
-  let i = 0;
-  const n = ligne.length;
-  const finMot = () => { if (mot !== null) { commande.mots.push(mot); mot = null; } };
-  const ajouter = (t, q) => { if (mot === null) mot = []; const dernier = mot.at(-1); if (dernier && dernier.q === q) dernier.t += t; else mot.push({ t, q }); };
-  const finCommande = (operateur) => {
-    finMot();
-    const vide = commande.mots.length === 0 && commande.redirs.length === 0;
-    if (vide) return 'vide';
-    pipeline.push(commande);
-    commande = { mots: [], redirs: [] };
-    return 'ok';
-  };
-  const finPipeline = () => { if (pipeline.length > 0) { listes.push({ lien, pipeline }); pipeline = []; } };
-
-  while (i < n) {
-    const c = ligne[i];
-    if (c === ' ' || c === '\t' || c === '\r') { finMot(); i++; continue; }
-    if (c === '\n') { finMot(); i++; if (commande.mots.length > 0 || commande.redirs.length > 0) { finCommande(';'); finPipeline(); lien = ';'; } continue; }
-    if (c === '#' && mot === null) break; // commentaire jusqu'à la fin de la ligne
-    if (c === "'") {
-      const f = ligne.indexOf("'", i + 1);
-      if (f < 0) return { erreur: { type: 'guillemet' } };
-      if (mot === null) mot = [];
-      mot.push({ t: ligne.slice(i + 1, f), q: 'simple' });
-      i = f + 1; continue;
-    }
-    if (c === '"') {
-      let j = i + 1; let texte = '';
-      let ferme = false;
-      while (j < n) {
-        const x = ligne[j];
-        if (x === '\\' && j + 1 < n && '"\\$`'.includes(ligne[j + 1])) { texte += ligne[j] === '\\' && ligne[j + 1] === '$' ? '\u0000$' : ligne[j + 1]; j += 2; continue; }
-        if (x === '"') { ferme = true; break; }
-        texte += x; j++;
-      }
-      if (!ferme) return { erreur: { type: 'guillemet' } };
-      if (mot === null) mot = [];
-      mot.push({ t: texte, q: 'double' });
-      i = j + 1; continue;
-    }
-    if (c === '\\') {
-      if (i + 1 < n) { if (mot === null) mot = []; mot.push({ t: ligne[i + 1], q: 'echappe' }); i += 2; } else i++;
-      continue;
-    }
-    // Redirections : >, >>, <, 2>, 2>>, 2>&1
-    const num = /^(\d?)(>>|>&|>|<)/.exec(ligne.slice(i, i + 4));
-    if (num && (num[1] === '' || mot === null || mot.length === 0) && !(num[1] !== '' && mot !== null)) {
-      const fd = num[1] === '' ? (num[2] === '<' ? 0 : 1) : Number(num[1]);
-      finMot();
-      i += num[0].length;
-      if (num[2] === '>&') {
-        const m = /^\s*(\d)/.exec(ligne.slice(i));
-        if (!m) return { erreur: { type: 'syntaxe', pres: '>&' } };
-        commande.redirs.push({ fd, op: 'dup', cible: Number(m[1]) });
-        i += m[0].length;
-        continue;
-      }
-      while (i < n && (ligne[i] === ' ' || ligne[i] === '\t')) i++;
-      // Le nom du fichier : le mot qui suit
-      const sous = analyserMot(ligne, i);
-      if (sous.erreur) return sous;
-      if (sous.mot === null) return { erreur: { type: 'syntaxe', pres: num[2] } };
-      commande.redirs.push({ fd, op: num[2], cible: sous.mot });
-      i = sous.fin; continue;
-    }
-    if (c === '|' || c === '&' || c === ';') {
-      const deux = ligne.slice(i, i + 2);
-      const operateur = deux === '||' ? '||' : deux === '&&' ? '&&' : c === '|' ? '|' : c === ';' ? ';' : null;
-      if (operateur === null) { ajouter(c, 'aucun'); i++; continue; } // « & » seul : texte ordinaire (pas de tâches de fond)
-      finMot();
-      const r = finCommande(operateur);
-      if (r === 'vide') return { erreur: { type: 'syntaxe', pres: operateur } };
-      i += operateur.length;
-      if (operateur === '|') { if (r !== 'ok') return { erreur: { type: 'syntaxe', pres: '|' } }; continue; }
-      if (r === 'ok') finPipeline();
-      lien = operateur;
-      continue;
-    }
-    ajouter(c, 'aucun');
-    i++;
-  }
-  finMot();
-  const r = finCommande('fin');
-  if (r === 'ok') finPipeline();
-  else if (pipeline.length > 0) return { erreur: { type: 'syntaxe', pres: '|' } };
-  if (lien !== null && lien !== ';' && listes.length > 0 && r !== 'ok') return { erreur: { type: 'syntaxe', pres: lien } };
-  return { listes };
-}
-
-/** Lit un mot (pour le nom d'une redirection) à partir de i ; retourne { mot, fin } ou { erreur }. */
-function analyserMot(ligne, depart) {
-  let i = depart; let mot = null;
-  const n = ligne.length;
-  const ajouter = (t, q) => { if (mot === null) mot = []; const d = mot.at(-1); if (d && d.q === q) d.t += t; else mot.push({ t, q }); };
-  while (i < n && !' \t\r\n|&;<>'.includes(ligne[i])) {
-    const c = ligne[i];
-    if (c === "'") { const f = ligne.indexOf("'", i + 1); if (f < 0) return { erreur: { type: 'guillemet' } }; if (mot === null) mot = []; mot.push({ t: ligne.slice(i + 1, f), q: 'simple' }); i = f + 1; continue; }
-    if (c === '"') { const f = ligne.indexOf('"', i + 1); if (f < 0) return { erreur: { type: 'guillemet' } }; if (mot === null) mot = []; mot.push({ t: ligne.slice(i + 1, f), q: 'double' }); i = f + 1; continue; }
-    if (c === '\\' && i + 1 < n) { ajouter(ligne[i + 1], 'echappe'); i += 2; continue; }
-    ajouter(c, 'aucun'); i++;
-  }
-  return { mot, fin: i };
-}
 
 // ------------------------------------------------------------------------------------- chemins et jokers
 /** Chemin absolu du disque pour `arg` (relatif à `cwd`) ; gère « . » et « .. » (on ne sort pas de la racine). */
@@ -157,15 +43,16 @@ export function jokerVersRegex(motif) {
  * @param disque    le disque virtuel
  * @param textes    les textes du terminal (textes-terminal-*.js)
  * @param options   { racine : dossier de départ, texteErreurDisque(e), maintenant(), ouvrir(chemin) : ouvre un fichier dans l'éditeur,
- *                    utilisateur, machine, couleurs : ajouter des couleurs ANSI quand la sortie va à l'écran }
+ *                    utilisateur, machine, couleurs : ajouter des couleurs ANSI quand la sortie va à l'écran,
+ *                    lireLigne(invite) : promesse du texte tapé pour `read` quand rien n'est redirigé (null : pas de lecture possible) }
  */
-export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true }) {
+export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null }) {
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
   let cwd = racine;
   let precedent = racine;
   const historique = [];
-  let sortieTotale = 0;
+  const exportes = new Set(['HOME', 'PWD', 'USER', 'HOSTNAME', 'SHELL']);
 
   const chemin = (arg) => resoudreChemin(cwd, arg);
   const existe = (c) => c === '/' || disque.existe(c);
@@ -175,61 +62,7 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
   /** Affichage d'un chemin comme il a été tapé : relatif au dossier courant si possible. */
   const montrer = (arg) => arg;
 
-  // ------------------------------------------------------------------------------------------ expansion
-  function developper(mot) {
-    // 1. variables et tilde
-    let texte = '';
-    const masque = []; // pour chaque caractère : peut-il être un joker ?
-    mot.forEach((p, k) => {
-      let t = p.t;
-      if (p.q !== 'simple' && p.q !== 'echappe') {
-        t = t.replace(/\$(?:\{(\w+|\?)\}|(\w+|\?))/g, (tout, a, b) => env.get(a ?? b) ?? '');
-        t = t.replace(/\u0000\$/g, '$');
-        if (k === 0 && p.q === 'aucun' && (t === '~' || t.startsWith('~/'))) t = (env.get('HOME') ?? '/') + t.slice(1);
-      }
-      const joker = p.q === 'aucun';
-      for (const ch of t) { texte += ch; masque.push(joker && '*?['.includes(ch)); }
-    });
-    // Un mot sans guillemets qui devient vide (variable inconnue) disparaît, comme dans un vrai shell
-    if (texte === '' && mot.every((p) => p.q === 'aucun')) return [];
-    // 2. joker
-    if (!masque.some(Boolean)) return [texte];
-    const chars = [...texte];
-    // On ne développe que sur le dernier niveau ou sur chaque niveau contenant un joker
-    const morceaux = [];
-    let courant = ''; let aJoker = false;
-    chars.forEach((ch, idx) => {
-      if (ch === '/') { morceaux.push({ t: courant, joker: aJoker }); courant = ''; aJoker = false; return; }
-      courant += ch; if (masque[idx]) aJoker = true;
-    });
-    morceaux.push({ t: courant, joker: aJoker });
-    let bases = [texte.startsWith('/') ? '' : null];
-    for (let k = 0; k < morceaux.length; k++) {
-      const m = morceaux[k];
-      if (k === 0 && texte.startsWith('/') && m.t === '') continue;
-      const suivants = [];
-      for (const base of bases) {
-        const dossier = base === null ? cwd : (base === '' ? '/' : resoudreChemin(cwd, base));
-        if (!m.joker) { suivants.push(base === null ? m.t : `${base}/${m.t}`.replace(/^\/\//, '/')); continue; }
-        if (type(dossier) !== 'dossier') continue;
-        const re = jokerVersRegex(m.t);
-        for (const e of disque.lister(dossier)) {
-          if (e.nom.startsWith('.') && !m.t.startsWith('.')) continue;
-          if (re.test(e.nom)) suivants.push(base === null ? e.nom : `${base}/${e.nom}`.replace(/^\/\//, '/'));
-        }
-      }
-      bases = suivants.slice(0, 5000); // plafond : « echo */*/*/* » sur un grand disque ne doit pas geler la page
-      if (bases.length === 0) break;
-    }
-    const trouves = bases.filter((b) => b !== null && existe(chemin(b)));
-    return trouves.length > 0 ? trouves.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) : [texte];
-  }
-
   // ------------------------------------------------------------------------------------------ outils d'E/S
-  function creerFlux() {
-    return { texte: '', ecrire(s) { this.texte += s; } };
-  }
-
   function lireTexteFichier(nomCmd, arg, sortie) {
     const c = chemin(arg);
     if (!existe(c)) { sortie.err(T.erreurs.introuvable(nomCmd, montrer(arg))); return null; }
@@ -441,28 +274,8 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
     },
     whoami(ctx) { ctx.out(`${env.get('USER')}\n`); },
     hostname(ctx) { ctx.out(`${env.get('HOSTNAME')}\n`); },
-    env(ctx) { for (const [k, v] of [...env].filter(([k]) => k !== '?').sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`); },
-    export(ctx) {
-      for (const a of ctx.args) {
-        const m = /^([A-Za-z_]\w*)=(.*)$/s.exec(a);
-        if (m) env.set(m[1], m[2]);
-        else if (!/^[A-Za-z_]\w*$/.test(a)) { ctx.err(T.erreurs.autre('export', `« ${a} » : nom invalide`)); ctx.code = 1; }
-      }
-    },
-    unset(ctx) { for (const a of ctx.args) if (a !== '?') env.delete(a); },
     history(ctx) { if (historique.length === 0) ctx.out(`${T.historiqueVide}\n`); historique.forEach((l, k) => ctx.out(`${String(k + 1).padStart(5)}  ${l}\n`)); },
     clear(ctx) { ctx.effacer = true; },
-    async sleep(ctx) {
-      const v = Number.parseFloat(ctx.args[0] ?? '');
-      if (!(v >= 0)) { ctx.err(T.erreurs.nombre('sleep', ctx.args[0] ?? '')); ctx.code = 1; return; }
-      await new Promise((ok) => setTimeout(ok, Math.min(v, 5) * 1000));
-    },
-    true() {},
-    false(ctx) { ctx.code = 1; },
-    type(ctx) {
-      for (const a of ctx.args) { if (Object.hasOwn(commandes, a)) ctx.out(`${a}: ${T.type}\n`); else { ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; } }
-    },
-    exit(ctx) { ctx.quitter = true; },
     /** `git` : voir git-commande.js (la commande est fournie par l'interface, car elle charge la bibliothèque à la demande). */
     async git(ctx) {
       if (!git) { ctx.err(T.erreurs.inconnue('git')); ctx.code = 127; return; }
@@ -521,70 +334,47 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
     }
   }
 
-  // ----------------------------------------------------------------------------------------------- exécution
-  /** Exécute un pipeline. Retourne le code de sortie. */
-  async function executerPipeline(pipeline, entreeStandard, segments, etat) {
-    let stdin = entreeStandard;
-    let code = 0;
-    for (let k = 0; k < pipeline.length; k++) {
-      const cmd = pipeline[k];
-      const dernier = k === pipeline.length - 1;
-      // Mots développés
-      const argv = cmd.mots.flatMap((m) => developper(m));
-      const nom = argv[0];
-      const versLeFichier = cmd.redirs.some((r) => r.op !== 'dup' && r.op !== '<' && r.fd === 1);
-      const ctx = {
-        args: argv.slice(1), stdin, code: 0, effacer: false, quitter: false, tty: dernier && !versLeFichier, couleur: couleurs && dernier && !versLeFichier,
-        flux: { sortie: '', erreur: '' },
-        out(s) { this.flux.sortie += s; },
-        err(s) { this.flux.erreur += `${s}\n`; },
-      };
-      // Redirections
-      let versFichier = null; let erreurVersFichier = null; let erreurDansSortie = false; let ok = true;
-      for (const r of cmd.redirs) {
-        if (r.op === 'dup') { if (r.fd === 2 && r.cible === 1) erreurDansSortie = true; continue; }
-        const cibles = developper(r.cible);
-        if (cibles.length > 1) { segments.push({ flux: 'erreur', texte: `${T.erreurs.redirection('ambigu')}\n` }); ok = false; break; } // « > a* » : plusieurs fichiers
-        const cible = cibles[0] ?? '';
-        const c = chemin(cible);
-        if (r.op === '<') {
-          if (!existe(c) || type(c) === 'dossier') { segments.push({ flux: 'erreur', texte: `${(type(c) === 'dossier' ? T.erreurs.estDossier('', cible) : T.erreurs.introuvable('', cible)).replace(/^ ?: ?/, '')}\n` }); ok = false; break; }
-          const lu = decoder(lireOctets(c));
-          if (lu.binaire) { segments.push({ flux: 'erreur', texte: `${T.erreurs.binaire('', cible).replace(/^ ?: ?/, '')}\n` }); ok = false; break; }
-          ctx.stdin = lu.texte;
-        } else if (r.fd === 2) erreurVersFichier = { chemin: c, ajout: r.op === '>>', arg: cible };
-        else versFichier = { chemin: c, ajout: r.op === '>>', arg: cible };
-      }
-      if (!ok) { code = 1; stdin = ''; continue; }
-      if (nom === undefined) { stdin = ''; continue; }
-      const f = Object.hasOwn(commandes, nom) ? commandes[nom] : null;
-      if (f === null) { segments.push({ flux: 'erreur', texte: `${T.erreurs.inconnue(nom)}\n` }); code = 127; stdin = ''; continue; }
-      try { await f(ctx); } catch (e) { ctx.err(T.erreurs.autre(nom, String(e?.message ?? e))); ctx.code = 1; }
-      code = ctx.code;
-      if (ctx.effacer) etat.effacer = true;
-      if (ctx.quitter) etat.quitter = true;
-      // Sorties
-      let sortie = ctx.flux.sortie;
-      let erreur = ctx.flux.erreur;
-      if (erreurDansSortie) { sortie += erreur; erreur = ''; }
-      const ecrireFichier = async (dest, texte) => {
-        try {
-          const existant = dest.ajout && type(dest.chemin) === 'fichier' ? new TextDecoder().decode(lireOctets(dest.chemin)) : '';
-          if (type(dest.chemin) === 'dossier') throw new ErreurDisque('dossier', dest.chemin, { chemin: dest.chemin });
-          await disque.ecrire(dest.chemin, existant + texte);
-        } catch (e) {
-          segments.push({ flux: 'erreur', texte: `${T.erreurs.redirection(e instanceof ErreurDisque ? texteErreurDisque(e) : String(e?.message ?? e))}\n` });
-          code = 1;
+  // ------------------------------------------------------------------------------------------ jokers
+  /** Développe un mot qui contient des jokers : `masque[k]` dit si le caractère k peut jouer le rôle de joker (ni guillemets, ni « \ »). */
+  function glob(texte, masque) {
+    const chars = [...texte];
+    const morceaux = [];
+    let courant = ''; let aJoker = false;
+    chars.forEach((ch, idx) => {
+      if (ch === '/') { morceaux.push({ t: courant, joker: aJoker }); courant = ''; aJoker = false; return; }
+      courant += ch; if (masque[idx]) aJoker = true;
+    });
+    morceaux.push({ t: courant, joker: aJoker });
+    let bases = [texte.startsWith('/') ? '' : null];
+    for (let k = 0; k < morceaux.length; k++) {
+      const m = morceaux[k];
+      if (k === 0 && texte.startsWith('/') && m.t === '') continue;
+      const suivants = [];
+      for (const base of bases) {
+        const dossier = base === null ? cwd : (base === '' ? '/' : resoudreChemin(cwd, base));
+        if (!m.joker) { suivants.push(base === null ? m.t : `${base}/${m.t}`.replace(/^\/\//, '/')); continue; }
+        if (type(dossier) !== 'dossier') continue;
+        const re = jokerVersRegex(m.t);
+        for (const e of disque.lister(dossier)) {
+          if (e.nom.startsWith('.') && !m.t.startsWith('.')) continue;
+          if (re.test(e.nom)) suivants.push(base === null ? e.nom : `${base}/${e.nom}`.replace(/^\/\//, '/'));
         }
-      };
-      if (erreurVersFichier) { await ecrireFichier(erreurVersFichier, erreur); erreur = ''; }
-      if (versFichier) { await ecrireFichier(versFichier, sortie); sortie = ''; }
-      if (erreur) segments.push({ flux: 'erreur', texte: erreur });
-      if (dernier || versFichier) { if (sortie) segments.push({ flux: 'sortie', texte: sortie }); stdin = null; } else stdin = sortie;
-      if (!dernier && versFichier) stdin = '';
+      }
+      bases = suivants.slice(0, 5000); // plafond : « echo */*/*/* » sur un grand disque ne doit pas geler la page
+      if (bases.length === 0) break;
     }
-    return code;
+    const trouves = bases.filter((b) => b !== null && existe(chemin(b)));
+    return trouves.length > 0 ? trouves.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) : [texte];
   }
+
+  // ----------------------------------------------------------------------------------------- interpréteur
+  const interprete = creerInterprete({
+    T, env, exportes, commandes, disque, chemin, existe, type, lireOctets, glob, texteErreurDisque, couleurs, maintenant,
+    dossier: () => [cwd, precedent],
+    fixerDossier: ([c, p]) => { cwd = c; precedent = p; env.set('PWD', c); },
+    lireLigne: lireLigne ? (invite) => lireLigne(invite) : null,
+  });
+  Object.assign(commandes, interprete.builtins);
 
   return {
     /** Le dossier courant. */
@@ -598,43 +388,24 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
     },
     env: () => new Map(env),
     historique: () => [...historique],
-    /** Exécute une ligne. Retourne { segments: [{ flux, texte }], sortie, erreur, code, effacer, quitter }. */
-    async executer(ligne) {
-      const segments = [];
-      const etat = { effacer: false, quitter: false };
+    /** Vrai si le texte est inachevé (guillemet ouvert, « if » sans « fi », « | » final…) : le terminal doit demander la suite. */
+    estIncomplet: (texte) => estIncomplet(texte),
+    /** Arrête la commande en cours (Ctrl+C) ; elle s'achève avec le code 130. */
+    interrompre: () => interprete.interrompre(),
+    /**
+     * Exécute une ligne (ou un script de plusieurs lignes). `surSegment(segment)` est appelé à mesure que la sortie arrive.
+     * Retourne { segments: [{ flux, texte }], sortie, erreur, code, effacer, quitter }.
+     */
+    async executer(ligne, { surSegment = null } = {}) {
       const texte = ligne.trim();
-      let code = 0;
-      if (texte !== '') {
-        if (historique.at(-1) !== texte) historique.push(texte);
-        const a = analyserLigne(ligne);
-        if (a.erreur) {
-          const m = a.erreur.type === 'guillemet' ? T.erreurs.guillemet : T.erreurs.syntaxe(T.erreurs.pres(a.erreur.pres ?? '?'));
-          segments.push({ flux: 'erreur', texte: `${m}\n` });
-          code = 2;
-        } else {
-          for (const item of a.listes) {
-            if (item.lien === '&&' && code !== 0) continue;
-            if (item.lien === '||' && code === 0) continue;
-            code = await executerPipeline(item.pipeline, null, segments, etat);
-            env.set('?', String(code));
-          }
-        }
-        env.set('?', String(code));
-      }
-      // Plafond de la sortie
-      let total = 0; const garde = [];
-      for (const s of segments) {
-        if (sortieTotale + total >= LIMITE_SORTIE) break;
-        const restant = LIMITE_SORTIE - sortieTotale - total;
-        const t = s.texte.length > restant ? s.texte.slice(0, restant) : s.texte;
-        garde.push({ flux: s.flux, texte: t }); total += t.length;
-        if (t.length < s.texte.length) { garde.push({ flux: 'erreur', texte: `${T.erreurs.trop}\n` }); break; }
-      }
+      if (texte === '') return { segments: [], sortie: '', erreur: '', code: 0, effacer: false, quitter: false };
+      if (historique.at(-1) !== texte) historique.push(texte);
+      const r = await interprete.executer(ligne, { surSegment });
       return {
-        segments: garde,
-        sortie: garde.filter((s) => s.flux === 'sortie').map((s) => s.texte).join(''),
-        erreur: garde.filter((s) => s.flux === 'erreur').map((s) => s.texte).join(''),
-        code, effacer: etat.effacer, quitter: etat.quitter,
+        segments: r.segments,
+        sortie: r.segments.filter((x) => x.flux === 'sortie').map((x) => x.texte).join(''),
+        erreur: r.segments.filter((x) => x.flux === 'erreur').map((x) => x.texte).join(''),
+        code: r.code, effacer: r.effacer, quitter: r.quitter,
       };
     },
     /** Complétion d'une ligne à la position `pos` : { debut, fin, candidats }. */
@@ -648,7 +419,7 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
       const dossierMot = dernierSep >= 0 ? mot.slice(0, dernierSep + 1) : '';
       const debutNom = mot.slice(dernierSep + 1);
       const estCommande = /^\s*([^|;&]*[|;&]\s*)*$/.test(avant.slice(0, debut)) && !mot.includes('/');
-      if (estCommande) candidats = Object.keys(commandes).filter((c) => c.startsWith(mot));
+      if (estCommande) candidats = [...new Set([...Object.keys(commandes), ...interprete.noms()])].filter((c) => c.startsWith(mot));
       else {
         const dossier = resoudreChemin(cwd, dossierMot === '' ? '.' : dossierMot.startsWith('~') ? (env.get('HOME') ?? '/') + dossierMot.slice(1) : dossierMot);
         if (type(dossier) === 'dossier') {
