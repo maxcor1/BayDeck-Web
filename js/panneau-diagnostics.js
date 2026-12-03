@@ -21,6 +21,9 @@ export function creerPanneauDiagnostics(racine, api) {
   racine.classList.add('sans-marge');
   const panneau = el('div', 'diagnostics');
   racine.append(panneau);
+  /** Le problème demandé depuis la marge de l'éditeur : mis en valeur, et montré une seule fois. */
+  let enValeur = null;
+  let dernierEtat = null;
 
   function message(icone, texte, classe = '') {
     const m = el('div', `diagnostics-message ${classe}`.trim());
@@ -32,6 +35,8 @@ export function creerPanneauDiagnostics(racine, api) {
 
   /** @param etat  ce que retourne `editeur.etatDiagnostics()` (ou null : aucun éditeur) */
   function afficher(etat) {
+    dernierEtat = etat;
+    if (enValeur && etat?.chemin !== enValeur.chemin) enValeur = null;
     panneau.replaceChildren();
     panneau.dataset.mode = etat?.mode ?? 'aucun';
     if (!etat || etat.mode === 'aucun') { panneau.append(el('p', 'diagnostics-vide', D.ouvreUnFichier)); return; }
@@ -54,6 +59,10 @@ export function creerPanneauDiagnostics(racine, api) {
       const b = el(cliquable ? 'button' : 'div', `diagnostic ${p.severite}`);
       if (cliquable) { b.type = 'button'; b.title = D.aller(p.ligne, p.colonne); b.addEventListener('click', () => api.aller(etat.chemin, p.d, p.f)); }
       b.dataset.code = p.code;
+      if (enValeur && enValeur.ligne === p.ligne) {
+        b.classList.add('en-valeur');
+        if (enValeur.defiler) { enValeur.defiler = false; queueMicrotask(() => b.scrollIntoView({ block: 'center' })); }
+      }
       const icone = el('span', 'diagnostics-icone');
       icone.innerHTML = ICONES.diagnostics;
       icone.setAttribute('role', 'img');
@@ -106,6 +115,12 @@ export function creerPanneauDiagnostics(racine, api) {
     if (etat.diags.length >= MAX_DIAGNOSTICS) panneau.append(el('p', 'diagnostics-limite', D.tropDeProblemes(MAX_DIAGNOSTICS)));
   }
 
+  /** Met en valeur le problème d'une ligne (clic sur sa marque dans l'éditeur) et le fait défiler dans la liste. */
+  function mettreEnValeur(chemin, ligne) {
+    enValeur = { chemin, ligne, defiler: true };
+    afficher(dernierEtat);
+  }
+
   afficher(null);
-  return { afficher };
+  return { afficher, mettreEnValeur };
 }

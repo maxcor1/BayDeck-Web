@@ -1184,6 +1184,20 @@ try {
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-gauche'), 'Ln 3, Col 2  ·  1 sélectionné', 'la position affichée est celle de la fin de la sélection, comme dans les éditeurs');
   });
 
+  await essai('diagnostics : la marque d’erreur de la marge annonce le problème au survol et, au clic, ouvre la fenêtre Diagnostics sur lui', async () => {
+    const MARQUE = '.editeur:not([hidden]) .gouttiere-texte .g-erreur';
+    await evaluer(`document.querySelector('${MARQUE}').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))`);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-message'), 'Ligne 3 : Virgule en trop avant la fermeture. (clic : voir dans Diagnostics)');
+    await evaluer(`document.querySelector('${MARQUE}').dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))`);
+    assert.equal(await texteDe('.editeur:not([hidden]) .statut-message'), '');
+    await evaluer('window.devstationWeb.fenetres.visible("diagnostics") && window.devstationWeb.fenetres.basculer("diagnostics")');
+    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("diagnostics")'), false);
+    await cliquer(MARQUE);
+    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("diagnostics")'), true, 'la fenêtre s’ouvre');
+    assert.equal(await evaluer('document.querySelectorAll(".diagnostic.en-valeur").length'), 1, 'le problème de la ligne est mis en valeur');
+    assert.equal(await evaluer('document.querySelector(".diagnostic.en-valeur").dataset.code'), 'json-virgule-finale');
+  });
+
   await essai('diagnostics : corriger le fichier fait disparaître le problème ; aucun problème est annoncé', async () => {
     const virgule = await champ('t.value.indexOf(",")');
     await placer(virgule, virgule + 1);

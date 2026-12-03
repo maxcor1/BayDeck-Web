@@ -166,7 +166,9 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .coloration-pre .crochet { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
 .diag-erreur { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .diag-avertissement { text-decoration: underline wavy var(--jaune); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.g-erreur { color: var(--danger); font-weight: 700; }
+.g-erreur { color: var(--danger); font-weight: 700; cursor: pointer; }
+.g-erreur::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--danger); vertical-align: middle; }
+.g-erreur:hover::before { width: 10px; height: 10px; margin-right: 5px; }
 .g-avertissement { color: var(--jaune); font-weight: 700; }
 
 /* Fenêtre Diagnostics */
@@ -190,6 +192,7 @@ div.diagnostic:hover { background: transparent; }
 .diagnostic { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--bordure); cursor: pointer; }
 .diagnostic:hover { background: var(--survol); }
 .diagnostic.erreur .diagnostics-icone { color: var(--danger); }
+.diagnostic.en-valeur { background: var(--accent-sombre, var(--survol)); box-shadow: inset 3px 0 0 var(--accent); }
 .diagnostic.avertissement .diagnostics-icone { color: var(--jaune); }
 .diagnostic-corps { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .diagnostic-message { font-weight: 600; }

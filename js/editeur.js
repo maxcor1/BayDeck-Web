@@ -274,7 +274,7 @@ export function creerEditeur(racine, disque, options = {}) {
     let sortie = '';
     for (let i = 1; i <= n; i++) {
       const g = marques.get(i);
-      sortie += (i > 1 ? '\n' : '') + (g ? `<span class="g-${g}">${i}</span>` : i);
+      sortie += (i > 1 ? '\n' : '') + (g ? `<span class="g-${g}" data-ligne="${i}">${i}</span>` : i);
     }
     o.gouttiereTexte.innerHTML = sortie;
     o.zone.style.setProperty('--chiffres', String(Math.max(3, String(n).length)));
@@ -308,6 +308,18 @@ export function creerEditeur(racine, disque, options = {}) {
     gouttiere.setAttribute('aria-hidden', 'true');
     const gouttiereTexte = el('div', 'gouttiere-texte');
     gouttiere.append(gouttiereTexte);
+    // Une marque d'erreur : le survol montre le problème dans la barre d'état ; le clic ouvre la fenêtre Diagnostics sur ce problème.
+    const marqueDe = (e) => e.target.closest?.('.g-erreur');
+    const problemeDe = (ligne) => o.diags.find((p) => p.severite === 'erreur' && p.ligne === ligne);
+    gouttiere.addEventListener('mouseover', (e) => {
+      const m = marqueDe(e); const p = m && problemeDe(Number(m.dataset.ligne));
+      if (!p) return;
+      clearTimeout(minuterie);
+      message.classList.remove('erreur');
+      message.textContent = T.editeur.marqueErreur(p.ligne, (T.diagnostics.messages[p.code] ?? (() => p.code))(p.params));
+    });
+    gouttiere.addEventListener('mouseout', (e) => { if (marqueDe(e)) message.textContent = ''; });
+    gouttiere.addEventListener('click', (e) => { const m = marqueDe(e); if (m) options.surMarque?.(o.chemin, Number(m.dataset.ligne)); });
     const saisie = el('div', 'editeur-saisie');
     const ligneCourante = el('div', 'ligne-courante');
     ligneCourante.setAttribute('aria-hidden', 'true');

@@ -120,6 +120,7 @@ export const en = {
     erreurAction: (m) => `Action failed: ${m}`,
   },
   editeur: {
+    marqueErreur: (l, m) => `Line ${l}: ${m} (click: see in Diagnostics)`,
     vide: 'No file open',
     videAide: 'Select a file in the explorer to open it here (double-click or Enter).',
     onglets: 'Open files',

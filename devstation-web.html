@@ -176,7 +176,9 @@ dialog.reglages::backdrop { background: rgb(0 0 0 / .55); }
 .coloration-pre .crochet { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
 .diag-erreur { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .diag-avertissement { text-decoration: underline wavy var(--jaune); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.g-erreur { color: var(--danger); font-weight: 700; }
+.g-erreur { color: var(--danger); font-weight: 700; cursor: pointer; }
+.g-erreur::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--danger); vertical-align: middle; }
+.g-erreur:hover::before { width: 10px; height: 10px; margin-right: 5px; }
 .g-avertissement { color: var(--jaune); font-weight: 700; }
 
 /* Fenêtre Diagnostics */
@@ -200,6 +202,7 @@ div.diagnostic:hover { background: transparent; }
 .diagnostic { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--bordure); cursor: pointer; }
 .diagnostic:hover { background: var(--survol); }
 .diagnostic.erreur .diagnostics-icone { color: var(--danger); }
+.diagnostic.en-valeur { background: var(--accent-sombre, var(--survol)); box-shadow: inset 3px 0 0 var(--accent); }
 .diagnostic.avertissement .diagnostics-icone { color: var(--jaune); }
 .diagnostic-corps { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .diagnostic-message { font-weight: 600; }
@@ -4421,6 +4424,7 @@ const fr = {
     erreurAction: (m) => `Action impossible : ${m}`,
   },
   editeur: {
+    marqueErreur: (l, m) => `Ligne ${l} : ${m} (clic : voir dans Diagnostics)`,
     vide: 'Aucun fichier ouvert',
     videAide: 'Sélectionne un fichier dans l’explorateur pour l’ouvrir ici (double-clic ou Entrée).',
     onglets: 'Fichiers ouverts',
@@ -5731,6 +5735,7 @@ const en = {
     erreurAction: (m) => `Action failed: ${m}`,
   },
   editeur: {
+    marqueErreur: (l, m) => `Line ${l}: ${m} (click: see in Diagnostics)`,
     vide: 'No file open',
     videAide: 'Select a file in the explorer to open it here (double-click or Enter).',
     onglets: 'Open files',
@@ -15328,7 +15333,7 @@ function creerEditeur(racine, disque, options = {}) {
     let sortie = '';
     for (let i = 1; i <= n; i++) {
       const g = marques.get(i);
-      sortie += (i > 1 ? '\n' : '') + (g ? `<span class="g-${g}">${i}</span>` : i);
+      sortie += (i > 1 ? '\n' : '') + (g ? `<span class="g-${g}" data-ligne="${i}">${i}</span>` : i);
     }
     o.gouttiereTexte.innerHTML = sortie;
     o.zone.style.setProperty('--chiffres', String(Math.max(3, String(n).length)));
@@ -15362,6 +15367,18 @@ function creerEditeur(racine, disque, options = {}) {
     gouttiere.setAttribute('aria-hidden', 'true');
     const gouttiereTexte = el('div', 'gouttiere-texte');
     gouttiere.append(gouttiereTexte);
+    // Une marque d'erreur : le survol montre le problème dans la barre d'état ; le clic ouvre la fenêtre Diagnostics sur ce problème.
+    const marqueDe = (e) => e.target.closest?.('.g-erreur');
+    const problemeDe = (ligne) => o.diags.find((p) => p.severite === 'erreur' && p.ligne === ligne);
+    gouttiere.addEventListener('mouseover', (e) => {
+      const m = marqueDe(e); const p = m && problemeDe(Number(m.dataset.ligne));
+      if (!p) return;
+      clearTimeout(minuterie);
+      message.classList.remove('erreur');
+      message.textContent = T.editeur.marqueErreur(p.ligne, (T.diagnostics.messages[p.code] ?? (() => p.code))(p.params));
+    });
+    gouttiere.addEventListener('mouseout', (e) => { if (marqueDe(e)) message.textContent = ''; });
+    gouttiere.addEventListener('click', (e) => { const m = marqueDe(e); if (m) options.surMarque?.(o.chemin, Number(m.dataset.ligne)); });
     const saisie = el('div', 'editeur-saisie');
     const ligneCourante = el('div', 'ligne-courante');
     ligneCourante.setAttribute('aria-hidden', 'true');
@@ -16132,6 +16149,9 @@ function creerPanneauDiagnostics(racine, api) {
   racine.classList.add('sans-marge');
   const panneau = el('div', 'diagnostics');
   racine.append(panneau);
+  /** Le problème demandé depuis la marge de l'éditeur : mis en valeur, et montré une seule fois. */
+  let enValeur = null;
+  let dernierEtat = null;
 
   function message(icone, texte, classe = '') {
     const m = el('div', `diagnostics-message ${classe}`.trim());
@@ -16143,6 +16163,8 @@ function creerPanneauDiagnostics(racine, api) {
 
   /** @param etat  ce que retourne `editeur.etatDiagnostics()` (ou null : aucun éditeur) */
   function afficher(etat) {
+    dernierEtat = etat;
+    if (enValeur && etat?.chemin !== enValeur.chemin) enValeur = null;
     panneau.replaceChildren();
     panneau.dataset.mode = etat?.mode ?? 'aucun';
     if (!etat || etat.mode === 'aucun') { panneau.append(el('p', 'diagnostics-vide', D.ouvreUnFichier)); return; }
@@ -16165,6 +16187,10 @@ function creerPanneauDiagnostics(racine, api) {
       const b = el(cliquable ? 'button' : 'div', `diagnostic ${p.severite}`);
       if (cliquable) { b.type = 'button'; b.title = D.aller(p.ligne, p.colonne); b.addEventListener('click', () => api.aller(etat.chemin, p.d, p.f)); }
       b.dataset.code = p.code;
+      if (enValeur && enValeur.ligne === p.ligne) {
+        b.classList.add('en-valeur');
+        if (enValeur.defiler) { enValeur.defiler = false; queueMicrotask(() => b.scrollIntoView({ block: 'center' })); }
+      }
       const icone = el('span', 'diagnostics-icone');
       icone.innerHTML = ICONES.diagnostics;
       icone.setAttribute('role', 'img');
@@ -16217,8 +16243,14 @@ function creerPanneauDiagnostics(racine, api) {
     if (etat.diags.length >= MAX_DIAGNOSTICS) panneau.append(el('p', 'diagnostics-limite', D.tropDeProblemes(MAX_DIAGNOSTICS)));
   }
 
+  /** Met en valeur le problème d'une ligne (clic sur sa marque dans l'éditeur) et le fait défiler dans la liste. */
+  function mettreEnValeur(chemin, ligne) {
+    enValeur = { chemin, ligne, defiler: true };
+    afficher(dernierEtat);
+  }
+
   afficher(null);
-  return { afficher };
+  return { afficher, mettreEnValeur };
 }
 return { creerPanneauDiagnostics };
 };
@@ -20507,6 +20539,7 @@ function editeurDe(nom) {
     const nomProjet = () => [...editeurs].find(([, x]) => x === e)?.[0] ?? null;
     e = creerEditeur(contenuEditeur, disque, {
       auDiagnostics: majPanneau,
+      surMarque: (chemin, ligne) => { if (!fenetres.visible('diagnostics')) fenetres.basculer('diagnostics'); panneauDiagnostics.mettreEnValeur(chemin, ligne); },
       soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
       modeEnregistrement: () => reglages.editeur.enregistrement,

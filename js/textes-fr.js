@@ -121,6 +121,7 @@ export const fr = {
     erreurAction: (m) => `Action impossible : ${m}`,
   },
   editeur: {
+    marqueErreur: (l, m) => `Ligne ${l} : ${m} (clic : voir dans Diagnostics)`,
     vide: 'Aucun fichier ouvert',
     videAide: 'Sélectionne un fichier dans l’explorateur pour l’ouvrir ici (double-clic ou Entrée).',
     onglets: 'Fichiers ouverts',

@@ -352,6 +352,7 @@ function editeurDe(nom) {
     const nomProjet = () => [...editeurs].find(([, x]) => x === e)?.[0] ?? null;
     e = creerEditeur(contenuEditeur, disque, {
       auDiagnostics: majPanneau,
+      surMarque: (chemin, ligne) => { if (!fenetres.visible('diagnostics')) fenetres.basculer('diagnostics'); panneauDiagnostics.mettreEnValeur(chemin, ligne); },
       soulignement: () => diagnosticsDe(reglages, nomProjet()).soulignement,
       marge: () => diagnosticsDe(reglages, nomProjet()).marge,
       modeEnregistrement: () => reglages.editeur.enregistrement,
