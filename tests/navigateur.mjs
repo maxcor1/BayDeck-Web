@@ -2522,6 +2522,65 @@ try {
     assert.equal(await evaluer(`${apercuMs}.etat().pivote`), false, 'revenir à la taille du panneau remet le portrait');
   });
 
+  await essai('aperçu : ouvrir dans un nouvel onglet (coquille + même cadre isolé), suit les modifications et les liens, sa console est ignorée, fermé il est oublié', async () => {
+    const d = 'window.devstationWeb.disque';
+    const X = `${apercuMs}.externe()`;
+    await evaluer(`${d}.ecrire('/apercu-menu/index.html', '<!doctype html><html><body><p>miroir-1</p><script>console.log("depuis index");</script></body></html>')`);
+    await pause(700);
+    assert.equal(await evaluer(`${apercuMs}.etat().externe`), false, 'rien d’ouvert au départ');
+    await cliquer('.apercu-externe');
+    await pause(1000);
+    assert.equal(await evaluer(`${apercuMs}.etat().externe`), true, 'l’onglet est ouvert');
+    assert.equal(await evaluer(`${X}.cadre.getAttribute('sandbox')`), 'allow-scripts allow-forms allow-modals allow-popups', 'les mêmes droits que le panneau');
+    assert.equal(await evaluer(`${X}.cadre.getAttribute('sandbox').includes('same-origin')`), false, 'jamais allow-same-origin');
+    assert.equal(await evaluer(`${X}.cadre.contentDocument === null`), true, 'le code de la page n’est pas lisible depuis l’IDE (origine isolée)');
+    assert.equal(await evaluer(`${X}.cadre.srcdoc.includes('miroir-1')`), true, 'la page du projet est dans le cadre');
+    assert.equal(await evaluer(`${X}.fenetre.document.title`), 'Aperçu : index.html');
+    assert.equal(await evaluer(`${X}.charge`), true, 'la page de l’onglet a envoyé son chargement');
+    // Le miroir suit les modifications du projet
+    await evaluer(`${d}.ecrire('/apercu-menu/index.html', '<!doctype html><html><body><p>miroir-2</p></body></html>')`);
+    await pause(900);
+    assert.equal(await evaluer(`${X}.cadre.srcdoc.includes('miroir-2')`), true, 'la page de l’onglet est rechargée à l’enregistrement');
+    // Un lien suivi dans l'onglet change la page de l'aperçu ; la console de l'onglet n'est pas recopiée dans le panneau
+    const depuisOnglet = (donnees) => evaluer(`${X}.fenetre.dispatchEvent(new MessageEvent('message', { data: ${JSON.stringify(donnees)}, source: ${X}.cadre.contentWindow }))`);
+    await depuisOnglet({ devstation: 'apercu', type: 'console', niveau: 'log', texte: 'bruit-du-miroir' });
+    await depuisOnglet({ devstation: 'apercu', type: 'naviguer', href: 'a.html' });
+    await pause(700);
+    assert.equal((await messagesApercu()).some((m) => m === 'bruit-du-miroir'), false, 'la console du miroir est ignorée');
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html', 'un lien suivi dans l’onglet change la page');
+    assert.equal(await evaluer(`${X}.cadre.srcdoc.includes('page a')`), true, 'et l’onglet l’affiche');
+    // Un message qui ne vient pas du cadre de l'onglet est refusé
+    await evaluer(`${X}.fenetre.dispatchEvent(new MessageEvent('message', { data: { devstation: 'apercu', type: 'naviguer', href: 'b.html' } }))`);
+    await pause(300);
+    assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html', 'seul le cadre de l’onglet est écouté');
+    // Fermé, l'onglet est oublié (et le bouton peut en rouvrir un)
+    await evaluer(`${X}.fenetre.close()`);
+    await pause(500);
+    assert.equal(await evaluer(`${apercuMs}.etat().externe`), false);
+    await adresseApercu('index.html');
+    await pause(300);
+  });
+
+  await essai('aperçu : avec l’enregistrement automatique, il se met à jour tout seul après la frappe (sans Ctrl + S), aussi dans l’autre onglet', async () => {
+    const E = 'window.devstationWeb.editeurs.get("apercu-menu")';
+    await evaluer(`${E}.ouvrir("/apercu-menu/index.html")`);
+    await pause(700);
+    await evaluer('window.devstationWeb.reglages.editeur.enregistrement = "auto"; ' + `${E}.appliquerEnregistrement()`);
+    await cliquer('.apercu-externe');
+    await pause(900);
+    assert.equal(await evaluer(`${apercuMs}.etat().externe`), true);
+    await champ('(t.focus(), t.setSelectionRange(t.value.length, t.value.length), 0)');
+    await taper('<p>auto-ok</p>');
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre").srcdoc.includes("auto-ok")'), false, 'pas encore : la demi-seconde d’attente n’est pas écoulée');
+    await pause(1500);
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre").srcdoc.includes("auto-ok")'), true, 'le panneau est à jour sans Ctrl + S');
+    assert.equal(await evaluer(`${apercuMs}.externe().cadre.srcdoc.includes("auto-ok")`), true, 'l’onglet aussi');
+    assert.deepEqual(await evaluer(`${E}.modifies()`), [], 'le fichier a été enregistré tout seul');
+    await evaluer(`${apercuMs}.externe().fenetre.close()`);
+    await evaluer('window.devstationWeb.reglages.editeur.enregistrement = "manuel"; ' + `${E}.appliquerEnregistrement()`);
+    await pause(300);
+  });
+
   await essai('aperçu : « Recharger à l’enregistrement » décoché : seul le bouton recharge ; recoché : automatique', async () => {
     const clic = (texte) => evaluer(`[...document.querySelectorAll('.menu-element')].find((b) => b.textContent.includes(${JSON.stringify(texte)})).click()`);
     const d = 'window.devstationWeb.disque';

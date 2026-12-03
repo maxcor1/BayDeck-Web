@@ -23,6 +23,7 @@ export const ICONES = {
   importer: svg('<path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 10v3.25h11V10"/>'),
   exporter: svg('<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10v3.25h11V10"/>'),
   cote: svg('<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1"/><path d="M8 2.75v10.5"/>'),
+  externe: svg('<path d="M9.5 2.5h4v4M13.5 2.5l-6 6M6.5 3.5h-3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"/>'),
   recharger: svg('<path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71"/><path d="M13.25 2.75v3h-3"/>'),
   chercher: svg('<circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 4 4"/>'),
   haut: svg('<path d="m4 10 4-4 4 4"/>', 14),

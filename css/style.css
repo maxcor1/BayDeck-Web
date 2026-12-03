@@ -249,8 +249,8 @@ div.diagnostic:hover { background: transparent; }
 .apercu { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .apercu-barre { display: flex; flex: none; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panneau); border-bottom: 1px solid var(--bordure); }
 .apercu-page { flex: 1; min-width: 0; padding: 3px 6px; font: inherit; font-size: 12.5px; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
-.apercu-recharger, .apercu-precedent, .apercu-suivant, .apercu-reglages { flex: none; width: 28px; height: 28px; }
-.apercu-recharger:disabled, .apercu-precedent:disabled, .apercu-suivant:disabled { opacity: .4; pointer-events: none; }
+.apercu-recharger, .apercu-precedent, .apercu-suivant, .apercu-externe, .apercu-reglages { flex: none; width: 28px; height: 28px; }
+.apercu-recharger:disabled, .apercu-precedent:disabled, .apercu-suivant:disabled, .apercu-externe:disabled { opacity: .4; pointer-events: none; }
 .apercu-precedent svg { transform: rotate(180deg); }
 .apercu-reglages svg { transition: transform .1s; }
 .apercu-reglages[aria-expanded="true"] svg { transform: rotate(90deg); }

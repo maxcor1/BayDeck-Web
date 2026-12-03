@@ -10,6 +10,11 @@ import { ouvrirMenu } from './menu.js';
 const A = T.apercu;
 const MAX_MESSAGES = 500;
 
+/** Les droits du cadre : jamais `allow-same-origin` (le code du projet ne doit ni lire le disque de l'IDE, ni ses réglages, ni `parent`). */
+const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups';
+
+const echapperHtml = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
 /** Attente entre un changement du disque et la mise à jour de l'aperçu : juste de quoi regrouper les changements d'un même geste. */
 const DELAI_RECONSTRUCTION = 60;
 
@@ -54,6 +59,7 @@ export function creerApercu(racineEl, { disque }) {
   champ.setAttribute('list', 'apercu-pages');
   const listePages = el('datalist');
   listePages.id = 'apercu-pages';
+  const boutonExterne = boutonBarre('apercu-externe', ICONES.externe, A.ouvrirOnglet);
   const boutonReglages = boutonBarre('apercu-reglages', ICONES.fleche, A.reglages);
   boutonReglages.setAttribute('aria-haspopup', 'menu');
   boutonReglages.setAttribute('aria-expanded', 'false');
@@ -63,12 +69,12 @@ export function creerApercu(racineEl, { disque }) {
   const compteur = el('span', 'apercu-compteur');
   boutonConsole.append(el('span', 'apercu-console-icone'), document.createTextNode(A.console), compteur);
   boutonConsole.firstChild.innerHTML = ICONES.terminal;
-  barre.append(boutonPrecedent, boutonSuivant, boutonRecharger, champ, listePages, boutonReglages, boutonConsole);
+  barre.append(boutonPrecedent, boutonSuivant, boutonRecharger, champ, listePages, boutonExterne, boutonReglages, boutonConsole);
 
   // --- Cadre, message vide, console -------------------------------------------------------------
   const corps = el('div', 'apercu-corps');
   const cadre = el('iframe', 'apercu-cadre');
-  cadre.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+  cadre.setAttribute('sandbox', SANDBOX);
   cadre.setAttribute('referrerpolicy', 'no-referrer');
   cadre.hidden = true;
   const ecran = el('div', 'apercu-ecran'); // à la taille de l'appareil choisi (ou de tout le panneau)
@@ -96,6 +102,7 @@ export function creerApercu(racineEl, { disque }) {
   let appareil = null; // index dans APPAREILS (null : taille du panneau)
   let pivote = false;
   let rechargerAuto = true; // recharger à l'enregistrement
+  let ext = null; // l'aperçu ouvert dans un autre onglet : { fenetre, cadre, charge }
   let sale = false;
   let minuterie = null;
   let erreurs = 0;
@@ -240,6 +247,9 @@ export function creerApercu(racineEl, { disque }) {
     listePages.replaceChildren();
     champ.disabled = true;
     boutonRecharger.disabled = true;
+    boutonExterne.disabled = true;
+    const e = extOuverte();
+    if (e) { e.charge = false; e.cadre.srcdoc = `<!doctype html><meta charset="utf-8"><p style="font:14px sans-serif;color:#555;padding:20px">${echapperHtml(texte)}</p>`; }
     majAdresse(null);
     majBarre();
   }
@@ -258,6 +268,7 @@ export function creerApercu(racineEl, { disque }) {
     listePages.replaceChildren(...pages.map((p) => { const o = el('option'); o.value = relatif(p); return o; }));
     champ.disabled = false;
     boutonRecharger.disabled = false;
+    boutonExterne.disabled = false;
     majAdresse(page);
     majBarre();
     try {
@@ -269,6 +280,8 @@ export function creerApercu(racineEl, { disque }) {
       // Seul le CSS a changé : les styles sont mis à jour dans la page, sans la recharger (ni la faire clignoter, ni perdre son état).
       if (!force && cadreCharge && !cadre.hidden && cle === derniereCle && squelette === dernierSquelette && manquants === dernierManquants && css.length > 0) {
         cadre.contentWindow?.postMessage({ devstation: 'css', css }, '*');
+        const e = extOuverte();
+        if (e) { if (e.charge) e.cadre.contentWindow?.postMessage({ devstation: 'css', css }, '*'); else { e.cadre.srcdoc = avecDefilement(r.html, null); } }
         return;
       }
       effacer();
@@ -278,6 +291,8 @@ export function creerApercu(racineEl, { disque }) {
       cadreCharge = false;
       dernierSquelette = squelette; dernierManquants = manquants; derniereCle = cle;
       cadre.srcdoc = avecDefilement(r.html, defilement);
+      const e = extOuverte();
+      if (e) { e.charge = false; e.cadre.srcdoc = avecDefilement(r.html, null); e.fenetre.document.title = A.titreOnglet(relatif(page)); }
       cadre.hidden = false;
       vide.hidden = true;
     } catch (e) {
@@ -299,9 +314,14 @@ export function creerApercu(racineEl, { disque }) {
 
   // --- Messages du cadre ------------------------------------------------------------------------
   function surMessage(e) {
-    if (e.source !== cadre.contentWindow || cadre.contentWindow === null) return; // seulement le cadre de cet aperçu
+    const interne = cadre.contentWindow !== null && e.source === cadre.contentWindow;
+    const externe = !interne && extOuverte() !== null && e.source === ext.cadre.contentWindow;
+    if (!interne && !externe) return; // seulement les cadres de cet aperçu
     const m = e.data;
     if (typeof m !== 'object' || m === null || m.devstation !== 'apercu' || typeof m.type !== 'string') return;
+    // Le cadre de l'autre onglet n'est qu'un miroir : seuls son chargement, ses liens et ses feuilles de style comptent
+    // (sa console, ses erreurs et son défilement doublonneraient ceux du panneau).
+    if (externe) { if (m.type === 'charge') ext.charge = true; if (m.type !== 'naviguer' && m.type !== 'recharger') return; }
     if (m.type === 'console' && typeof m.texte === 'string') {
       ajouterMessage(['log', 'info', 'warn', 'error', 'debug'].includes(m.niveau) ? m.niveau : 'log', m.texte.slice(0, 4000));
     } else if (m.type === 'erreur' && typeof m.message === 'string') {
@@ -321,6 +341,34 @@ export function creerApercu(racineEl, { disque }) {
     }
   }
   window.addEventListener('message', surMessage);
+
+  // --- Aperçu dans un autre onglet ----------------------------------------------------------------
+  // L'onglet ne contient qu'une coquille vide de l'IDE avec le MÊME cadre isolé que le panneau : la page du projet n'est jamais
+  // ouverte elle-même dans un onglet (elle hériterait des droits de l'IDE : disque, réglages). L'onglet suit les rechargements
+  // tant que l'onglet de l'IDE reste ouvert ; sinon il garde la dernière page affichée, figée.
+  function extOuverte() {
+    if (ext !== null && ext.fenetre.closed) ext = null;
+    return ext;
+  }
+  function ouvrirDansUnOnglet() {
+    if (racine === null || pageParProjet.get(racine) === undefined) return;
+    const deja = extOuverte();
+    if (deja) { deja.fenetre.focus(); reconstruire({ force: true }); return; }
+    const f = window.open('', '_blank');
+    if (!f) { ajouterMessage('warn', A.ongletBloque); basculerConsole(true); return; }
+    f.document.open();
+    f.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<title></title><style>html, body { margin: 0; height: 100%; background: #fff; } iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }</style></head><body></body></html>');
+    f.document.close();
+    const c = f.document.createElement('iframe');
+    c.setAttribute('sandbox', SANDBOX);
+    c.setAttribute('referrerpolicy', 'no-referrer');
+    f.document.body.append(c);
+    f.addEventListener('message', surMessage);
+    ext = { fenetre: f, cadre: c, charge: false };
+    reconstruire({ force: true });
+  }
+  boutonExterne.addEventListener('click', ouvrirDansUnOnglet);
 
   montrerVide(A.aucunProjet);
   majCompteur();
@@ -360,13 +408,16 @@ export function creerApercu(racineEl, { disque }) {
     },
     /** Recharge la page de l'aperçu (même si rien n'a changé). */
     reconstruire: () => reconstruire({ force: true }),
+    /** L'onglet de l'aperçu (la fenêtre et son cadre), ou null : pour les tests. */
+    externe: () => (extOuverte() ? { fenetre: ext.fenetre, cadre: ext.cadre, charge: ext.charge } : null),
     /** Pour les tests. */
-    etat: () => ({ racine, page: racine ? pageParProjet.get(racine) ?? null : null, messages: liste.querySelectorAll('.apercu-message').length, erreurs, appareil, pivote, rechargerAuto, historique: racine ? { ...historique(), liste: [...historique().liste] } : null }),
+    etat: () => ({ racine, page: racine ? pageParProjet.get(racine) ?? null : null, messages: liste.querySelectorAll('.apercu-message').length, erreurs, appareil, pivote, rechargerAuto, externe: extOuverte() !== null, historique: racine ? { ...historique(), liste: [...historique().liste] } : null }),
     detruire() {
       clearTimeout(minuterie);
       retirerEcoute();
       observateur.disconnect();
       window.removeEventListener('message', surMessage);
+      if (extOuverte()) ext.fenetre.removeEventListener('message', surMessage);
       conteneur.remove();
     },
   };
