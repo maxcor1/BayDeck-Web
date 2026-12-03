@@ -84,6 +84,14 @@ export const terminalFr = {
       heredoc: (d) => `here-document non terminé (attendu : « ${d} »)`,
     },
   },
+  node: {
+    aide: 'Usage : node [-e code | -p expression | -v] [fichier.js [arguments…]]\nExécute du JavaScript (CommonJS ou modules ES) avec console, process et require (fs, path, os, util, events, assert, readline, url, crypto…).\nLe script tourne dans un cadre isolé : aucun accès au réseau, seulement les fichiers du projet.\n',
+    pasDeRepl: 'node : le mode interactif n’existe pas ici ; utilise « node fichier.js », « node -e "code" » ou « node -p "expression" »',
+    avertissement: 'DevStation : node exécute ce script dans un cadre isolé (sans réseau ; il ne voit que les fichiers du projet). Ce message ne s’affiche qu’une fois par terminal.',
+    delai: (s) => `node : le script a dépassé ${s} s : il a été arrêté (ses modifications de fichiers sont perdues)`,
+    impossible: (m) => `node : impossible d’exécuter le script dans ce navigateur${m ? ` (${m})` : ''}`,
+    ecritureRefusee: (c, m) => `node : ${c} : écriture refusée : ${m}`,
+  },
   archives: {
     binaireSortie: 'contenu binaire : impossible de l’afficher (utilise « tar -x » ou « unzip » pour l’écrire dans un fichier)',
     sortieBinaire: 'la sortie binaire ne peut pas passer par un tube (seul le texte y circule) : écris dans un fichier',
@@ -264,6 +272,7 @@ export const terminalFr = {
       tar: 'tar -c|-x|-t [-zvkO] [-C dossier] [--exclude=motif] [--strip-components=N] -f archive [fichier…] : crée, extrait ou liste une archive tar (gzip pris en charge)',
       zip: 'zip [-rqj0-9] [-x motif…] archive.zip fichier… : crée ou met à jour un zip (-d retire des entrées)',
       unzip: 'unzip [-lpotnjq] [-d dossier] [-x motif…] archive.zip [fichier…] : extrait, liste (-l) ou teste (-t) un zip',
+      node: 'node [-e code | -p expr | -v] [fichier.js [args…]] : exécute du JavaScript dans un cadre isolé (sans réseau)',
       git: 'git sous-commande… : Git sur le projet (git pour la liste)',
     },
   },

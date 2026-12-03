@@ -4,6 +4,7 @@
 import { ICONES } from './icones.js';
 import { T, texteErreur } from './textes.js';
 import { creerShell } from './shell.js';
+import { lancerNodeIsole } from './node-isole.js';
 import { analyserAnsi, presentation, trouverLiens, trouverOccurrences, STYLE_VIDE } from './ansi.js';
 
 const X = T.terminal;
@@ -135,7 +136,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
       s.champ.focus();
     });
     const shell = creerShell({
-      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git, lireLigne,
+      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git, lireLigne, executerNode: lancerNodeIsole,
     });
     const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, attente: null, lecture: null, bouton: null, dossier, style: STYLE_VIDE, rech, ranges: [], courant: -1 };
     rech.brancher(s);

@@ -84,6 +84,14 @@ export const terminalEn = {
       heredoc: (d) => `unterminated here-document (expected “${d}”)`,
     },
   },
+  node: {
+    aide: 'Usage: node [-e code | -p expression | -v] [file.js [arguments…]]\nRuns JavaScript (CommonJS or ES modules) with console, process and require (fs, path, os, util, events, assert, readline, url, crypto…).\nThe script runs in an isolated frame: no network access, only the project files.\n',
+    pasDeRepl: 'node: interactive mode does not exist here; use "node file.js", "node -e \"code\"" or "node -p \"expression\""',
+    avertissement: 'DevStation: node runs this script in an isolated frame (no network; it only sees the project files). This message is shown once per terminal.',
+    delai: (s) => `node: the script ran longer than ${s} s and was stopped (its file changes are lost)`,
+    impossible: (m) => `node: cannot run the script in this browser${m ? ` (${m})` : ''}`,
+    ecritureRefusee: (c, m) => `node: ${c}: write refused: ${m}`,
+  },
   archives: {
     binaireSortie: 'binary content: cannot be shown (use “tar -x” or “unzip” to write it to a file)',
     sortieBinaire: 'binary output cannot go through a pipe (only text does): write to a file instead',
@@ -264,6 +272,7 @@ export const terminalEn = {
       tar: 'tar -c|-x|-t [-zvkO] [-C dir] [--exclude=pattern] [--strip-components=N] -f archive [file…]: creates, extracts or lists a tar archive (gzip supported)',
       zip: 'zip [-rqj0-9] [-x pattern…] archive.zip file…: creates or updates a zip (-d removes entries)',
       unzip: 'unzip [-lpotnjq] [-d dir] [-x pattern…] archive.zip [file…]: extracts, lists (-l) or tests (-t) a zip',
+      node: 'node [-e code | -p expr | -v] [file.js [args…]]: runs JavaScript in an isolated frame (no network)',
       git: 'git subcommand…: Git on the project (git for the list)',
     },
   },

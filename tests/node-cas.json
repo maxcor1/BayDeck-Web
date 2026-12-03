@@ -1,0 +1,322 @@
+[
+ {
+  "nom": "ordre",
+  "fichiers": {
+   "main.js": "console.log('1'); setTimeout(()=>console.log('timeout'),20); setImmediate(()=>console.log('immediate')); process.nextTick(()=>console.log('tick')); Promise.resolve().then(()=>console.log('promise')); queueMicrotask(()=>console.log('micro')); (async()=>{ console.log('async start'); await null; console.log('async after'); })(); console.log('2');"
+  },
+  "sortie": "1\nasync start\n2\ntick\npromise\nmicro\nasync after\nimmediate\ntimeout\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "classes",
+  "fichiers": {
+   "main.js": "class A { #p=1; static s=2; constructor(){ this.x=1; } get g(){return 1} m(){} } class B extends A { constructor(){ super(); this.y=[1,2,{z:3}]; } } console.log(new B(), A, B, [new A()], {a:new A()}); console.log(Object.create(null), Symbol('q'), 10n, -0, [undefined, null], new Map([[{a:1},[1,2]]]), new Set(['a',['b']]));"
+  },
+  "sortie": "B { x: 1, y: [ 1, 2, { z: 3 } ] } [class A] { s: 2 } [class B extends A] [ A { x: 1 } ] { a: A { x: 1 } }\n[Object: null prototype] {} Symbol(q) 10n -0 [ undefined, null ] Map(1) { { a: 1 } => [ 1, 2 ] } Set(2) { 'a', [ 'b' ] }\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "format",
+  "fichiers": {
+   "main.js": "console.log('%s is %d years and %i, %f, %j %o %O %%', 'Bob', 42.5, 42.9, '1.5', {a:1}, [1], {b:{c:{d:{}}}}); console.log('%s', null, undefined, 5n, Symbol('x')); console.log('a','b',3,{x:1}); console.log(-0, [ -0 ], 0.1+0.2, 1e21, 1e-7, NaN, [NaN]);"
+  },
+  "sortie": "Bob is 42.5 years and 42, 1.5, {\"a\":1} [ 1, [length]: 1 ] { b: { c: { d: {} } } } %\nnull undefined 5n Symbol(x)\na b 3 { x: 1 }\n-0 [ -0 ] 0.30000000000000004 1e+21 1e-7 NaN [ NaN ]\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "profond",
+  "fichiers": {
+   "main.js": "console.log({a:{b:{c:{d:{e:1}}}}}, [[[[[1]]]]]); console.dir({a:{b:{c:{d:{e:1}}}}}, {depth:0}); console.log(JSON.stringify({a:[1,{b:2}]}, null, 2)); const o={name:'x'}; o.self=o; console.log(o);"
+  },
+  "sortie": "{ a: { b: { c: [Object] } } } [ [ [ [Array] ] ] ]\n{ a: [Object] }\n{\n  \"a\": [\n    1,\n    {\n      \"b\": 2\n    }\n  ]\n}\n<ref *1> { name: 'x', self: [Circular *1] }\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "longs",
+  "fichiers": {
+   "main.js": "console.log(Array.from({length:30},(_, i)=>i*3)); console.log(Array.from({length:120},(_, i)=>i)); console.log({a:'x'.repeat(100), b:'y'.repeat(30), c:[ 'aaaaaaaaaaaaaaaaaaaaa','bbbbbbbbbbbbbbbbbbbbbbbb','ccccccccccccccccccccccccccc']}); console.log(['a\\nb', \"it's\", 'say \"hi\"']);"
+  },
+  "sortie": "[\n   0,  3,  6,  9, 12, 15, 18, 21, 24,\n  27, 30, 33, 36, 39, 42, 45, 48, 51,\n  54, 57, 60, 63, 66, 69, 72, 75, 78,\n  81, 84, 87\n]\n[\n   0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11,\n  12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,\n  24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,\n  36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,\n  48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59,\n  60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,\n  72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83,\n  84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95,\n  96, 97, 98, 99,\n  ... 20 more items\n]\n{\n  a: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',\n  b: 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy',\n  c: [\n    'aaaaaaaaaaaaaaaaaaaaa',\n    'bbbbbbbbbbbbbbbbbbbbbbbb',\n    'ccccccccccccccccccccccccccc'\n  ]\n}\n[ 'a\\nb', \"it's\", 'say \"hi\"' ]\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "table",
+  "fichiers": {
+   "main.js": "console.table([{a:1,b:'x'},{a:2,c:true}]); console.table([[1,2],[3,4]]); console.table({r1:{c:1}, r2:{c:2}}); console.table([1,2,3]); console.table([{a:1,b:2}], ['a']);"
+  },
+  "sortie": "┌─────────┬───┬─────┬──────┐\n│ (index) │ a │ b   │ c    │\n├─────────┼───┼─────┼──────┤\n│ 0       │ 1 │ 'x' │      │\n│ 1       │ 2 │     │ true │\n└─────────┴───┴─────┴──────┘\n┌─────────┬───┬───┐\n│ (index) │ 0 │ 1 │\n├─────────┼───┼───┤\n│ 0       │ 1 │ 2 │\n│ 1       │ 3 │ 4 │\n└─────────┴───┴───┘\n┌─────────┬───┐\n│ (index) │ c │\n├─────────┼───┤\n│ r1      │ 1 │\n│ r2      │ 2 │\n└─────────┴───┘\n┌─────────┬────────┐\n│ (index) │ Values │\n├─────────┼────────┤\n│ 0       │ 1      │\n│ 1       │ 2      │\n│ 2       │ 3      │\n└─────────┴────────┘\n┌─────────┬───┐\n│ (index) │ a │\n├─────────┼───┤\n│ 0       │ 1 │\n└─────────┴───┘\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "groupe",
+  "fichiers": {
+   "main.js": "console.group('G1'); console.log('in'); console.group(); console.log({a:1,b:2}); console.groupEnd(); console.groupEnd(); console.log('out'); console.count(); console.count('x'); console.count(); console.assert(1===2,'nope'); console.log(typeof console.time);"
+  },
+  "sortie": "G1\n  in\n    { a: 1, b: 2 }\nout\ndefault: 1\nx: 1\ndefault: 2\nfunction\n",
+  "erreur": "Assertion failed: nope\n",
+  "code": 0
+ },
+ {
+  "nom": "path",
+  "fichiers": {
+   "main.js": "const p=require('path'); console.log(p.join('/a','b','../c'), p.resolve('/x','y','..','z'), p.basename('/a/b.txt','.txt'), p.extname('a.b.c'), p.dirname('/a/b/c'), p.parse('/home/u/f.txt'), p.relative('/a/b','/a/c/d'), p.normalize('/a//b/../c/.'), p.sep, p.isAbsolute('a'), p.format({dir:'/x',base:'y.z'}));"
+  },
+  "sortie": "/a/c /x/z b .c /a/b { root: '/', dir: '/home/u', base: 'f.txt', ext: '.txt', name: 'f' } ../c/d /a/c / false /x/y.z\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "events",
+  "fichiers": {
+   "main.js": "const E=require('events'); class M extends E{} const m=new M(); m.on('a',(x,y)=>console.log('a',x,y)); m.once('a',()=>console.log('once')); m.prependListener('a',()=>console.log('first')); console.log(m.emit('a',1,2), m.emit('a',3,4), m.emit('zz'), m.listenerCount('a'), m.eventNames()); try{ m.emit('error', new Error('bad')); }catch(e){ console.log('caught', e.message); } E.once(m,'ready').then(([v])=>console.log('ready',v)); m.emit('ready',7);"
+  },
+  "sortie": "first\na 1 2\nonce\nfirst\na 3 4\ntrue true false 2 [ 'a' ]\ncaught bad\nready 7\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "util",
+  "fichiers": {
+   "main.js": "const u=require('util'); console.log(u.format('%s=%d','a',1), u.inspect({a:{b:{c:{}}}},{depth:0}), u.inspect('str'), u.isDeepStrictEqual({a:[1]},{a:[1]}), u.types.isPromise(Promise.resolve()), typeof u.promisify(setTimeout)); u.promisify((a,cb)=>cb(null,a*2))(21).then(console.log); console.log(u.inspect(new Map([[1,2]]), {compact:false}));"
+  },
+  "sortie": "a=1 { a: [Object] } 'str' true true function\nMap(1) {\n  1 => 2\n}\n42\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "assertOk",
+  "fichiers": {
+   "main.js": "const a=require('assert'); a.strictEqual(1,1); a.deepStrictEqual({x:[1,2]},{x:[1,2]}); a.throws(()=>{throw new TypeError('t')},TypeError); try{ a.strictEqual(1,2); }catch(e){ console.log(e.name, e.code, e.message.split('\\n')[0]); } try{ a.ok(0,'msg') }catch(e){ console.log(e.message, e.generatedMessage) } try{ a.deepStrictEqual([1],[2]) }catch(e){ console.log(e.code, e.operator) }"
+  },
+  "sortie": "AssertionError ERR_ASSERTION Expected values to be strictly equal:\nmsg false\nERR_ASSERTION deepStrictEqual\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "fsBasics",
+  "fichiers": {
+   "main.js": "const fs=require('fs'); fs.mkdirSync('d/e',{recursive:true}); fs.writeFileSync('d/e/f.txt','héllo'); fs.appendFileSync('d/e/f.txt','!\\n'); console.log(fs.readFileSync('d/e/f.txt','utf8'), fs.readFileSync('d/e/f.txt'), fs.existsSync('d'), fs.existsSync('zz'), fs.readdirSync('d'), fs.statSync('d/e/f.txt').size, fs.statSync('d').isDirectory(), fs.statSync('d/e/f.txt').isFile()); fs.renameSync('d/e/f.txt','d/g.txt'); console.log(fs.readdirSync('d').sort(), fs.readdirSync('d',{withFileTypes:true}).map(x=>[x.name,x.isDirectory()])); fs.copyFileSync('d/g.txt','d/h.txt'); fs.unlinkSync('d/g.txt'); fs.rmSync('d',{recursive:true,force:true}); console.log(fs.existsSync('d'));"
+  },
+  "sortie": "héllo!\n <Buffer 68 c3 a9 6c 6c 6f 21 0a> true false [ 'e' ] 8 true true\n[ 'e', 'g.txt' ] [ [ 'e', true ], [ 'g.txt', false ] ]\nfalse\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "fsErreurs",
+  "fichiers": {
+   "main.js": "const fs=require('fs'); for (const f of [()=>fs.readFileSync('nope'), ()=>fs.readdirSync('nope'), ()=>fs.mkdirSync('.'), ()=>fs.rmdirSync('nope'), ()=>fs.writeFileSync('zz/q','x'), ()=>fs.readFileSync('.'), ()=>fs.unlinkSync('nope')]) { try { f(); } catch(e) { console.log(e.code, e.message, e.errno, e.syscall); } } try { fs.readFileSync(); } catch(e){ console.log(e.code, e.message); }"
+  },
+  "sortie": "ENOENT ENOENT: no such file or directory, open 'nope' -2 open\nENOENT ENOENT: no such file or directory, scandir 'nope' -2 scandir\nEEXIST EEXIST: file already exists, mkdir '.' -17 mkdir\nENOENT ENOENT: no such file or directory, rmdir 'nope' -2 rmdir\nENOENT ENOENT: no such file or directory, open 'zz/q' -2 open\nEISDIR EISDIR: illegal operation on a directory, read -21 read\nENOENT ENOENT: no such file or directory, unlink 'nope' -2 unlink\nERR_INVALID_ARG_TYPE The \"path\" argument must be of type string or an instance of Buffer or URL. Received undefined\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "fsAsync",
+  "fichiers": {
+   "main.js": "const fs=require('fs'); const fp=require('fs/promises'); fs.writeFile('a.txt','x',(e)=>{ console.log('written',e); fs.readFile('a.txt','utf8',(e,d)=>console.log('read',e,d)); }); (async()=>{ await fp.writeFile('b.txt','yy'); console.log(await fp.readFile('b.txt','utf8'), (await fp.stat('b.txt')).size, await fp.readdir('.')); try{ await fp.readFile('nope'); }catch(e){ console.log(e.code); } })(); console.log('sync end');"
+  },
+  "sortie": "sync end\nwritten null\nread null x\nyy 2 [ 'a.txt', 'b.txt', 'main.js' ]\nENOENT\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "timers",
+  "fichiers": {
+   "main.js": "let n=0; const t=setInterval(()=>{ console.log('tick',++n); if(n===3) clearInterval(t); },20); const u=setTimeout(()=>console.log('never'),1000); clearTimeout(u); setTimeout(()=>console.log('unref never'),500).unref(); setTimeout((a,b)=>console.log('args',a,b),5,'x','y'); require('timers/promises').setTimeout(150,'v').then(console.log);"
+  },
+  "sortie": "args x y\ntick 1\ntick 2\ntick 3\nv\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "process",
+  "fichiers": {
+   "main.js": "console.log(process.argv.length, process.argv.slice(2), typeof process.pid, process.platform, typeof process.version, process.cwd().length>0, typeof process.env.PATH, process.exitCode, typeof process.hrtime.bigint(), typeof process.memoryUsage().heapUsed, process.title); process.on('exit',(c)=>console.log('exit',c)); process.exitCode=3;"
+  },
+  "sortie": "4 [ 'arg1', 'arg2' ] number linux string true string undefined bigint number node\nexit 3\n",
+  "erreur": "",
+  "code": 3
+ },
+ {
+  "nom": "exit",
+  "fichiers": {
+   "main.js": "process.on('exit',c=>console.log('bye',c)); console.log('a'); process.exit(7); console.log('never');"
+  },
+  "sortie": "a\nbye 7\n",
+  "erreur": "",
+  "code": 7
+ },
+ {
+  "nom": "erreurNonAttrapee",
+  "fichiers": {
+   "main.js": "console.log('avant'); function f(){ throw new RangeError('oups'); } f(); console.log('apres');"
+  },
+  "sortie": "avant\n",
+  "erreur": "/p/main.js:1\nconsole.log('avant'); function f(){ throw new RangeError('oups'); } f(); console.log('apres');\n                                    ^\n\nRangeError: oups\n\nNode.js v26.13.1\n",
+  "code": 1
+ },
+ {
+  "nom": "rejet",
+  "fichiers": {
+   "main.js": "console.log('avant'); Promise.reject(new Error('rejet')); setTimeout(()=>console.log('apres'),50);"
+  },
+  "sortie": "avant\n",
+  "erreur": "/p/main.js:1\nconsole.log('avant'); Promise.reject(new Error('rejet')); setTimeout(()=>console.log('apres'),50);\n                                     ^\n\nError: rejet\n\nNode.js v26.13.1\n",
+  "code": 1
+ },
+ {
+  "nom": "rejetAttrape",
+  "fichiers": {
+   "main.js": "process.on('unhandledRejection',(r)=>console.log('attrape',r.message)); Promise.reject(new Error('r')); setTimeout(()=>console.log('fin'),20);"
+  },
+  "sortie": "attrape r\nfin\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "uncaught",
+  "fichiers": {
+   "main.js": "process.on('uncaughtException',(e)=>console.log('uncaught',e.message)); setTimeout(()=>{ throw new Error('late'); },5); setTimeout(()=>console.log('still'),20);"
+  },
+  "sortie": "uncaught late\nstill\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "buffer",
+  "fichiers": {
+   "main.js": "const b=Buffer.from('héllo'); console.log(b, b.length, b.toString('base64'), b.toString('hex'), Buffer.from('aGk=','base64').toString(), Buffer.concat([b,Buffer.from([1,2])]).length, Buffer.alloc(3), JSON.stringify(Buffer.from('a')), b.slice(1,3), Buffer.byteLength('é'), Buffer.isBuffer(b)); const w=Buffer.alloc(8); w.writeUInt32BE(1234567,0); w.writeDoubleLE(1.5,0); console.log(w.readDoubleLE(0), w.readUInt8(1));"
+  },
+  "sortie": "<Buffer 68 c3 a9 6c 6c 6f> 6 aMOpbGxv 68c3a96c6c6f hi 8 <Buffer 00 00 00> {\"type\":\"Buffer\",\"data\":[97]} <Buffer c3 a9> 2 true\n1.5 0\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "url",
+  "fichiers": {
+   "main.js": "const u=new URL('https://user:pw@example.com:8080/p/a/t/h?query=string&a=1#hash'); console.log(u.host, u.pathname, u.searchParams.get('a'), [...u.searchParams], u.hash, String(u)); console.log(require('url').fileURLToPath('file:///a/b%20c.txt'), require('url').pathToFileURL('/a/b c').href); const sp=new URLSearchParams({x:'1 2',y:'é'}); console.log(sp.toString());"
+  },
+  "sortie": "example.com:8080 /p/a/t/h 1 [ [ 'query', 'string' ], [ 'a', '1' ] ] #hash https://user:pw@example.com:8080/p/a/t/h?query=string&a=1#hash\n/a/b c.txt file:///a/b%20c\nx=1+2&y=%C3%A9\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "os",
+  "fichiers": {
+   "main.js": "const os=require('os'); console.log(os.EOL===String.fromCharCode(10), os.platform(), typeof os.cpus().length, typeof os.hostname(), typeof os.homedir(), os.tmpdir(), os.type(), os.arch());"
+  },
+  "sortie": "true linux number string string /tmp Linux x64\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "crypto",
+  "fichiers": {
+   "main.js": "const c=require('crypto'); console.log(c.createHash('sha256').update('abc').digest('hex')); console.log(c.createHash('sha1').update('abc').digest('hex')); console.log(c.createHash('md5').update('abc').digest('hex')); console.log(c.createHash('sha256').update('a').update('bc').digest('base64')); console.log(c.randomBytes(8).length, c.randomUUID().length, /^[0-9a-f-]{36}$/.test(c.randomUUID()), c.createHash('sha256').update('é'.repeat(100)).digest('hex'));"
+  },
+  "sortie": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\na9993e364706816aba3e25717850c26c9cd0d89d\n900150983cd24fb0d6963f7d28e17f72\nungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=\n8 36 true f42ec48e1e4b487e590e0b3d4e58437c8327efa855d769709f4942a4f73a7eb6\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "requireLocal",
+  "fichiers": {
+   "main.js": "require('fs').writeFileSync('m.js','exports.f=(x)=>x*2; exports.name=__filename.split(\"/\").pop(); module.exports.dir=__dirname===process.cwd();'); require('fs').writeFileSync('d.json','{\"k\":[1,2]}'); const m=require('./m'); console.log(m.f(21), m.name, m.dir, require('./d.json'), require('./m')===m, require.main===module, typeof require.resolve('./m')); try{ require('./nope'); }catch(e){ console.log(e.code, e.message.split('\\n')[0]); } try{ require('nopkg'); }catch(e){ console.log(e.code); }"
+  },
+  "sortie": "42 m.js true { k: [ 1, 2 ] } true true string\nMODULE_NOT_FOUND Cannot find module './nope'\nMODULE_NOT_FOUND\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "esm",
+  "fichiers": {
+   "main.mjs": "import fs from 'node:fs'; import { join, basename as bn } from 'path'; import * as os from 'os'; import def, { x, y as z } from './lib.mjs'; console.log(typeof fs.readFileSync, join('a','b'), bn('/q/r.txt'), typeof os.platform, def(), x, z); console.log(import.meta.url.startsWith('file:///'), typeof import.meta.dirname); const m = await import('./lib.mjs'); console.log(Object.keys(m).sort(), await Promise.resolve(5));",
+   "lib.mjs": "export const x = 1; export let y = 2; export default function hello() { return 'hi'; } export function other(){}"
+  },
+  "sortie": "function a/b r.txt function hi 1 2\ntrue string\n[ 'default', 'other', 'x', 'y' ] 5\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "readline",
+  "fichiers": {
+   "main.js": "const rl=require('readline').createInterface({input:process.stdin}); const lines=[]; rl.on('line',l=>lines.push(l)); rl.on('close',()=>console.log(lines.length, lines));",
+   "stdin": "un\ndeux\ntrois\n"
+  },
+  "sortie": "3 [ 'un', 'deux', 'trois' ]\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "stdinAsync",
+  "fichiers": {
+   "main.js": "(async()=>{ const rl=require('readline').createInterface({input:process.stdin, crlfDelay:Infinity}); let n=0; for await (const l of rl) console.log(++n, l.toUpperCase()); console.log('fin'); })();",
+   "stdin": "a\nb\n"
+  },
+  "sortie": "1 A\n2 B\nfin\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "stdinData",
+  "fichiers": {
+   "main.js": "let d=''; process.stdin.setEncoding('utf8'); process.stdin.on('data',c=>d+=c); process.stdin.on('end',()=>console.log(JSON.stringify(d), d.split('\\n').length)); ",
+   "stdin": "x y\nz"
+  },
+  "sortie": "\"x y\\nz\" 2\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "stdinRead",
+  "fichiers": {
+   "main.js": "console.log(JSON.stringify(require('fs').readFileSync(0,'utf8')));",
+   "stdin": "hello\n"
+  },
+  "sortie": "\"hello\\n\"\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "stdoutWrite",
+  "fichiers": {
+   "main.js": "process.stdout.write('a'); process.stdout.write('b\\n'); process.stderr.write('err\\n'); console.log(typeof process.stdout.write);"
+  },
+  "sortie": "ab\nfunction\n",
+  "erreur": "err\n",
+  "code": 0
+ },
+ {
+  "nom": "generateurs",
+  "fichiers": {
+   "main.js": "function* g(){ yield 1; yield* [2,3]; return 4; } console.log([...g()], g().next(), Array.from({length:3},(_, i)=>i**2)); const o={ async *ag(){ yield 1; } }; (async()=>{ for await (const v of o.ag()) console.log('ag',v); })(); console.log(Object.entries({a:1,b:2}), structuredClone({d:new Date(0)}), globalThis===global, typeof require, typeof module, typeof exports, this===module.exports);"
+  },
+  "sortie": "[ 1, 2, 3 ] { value: 1, done: false } [ 0, 1, 4 ]\n[ [ 'a', 1 ], [ 'b', 2 ] ] { d: 1970-01-01T00:00:00.000Z } true function object object true\nag 1\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "erreursInspect",
+  "fichiers": {
+   "main.js": "const e=new Error('msg'); e.code='E_X'; e.extra={a:1}; console.log(e.message, e.name, String(e), Object.keys(e)); const t=new TypeError('tt'); console.log(t instanceof Error, t.name, Object.prototype.toString.call(t)); class MyErr extends Error{ constructor(m){ super(m); this.name='MyErr'; } } try{ throw new MyErr('custom'); }catch(x){ console.log(x.name, x.message, x instanceof MyErr, String(x)); }"
+  },
+  "sortie": "msg Error Error: msg [ 'code', 'extra' ]\ntrue TypeError [object Error]\nMyErr custom true MyErr: custom\n",
+  "erreur": "",
+  "code": 0
+ },
+ {
+  "nom": "jsonDates",
+  "fichiers": {
+   "main.js": "console.log(new Date(0).toISOString(), JSON.stringify({d:new Date(0), u:undefined, f(){}, n:null}), [new Date(86400000)], {d:new Date(0)}); console.log(typeof performance.now(), typeof TextEncoder, typeof AbortController, typeof atob);"
+  },
+  "sortie": "1970-01-01T00:00:00.000Z {\"d\":\"1970-01-01T00:00:00.000Z\",\"n\":null} [ 1970-01-02T00:00:00.000Z ] { d: 1970-01-01T00:00:00.000Z }\nnumber function function function\n",
+  "erreur": "",
+  "code": 0
+ }
+]

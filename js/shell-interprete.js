@@ -77,7 +77,7 @@ export function creerInterprete(h) {
   let params = { args: [], nom: 'devsh' };
   let options = { e: false, u: false, x: false, pipefail: false };
   let profFonctions = 0; let profSousShells = 0;
-  let pas = 0; let interrompu = false; let sortieTotale = 0;
+  let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
   const etat = { effacer: false, quitter: false };
 
@@ -648,6 +648,8 @@ export function creerInterprete(h) {
     const ctx = {
       args, code: 0, effacer: false, quitter: false, tty: io.tty === true, couleur: io.tty === true && h.couleurs !== false, entree, io,
       flux: { sortie: '', erreur: '' },
+      /** Appelle `f` si l'utilisateur interrompt (Ctrl+C) pendant la commande ; retourne la fonction qui annule l'inscription. */
+      surInterruption(f) { surInterruptions.add(f); return () => surInterruptions.delete(f); },
       out(s) { this.flux.sortie += s; },
       err(s) { this.flux.erreur += `${s}\n`; },
     };
@@ -1140,7 +1142,7 @@ export function creerInterprete(h) {
 
   return {
     executer,
-    interrompre() { interrompu = true; },
+    interrompre() { interrompu = true; for (const f of [...surInterruptions]) f(); },
     builtins,
     noms: () => [...fonctions.keys(), ...alias.keys()],
     lancerArgv: (argv, io) => lancerArgv(argv, io),

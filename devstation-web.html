@@ -4244,6 +4244,14 @@ const terminalFr = {
       heredoc: (d) => `here-document non terminé (attendu : « ${d} »)`,
     },
   },
+  node: {
+    aide: 'Usage : node [-e code | -p expression | -v] [fichier.js [arguments…]]\nExécute du JavaScript (CommonJS ou modules ES) avec console, process et require (fs, path, os, util, events, assert, readline, url, crypto…).\nLe script tourne dans un cadre isolé : aucun accès au réseau, seulement les fichiers du projet.\n',
+    pasDeRepl: 'node : le mode interactif n’existe pas ici ; utilise « node fichier.js », « node -e "code" » ou « node -p "expression" »',
+    avertissement: 'DevStation : node exécute ce script dans un cadre isolé (sans réseau ; il ne voit que les fichiers du projet). Ce message ne s’affiche qu’une fois par terminal.',
+    delai: (s) => `node : le script a dépassé ${s} s : il a été arrêté (ses modifications de fichiers sont perdues)`,
+    impossible: (m) => `node : impossible d’exécuter le script dans ce navigateur${m ? ` (${m})` : ''}`,
+    ecritureRefusee: (c, m) => `node : ${c} : écriture refusée : ${m}`,
+  },
   archives: {
     binaireSortie: 'contenu binaire : impossible de l’afficher (utilise « tar -x » ou « unzip » pour l’écrire dans un fichier)',
     sortieBinaire: 'la sortie binaire ne peut pas passer par un tube (seul le texte y circule) : écris dans un fichier',
@@ -4424,6 +4432,7 @@ const terminalFr = {
       tar: 'tar -c|-x|-t [-zvkO] [-C dossier] [--exclude=motif] [--strip-components=N] -f archive [fichier…] : crée, extrait ou liste une archive tar (gzip pris en charge)',
       zip: 'zip [-rqj0-9] [-x motif…] archive.zip fichier… : crée ou met à jour un zip (-d retire des entrées)',
       unzip: 'unzip [-lpotnjq] [-d dossier] [-x motif…] archive.zip [fichier…] : extrait, liste (-l) ou teste (-t) un zip',
+      node: 'node [-e code | -p expr | -v] [fichier.js [args…]] : exécute du JavaScript dans un cadre isolé (sans réseau)',
       git: 'git sous-commande… : Git sur le projet (git pour la liste)',
     },
   },
@@ -5755,6 +5764,14 @@ const terminalEn = {
       heredoc: (d) => `unterminated here-document (expected “${d}”)`,
     },
   },
+  node: {
+    aide: 'Usage: node [-e code | -p expression | -v] [file.js [arguments…]]\nRuns JavaScript (CommonJS or ES modules) with console, process and require (fs, path, os, util, events, assert, readline, url, crypto…).\nThe script runs in an isolated frame: no network access, only the project files.\n',
+    pasDeRepl: 'node: interactive mode does not exist here; use "node file.js", "node -e \"code\"" or "node -p \"expression\""',
+    avertissement: 'DevStation: node runs this script in an isolated frame (no network; it only sees the project files). This message is shown once per terminal.',
+    delai: (s) => `node: the script ran longer than ${s} s and was stopped (its file changes are lost)`,
+    impossible: (m) => `node: cannot run the script in this browser${m ? ` (${m})` : ''}`,
+    ecritureRefusee: (c, m) => `node: ${c}: write refused: ${m}`,
+  },
   archives: {
     binaireSortie: 'binary content: cannot be shown (use “tar -x” or “unzip” to write it to a file)',
     sortieBinaire: 'binary output cannot go through a pipe (only text does): write to a file instead',
@@ -5935,6 +5952,7 @@ const terminalEn = {
       tar: 'tar -c|-x|-t [-zvkO] [-C dir] [--exclude=pattern] [--strip-components=N] -f archive [file…]: creates, extracts or lists a tar archive (gzip supported)',
       zip: 'zip [-rqj0-9] [-x pattern…] archive.zip file…: creates or updates a zip (-d removes entries)',
       unzip: 'unzip [-lpotnjq] [-d dir] [-x pattern…] archive.zip [file…]: extracts, lists (-l) or tests (-t) a zip',
+      node: 'node [-e code | -p expr | -v] [file.js [args…]]: runs JavaScript in an isolated frame (no network)',
       git: 'git subcommand…: Git on the project (git for the list)',
     },
   },
@@ -20796,7 +20814,7 @@ function creerInterprete(h) {
   let params = { args: [], nom: 'devsh' };
   let options = { e: false, u: false, x: false, pipefail: false };
   let profFonctions = 0; let profSousShells = 0;
-  let pas = 0; let interrompu = false; let sortieTotale = 0;
+  let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
   const etat = { effacer: false, quitter: false };
 
@@ -21367,6 +21385,8 @@ function creerInterprete(h) {
     const ctx = {
       args, code: 0, effacer: false, quitter: false, tty: io.tty === true, couleur: io.tty === true && h.couleurs !== false, entree, io,
       flux: { sortie: '', erreur: '' },
+      /** Appelle `f` si l'utilisateur interrompt (Ctrl+C) pendant la commande ; retourne la fonction qui annule l'inscription. */
+      surInterruption(f) { surInterruptions.add(f); return () => surInterruptions.delete(f); },
       out(s) { this.flux.sortie += s; },
       err(s) { this.flux.erreur += `${s}\n`; },
     };
@@ -21859,7 +21879,7 @@ function creerInterprete(h) {
 
   return {
     executer,
-    interrompre() { interrompu = true; },
+    interrompre() { interrompu = true; for (const f of [...surInterruptions]) f(); },
     builtins,
     noms: () => [...fonctions.keys(), ...alias.keys()],
     lancerArgv: (argv, io) => lancerArgv(argv, io),
@@ -22372,6 +22392,104 @@ function creerCommandesArchives(o) {
 }
 return { creerCommandesArchives };
 };
+__defs['js/shell-commande-node.js'] = () => {
+// La commande `node` du terminal : `node fichier.js [arguments]`, `node -e "code"`, `node -p "expression"`, `node -v`, et un script reçu
+// par un tube (`echo 'console.log(1)' | node`). Le JavaScript du projet est EXÉCUTÉ, mais dans un cadre isolé (voir node-isole.js) :
+// sans réseau, sans accès à l'IDE, avec une COPIE du disque virtuel dont les modifications sont rendues à la fin. Aucune page web ici :
+// l'exécuteur isolé est fourni par l'appelant (`o.node`), ce qui permet de tester la commande avec `node --test`.
+
+const { normaliser } = __m('js/disque.js');
+
+const VERSION_NODE = 'v26.13.1';
+const DELAI_NODE_MS = 30000;
+
+/** `o` : les outils du shell (voir shell.js) + `executerNode(ent, options)` et `surInterruption(f)` fournis par le contexte de la commande. */
+function creerCommandeNode(o) {
+  const { T, disque, chemin, type, existe, lireOctets, env, exportes, cwd, executerNode, delaiMs = DELAI_NODE_MS } = o;
+  let avertiDansCeShell = false;
+
+  const decodeur = new TextDecoder();
+  const noyau = {
+    async node(ctx) {
+      const args = [...ctx.args];
+      let eval_ = null; let source = null; let fichier = null; let lireStdin = false;
+      while (args.length > 0) {
+        const a = args[0];
+        if (a === '--') { args.shift(); break; }
+        if (a === '-v' || a === '--version') { ctx.out(`${VERSION_NODE}\n`); return; }
+        if (a === '-h' || a === '--help') { ctx.out(T.node.aide); return; }
+        if (a === '-e' || a === '--eval' || a === '-p' || a === '--print') {
+          args.shift(); const code = args.shift();
+          if (code === undefined) { ctx.err(`node: ${a} requires an argument`); ctx.code = 9; return; }
+          eval_ = a === '-p' || a === '--print' ? 'p' : 'e'; source = code; break;
+        }
+        if (a === '-') { args.shift(); lireStdin = true; break; }
+        if (a.startsWith('-') && a !== '-') { ctx.err(`node: bad option: ${a}`); ctx.code = 9; return; }
+        break;
+      }
+      if (eval_ === null && !lireStdin) {
+        if (args.length === 0) {
+          if (ctx.entree) lireStdin = true;
+          else { ctx.err(T.node.pasDeRepl); ctx.code = 1; return; }
+        } else {
+          const arg = args.shift();
+          const c = chemin(arg);
+          const candidats = [c, `${c}.js`, `${c}.json`, `${c}.cjs`, `${c}.mjs`, `${c === '/' ? '' : c}/index.js`, `${c === '/' ? '' : c}/index.cjs`, `${c === '/' ? '' : c}/index.mjs`];
+          fichier = candidats.find((x) => existe(x) && type(x) === 'fichier') ?? null;
+          if (fichier === null) {
+            ctx.err(`node:internal/modules/cjs/loader\n  throw err;\n  ^\n\nError: Cannot find module '${c}'\n    at Module._resolveFilename (node:internal/modules/cjs/loader)\n    at Module._load (node:internal/modules/cjs/loader) {\n  code: 'MODULE_NOT_FOUND',\n  requireStack: []\n}\n\nNode.js ${VERSION_NODE}`);
+            ctx.code = 1; return;
+          }
+          source = decodeur.decode(lireOctets(fichier));
+        }
+      }
+      if (lireStdin) {
+        source = ctx.stdin ?? '';
+        if (ctx.entree) ctx.entree.pos = ctx.entree.texte.length;
+        eval_ = 'e';
+      }
+      // la copie du disque : les fichiers et les dossiers, avec leur contenu
+      const instantane = disque.tout().map((n) => ({ chemin: n.chemin, type: n.type, contenu: n.contenu, modifie: n.modifie }));
+      const environnement = {};
+      for (const [k, v] of env) if (exportes.has(k) && k !== '?') environnement[k] = v;
+      if (!avertiDansCeShell) { avertiDansCeShell = true; ctx.io.err(`${T.node.avertissement}\n`); }
+      let erreurDeSortie = null; let execution = null;
+      const envoyer = (flux, texte) => {
+        if (erreurDeSortie) return;
+        try { (flux === 'e' ? ctx.io.err : ctx.io.out)(texte); } catch (e) { erreurDeSortie = e; execution?.arreter(); }
+      };
+      execution = executerNode({
+        fichier, source, eval: eval_, argv: args, env: environnement, cwd: cwd(), stdin: ctx.entree ? (lireStdin ? '' : ctx.stdin ?? '') : null, tty: ctx.tty,
+        instantane, version: VERSION_NODE, nomMachine: env.get('HOSTNAME'), utilisateur: env.get('USER'),
+      }, { surSortie: (t) => envoyer('o', t), surErreur: (t) => envoyer('e', t), delaiMs });
+      const arret = ctx.surInterruption(() => execution.arreter());
+      let r;
+      try { r = await execution.promesse; } finally { arret(); }
+      if (erreurDeSortie) throw erreurDeSortie;
+      if (r.arrete) { ctx.code = 130; return; }
+      if (r.delai) { ctx.err(T.node.delai(Math.round(delaiMs / 1000))); ctx.code = 124; return; }
+      if (r.erreur !== undefined) { ctx.err(T.node.impossible(r.erreur)); ctx.code = 1; return; }
+      ctx.code = r.code;
+      // Les modifications du disque faites par le script, appliquées maintenant (elles n'existent pas si le script a été arrêté).
+      await disque.groupe(async () => {
+        for (const w of r.ecritures) {
+          if (!w || typeof w.chemin !== 'string' || typeof w.op !== 'string') continue;
+          try {
+            const c = normaliser(w.chemin);
+            if (c === '/') continue;
+            if (w.op === 'supprimer') { if (disque.existe(c)) await disque.supprimer(c); } else if (w.op === 'dossier') { if (!disque.existe(c)) await disque.creerDossier(c); } else if (w.op === 'fichier' && w.contenu instanceof Uint8Array) {
+              if (disque.type(c) === 'dossier') await disque.supprimer(c);
+              await disque.ecrire(c, w.contenu);
+            }
+          } catch (e) { ctx.err(T.node.ecritureRefusee(w.chemin, o.texteErreurDisque(e))); if (ctx.code === 0) ctx.code = 1; }
+        }
+      });
+    },
+  };
+  return noyau;
+}
+return { VERSION_NODE, DELAI_NODE_MS, creerCommandeNode };
+};
 __defs['js/shell.js'] = () => {
 // Le shell simulé : les commandes courantes qui agissent sur le disque virtuel, et le lien avec l'interpréteur (shell-interprete.js)
 // qui lit les scripts (variables, tubes, redirections, if/for/while, fonctions…). AUCUN programme n'est lancé : tout est écrit ici en
@@ -22382,6 +22500,7 @@ const { decoder } = __m('js/texte.js');
 const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { creerCommandesFichiers } = __m('js/shell-commandes-fichiers.js');
 const { creerCommandesArchives } = __m('js/shell-commandes-archives.js');
+const { creerCommandeNode } = __m('js/shell-commande-node.js');
 const { creerInterprete, LIMITE_SORTIE: LIMITE } = __m('js/shell-interprete.js');
 const { estIncomplet } = __m('js/shell-analyse.js');
 
@@ -22420,9 +22539,10 @@ function jokerVersRegex(motif) {
  * @param textes    les textes du terminal (textes-terminal-*.js)
  * @param options   { racine : dossier de départ, texteErreurDisque(e), maintenant(), ouvrir(chemin) : ouvre un fichier dans l'éditeur,
  *                    utilisateur, machine, couleurs : ajouter des couleurs ANSI quand la sortie va à l'écran,
- *                    lireLigne(invite) : promesse du texte tapé pour `read` quand rien n'est redirigé (null : pas de lecture possible) }
+ *                    lireLigne(invite) : promesse du texte tapé pour `read` quand rien n'est redirigé (null : pas de lecture possible),
+ *                    executerNode(ent, options) : lance `node` dans un cadre isolé (voir node-isole.js) ; null : la commande `node` n'existe pas }
  */
-function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null }) {
+function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs }) {
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
   let cwd = racine;
@@ -22672,6 +22792,7 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
     commandes: () => commandes,
   };
   Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils));
+  if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f'], [], ctx);
@@ -22810,6 +22931,1942 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
 }
 return { LIMITE_SORTIE, resoudreChemin, jokerVersRegex, creerShell };
 };
+__defs['js/node-rt-base.js'] = () => {
+// Socle du « node » simulé : path, Buffer, EventEmitter, util (inspect, format…), assert. Ce code s'exécute DANS le Worker isolé : la fonction
+// `installerBase(R)` est copiée telle quelle (Function.prototype.toString) dans le texte du Worker, donc elle ne doit utiliser AUCUNE valeur
+// extérieure à elle-même. Elle remplit l'objet partagé R (R.path, R.Buffer, R.EventEmitter, R.inspect, R.format, R.util, R.assert).
+// Aucune page web ici : testé avec `node --test`, en comparant avec le vrai Node (path, util.inspect, util.format, Buffer).
+
+function installerBase(R) {
+  'use strict';
+
+  // =============================================================================================================== path (posix)
+  const path = (() => {
+    function normalizeString(p, allowAboveRoot) {
+      let res = ''; let lastSegmentLength = 0; let lastSlash = -1; let dots = 0; let code = 0;
+      for (let i = 0; i <= p.length; ++i) {
+        if (i < p.length) code = p.charCodeAt(i); else if (code === 47) break; else code = 47;
+        if (code === 47) {
+          if (lastSlash === i - 1 || dots === 1) { /* rien */ } else if (dots === 2) {
+            if (res.length < 2 || lastSegmentLength !== 2 || res.charCodeAt(res.length - 1) !== 46 || res.charCodeAt(res.length - 2) !== 46) {
+              if (res.length > 2) {
+                const k = res.lastIndexOf('/');
+                if (k === -1) { res = ''; lastSegmentLength = 0; } else { res = res.slice(0, k); lastSegmentLength = res.length - 1 - res.lastIndexOf('/'); }
+                lastSlash = i; dots = 0; continue;
+              } else if (res.length !== 0) { res = ''; lastSegmentLength = 0; lastSlash = i; dots = 0; continue; }
+            }
+            if (allowAboveRoot) { res += res.length > 0 ? '/..' : '..'; lastSegmentLength = 2; }
+          } else {
+            if (res.length > 0) res += `/${p.slice(lastSlash + 1, i)}`; else res = p.slice(lastSlash + 1, i);
+            lastSegmentLength = i - lastSlash - 1;
+          }
+          lastSlash = i; dots = 0;
+        } else if (code === 46 && dots !== -1) ++dots; else dots = -1;
+      }
+      return res;
+    }
+    const verifier = (nom, v) => { if (typeof v !== 'string') { const e = new TypeError(`The "${nom}" argument must be of type string. Received ${v === null ? 'null' : typeof v === 'undefined' ? 'undefined' : `type ${typeof v}`}`); e.code = 'ERR_INVALID_ARG_TYPE'; throw e; } };
+    const api = {
+      sep: '/', delimiter: ':',
+      resolve(...args) {
+        let resolved = ''; let absolu = false;
+        for (let i = args.length - 1; i >= -1 && !absolu; i--) {
+          const p = i >= 0 ? args[i] : (R.cwd ? R.cwd() : '/');
+          verifier(`paths[${i}]`, p);
+          if (p.length === 0) continue;
+          resolved = `${p}/${resolved}`; absolu = p.charCodeAt(0) === 47;
+        }
+        resolved = normalizeString(resolved, !absolu);
+        if (absolu) return `/${resolved}`;
+        return resolved.length > 0 ? resolved : '.';
+      },
+      normalize(p) {
+        verifier('path', p);
+        if (p.length === 0) return '.';
+        const absolu = p.charCodeAt(0) === 47; const finSlash = p.charCodeAt(p.length - 1) === 47;
+        p = normalizeString(p, !absolu);
+        if (p.length === 0) { if (absolu) return '/'; return finSlash ? './' : '.'; }
+        if (finSlash) p += '/';
+        return absolu ? `/${p}` : p;
+      },
+      isAbsolute(p) { verifier('path', p); return p.length > 0 && p.charCodeAt(0) === 47; },
+      join(...args) {
+        if (args.length === 0) return '.';
+        let joined;
+        for (let i = 0; i < args.length; ++i) { const a = args[i]; verifier('path', a); if (a.length > 0) joined = joined === undefined ? a : `${joined}/${a}`; }
+        if (joined === undefined) return '.';
+        return api.normalize(joined);
+      },
+      relative(from, to) {
+        verifier('from', from); verifier('to', to);
+        if (from === to) return '';
+        from = api.resolve(from); to = api.resolve(to);
+        if (from === to) return '';
+        const fromStart = 1; const fromEnd = from.length; const fromLen = fromEnd - fromStart; const toStart = 1; const toLen = to.length - toStart;
+        const length = fromLen < toLen ? fromLen : toLen;
+        let lastCommonSep = -1; let i = 0;
+        for (; i < length; i++) {
+          const fc = from.charCodeAt(fromStart + i);
+          if (fc !== to.charCodeAt(toStart + i)) break; else if (fc === 47) lastCommonSep = i;
+        }
+        if (i === length) {
+          if (toLen > length) { if (to.charCodeAt(toStart + i) === 47) return to.slice(toStart + i + 1); if (i === 0) return to.slice(toStart + i); } else if (fromLen > length) {
+            if (from.charCodeAt(fromStart + i) === 47) lastCommonSep = i; else if (i === 0) lastCommonSep = 0;
+          }
+        }
+        let out = '';
+        for (i = fromStart + lastCommonSep + 1; i <= fromEnd; ++i) if (i === fromEnd || from.charCodeAt(i) === 47) out += out.length === 0 ? '..' : '/..';
+        return `${out}${to.slice(toStart + lastCommonSep)}`;
+      },
+      toNamespacedPath(p) { return p; },
+      dirname(p) {
+        verifier('path', p);
+        if (p.length === 0) return '.';
+        const hasRoot = p.charCodeAt(0) === 47; let end = -1; let matchedSlash = true;
+        for (let i = p.length - 1; i >= 1; --i) {
+          if (p.charCodeAt(i) === 47) { if (!matchedSlash) { end = i; break; } } else matchedSlash = false;
+        }
+        if (end === -1) return hasRoot ? '/' : '.';
+        if (hasRoot && end === 1) return '//';
+        return p.slice(0, end);
+      },
+      basename(p, suffix) {
+        if (suffix !== undefined) verifier('suffix', suffix);
+        verifier('path', p);
+        let start = 0; let end = -1; let matchedSlash = true;
+        if (suffix !== undefined && suffix.length > 0 && suffix.length <= p.length) {
+          if (suffix === p) return '';
+          let extIdx = suffix.length - 1; let firstNonSlashEnd = -1;
+          for (let i = p.length - 1; i >= 0; --i) {
+            const code = p.charCodeAt(i);
+            if (code === 47) { if (!matchedSlash) { start = i + 1; break; } } else {
+              if (firstNonSlashEnd === -1) { matchedSlash = false; firstNonSlashEnd = i + 1; }
+              if (extIdx >= 0) {
+                if (code === suffix.charCodeAt(extIdx)) { if (--extIdx === -1) end = i; } else { extIdx = -1; end = firstNonSlashEnd; }
+              }
+            }
+          }
+          if (start === end) end = firstNonSlashEnd; else if (end === -1) end = p.length;
+          return p.slice(start, end);
+        }
+        for (let i = p.length - 1; i >= 0; --i) {
+          if (p.charCodeAt(i) === 47) { if (!matchedSlash) { start = i + 1; break; } } else if (end === -1) { matchedSlash = false; end = i + 1; }
+        }
+        if (end === -1) return '';
+        return p.slice(start, end);
+      },
+      extname(p) {
+        verifier('path', p);
+        let startDot = -1; let startPart = 0; let end = -1; let matchedSlash = true; let preDotState = 0;
+        for (let i = p.length - 1; i >= 0; --i) {
+          const code = p.charCodeAt(i);
+          if (code === 47) { if (!matchedSlash) { startPart = i + 1; break; } continue; }
+          if (end === -1) { matchedSlash = false; end = i + 1; }
+          if (code === 46) { if (startDot === -1) startDot = i; else if (preDotState !== 1) preDotState = 1; } else if (startDot !== -1) preDotState = -1;
+        }
+        if (startDot === -1 || end === -1 || preDotState === 0 || (preDotState === 1 && startDot === end - 1 && startDot === startPart + 1)) return '';
+        return p.slice(startDot, end);
+      },
+      format(o) {
+        if (o === null || typeof o !== 'object') { const e = new TypeError(`The "pathObject" argument must be of type object. Received ${o === null ? 'null' : `type ${typeof o}`}`); e.code = 'ERR_INVALID_ARG_TYPE'; throw e; }
+        const dir = o.dir || o.root; const base = o.base || `${o.name || ''}${o.ext ? (o.ext[0] === '.' ? '' : '.') + o.ext : ''}`;
+        if (!dir) return base;
+        return dir === o.root ? `${dir}${base}` : `${dir}/${base}`;
+      },
+      parse(p) {
+        verifier('path', p);
+        const ret = { root: '', dir: '', base: '', ext: '', name: '' };
+        if (p.length === 0) return ret;
+        const isAbsolute = p.charCodeAt(0) === 47; let start;
+        if (isAbsolute) { ret.root = '/'; start = 1; } else start = 0;
+        let startDot = -1; let startPart = 0; let end = -1; let matchedSlash = true; let i = p.length - 1; let preDotState = 0;
+        for (; i >= start; --i) {
+          const code = p.charCodeAt(i);
+          if (code === 47) { if (!matchedSlash) { startPart = i + 1; break; } continue; }
+          if (end === -1) { matchedSlash = false; end = i + 1; }
+          if (code === 46) { if (startDot === -1) startDot = i; else if (preDotState !== 1) preDotState = 1; } else if (startDot !== -1) preDotState = -1;
+        }
+        if (end !== -1) {
+          const s = startPart === 0 && isAbsolute ? 1 : startPart;
+          if (startDot === -1 || preDotState === 0 || (preDotState === 1 && startDot === end - 1 && startDot === startPart + 1)) ret.base = ret.name = p.slice(s, end);
+          else { ret.name = p.slice(s, startDot); ret.base = p.slice(s, end); ret.ext = p.slice(startDot, end); }
+        }
+        if (startPart > 0) ret.dir = p.slice(0, startPart - 1); else if (isAbsolute) ret.dir = '/';
+        return ret;
+      },
+    };
+    api.posix = api; api.win32 = api;
+    return api;
+  })();
+  R.path = path;
+
+  // ============================================================================================================ EventEmitter
+  class EventEmitter {
+    constructor() { this._events = Object.create(null); this._maxListeners = undefined; }
+    _liste(n) { if (!this._events) this._events = Object.create(null); return this._events[n]; }
+    _ajouter(n, f, debut, unefois) {
+      if (typeof f !== 'function') { const e = new TypeError(`The "listener" argument must be of type function. Received ${f === null ? 'null' : typeof f === 'undefined' ? 'undefined' : `type ${typeof f}`}`); e.code = 'ERR_INVALID_ARG_TYPE'; throw e; }
+      if (this._liste('newListener') !== undefined && n !== 'newListener') this.emit('newListener', n, f.listener ? f.listener : f);
+      const l = unefois ? Object.assign(function (...a) { this.emitter.removeListener(this.n, this.w); return f.apply(this.emitter, a); }.bind(null), {}) : f;
+      let entree = f;
+      if (unefois) {
+        const etat = { emitter: this, n, w: null };
+        const w = function (...a) { etat.emitter.removeListener(n, w); return f.apply(etat.emitter, a); };
+        w.listener = f; etat.w = w; entree = w;
+      }
+      void l;
+      const t = this._events[n] ?? (this._events[n] = []);
+      if (debut) t.unshift(entree); else t.push(entree);
+      return this;
+    }
+    on(n, f) { this._liste(n); return this._ajouter(n, f, false, false); }
+    addListener(n, f) { return this.on(n, f); }
+    prependListener(n, f) { this._liste(n); return this._ajouter(n, f, true, false); }
+    once(n, f) { this._liste(n); return this._ajouter(n, f, false, true); }
+    prependOnceListener(n, f) { this._liste(n); return this._ajouter(n, f, true, true); }
+    off(n, f) { return this.removeListener(n, f); }
+    removeListener(n, f) {
+      const t = this._liste(n);
+      if (t === undefined) return this;
+      for (let i = t.length - 1; i >= 0; i--) {
+        if (t[i] === f || t[i].listener === f) {
+          t.splice(i, 1);
+          if (t.length === 0) delete this._events[n];
+          if (this._liste('removeListener') !== undefined) this.emit('removeListener', n, f);
+          break;
+        }
+      }
+      return this;
+    }
+    removeAllListeners(n) { if (n === undefined) this._events = Object.create(null); else if (this._events) delete this._events[n]; return this; }
+    emit(n, ...args) {
+      const t = this._liste(n);
+      if (t === undefined || t.length === 0) {
+        if (n === 'error') {
+          const er = args[0];
+          if (er instanceof Error) throw er;
+          const e = new Error(`Unhandled error. (${R.inspect(er)})`); e.code = 'ERR_UNHANDLED_ERROR'; e.context = er; throw e;
+        }
+        return false;
+      }
+      for (const f of [...t]) f.apply(this, args);
+      return true;
+    }
+    listenerCount(n) { return this._liste(n)?.length ?? 0; }
+    listeners(n) { return (this._liste(n) ?? []).map((f) => f.listener ?? f); }
+    rawListeners(n) { return [...(this._liste(n) ?? [])]; }
+    eventNames() { return this._events ? Reflect.ownKeys(this._events) : []; }
+    setMaxListeners(n) { this._maxListeners = n; return this; }
+    getMaxListeners() { return this._maxListeners ?? EventEmitter.defaultMaxListeners; }
+  }
+  EventEmitter.defaultMaxListeners = 10;
+  EventEmitter.EventEmitter = EventEmitter;
+  EventEmitter.once = (em, nom) => new Promise((ok, ko) => {
+    const err = (e) => { em.removeListener(nom, res); ko(e); };
+    const res = (...a) => { if (nom !== 'error') em.removeListener('error', err); ok(a); };
+    em.once(nom, res);
+    if (nom !== 'error') em.once('error', err);
+  });
+  R.EventEmitter = EventEmitter;
+
+  // =================================================================================================================== Buffer
+  const ENCODAGES = { utf8: 'utf8', 'utf-8': 'utf8', hex: 'hex', base64: 'base64', base64url: 'base64url', latin1: 'latin1', binary: 'latin1', ascii: 'ascii', utf16le: 'utf16le', 'utf-16le': 'utf16le', ucs2: 'utf16le', 'ucs-2': 'utf16le' };
+  const normEnc = (e) => {
+    if (e === undefined || e === null) return 'utf8';
+    const n = ENCODAGES[String(e).toLowerCase()];
+    if (!n) { const x = new TypeError(`Unknown encoding: ${e}`); x.code = 'ERR_UNKNOWN_ENCODING'; throw x; }
+    return n;
+  };
+  const encodeurTexte = new TextEncoder();
+  const decodeurTexte = new TextDecoder('utf-8');
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function versBase64(octets, url) {
+    let s = '';
+    for (let i = 0; i < octets.length; i += 3) {
+      const a = octets[i]; const b = octets[i + 1]; const c = octets[i + 2];
+      s += B64[a >> 2] + B64[((a & 3) << 4) | ((b ?? 0) >> 4)];
+      s += i + 1 < octets.length ? B64[((b & 15) << 2) | ((c ?? 0) >> 6)] : '=';
+      s += i + 2 < octets.length ? B64[c & 63] : '=';
+    }
+    return url ? s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : s;
+  }
+  function deBase64(texte) {
+    const t = texte.replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/]/g, '');
+    const sortie = [];
+    let acc = 0; let bits = 0;
+    for (const ch of t) {
+      acc = (acc << 6) | B64.indexOf(ch); bits += 6;
+      if (bits >= 8) { bits -= 8; sortie.push((acc >> bits) & 255); acc &= (1 << bits) - 1; }
+    }
+    return Uint8Array.from(sortie);
+  }
+  function octetsDe(v, enc) {
+    enc = normEnc(enc);
+    if (enc === 'utf8') return encodeurTexte.encode(v);
+    if (enc === 'hex') { const n = v.length >> 1; const o = []; for (let i = 0; i < n; i++) { const x = parseInt(v.substr(i * 2, 2), 16); if (Number.isNaN(x) || !/^[0-9a-fA-F]{2}$/.test(v.substr(i * 2, 2))) break; o.push(x); } return Uint8Array.from(o); }
+    if (enc === 'base64' || enc === 'base64url') return deBase64(v);
+    if (enc === 'latin1') return Uint8Array.from(v, (c) => c.charCodeAt(0) & 255);
+    if (enc === 'ascii') return Uint8Array.from(v, (c) => c.charCodeAt(0) & 255);
+    const o = new Uint8Array(v.length * 2);
+    for (let i = 0; i < v.length; i++) { o[i * 2] = v.charCodeAt(i) & 255; o[i * 2 + 1] = v.charCodeAt(i) >> 8; }
+    return o;
+  }
+  function texteDe(octets, enc) {
+    enc = normEnc(enc);
+    if (enc === 'utf8') return decodeurTexte.decode(octets);
+    if (enc === 'hex') { let s = ''; for (const x of octets) s += x.toString(16).padStart(2, '0'); return s; }
+    if (enc === 'base64') return versBase64(octets, false);
+    if (enc === 'base64url') return versBase64(octets, true);
+    if (enc === 'latin1') { let s = ''; for (const x of octets) s += String.fromCharCode(x); return s; }
+    if (enc === 'ascii') { let s = ''; for (const x of octets) s += String.fromCharCode(x & 127); return s; }
+    let s = ''; for (let i = 0; i + 1 < octets.length; i += 2) s += String.fromCharCode(octets[i] | (octets[i + 1] << 8));
+    return s;
+  }
+  const erreurType = (msg, code = 'ERR_INVALID_ARG_TYPE') => { const e = new TypeError(msg); e.code = code; return e; };
+  const decrire = (v) => (v === null ? 'null' : v === undefined ? 'undefined' : typeof v === 'function' ? `function ${v.name}` : typeof v === 'object' ? (v.constructor?.name ? `an instance of ${v.constructor.name}` : R.inspect(v, { depth: -1 })) : `type ${typeof v} (${R.inspect(v)})`);
+
+  class Buffer extends Uint8Array {
+    static from(v, enc, len) {
+      if (typeof v === 'string') { const o = octetsDe(v, enc); const b = new Buffer(o.length); b.set(o); return b; }
+      if (v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer)) return new Buffer(v, enc ?? 0, len === undefined ? v.byteLength - (enc ?? 0) : len);
+      if (ArrayBuffer.isView(v)) { const b = new Buffer(v.length ?? v.byteLength); b.set(v instanceof Uint8Array ? v : new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); return b; }
+      if (Array.isArray(v)) { const b = new Buffer(v.length); for (let i = 0; i < v.length; i++) b[i] = v[i] & 255; return b; }
+      if (v && typeof v === 'object') {
+        if (v.type === 'Buffer' && Array.isArray(v.data)) return Buffer.from(v.data);
+        if (typeof v.length === 'number') return Buffer.from(Array.from(v));
+        if (typeof v.valueOf === 'function' && v.valueOf() !== v) return Buffer.from(v.valueOf(), enc, len);
+      }
+      throw erreurType(`The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array or an Array-like Object. Received ${decrire(v)}`);
+    }
+    static alloc(n, fill, enc) {
+      if (typeof n !== 'number') throw erreurType(`The "size" argument must be of type number. Received ${decrire(n)}`);
+      const b = new Buffer(n);
+      if (fill !== undefined && fill !== 0) b.fill(fill, 0, n, enc);
+      return b;
+    }
+    static allocUnsafe(n) { return Buffer.alloc(n); }
+    static allocUnsafeSlow(n) { return Buffer.alloc(n); }
+    static isBuffer(b) { return b instanceof Buffer; }
+    static isEncoding(e) { return typeof e === 'string' && ENCODAGES[e.toLowerCase()] !== undefined; }
+    static byteLength(v, enc) { if (typeof v === 'string') return octetsDe(v, enc).length; if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return v.byteLength; throw erreurType(`The "string" argument must be of type string or an instance of Buffer or ArrayBuffer. Received ${decrire(v)}`); }
+    static concat(liste, total) {
+      if (!Array.isArray(liste)) throw erreurType(`The "list" argument must be an instance of Array. Received ${decrire(liste)}`);
+      const n = total ?? liste.reduce((s, b) => s + b.length, 0);
+      const r = Buffer.alloc(n); let pos = 0;
+      for (const b of liste) { if (pos >= n) break; const part = pos + b.length > n ? b.subarray(0, n - pos) : b; r.set(part, pos); pos += part.length; }
+      return r;
+    }
+    static compare(a, b) { return a.compare(b); }
+    toString(enc, start = 0, end = this.length) {
+      start = Math.max(0, start | 0); end = Math.min(this.length, end === undefined ? this.length : end | 0);
+      if (end <= start) return '';
+      return texteDe(this.subarray(start, end), enc);
+    }
+    toJSON() { return { type: 'Buffer', data: Array.from(this) }; }
+    equals(o) { if (!(o instanceof Uint8Array)) throw erreurType(`The "otherBuffer" argument must be an instance of Buffer or Uint8Array. Received ${decrire(o)}`); return this.length === o.length && this.every((x, i) => x === o[i]); }
+    compare(o) { const n = Math.min(this.length, o.length); for (let i = 0; i < n; i++) if (this[i] !== o[i]) return this[i] < o[i] ? -1 : 1; return this.length === o.length ? 0 : this.length < o.length ? -1 : 1; }
+    slice(s, e) { return this.subarray(s, e); }
+    subarray(s, e) { const r = super.subarray(s, e); Object.setPrototypeOf(r, Buffer.prototype); return r; }
+    write(texte, off, len, enc) {
+      if (typeof off === 'string') { enc = off; off = 0; len = undefined; } else if (typeof len === 'string') { enc = len; len = undefined; }
+      off = off ?? 0;
+      const o = octetsDe(texte, enc);
+      const n = Math.min(o.length, len ?? this.length - off, this.length - off);
+      this.set(o.subarray(0, n), off);
+      return n;
+    }
+    fill(v, start = 0, end = this.length, enc) {
+      if (typeof start === 'string') { enc = start; start = 0; end = this.length; } else if (typeof end === 'string') { enc = end; end = this.length; }
+      if (typeof v === 'string') { const o = octetsDe(v, enc); if (o.length === 0) return super.fill(0, start, end); for (let i = start, k = 0; i < end; i++, k++) this[i] = o[k % o.length]; return this; }
+      return super.fill(typeof v === 'number' ? v & 255 : v, start, end);
+    }
+    copy(cible, tStart = 0, sStart = 0, sEnd = this.length) { const part = this.subarray(sStart, sEnd); const n = Math.min(part.length, cible.length - tStart); cible.set(part.subarray(0, n), tStart); return n; }
+    indexOf(v, from = 0, enc) { return this._chercher(v, from, enc, false); }
+    lastIndexOf(v, from, enc) { return this._chercher(v, from ?? this.length, enc, true); }
+    includes(v, from, enc) { return this.indexOf(v, from, enc) !== -1; }
+    _chercher(v, from, enc, dernier) {
+      if (typeof from === 'string') { enc = from; from = dernier ? this.length : 0; }
+      const aig = typeof v === 'number' ? Uint8Array.of(v & 255) : typeof v === 'string' ? octetsDe(v, enc) : v;
+      if (from < 0) from = Math.max(0, this.length + from);
+      const ok = (i) => { for (let k = 0; k < aig.length; k++) if (this[i + k] !== aig[k]) return false; return true; };
+      if (dernier) { for (let i = Math.min(from, this.length - aig.length); i >= 0; i--) if (ok(i)) return i; return -1; }
+      for (let i = from; i <= this.length - aig.length; i++) if (ok(i)) return i;
+      return -1;
+    }
+    swap16() { for (let i = 0; i + 1 < this.length; i += 2) { const t = this[i]; this[i] = this[i + 1]; this[i + 1] = t; } return this; }
+    get parent() { return this.buffer; }
+    get offset() { return this.byteOffset; }
+    [Symbol.for('nodejs.util.inspect.custom')](_d, o) {
+      const max = 50;
+      let s = ''; for (let i = 0; i < Math.min(max, this.length); i++) s += `${i ? ' ' : ''}${this[i].toString(16).padStart(2, '0')}`;
+      if (this.length > max) s += ` ... ${this.length - max} more byte${this.length - max > 1 ? 's' : ''}`;
+      void o;
+      return `<Buffer${s ? ` ${s}` : ''}>`;
+    }
+  }
+  const lecteurs = [['UInt8', 1, 'getUint8'], ['Int8', 1, 'getInt8'], ['UInt16', 2, 'getUint16'], ['Int16', 2, 'getInt16'], ['UInt32', 4, 'getUint32'], ['Int32', 4, 'getInt32'], ['Float', 4, 'getFloat32'], ['Double', 8, 'getFloat64'], ['BigUInt64', 8, 'getBigUint64'], ['BigInt64', 8, 'getBigInt64']];
+  const verifOff = (b, off, n) => {
+    if (off === undefined) off = 0;
+    if (typeof off !== 'number') throw erreurType(`The "offset" argument must be of type number. Received ${decrire(off)}`);
+    if (!Number.isInteger(off) || off < 0 || off + n > b.length) { const e = new RangeError(b.length - n < 0 ? 'Attempt to access memory outside buffer bounds' : `The value of "offset" is out of range. It must be >= 0 and <= ${b.length - n}. Received ${off}`); e.code = b.length - n < 0 ? 'ERR_BUFFER_OUT_OF_BOUNDS' : 'ERR_OUT_OF_RANGE'; throw e; }
+    return off;
+  };
+  for (const [nom, n, dv] of lecteurs) {
+    const variantes = n === 1 ? [''] : ['LE', 'BE'];
+    for (const v of variantes) {
+      const petit = v === 'LE';
+      const lire = function (off) { off = verifOff(this, off, n); return new DataView(this.buffer, this.byteOffset, this.length)[dv](off, petit); };
+      const ecrire = function (val, off) { off = verifOff(this, off, n); new DataView(this.buffer, this.byteOffset, this.length)[dv.replace('get', 'set')](off, val, petit); return off + n; };
+      Buffer.prototype[`read${nom}${v}`] = lire; Buffer.prototype[`write${nom}${v}`] = ecrire;
+      if (nom.startsWith('UInt')) { Buffer.prototype[`readUint${nom.slice(4)}${v}`] = lire; Buffer.prototype[`writeUint${nom.slice(4)}${v}`] = ecrire; }
+    }
+  }
+  Buffer.poolSize = 8192;
+  R.Buffer = Buffer;
+
+  // ================================================================================================================= util.inspect
+  const CUSTOM = Symbol.for('nodejs.util.inspect.custom');
+  const kObjet = 0; const kTableau = 1; const kExtrasTableau = 2;
+  const OPTIONS_PAR_DEFAUT = { showHidden: false, depth: 2, colors: false, customInspect: true, showProxy: false, maxArrayLength: 100, maxStringLength: 10000, breakLength: 80, compact: 3, sorted: false, getters: false, numericSeparator: false };
+  const reCle = /^[a-zA-Z_][a-zA-Z_0-9]*$/;
+  const echap = (c) => {
+    switch (c) {
+      case '\b': return '\\b'; case '\t': return '\\t'; case '\n': return '\\n'; case '\f': return '\\f'; case '\r': return '\\r'; case "'": return "\\'"; case '\\': return '\\\\';
+      default: { const n = c.charCodeAt(0); return `\\x${n.toString(16).toUpperCase().padStart(2, '0')}`; }
+    }
+  };
+  function chaine(str) {
+    let guillemet = "'";
+    if (str.includes("'")) { if (!str.includes('"')) guillemet = '"'; else if (!str.includes('`') && !str.includes('${')) guillemet = '`'; }
+    let res = '';
+    for (let i = 0; i < str.length; i++) {
+      const c = str[i]; const p = str.charCodeAt(i);
+      if ((c === "'" && guillemet === "'") || c === '\\' || p < 32 || (p > 126 && p < 160)) res += echap(c);
+      else if (p >= 0xd800 && p <= 0xdfff) {
+        if (p <= 0xdbff && i + 1 < str.length && str.charCodeAt(i + 1) >= 0xdc00 && str.charCodeAt(i + 1) <= 0xdfff) { res += c + str[i + 1]; i++; } else res += `\\u${p.toString(16).toUpperCase()}`;
+      } else res += c;
+    }
+    return guillemet + res + guillemet;
+  }
+  const aTag = (v) => Object.prototype.toString.call(v).slice(8, -1);
+  const estClasse = (fn) => { const s = Function.prototype.toString.call(fn); return s.startsWith('class') && s.endsWith('}'); };
+  const prefixe = (ctor, tag, repli, taille = '') => {
+    if (ctor === null) return tag !== '' && repli !== tag ? `[${repli}${taille}: null prototype] [${tag}] ` : `[${repli}${taille}: null prototype] `;
+    if (tag !== '' && ctor !== tag) return `${ctor}${taille} [${tag}] `;
+    return `${ctor}${taille} `;
+  };
+  function nomConstructeur(obj) {
+    const origine = obj; let premier;
+    while (obj !== null && obj !== undefined) {
+      const d = Object.getOwnPropertyDescriptor(obj, 'constructor');
+      if (d !== undefined && typeof d.value === 'function' && d.value.name !== '') { let ok = false; try { ok = origine instanceof d.value; } catch { ok = false; } if (ok) return String(d.value.name); }
+      obj = Object.getPrototypeOf(obj);
+      if (premier === undefined) premier = obj;
+    }
+    if (premier === null) return null;
+    return `${aTag(origine)} <Complex prototype>`;
+  }
+  const cles = (v, caches) => {
+    let ks;
+    if (caches) { ks = Object.getOwnPropertyNames(v); const sy = Object.getOwnPropertySymbols(v); if (sy.length) ks.push(...sy); } else { ks = Object.keys(v); const sy = Object.getOwnPropertySymbols(v).filter((s) => Object.prototype.propertyIsEnumerable.call(v, s)); if (sy.length) ks.push(...sy); }
+    return ks;
+  };
+  const clesNonIndex = (v, caches) => cles(v, caches).filter((k) => typeof k === 'symbol' || !/^(0|[1-9][0-9]*)$/.test(k) || Number(k) >= 4294967295);
+  const typeFonction = (f) => { const t = aTag(f); return t === 'AsyncGeneratorFunction' ? 'AsyncGeneratorFunction' : t === 'GeneratorFunction' ? 'GeneratorFunction' : t === 'AsyncFunction' ? 'AsyncFunction' : 'Function'; };
+  function baseFonction(v, ctor, tag) {
+    if (estClasse(v)) {
+      const nom = (Object.prototype.hasOwnProperty.call(v, 'name') && v.name) || '(anonymous)';
+      let base = `class ${nom}`;
+      if (ctor !== 'Function' && ctor !== null) base += ` [${ctor}]`;
+      if (tag !== '' && ctor !== tag) base += ` [${tag}]`;
+      if (ctor !== null) { const sup = Object.getPrototypeOf(v).name; if (sup) base += ` extends ${sup}`; } else base += ' extends [null prototype]';
+      return `[${base}]`;
+    }
+    const type = typeFonction(v);
+    let base = `[${type}`;
+    if (ctor === null) base += ' (null prototype)';
+    base += v.name === '' ? ' (anonymous)' : `: ${v.name}`;
+    base += ']';
+    if (ctor !== type && ctor !== null) base += ` ${ctor}`;
+    if (tag !== '' && ctor !== tag) base += ` [${tag}]`;
+    return base;
+  }
+  function formatNombre(n) { return Object.is(n, -0) ? '-0' : `${n}`; }
+  function formatPrimitif(ctx, v) {
+    if (typeof v === 'string') {
+      let fin = '';
+      if (v.length > ctx.maxStringLength) { const r = v.length - ctx.maxStringLength; v = v.slice(0, ctx.maxStringLength); fin = `... ${r} more character${r > 1 ? 's' : ''}`; }
+      if (ctx.compact !== true && v.length > 16 && v.length > ctx.breakLength - ctx.indentationLvl - 4) {
+        return v.split(/(?<=\n)/).map((l) => chaine(l)).join(` +\n${' '.repeat(ctx.indentationLvl + 2)}`) + fin;
+      }
+      return chaine(v) + fin;
+    }
+    if (typeof v === 'number') return formatNombre(v);
+    if (typeof v === 'bigint') return `${v}n`;
+    if (typeof v === 'boolean') return `${v}`;
+    if (v === undefined) return 'undefined';
+    return String(v); // symbole
+  }
+  function formatTableau(ctx, v, rt) {
+    const total = v.length; const n = Math.min(Math.max(0, ctx.maxArrayLength), total);
+    const sortie = []; let i = 0; let restant = total - n;
+    for (; i < n; i++) {
+      if (!Object.prototype.hasOwnProperty.call(v, i)) {
+        // tableau troué : on regroupe les trous
+        let j = i; while (j < total && !Object.prototype.hasOwnProperty.call(v, j)) j++;
+        const k = j - i; sortie.push(`<${k} empty item${k > 1 ? 's' : ''}>`); i = j - 1;
+        if (sortie.length >= n) { restant = total - j; break; }
+        continue;
+      }
+      sortie.push(formatPropriete(ctx, v, rt, i, kTableau));
+    }
+    if (restant > 0 && i >= n) sortie.push(`... ${restant} more item${restant > 1 ? 's' : ''}`);
+    return sortie;
+  }
+  function formatTypee(ctx, v, rt) {
+    const n = Math.min(Math.max(0, ctx.maxArrayLength), v.length);
+    const sortie = [];
+    for (let i = 0; i < n; i++) sortie.push(typeof v[i] === 'bigint' ? `${v[i]}n` : formatNombre(v[i]));
+    const r = v.length - n;
+    if (r > 0) sortie.push(`... ${r} more item${r > 1 ? 's' : ''}`);
+    void rt;
+    return sortie;
+  }
+  function formatSet(ctx, v, rt) { const s = []; ctx.indentationLvl += 2; for (const x of v) s.push(formatValeur(ctx, x, rt)); ctx.indentationLvl -= 2; return s; }
+  function formatMap(ctx, v, rt) { const s = []; ctx.indentationLvl += 2; for (const [k, x] of v) s.push(`${formatValeur(ctx, k, rt)} => ${formatValeur(ctx, x, rt)}`); ctx.indentationLvl -= 2; return s; }
+  function formatPropriete(ctx, valeur, rt, cle, type, desc) {
+    let nom; let str; let extra = ' ';
+    desc = desc || Object.getOwnPropertyDescriptor(valeur, cle) || { value: valeur[cle], enumerable: true };
+    if (desc.value !== undefined) {
+      const diff = (ctx.compact !== true || type !== kObjet) ? 2 : 3;
+      ctx.indentationLvl += diff;
+      str = formatValeur(ctx, desc.value, rt);
+      if (diff === 3 && ctx.breakLength < str.length) extra = `\n${' '.repeat(ctx.indentationLvl)}`;
+      ctx.indentationLvl -= diff;
+    } else if (desc.get !== undefined) str = desc.set !== undefined ? '[Getter/Setter]' : '[Getter]';
+    else if (desc.set !== undefined) str = '[Setter]'; else str = 'undefined';
+    if (type === kTableau) return str;
+    if (typeof cle === 'symbol') nom = `[${String(cle)}]`;
+    else if (cle === '__proto__') nom = "['__proto__']";
+    else if (desc.enumerable === false) nom = `[${cle.replace(/[\x00-\x1f\x27\x5c\x7f-\x9f]/g, echap)}]`;
+    else if (reCle.test(cle)) nom = cle;
+    else nom = chaine(cle);
+    return `${nom}:${extra}${str}`;
+  }
+  function grouper(ctx, sortie, valeur) {
+    let total = 0; let max = 0; let i = 0; let n = sortie.length;
+    if (ctx.maxArrayLength < sortie.length) n--;
+    const sep = 2; const len = new Array(n);
+    for (; i < n; i++) { const l = sortie[i].length; len[i] = l; total += l + sep; if (max < l) max = l; }
+    const actualMax = max + sep;
+    if (actualMax * 3 + ctx.indentationLvl < ctx.breakLength && (total / actualMax > 5 || max <= 6)) {
+      const biais = Math.sqrt(actualMax - total / sortie.length);
+      const biaisMax = Math.max(actualMax - 3 - biais, 1);
+      const colonnes = Math.min(Math.round(Math.sqrt(2.5 * biaisMax * n) / biaisMax), Math.floor((ctx.breakLength - ctx.indentationLvl) / actualMax), ctx.compact * 4, 15);
+      if (colonnes <= 1) return sortie;
+      const tmp = []; const maxLigne = [];
+      for (let c = 0; c < colonnes; c++) { let l = 0; for (let j = c; j < sortie.length; j += colonnes) if (len[j] > l) l = len[j]; maxLigne.push(l + sep); }
+      let ordre = 'padStart';
+      if (valeur !== undefined) { for (let k = 0; k < sortie.length; k++) if (typeof valeur[k] !== 'number' && typeof valeur[k] !== 'bigint') { ordre = 'padEnd'; break; } }
+      for (let k = 0; k < n; k += colonnes) {
+        const m = Math.min(k + colonnes, n); let str = ''; let j = k;
+        for (; j < m - 1; j++) str += `${sortie[j]}, `[ordre](maxLigne[j - k], ' ');
+        if (ordre === 'padStart') str += sortie[j].padStart(maxLigne[j - k] - sep, ' '); else str += sortie[j];
+        tmp.push(str);
+      }
+      if (ctx.maxArrayLength < sortie.length) tmp.push(sortie[n]);
+      sortie = tmp;
+    }
+    return sortie;
+  }
+  function souslimite(ctx, sortie, debut, base) {
+    let total = sortie.length + debut;
+    if (total + sortie.length > ctx.breakLength) return false;
+    for (let i = 0; i < sortie.length; i++) { total += sortie[i].length; if (total > ctx.breakLength) return false; }
+    return base === '' || !base.includes('\n');
+  }
+  function reduire(ctx, sortie, base, accolades, extras, rt, valeur) {
+    if (ctx.compact !== true) {
+      if (typeof ctx.compact === 'number' && ctx.compact >= 1) {
+        const entrees = sortie.length;
+        if (extras === kExtrasTableau && entrees > 6) sortie = grouper(ctx, sortie, valeur);
+        if (ctx.currentDepth - rt < ctx.compact && entrees === sortie.length) {
+          const debut = sortie.length + ctx.indentationLvl + accolades[0].length + base.length + 10;
+          if (souslimite(ctx, sortie, debut, base)) {
+            const joint = sortie.join(', ');
+            if (!joint.includes('\n')) return `${base ? `${base} ` : ''}${accolades[0]} ${joint} ${accolades[1]}`;
+          }
+        }
+      }
+      const indent = `\n${' '.repeat(ctx.indentationLvl)}`;
+      return `${base ? `${base} ` : ''}${accolades[0]}${indent}  ${sortie.join(`,${indent}  `)}${indent}${accolades[1]}`;
+    }
+    if (souslimite(ctx, sortie, 0, base)) return `${accolades[0]}${base ? ` ${base}` : ''} ${sortie.join(', ')} ${accolades[1]}`;
+    const indent = `\n${' '.repeat(ctx.indentationLvl)}`;
+    const ligne = base === '' && accolades[0].length === 1 ? ' ' : `${base ? ` ${base}` : ''}\n${' '.repeat(ctx.indentationLvl)}  `;
+    return `${accolades[0]}${ligne}${sortie.join(`,${indent}  `)} ${accolades[1]}`;
+  }
+  function formatErreur(err, ctor, tag, ctx, ks) {
+    const nom = err.name != null ? String(err.name) : 'Error';
+    let stack = err.stack ? String(err.stack) : Error.prototype.toString.call(err);
+    for (const k of ['name', 'message', 'stack']) { const i = ks.indexOf(k); if (i !== -1 && (typeof err[k] !== 'string' || stack.includes(err[k]))) ks.splice(i, 1); }
+    if ('cause' in err && (ks.length === 0 || !ks.includes('cause')) && Object.prototype.hasOwnProperty.call(err, 'cause')) ks.push('cause');
+    if (Array.isArray(err.errors) && !ks.includes('errors')) ks.push('errors');
+    // améliore la première ligne quand le nom de la classe n'y figure pas
+    if (ctor !== null && ctor !== nom && !stack.split('\n')[0].includes(ctor) && nom === 'Error' && !stack.startsWith(ctor)) {
+      stack = stack.replace(/^Error/, ctor);
+    }
+    let fin = stack.indexOf('\n    at');
+    if (fin === -1) stack = `[${stack}]`;
+    else { fin = 0; }
+    if (ctx.indentationLvl !== 0) { const sp = ' '.repeat(ctx.indentationLvl); stack = stack.split('\n').join(`\n${sp}`); }
+    void tag;
+    return stack;
+  }
+  function formatBrut(ctx, valeur, rt, typee) {
+    let ks; let protoProps;
+    const ctor = nomConstructeur(valeur);
+    let tag = valeur[Symbol.toStringTag];
+    if (typeof tag !== 'string' || (tag !== '' && (ctx.showHidden ? Object.prototype.hasOwnProperty : Object.prototype.propertyIsEnumerable).call(valeur, Symbol.toStringTag))) tag = '';
+    let base = ''; let formateur = () => []; let accolades; let noIterateur = true; let extras = kObjet;
+    void typee; void protoProps;
+    if (Symbol.iterator in valeur || ctor === null) {
+      noIterateur = false;
+      if (Array.isArray(valeur)) {
+        const p = (ctor !== 'Array' || tag !== '') ? prefixe(ctor, tag, 'Array', `(${valeur.length})`) : '';
+        ks = clesNonIndex(valeur, ctx.showHidden);
+        accolades = [`${p}[`, ']'];
+        if (valeur.length === 0 && ks.length === 0) return `${accolades[0]}]`;
+        extras = kExtrasTableau; formateur = formatTableau;
+      } else if (valeur instanceof Set) {
+        const t = valeur.size; const p = prefixe(ctor, tag, 'Set', `(${t})`);
+        ks = cles(valeur, ctx.showHidden);
+        formateur = formatSet;
+        if (t === 0 && ks.length === 0) return `${p}{}`;
+        accolades = [`${p}{`, '}'];
+      } else if (valeur instanceof Map) {
+        const t = valeur.size; const p = prefixe(ctor, tag, 'Map', `(${t})`);
+        ks = cles(valeur, ctx.showHidden);
+        formateur = formatMap;
+        if (t === 0 && ks.length === 0) return `${p}{}`;
+        accolades = [`${p}{`, '}'];
+      } else if (ArrayBuffer.isView(valeur) && !(valeur instanceof DataView)) {
+        ks = clesNonIndex(valeur, ctx.showHidden);
+        const repli = valeur.constructor?.name ?? aTag(valeur);
+        const p = prefixe(ctor, tag, repli, `(${valeur.length})`);
+        accolades = [`${p}[`, ']'];
+        if (valeur.length === 0 && ks.length === 0) return `${accolades[0]}]`;
+        formateur = formatTypee; extras = kExtrasTableau;
+      } else noIterateur = true;
+    }
+    if (noIterateur) {
+      ks = cles(valeur, ctx.showHidden);
+      accolades = ['{', '}'];
+      if (ctor === 'Object') {
+        if (aTag(valeur) === 'Arguments') accolades[0] = '[Arguments] [';
+        else if (tag !== '') accolades[0] = `${prefixe(ctor, tag, 'Object')}{`;
+        if (ks.length === 0) return `${accolades[0]}}`;
+        if (accolades[0] === '[Arguments] [') { accolades[1] = ']'; extras = kExtrasTableau; ks = clesNonIndex(valeur, ctx.showHidden); formateur = formatTableau; }
+      } else if (typeof valeur === 'function') {
+        base = baseFonction(valeur, ctor, tag);
+        if (ks.length === 0) return base;
+      } else if (valeur instanceof RegExp) {
+        base = RegExp.prototype.toString.call(valeur);
+        const p = prefixe(ctor, tag, 'RegExp'); if (p !== 'RegExp ') base = `${p}${base}`;
+        if (ks.length === 0 || rt > ctx.depth) return base;
+      } else if (valeur instanceof Date) {
+        base = Number.isNaN(Date.prototype.getTime.call(valeur)) ? Date.prototype.toString.call(valeur) : Date.prototype.toISOString.call(valeur);
+        const p = prefixe(ctor, tag, 'Date'); if (p !== 'Date ') base = `${p}${base}`;
+        if (ks.length === 0) return base;
+      } else if (valeur instanceof Error) {
+        base = formatErreur(valeur, ctor, tag, ctx, ks);
+        if (ks.length === 0) return base;
+      } else if (valeur instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && valeur instanceof SharedArrayBuffer)) {
+        const nom = aTag(valeur) || 'ArrayBuffer';
+        const p = prefixe(ctor, tag, nom);
+        if (typee === undefined) formateur = (c) => { const u = new Uint8Array(valeur); let s = ''; for (let i = 0; i < Math.min(u.length, c.maxArrayLength ?? 50, 50); i++) s += `${i ? ' ' : ''}${u[i].toString(16).padStart(2, '0')}`; if (u.length > 50) s += ` ... ${u.length - 50} more byte${u.length - 50 > 1 ? 's' : ''}`; return [`[Uint8Contents]: <${s}>`, `byteLength: ${u.length}`]; };
+        accolades[0] = `${p}{`;
+        if (ks.length === 0 && false) return `${accolades[0]}}`;
+      } else if (valeur instanceof Promise) {
+        accolades[0] = `${prefixe(ctor, tag, 'Promise')}{`;
+        formateur = () => ['<pending>'];
+      } else if (valeur instanceof WeakSet || valeur instanceof WeakMap) {
+        accolades[0] = `${prefixe(ctor, tag, valeur instanceof WeakSet ? 'WeakSet' : 'WeakMap')}{`;
+        formateur = () => ['<items unknown>'];
+      } else if (['Number', 'String', 'Boolean', 'BigInt', 'Symbol'].includes(aTag(valeur)) && typeof valeur === 'object') {
+        const t = aTag(valeur);
+        const prim = valeur.valueOf();
+        base = `[${t}${ctor !== t ? (ctor === null ? ' (null prototype)' : ` (${ctor})`) : ''}: ${formatPrimitif({ ...ctx, compact: 3 }, prim)}]`;
+        if (t === 'String') ks = ks.filter((k) => typeof k === 'symbol' || !/^\d+$/.test(k) || Number(k) >= prim.length);
+        if (ks.length === 0) return base;
+      } else {
+        if (ks.length === 0) return `${prefixe(ctor, tag, 'Object')}{}`;
+        accolades[0] = `${prefixe(ctor, tag, 'Object')}{`;
+      }
+    }
+    if (rt > ctx.depth && ctx.depth !== null) {
+      let nom = prefixe(ctor, tag, 'Object').slice(0, -1);
+      if (ctor !== null) nom = `[${nom}]`;
+      return nom;
+    }
+    rt += 1;
+    ctx.seen.push(valeur);
+    ctx.currentDepth = rt;
+    let sortie;
+    try {
+      sortie = formateur(ctx, valeur, rt);
+      for (let i = 0; i < ks.length; i++) sortie.push(formatPropriete(ctx, valeur, rt, ks[i], extras));
+    } catch (e) { ctx.seen.pop(); throw e; }
+    if (ctx.circular !== undefined) {
+      const idx = ctx.circular.get(valeur);
+      if (idx !== undefined) { const ref = `<ref *${idx}>`; if (ctx.compact !== true) base = base === '' ? ref : `${ref} ${base}`; else accolades[0] = `${ref} ${accolades[0]}`; }
+    }
+    ctx.seen.pop();
+    if (ctx.sorted) { const cmp = ctx.sorted === true ? undefined : ctx.sorted; if (extras === kObjet) sortie.sort(cmp); else if (ks.length > 1) { const s = sortie.slice(sortie.length - ks.length).sort(cmp); sortie.splice(sortie.length - ks.length, ks.length, ...s); } }
+    return reduire(ctx, sortie, base, accolades, extras, rt, valeur);
+  }
+  function formatValeur(ctx, valeur, rt, typee) {
+    if (typeof valeur !== 'object' && typeof valeur !== 'function') return formatPrimitif(ctx, valeur);
+    if (valeur === null) return 'null';
+    if (ctx.customInspect) {
+      const f = valeur[CUSTOM];
+      if (typeof f === 'function' && f !== inspect) {
+        const profondeur = ctx.depth === null ? null : ctx.depth - rt;
+        const opts = { ...ctx.userOptions, ...ctx, stylize: (s) => s };
+        delete opts.seen; delete opts.circular; delete opts.budget; delete opts.userOptions;
+        const r = f.call(valeur, profondeur, opts, inspect);
+        if (r !== valeur) {
+          if (typeof r !== 'string') return formatValeur(ctx, r, rt);
+          return r.replace(/\n/g, `\n${' '.repeat(ctx.indentationLvl)}`);
+        }
+      }
+    }
+    if (ctx.seen.includes(valeur)) {
+      let idx = 1;
+      if (ctx.circular === undefined) { ctx.circular = new Map(); ctx.circular.set(valeur, idx); } else { idx = ctx.circular.get(valeur); if (idx === undefined) { idx = ctx.circular.size + 1; ctx.circular.set(valeur, idx); } }
+      return `[Circular *${idx}]`;
+    }
+    return formatBrut(ctx, valeur, rt, typee);
+  }
+  function inspect(valeur, opts, ...resteArgs) {
+    const ctx = { ...OPTIONS_PAR_DEFAUT, ...inspect.defaultOptions, seen: [], circular: undefined, indentationLvl: 0, currentDepth: 0, budget: {}, userOptions: undefined };
+    if (arguments.length > 1) {
+      if (arguments.length > 2) { ctx.depth = resteArgs[0]; if (arguments.length > 3 && resteArgs[1] !== undefined) ctx.colors = resteArgs[1]; }
+      if (typeof opts === 'boolean') ctx.showHidden = opts;
+      else if (opts) { ctx.userOptions = opts; for (const k of Object.keys(opts)) if (k in OPTIONS_PAR_DEFAUT || k === 'stylize') ctx[k] = opts[k]; }
+    }
+    if (ctx.maxArrayLength === null) ctx.maxArrayLength = Infinity;
+    if (ctx.maxStringLength === null) ctx.maxStringLength = Infinity;
+    if (ctx.depth === Infinity) ctx.depth = Infinity;
+    return formatValeur(ctx, valeur, 0);
+  }
+  inspect.custom = CUSTOM;
+  inspect.defaultOptions = { ...OPTIONS_PAR_DEFAUT };
+  R.inspect = inspect;
+
+  // ================================================================================================================== util.format
+  const aToStringNatif = (v) => {
+    let o = v;
+    while (o !== null && o !== undefined) {
+      if (Object.prototype.hasOwnProperty.call(o, 'toString')) { return o.toString === Object.prototype.toString || o.toString === Error.prototype.toString || o.toString === Date.prototype.toString || o.toString === Array.prototype.toString || o.toString === Function.prototype.toString || o.toString === RegExp.prototype.toString; }
+      o = Object.getPrototypeOf(o);
+      if (o === Object.prototype || o === null) return true;
+    }
+    return true;
+  };
+  function format(...args) { return formatAvecOptions(undefined, ...args); }
+  function formatAvecOptions(opts, ...args) {
+    const premier = args[0]; let a = 0; let sortie = ''; let dernier = 0;
+    const insp = (v, o) => inspect(v, { ...opts, ...o });
+    if (typeof premier === 'string') {
+      if (args.length === 1) return premier;
+      for (let i = 0; i < premier.length - 1; i++) {
+        if (premier.charCodeAt(i) === 37) {
+          const c = premier.charCodeAt(++i);
+          if (a + 1 !== args.length) {
+            let t;
+            switch (c) {
+              case 115: {
+                const v = args[++a];
+                if (typeof v === 'number') t = formatNombre(v);
+                else if (typeof v === 'bigint') t = `${v}n`;
+                else if (typeof v !== 'object' || v === null || !aToStringNatif(v)) t = String(v);
+                else t = insp(v, { depth: 0, colors: false, compact: 3 });
+                break;
+              }
+              case 106: { try { t = JSON.stringify(args[++a]); } catch (e) { if (/circular/i.test(String(e?.message))) t = '[Circular]'; else throw e; } break; }
+              case 100: { const v = args[++a]; t = typeof v === 'bigint' ? `${v}n` : typeof v === 'symbol' ? 'NaN' : formatNombre(Number(v)); break; }
+              case 79: t = insp(args[++a]); break;
+              case 111: t = insp(args[++a], { showHidden: true, showProxy: true, depth: 4 }); break;
+              case 105: { const v = args[++a]; t = typeof v === 'bigint' ? `${v}n` : typeof v === 'symbol' ? 'NaN' : formatNombre(parseInt(v)); break; }
+              case 102: { const v = args[++a]; t = typeof v === 'symbol' ? 'NaN' : formatNombre(parseFloat(v)); break; }
+              case 99: a += 1; t = ''; break;
+              case 37: sortie += premier.slice(dernier, i); dernier = i + 1; continue;
+              default: continue;
+            }
+            if (dernier !== i - 1) sortie += premier.slice(dernier, i - 1);
+            sortie += t; dernier = i + 1;
+          } else if (c === 37) { sortie += premier.slice(dernier, i); dernier = i + 1; }
+        }
+      }
+      if (dernier !== 0) { a++; if (dernier < premier.length) sortie += premier.slice(dernier); }
+    }
+    while (a < args.length) {
+      const v = args[a];
+      sortie += a !== 0 ? ' ' : '';
+      sortie += typeof v === 'string' ? v : insp(v);
+      a++;
+    }
+    return sortie;
+  }
+  R.format = format; R.formatAvecOptions = formatAvecOptions;
+
+  // ====================================================================================================== isDeepStrictEqual
+  function egalProfond(a, b, strict, memo = []) {
+    if (strict ? Object.is(a, b) : (a == b || (a !== a && b !== b))) return true; // eslint-disable-line eqeqeq
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+    if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+    const ta = aTag(a);
+    if (ta !== aTag(b)) return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    for (const [x, y] of memo) if (x === a && y === b) return true;
+    memo.push([a, b]);
+    try {
+      if (a instanceof Date) { if (a.getTime() !== b.getTime()) return false; } else if (a instanceof RegExp) { if (String(a) !== String(b) || a.lastIndex !== b.lastIndex) return false; } else if (a instanceof Error) { if (a.message !== b.message || a.name !== b.name) return false; } else if (ArrayBuffer.isView(a)) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) if (!(strict ? Object.is(a[i], b[i]) : a[i] == b[i])) return false; // eslint-disable-line eqeqeq
+      } else if (ta === 'Number' || ta === 'String' || ta === 'Boolean') { if (!Object.is(a.valueOf(), b.valueOf())) return false; }
+      if (a instanceof Set) {
+        if (a.size !== b.size) return false;
+        outer: for (const x of a) {
+          if (b.has(x)) continue;
+          if (typeof x === 'object' && x !== null) { for (const y of b) if (egalProfond(x, y, strict, memo)) continue outer; }
+          return false;
+        }
+      } else if (a instanceof Map) {
+        if (a.size !== b.size) return false;
+        outer2: for (const [k, v] of a) {
+          if (b.has(k)) { if (!egalProfond(v, b.get(k), strict, memo)) return false; continue; }
+          if (typeof k === 'object' && k !== null) { for (const [k2, v2] of b) if (egalProfond(k, k2, strict, memo) && egalProfond(v, v2, strict, memo)) continue outer2; }
+          return false;
+        }
+      }
+      const ka = Object.keys(a); const kb = Object.keys(b);
+      if (ka.length !== kb.length) return false;
+      for (const k of ka) { if (!Object.prototype.hasOwnProperty.call(b, k)) return false; if (!egalProfond(a[k], b[k], strict, memo)) return false; }
+      if (strict) {
+        const sa = Object.getOwnPropertySymbols(a).filter((s) => Object.prototype.propertyIsEnumerable.call(a, s));
+        const sb = Object.getOwnPropertySymbols(b).filter((s) => Object.prototype.propertyIsEnumerable.call(b, s));
+        if (sa.length !== sb.length) return false;
+        for (const s of sa) { if (!Object.prototype.propertyIsEnumerable.call(b, s) || !egalProfond(a[s], b[s], strict, memo)) return false; }
+      }
+      return true;
+    } finally { memo.pop(); }
+  }
+
+  // ======================================================================================================================= util
+  const symPromisify = Symbol.for('nodejs.util.promisify.custom');
+  const util = {
+    format, formatWithOptions: formatAvecOptions, inspect,
+    isDeepStrictEqual: (a, b) => egalProfond(a, b, true),
+    promisify(f) {
+      if (typeof f !== 'function') throw erreurType(`The "original" argument must be of type function. Received ${decrire(f)}`);
+      if (f[symPromisify]) return f[symPromisify];
+      const p = function (...args) { return new Promise((ok, ko) => { f.call(this, ...args, (err, ...v) => { if (err) ko(err); else ok(v.length > 1 && f.length === 0 ? v : v[0]); }); }); };
+      Object.defineProperty(p, 'name', { value: f.name });
+      return p;
+    },
+    callbackify(f) { return function (...args) { const cb = args.pop(); f.apply(this, args).then((v) => queueMicrotask(() => cb(null, v)), (e) => queueMicrotask(() => cb(e))); }; },
+    inherits(ctor, sup) { Object.defineProperty(ctor, 'super_', { value: sup, writable: true, configurable: true }); Object.setPrototypeOf(ctor.prototype, sup.prototype); },
+    deprecate(f, msg) { let vu = false; return function (...a) { if (!vu) { vu = true; R.avertir?.(msg, 'DeprecationWarning'); } return f.apply(this, a); }; },
+    debuglog() { const f = () => {}; f.enabled = false; return f; },
+    isArray: Array.isArray,
+    stripVTControlCharacters: (s) => s.replace(/\u001b\[[0-9;]*[A-Za-z]/g, ''),
+    toUSVString: (s) => String(s).toWellFormed?.() ?? String(s),
+    TextEncoder, TextDecoder,
+    types: {
+      isPromise: (v) => v instanceof Promise, isRegExp: (v) => v instanceof RegExp, isDate: (v) => v instanceof Date, isMap: (v) => v instanceof Map, isSet: (v) => v instanceof Set,
+      isWeakMap: (v) => v instanceof WeakMap, isWeakSet: (v) => v instanceof WeakSet, isNativeError: (v) => v instanceof Error, isTypedArray: (v) => ArrayBuffer.isView(v) && !(v instanceof DataView),
+      isUint8Array: (v) => v instanceof Uint8Array, isArrayBuffer: (v) => v instanceof ArrayBuffer, isAnyArrayBuffer: (v) => v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer),
+      isAsyncFunction: (v) => aTag(v) === 'AsyncFunction', isGeneratorFunction: (v) => aTag(v) === 'GeneratorFunction' || aTag(v) === 'AsyncGeneratorFunction', isBoxedPrimitive: (v) => ['Number', 'String', 'Boolean', 'BigInt', 'Symbol'].includes(aTag(v)) && typeof v === 'object',
+      isDataView: (v) => v instanceof DataView, isSymbolObject: (v) => aTag(v) === 'Symbol' && typeof v === 'object',
+    },
+    isString: (v) => typeof v === 'string', isNumber: (v) => typeof v === 'number', isBoolean: (v) => typeof v === 'boolean', isFunction: (v) => typeof v === 'function', isObject: (v) => v !== null && typeof v === 'object',
+    isUndefined: (v) => v === undefined, isNull: (v) => v === null, isRegExp: (v) => v instanceof RegExp, isDate: (v) => v instanceof Date, isError: (v) => v instanceof Error, isPrimitive: (v) => v === null || (typeof v !== 'object' && typeof v !== 'function'),
+    styleText(fmt, texte) { const codes = { bold: 1, dim: 2, italic: 3, underline: 4, red: 31, green: 32, yellow: 33, blue: 34, magenta: 35, cyan: 36, white: 37, gray: 90, black: 30 }; const l = [].concat(fmt); return l.map((f) => `\u001b[${codes[f] ?? 0}m`).join('') + texte + '\u001b[0m'; },
+  };
+  R.util = util;
+  R.egalProfond = egalProfond;
+
+  // ===================================================================================================================== assert
+  class AssertionError extends Error {
+    constructor(o) {
+      super(o.message ?? 'Failed');
+      this.name = 'AssertionError'; this.code = 'ERR_ASSERTION';
+      this.actual = o.actual; this.expected = o.expected; this.operator = o.operator; this.generatedMessage = o.message === undefined;
+    }
+  }
+  const echouer = (message, defaut, actual, expected, operator) => {
+    if (message instanceof Error) throw message;
+    throw new AssertionError({ message: message ?? defaut, actual, expected, operator });
+  };
+  const ins = (v) => inspect(v);
+  function assert(v, message) { if (!v) echouer(message, 'The expression evaluated to a falsy value:\n\n  assert(' + ins(v) + ')\n', v, true, '=='); }
+  assert.ok = (v, message) => { if (!v) echouer(message, 'The expression evaluated to a falsy value:\n\n  assert.ok(' + ins(v) + ')\n', v, true, '=='); };
+  assert.AssertionError = AssertionError;
+  assert.fail = (message = 'Failed') => echouer(message, 'Failed', undefined, undefined, 'fail');
+  assert.equal = (a, b, m) => { if (!(a == b || (a !== a && b !== b))) echouer(m, `${ins(a)} == ${ins(b)}`, a, b, '=='); }; // eslint-disable-line eqeqeq
+  assert.notEqual = (a, b, m) => { if (a == b || (a !== a && b !== b)) echouer(m, `${ins(a)} != ${ins(b)}`, a, b, '!='); }; // eslint-disable-line eqeqeq
+  assert.strictEqual = (a, b, m) => { if (!Object.is(a, b)) echouer(m, `Expected values to be strictly equal:\n\n${ins(a)} !== ${ins(b)}\n`, a, b, 'strictEqual'); };
+  assert.notStrictEqual = (a, b, m) => { if (Object.is(a, b)) echouer(m, `Expected "actual" to be strictly unequal to: ${ins(b)}`, a, b, 'notStrictEqual'); };
+  assert.deepEqual = (a, b, m) => { if (!egalProfond(a, b, false)) echouer(m, `Expected values to be loosely deep-equal:\n\n${ins(a)}\n\nshould loosely deep-equal\n\n${ins(b)}`, a, b, 'deepEqual'); };
+  assert.notDeepEqual = (a, b, m) => { if (egalProfond(a, b, false)) echouer(m, `Expected "actual" not to be loosely deep-equal to: ${ins(b)}`, a, b, 'notDeepEqual'); };
+  assert.deepStrictEqual = (a, b, m) => { if (!egalProfond(a, b, true)) echouer(m, `Expected values to be strictly deep-equal:\n${ins(a)}\n\nshould equal\n\n${ins(b)}`, a, b, 'deepStrictEqual'); };
+  assert.notDeepStrictEqual = (a, b, m) => { if (egalProfond(a, b, true)) echouer(m, `Expected "actual" not to be strictly deep-equal to: ${ins(b)}`, a, b, 'notDeepStrictEqual'); };
+  assert.ifError = (v) => { if (v !== null && v !== undefined) throw v instanceof Error ? v : new AssertionError({ message: `ifError got unwanted exception: ${ins(v)}`, actual: v, expected: null, operator: 'ifError' }); };
+  assert.match = (s, re, m) => { if (typeof s !== 'string' || !re.test(s)) echouer(m, `The input did not match the regular expression ${ins(re)}. Input:\n\n${ins(s)}\n`, s, re, 'match'); };
+  assert.doesNotMatch = (s, re, m) => { if (typeof s === 'string' && re.test(s)) echouer(m, `The input was expected to not match the regular expression ${ins(re)}. Input:\n\n${ins(s)}\n`, s, re, 'doesNotMatch'); };
+  function verifierAttendu(erreur, attendu, m, operateur) {
+    if (attendu === undefined) return;
+    if (typeof attendu === 'function') {
+      if (attendu.prototype !== undefined && erreur instanceof attendu) return;
+      if (Error.isPrototypeOf(attendu)) echouer(m, `The error is expected to be an instance of "${attendu.name}". Received "${erreur?.constructor?.name}"\n\nError message:\n\n${erreur?.message}`, erreur, attendu, operateur);
+      if (attendu.call({}, erreur) === true) return;
+      echouer(m, `The ${attendu.name ? `"${attendu.name}" ` : ''}validation function is expected to return "true". Received ${ins(attendu.call({}, erreur))}\n\nCaught error:\n\n${erreur}`, erreur, attendu, operateur);
+    }
+    if (attendu instanceof RegExp) { if (attendu.test(String(erreur))) return; echouer(m, `The input did not match the regular expression ${ins(attendu)}. Input:\n\n${ins(String(erreur))}\n`, erreur, attendu, operateur); }
+    if (typeof attendu === 'object' && attendu !== null) {
+      for (const k of Object.keys(attendu)) {
+        const ok = attendu[k] instanceof RegExp && typeof erreur[k] === 'string' ? attendu[k].test(erreur[k]) : egalProfond(erreur[k], attendu[k], true);
+        if (!ok) echouer(m, `Expected values to be strictly deep-equal:\n${ins(erreur[k])}\n\nshould equal\n\n${ins(attendu[k])}`, erreur, attendu, operateur);
+      }
+    }
+  }
+  assert.throws = (f, attendu, m) => {
+    if (typeof f !== 'function') throw erreurType(`The "fn" argument must be of type function. Received ${decrire(f)}`);
+    if (typeof attendu === 'string') { m = attendu; attendu = undefined; }
+    let leve = false; let erreur;
+    try { f(); } catch (e) { leve = true; erreur = e; }
+    if (!leve) echouer(m, `Missing expected exception${attendu && attendu.name ? ` (${attendu.name})` : ''}.`, undefined, attendu, 'throws');
+    verifierAttendu(erreur, attendu, m, 'throws');
+  };
+  assert.doesNotThrow = (f, attendu, m) => { try { f(); } catch (e) { echouer(typeof attendu === 'string' ? attendu : m, `Got unwanted exception.\nActual message: "${e?.message}"`, e, attendu, 'doesNotThrow'); } };
+  assert.rejects = async (p, attendu, m) => {
+    let leve = false; let erreur;
+    try { await (typeof p === 'function' ? p() : p); } catch (e) { leve = true; erreur = e; }
+    if (!leve) echouer(m, `Missing expected rejection${attendu && attendu.name ? ` (${attendu.name})` : ''}.`, undefined, attendu, 'rejects');
+    verifierAttendu(erreur, attendu, m, 'rejects');
+  };
+  assert.doesNotReject = async (p, attendu, m) => { try { await (typeof p === 'function' ? p() : p); } catch (e) { echouer(typeof attendu === 'string' ? attendu : m, `Got unwanted rejection.\nActual message: "${e?.message}"`, e, attendu, 'doesNotReject'); } };
+  assert.strict = Object.assign((v, m) => assert(v, m), assert, { equal: assert.strictEqual, notEqual: assert.notStrictEqual, deepEqual: assert.deepStrictEqual, notDeepEqual: assert.notDeepStrictEqual });
+  assert.strict.strict = assert.strict;
+  R.assert = assert;
+}
+return { installerBase };
+};
+__defs['js/node-rt.js'] = () => {
+// Le « node » simulé : exécute un script JavaScript (CommonJS ou modules ES) contre une COPIE du disque virtuel, avec `console`, `process`,
+// `require('fs' | 'path' | 'os' | 'util' | 'events' | 'assert' | 'readline' | 'url' | 'crypto' | …)` réécrits ici. Aucun vrai Node, aucun
+// accès au réseau ni à la page : ce code tourne DANS un Worker isolé (voir node-isole.js), jamais dans la page de l'IDE.
+//
+// `executerScriptNode(R, ent, hote)` est copiée telle quelle (Function.prototype.toString) dans le texte du Worker : elle ne doit donc
+// utiliser AUCUNE valeur extérieure à elle-même, hormis `R` (le socle de node-rt-base.js : path, Buffer, EventEmitter, inspect, format,
+// util, assert) et les globales d'un Worker. Les modifications faites au disque sont rendues à la fin (`ecritures`), l'IDE les applique.
+//
+// ent  : { fichier (chemin absolu ou null), source, eval ('e' | 'p' | null), argv, env, cwd, stdin (texte ou null), tty, instantane, version, nomMachine, utilisateur }
+// hote : { sortie(texte), erreur(texte), global, surRejet(fonction) }
+// Retourne { code, ecritures : [{ op: 'supprimer' | 'dossier' | 'fichier', chemin, contenu? }] }
+
+async function executerScriptNode(R, ent, hote) {
+  const g = hote.global;
+  const P = R.path;
+  const vraiSetTimeout = g.setTimeout.bind(g);
+  const vraiClearTimeout = g.clearTimeout.bind(g);
+  const vraiSetInterval = g.setInterval.bind(g);
+  const vraiClearInterval = g.clearInterval.bind(g);
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const ENV = { PATH: '/usr/local/bin:/usr/bin:/bin', ...ent.env };
+  let cwd = ent.cwd || '/';
+  const VERSION = ent.version || 'v22.12.0';
+  R.cwd = () => cwd;
+
+  const erreurType = (msg, code = 'ERR_INVALID_ARG_TYPE', Classe = TypeError) => { const e = new Classe(msg); e.code = code; return e; };
+  const decrire = (v) => (v === null ? 'null' : v === undefined ? 'undefined' : typeof v === 'function' ? `function ${v.name}` : typeof v === 'object' ? (v.constructor?.name ? `an instance of ${v.constructor.name}` : R.inspect(v, { depth: -1 })) : `type ${typeof v} (${R.inspect(v)})`);
+  const erreurNode = (message, code, Classe = Error) => { const e = new Classe(message); e.code = code; return e; };
+
+  // ============================================================================================================== état du processus
+  let fini = false;
+  let codeSortie = 0;
+  let actifs = 0; // minuteries, immédiats et opérations asynchrones en cours : tant qu'il y en a, le processus reste vivant
+  let reposPlanifie = false;
+  const minuteries = new Set();
+  let resoudreFin;
+  const termine = new Promise((ok) => { resoudreFin = ok; });
+  class SortieProcessus { constructor(code) { this.code = code; } }
+
+  const ecrireSortie = (t) => { if (!fini) hote.sortie(t); };
+  const ecrireErreur = (t) => { if (!fini) hote.erreur(t); };
+
+  // ================================================================================================================ disque en mémoire
+  const FS = new Map();
+  for (const n of ent.instantane) FS.set(n.chemin, n.type === 'dossier' ? { t: 'd', m: n.modifie || 0 } : { t: 'f', c: n.contenu, m: n.modifie || 0 });
+  FS.set('/', { t: 'd', m: 0 });
+  const INITIAL = new Map(FS);
+  const ERRNO = {
+    ENOENT: [-2, 'no such file or directory'], EEXIST: [-17, 'file already exists'], ENOTDIR: [-20, 'not a directory'], EISDIR: [-21, 'illegal operation on a directory'],
+    ENOTEMPTY: [-39, 'directory not empty'], EACCES: [-13, 'permission denied'], EINVAL: [-22, 'invalid argument'], ENOSYS: [-38, 'function not implemented'], EBADF: [-9, 'bad file descriptor'],
+  };
+  const originaux = new Map();
+  function erreurFs(code, appel, chemin, dest) {
+    chemin = originaux.get(chemin) ?? chemin; dest = originaux.get(dest) ?? dest;
+    const e = new Error(`${code}: ${ERRNO[code][1]}, ${appel}${chemin === undefined ? '' : ` '${chemin}'`}${dest === undefined ? '' : ` -> '${dest}'`}`);
+    e.errno = ERRNO[code][0]; e.code = code; e.syscall = appel;
+    if (chemin !== undefined) e.path = chemin;
+    if (dest !== undefined) e.dest = dest;
+    return e;
+  }
+  function cheminDe(p, nom = 'path') {
+    if (typeof p === 'string') { /* ok */ } else if (p instanceof Uint8Array) p = dec.decode(p);
+    else if (p && typeof p === 'object' && p.href && p.protocol === 'file:') p = decodeURIComponent(p.pathname);
+    else throw erreurType(`The "${nom}" argument must be of type string or an instance of Buffer or URL. Received ${decrire(p)}`);
+    if (p.includes('\u0000')) throw erreurType(`The argument '${nom}' must be a string, Uint8Array, or URL without null bytes. Received ${R.inspect(p)}`, 'ERR_INVALID_ARG_VALUE');
+    const absolu = P.resolve(cwd, p);
+    originaux.set(absolu, p);
+    return absolu;
+  }
+  const typeDe = (c) => FS.get(c)?.t;
+  const enfants = (c) => {
+    const pre = c === '/' ? '/' : `${c}/`; const noms = [];
+    for (const k of FS.keys()) if (k !== c && k.startsWith(pre) && !k.slice(pre.length).includes('/')) noms.push(k.slice(pre.length));
+    return noms.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  };
+  const verifierParent = (c, appel, original) => {
+    const pr = P.dirname(c);
+    if (typeDe(pr) === undefined) throw erreurFs('ENOENT', appel, original ?? c);
+    if (typeDe(pr) !== 'd') throw erreurFs('ENOTDIR', appel, original ?? c);
+  };
+  const octetsDe = (donnees, encodage) => {
+    if (typeof donnees === 'string') return R.Buffer.from(donnees, encodage);
+    if (ArrayBuffer.isView(donnees)) return new Uint8Array(donnees.buffer, donnees.byteOffset, donnees.byteLength);
+    throw erreurType(`The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received ${decrire(donnees)}`);
+  };
+  const optEnc = (o) => (typeof o === 'string' ? o : o?.encoding ?? null);
+  const stdinOctets = () => R.Buffer.from(ent.stdin ?? '', 'utf8');
+
+  class Stats {
+    constructor(e, taille) {
+      const dir = e.t === 'd';
+      this.dev = 2049; this.mode = dir ? 0o40755 : 0o100644; this.nlink = 1; this.uid = 1000; this.gid = 1000; this.rdev = 0; this.blksize = 4096; this.ino = 0;
+      this.size = dir ? 4096 : taille; this.blocks = Math.ceil(this.size / 512);
+      this.atimeMs = this.mtimeMs = this.ctimeMs = this.birthtimeMs = e.m;
+      this.atime = new Date(e.m); this.mtime = new Date(e.m); this.ctime = new Date(e.m); this.birthtime = new Date(e.m);
+      Object.defineProperty(this, '_d', { value: dir });
+    }
+    isFile() { return !this._d; }
+    isDirectory() { return this._d; }
+    isSymbolicLink() { return false; }
+    isFIFO() { return false; }
+    isSocket() { return false; }
+    isBlockDevice() { return false; }
+    isCharacterDevice() { return false; }
+  }
+  class Dirent {
+    constructor(nom, dossier, dir) { this.name = nom; this.parentPath = dossier; this.path = dossier; Object.defineProperty(this, '_d', { value: dir }); }
+    isFile() { return !this._d; }
+    isDirectory() { return this._d; }
+    isSymbolicLink() { return false; }
+    isFIFO() { return false; }
+    isSocket() { return false; }
+    isBlockDevice() { return false; }
+    isCharacterDevice() { return false; }
+  }
+
+  function lectureFichier(p, opts) {
+    if (p === 0 || p === '/dev/stdin') { const b = stdinOctets(); const e = optEnc(opts); return e ? b.toString(e) : b; }
+    const c = cheminDe(p);
+    const e = FS.get(c);
+    if (!e) throw erreurFs('ENOENT', 'open', c);
+    if (e.t === 'd') throw erreurFs('EISDIR', 'read');
+    const b = R.Buffer.from(e.c);
+    const encodage = optEnc(opts);
+    return encodage ? b.toString(encodage) : b;
+  }
+  function ecritureFichier(p, donnees, opts, ajouter) {
+    const c = cheminDe(p);
+    const o = typeof opts === 'string' ? { encoding: opts } : opts ?? {};
+    const octets = octetsDe(donnees, o.encoding);
+    ajouter = ajouter || (typeof o.flag === 'string' && o.flag.startsWith('a'));
+    if (c === '/dev/stdout') { ecrireSortie(dec.decode(octets)); return; }
+    if (c === '/dev/stderr') { ecrireErreur(dec.decode(octets)); return; }
+    if (c === '/dev/null') return;
+    const ex = FS.get(c);
+    if (ex?.t === 'd') throw erreurFs('EISDIR', 'open', c);
+    if (!ex) verifierParent(c, 'open', c);
+    else if (typeof o.flag === 'string' && o.flag.includes('x')) throw erreurFs('EEXIST', 'open', c);
+    let contenu;
+    if (ajouter && ex) { contenu = new Uint8Array(ex.c.length + octets.length); contenu.set(ex.c); contenu.set(octets, ex.c.length); } else contenu = new Uint8Array(octets);
+    FS.set(c, { t: 'f', c: contenu, m: Date.now() });
+  }
+  function creerDossier(p, opts) {
+    const c = cheminDe(p);
+    const recursif = typeof opts === 'object' && opts !== null && opts.recursive === true;
+    if (recursif) {
+      let premier;
+      const manquants = [];
+      for (let q = c; q !== '/'; q = P.dirname(q)) {
+        const t = typeDe(q);
+        if (t === 'f') throw erreurFs(q === c ? 'EEXIST' : 'ENOTDIR', 'mkdir', c);
+        if (t === undefined) manquants.unshift(q);
+      }
+      for (const q of manquants) { FS.set(q, { t: 'd', m: Date.now() }); premier ??= q; }
+      return premier;
+    }
+    if (FS.has(c)) throw erreurFs('EEXIST', 'mkdir', c);
+    verifierParent(c, 'mkdir', c);
+    FS.set(c, { t: 'd', m: Date.now() });
+    return undefined;
+  }
+  function supprimerArbre(c) { for (const k of [...FS.keys()]) if (k === c || k.startsWith(`${c}/`)) FS.delete(k); }
+  function renommer(a, b) {
+    const ca = cheminDe(a, 'oldPath'); const cb = cheminDe(b, 'newPath');
+    if (!FS.has(ca)) throw erreurFs('ENOENT', 'rename', ca, cb);
+    verifierParent(cb, 'rename', ca);
+    if (ca === cb) return;
+    if (cb.startsWith(`${ca}/`)) throw erreurFs('EINVAL', 'rename', ca, cb);
+    const src = FS.get(ca); const dst = FS.get(cb);
+    if (dst) {
+      if (dst.t === 'd' && src.t === 'f') throw erreurFs('EISDIR', 'rename', ca, cb);
+      if (dst.t === 'f' && src.t === 'd') throw erreurFs('ENOTDIR', 'rename', ca, cb);
+      if (dst.t === 'd' && enfants(cb).length > 0) throw erreurFs('ENOTEMPTY', 'rename', ca, cb);
+      supprimerArbre(cb);
+    }
+    const deplaces = [...FS.entries()].filter(([k]) => k === ca || k.startsWith(`${ca}/`));
+    for (const [k] of deplaces) FS.delete(k);
+    for (const [k, v] of deplaces) FS.set(cb + k.slice(ca.length), v);
+  }
+  function copierArbre(ca, cb, recursif, exclusif) {
+    const src = FS.get(ca);
+    if (!src) throw erreurFs('ENOENT', 'cp', ca, cb);
+    if (src.t === 'f') {
+      if (FS.get(cb)?.t === 'd') throw erreurFs('EISDIR', 'cp', ca, cb);
+      if (exclusif && FS.has(cb)) throw erreurFs('EEXIST', 'copyfile', ca, cb);
+      verifierParent(cb, 'copyfile', ca);
+      FS.set(cb, { t: 'f', c: new Uint8Array(src.c), m: Date.now() });
+      return;
+    }
+    if (!recursif) throw erreurNode(`Recursive option is required to copy a directory: cp returned EISDIR (${ca} is a directory (not copied)) ${ca}`, 'ERR_FS_EISDIR');
+    if (!FS.has(cb)) FS.set(cb, { t: 'd', m: Date.now() });
+    for (const nom of enfants(ca)) copierArbre(`${ca === '/' ? '' : ca}/${nom}`, `${cb}/${nom}`, true, false);
+  }
+
+  const fsSync = {
+    existsSync(p) { try { const c = cheminDe(p); return FS.has(c); } catch { return false; } },
+    readFileSync: lectureFichier,
+    writeFileSync(p, d, o) { ecritureFichier(p, d, o, false); },
+    appendFileSync(p, d, o) { ecritureFichier(p, d, o, true); },
+    mkdirSync: creerDossier,
+    readdirSync(p, o) {
+      const c = cheminDe(p);
+      const e = FS.get(c);
+      if (!e) throw erreurFs('ENOENT', 'scandir', c);
+      if (e.t !== 'd') throw erreurFs('ENOTDIR', 'scandir', c);
+      const avecTypes = typeof o === 'object' && o !== null && o.withFileTypes === true;
+      if (typeof o === 'object' && o !== null && o.recursive === true) {
+        const sortie = [];
+        const pre = c === '/' ? '/' : `${c}/`;
+        for (const k of [...FS.keys()].sort()) if (k !== c && k.startsWith(pre)) sortie.push(avecTypes ? new Dirent(P.basename(k), P.dirname(k), FS.get(k).t === 'd') : k.slice(pre.length));
+        return sortie;
+      }
+      return enfants(c).map((nom) => (avecTypes ? new Dirent(nom, c, FS.get(`${c === '/' ? '' : c}/${nom}`).t === 'd') : nom));
+    },
+    statSync(p, o) {
+      const c = cheminDe(p); const e = FS.get(c);
+      if (!e) { if (o?.throwIfNoEntry === false) return undefined; throw erreurFs('ENOENT', 'stat', c); }
+      return new Stats(e, e.c?.length ?? 0);
+    },
+    unlinkSync(p) { const c = cheminDe(p); const e = FS.get(c); if (!e) throw erreurFs('ENOENT', 'unlink', c); if (e.t === 'd') throw erreurFs('EISDIR', 'unlink', c); FS.delete(c); },
+    rmdirSync(p, o) {
+      const c = cheminDe(p); const e = FS.get(c);
+      if (!e) throw erreurFs('ENOENT', 'rmdir', c);
+      if (e.t !== 'd') throw erreurFs('ENOTDIR', 'rmdir', c);
+      if (enfants(c).length > 0) { if (o?.recursive) { supprimerArbre(c); return; } throw erreurFs('ENOTEMPTY', 'rmdir', c); }
+      if (c === '/') throw erreurFs('EACCES', 'rmdir', c);
+      FS.delete(c);
+    },
+    rmSync(p, o = {}) {
+      const c = cheminDe(p); const e = FS.get(c);
+      if (!e) { if (o.force) return; throw erreurFs('ENOENT', 'stat', c); }
+      if (e.t === 'd') { if (!o.recursive) throw erreurNode(`Path is a directory: rm returned EISDIR (is a directory) ${c}`, 'ERR_FS_EISDIR', Error); if (c === '/') throw erreurFs('EACCES', 'rm', c); supprimerArbre(c); } else FS.delete(c);
+    },
+    renameSync: renommer,
+    copyFileSync(a, b, mode) { copierArbre(cheminDe(a, 'src'), cheminDe(b, 'dest'), false, (mode & 1) === 1); },
+    cpSync(a, b, o = {}) { copierArbre(cheminDe(a, 'src'), cheminDe(b, 'dest'), o.recursive === true, o.force === false); },
+    accessSync(p) { const c = cheminDe(p); if (!FS.has(c)) throw erreurFs('ENOENT', 'access', c); },
+    realpathSync(p) { const c = cheminDe(p); if (!FS.has(c)) throw erreurFs('ENOENT', 'lstat', c); return c; },
+    mkdtempSync(prefixe) { for (;;) { const c = prefixe + Math.random().toString(36).slice(2, 8).padEnd(6, '0'); if (!FS.has(P.resolve(cwd, c))) { creerDossier(c, { recursive: true }); return c; } } },
+    chmodSync(p) { const c = cheminDe(p); if (!FS.has(c)) throw erreurFs('ENOENT', 'chmod', c); },
+    utimesSync(p, a, m) { const c = cheminDe(p); const e = FS.get(c); if (!e) throw erreurFs('ENOENT', 'utime', c); FS.set(c, { ...e, m: m instanceof Date ? m.getTime() : Number(m) * 1000 }); },
+    truncateSync(p, n = 0) { const c = cheminDe(p); const e = FS.get(c); if (!e) throw erreurFs('ENOENT', 'open', c); const r = new Uint8Array(n); r.set(e.c.subarray(0, n)); FS.set(c, { t: 'f', c: r, m: Date.now() }); },
+    writeSync(fd, donnees) {
+      const t = typeof donnees === 'string' ? donnees : dec.decode(octetsDe(donnees));
+      if (fd === 1) ecrireSortie(t); else if (fd === 2) ecrireErreur(t); else throw erreurFs('EBADF', 'write');
+      return enc.encode(t).length;
+    },
+    symlinkSync() { throw erreurFs('ENOSYS', 'symlink'); },
+    readlinkSync(p) { const c = cheminDe(p); throw erreurFs(FS.has(c) ? 'EINVAL' : 'ENOENT', 'readlink', c); },
+    linkSync() { throw erreurFs('ENOSYS', 'link'); },
+    openSync() { throw erreurFs('ENOSYS', 'open'); },
+    closeSync() {},
+  };
+  fsSync.lstatSync = fsSync.statSync;
+
+  /** Une opération asynchrone (rappel ou promesse) : elle maintient le processus en vie jusqu'à son tour. */
+  function tacheAsync(travail) {
+    return new Promise((ok, ko) => {
+      actifs++;
+      vraiSetTimeout(() => {
+        actifs--;
+        if (fini) return;
+        try { ok(travail()); } catch (e) { ko(e); }
+        planifierRepos();
+      }, 0);
+    });
+  }
+  const fsRappel = {}; const fsPromesses = {};
+  for (const nom of Object.keys(fsSync)) {
+    if (nom === 'existsSync' || nom === 'writeSync' || nom === 'closeSync') continue;
+    const court = nom.slice(0, -4);
+    fsPromesses[court] = (...args) => tacheAsync(() => fsSync[nom](...args));
+    fsRappel[court] = (...args) => {
+      const cb = args.pop();
+      if (typeof cb !== 'function') throw erreurType(`The "cb" argument must be of type function. Received ${decrire(cb)}`);
+      fsPromesses[court](...args).then((v) => appelerProtege(() => cb(null, v)), (e) => appelerProtege(() => cb(e)));
+    };
+  }
+  fsPromesses.access = (p) => tacheAsync(() => fsSync.accessSync(p));
+  fsRappel.exists = (p, cb) => { tacheAsync(() => fsSync.existsSync(p)).then((v) => appelerProtege(() => cb(v))); };
+  const fsConstants = { F_OK: 0, R_OK: 4, W_OK: 2, X_OK: 1, COPYFILE_EXCL: 1, COPYFILE_FICLONE: 2, O_RDONLY: 0, O_WRONLY: 1, O_RDWR: 2 };
+
+  // ----- flux de fichiers (version minimale : tout le contenu d'un coup)
+  function creerFluxEcriture(p, opts) {
+    const c = cheminDe(p);
+    const o = typeof opts === 'string' ? { encoding: opts } : opts ?? {};
+    const s = new R.EventEmitter();
+    let ouvert = false; let clos = false;
+    const ouvrir = () => { if (!ouvert) { ouvert = true; ecritureFichier(c, '', null, o.flags?.startsWith('a')); } };
+    s.path = c; s.writable = true; s.bytesWritten = 0;
+    actifs++;
+    vraiSetTimeout(() => { actifs--; if (!fini) { try { ouvrir(); s.emit('open', 3); s.emit('ready'); } catch (e) { s.emit('error', e); } planifierRepos(); } }, 0);
+    s.write = (d, e2, cb) => {
+      if (typeof e2 === 'function') { cb = e2; e2 = undefined; }
+      try { ouvrir(); const b = octetsDe(d, e2 ?? o.encoding); ecritureFichier(c, b, null, true); s.bytesWritten += b.length; } catch (e) { s.emit('error', e); return false; }
+      if (cb) vraiSetTimeout(cb, 0);
+      return true;
+    };
+    s.end = (d, e2, cb) => {
+      if (typeof d === 'function') { cb = d; d = undefined; } else if (typeof e2 === 'function') { cb = e2; e2 = undefined; }
+      if (d !== undefined && d !== null) s.write(d, e2);
+      if (clos) return s;
+      clos = true; s.writable = false; actifs++;
+      vraiSetTimeout(() => { actifs--; if (fini) return; try { ouvrir(); } catch (e) { s.emit('error', e); } s.emit('finish'); s.emit('close'); if (cb) appelerProtege(cb); planifierRepos(); }, 0);
+      return s;
+    };
+    s.destroy = () => s.end();
+    s.cork = () => {}; s.uncork = () => {};
+    return s;
+  }
+  function creerFluxLecture(p, opts) {
+    const c = cheminDe(p);
+    const o = typeof opts === 'string' ? { encoding: opts } : opts ?? {};
+    const s = new R.EventEmitter();
+    s.path = c; s.readable = true; s.setEncoding = (e2) => { o.encoding = e2; return s; };
+    let demarre = false;
+    const lancer = () => {
+      if (demarre) return; demarre = true; actifs++;
+      vraiSetTimeout(() => {
+        actifs--;
+        if (fini) return;
+        try {
+          const brut = lectureFichier(c, null);
+          s.emit('open', 3); s.emit('ready');
+          const taille = o.highWaterMark ?? 65536;
+          for (let i = 0; i < Math.max(1, brut.length); i += taille) {
+            if (brut.length === 0) break;
+            const morceau = brut.subarray(i, i + taille);
+            s.emit('data', o.encoding ? morceau.toString(o.encoding) : morceau);
+          }
+          s.emit('end'); s.emit('close');
+        } catch (e) { s.emit('error', e); }
+        planifierRepos();
+      }, 0);
+    };
+    const surAjout = s.on.bind(s);
+    s.on = (n, f) => { surAjout(n, f); if (n === 'data' || n === 'readable' || n === 'end') lancer(); return s; };
+    s.addListener = s.on;
+    s.resume = () => { lancer(); return s; }; s.pause = () => s;
+    s.pipe = (dest) => { s.on('data', (d) => dest.write(d)); s.on('end', () => { if (dest !== P && dest.end && dest !== procStdout && dest !== procStderr) dest.end(); }); return dest; };
+    s.destroy = () => { s.removeAllListeners(); };
+    s[Symbol.asyncIterator] = async function* () {
+      const morceaux = []; let fin = false; let attente = null; let erreur = null;
+      s.on('data', (d) => { morceaux.push(d); attente?.(); }); s.on('end', () => { fin = true; attente?.(); }); s.on('error', (e) => { erreur = e; attente?.(); });
+      for (;;) {
+        if (erreur) throw erreur;
+        if (morceaux.length) { yield morceaux.shift(); continue; }
+        if (fin) return;
+        await new Promise((ok) => { attente = ok; }); attente = null;
+      }
+    };
+    return s;
+  }
+
+  const fs = {
+    ...fsSync, ...fsRappel, promises: fsPromesses, constants: fsConstants, Stats, Dirent, createWriteStream: creerFluxEcriture, createReadStream: creerFluxLecture,
+    F_OK: 0, R_OK: 4, W_OK: 2, X_OK: 1,
+  };
+
+  // ================================================================================================================ minuteries
+  const symPromisify = Symbol.for('nodejs.util.promisify.custom');
+  class Timeout {
+    constructor(f, ms, args, repete) { this._f = f; this._ms = ms; this._args = args; this._repete = repete; this._ref = true; this._actif = false; this._id = null; this._debut = 0; }
+    ref() { if (!this._ref) { this._ref = true; if (this._actif) actifs++; } return this; }
+    unref() { if (this._ref) { this._ref = false; if (this._actif) { actifs--; planifierRepos(); } } return this; }
+    hasRef() { return this._ref; }
+    refresh() { if (this._actif) { vraiClearTimeout(this._id); this._armer(); } return this; }
+    close() { annulerTimeout(this); return this; }
+    [Symbol.toPrimitive]() { return Number(this._numero ??= ++compteurTimeout); }
+    _armer() { this._id = vraiSetTimeout(() => this._tic(), this._ms); }
+    _tic() {
+      if (fini || !this._actif) return;
+      if (!this._repete) { this._actif = false; minuteries.delete(this); if (this._ref) actifs--; } else this._armer();
+      appelerProtege(() => this._f(...this._args));
+      planifierRepos();
+    }
+  }
+  let compteurTimeout = 0;
+  function annulerTimeout(t) {
+    if (!(t instanceof Timeout)) { if (typeof t === 'number' || typeof t === 'string') { for (const x of minuteries) if (Number(x) === Number(t)) annulerTimeout(x); } return; }
+    if (t._actif) { t._actif = false; vraiClearTimeout(t._id); minuteries.delete(t); if (t._ref) actifs--; planifierRepos(); }
+  }
+  function minuterie(f, ms, args, repete) {
+    if (typeof f !== 'function') throw erreurType(`The "callback" argument must be of type function. Received ${decrire(f)}`);
+    ms = Number(ms); if (!(ms >= 1 && ms <= 2147483647)) ms = 1;
+    const t = new Timeout(f, ms, args, repete);
+    t._actif = true; actifs++; minuteries.add(t); t._armer();
+    return t;
+  }
+  const nSetTimeout = (f, ms, ...args) => minuterie(f, ms, args, false);
+  const nSetInterval = (f, ms, ...args) => minuterie(f, ms, args, true);
+  // setImmediate passe avant les minuteries : un MessageChannel réveille la boucle plus vite qu'un setTimeout (limité à 1 ms ou plus)
+  const canalImmediat = new MessageChannel();
+  const fileImmediats = [];
+  canalImmediat.port1.onmessage = () => { const lot = fileImmediats.splice(0); for (const t of lot) t._tic(); };
+  const nSetImmediate = (f, ...args) => {
+    if (typeof f !== 'function') throw erreurType(`The "callback" argument must be of type function. Received ${decrire(f)}`);
+    const t = new Timeout(f, 0, args, false); t._actif = true; actifs++; minuteries.add(t);
+    fileImmediats.push(t); canalImmediat.port2.postMessage(0);
+    return t;
+  };
+  nSetTimeout[symPromisify] = (ms, valeur) => new Promise((ok) => { nSetTimeout(ok, ms, valeur); });
+  nSetImmediate[symPromisify] = (valeur) => new Promise((ok) => { nSetImmediate(ok, valeur); });
+  const timersPromises = {
+    setTimeout: (ms, valeur) => nSetTimeout[symPromisify](ms, valeur),
+    setImmediate: (valeur) => nSetImmediate[symPromisify](valeur),
+    setInterval: async function* (ms, valeur) { for (;;) { await nSetTimeout[symPromisify](ms); yield valeur; } },
+  };
+  const timers = { setTimeout: nSetTimeout, setInterval: nSetInterval, setImmediate: nSetImmediate, clearTimeout: annulerTimeout, clearInterval: annulerTimeout, clearImmediate: annulerTimeout, promises: timersPromises };
+
+  // nextTick : exécuté tout de suite après la tâche en cours, avant les promesses (comme Node)
+  const ticks = [];
+  function viderTicks() { while (ticks.length > 0) { const [f, a] = ticks.shift(); appelerProtege(() => f(...a)); } }
+  function nextTick(f, ...args) {
+    if (typeof f !== 'function') throw erreurType(`The "callback" argument must be of type function. Received ${decrire(f)}`);
+    ticks.push([f, args]); queueMicrotask(viderTicks);
+  }
+
+  // ================================================================================================================ process & console
+  const process = new R.EventEmitter();
+  const procStdout = new R.EventEmitter(); const procStderr = new R.EventEmitter();
+  for (const [flux, ecrire, fd] of [[procStdout, ecrireSortie, 1], [procStderr, ecrireErreur, 2]]) {
+    flux.fd = fd; flux.writable = true; flux.isTTY = ent.tty === true ? true : undefined; if (ent.tty === true) { flux.columns = 80; flux.rows = 24; } flux._isStdio = true;
+    flux.write = (d, e2, cb) => { if (typeof e2 === 'function') { cb = e2; } ecrire(typeof d === 'string' ? d : dec.decode(octetsDe(d))); if (cb) vraiSetTimeout(cb, 0); return true; };
+    flux.end = (d) => { if (d !== undefined && typeof d !== 'function') flux.write(d); };
+    flux.getWindowSize = () => [80, 24]; flux.hasColors = () => false; flux.getColorDepth = () => 1; flux.cork = () => {}; flux.uncork = () => {}; flux.destroy = () => {};
+  }
+  // stdin : le texte reçu par le tube (ou rien) est livré une fois, quand un lecteur se présente
+  const procStdin = new R.EventEmitter();
+  let stdinLivre = false; let stdinEncodage = null; let stdinPos = 0; let stdinPause = true;
+  procStdin.fd = 0; procStdin.readable = true; procStdin.isTTY = false;
+  procStdin.setEncoding = (e2) => { stdinEncodage = e2; return procStdin; };
+  procStdin.setRawMode = () => procStdin;
+  procStdin.ref = () => procStdin; procStdin.unref = () => procStdin;
+  function livrerStdin() {
+    if (stdinLivre) return; stdinLivre = true; actifs++;
+    vraiSetTimeout(() => {
+      actifs--;
+      if (fini) return;
+      const b = stdinOctets();
+      if (b.length > 0) { stdinPos = b.length; procStdin.emit('data', stdinEncodage ? b.toString(stdinEncodage) : b); }
+      procStdin.emit('end'); procStdin.emit('close');
+      planifierRepos();
+    }, 0);
+  }
+  const surAjoutStdin = procStdin.on.bind(procStdin);
+  procStdin.on = (n, f) => { surAjoutStdin(n, f); if (n === 'data' || n === 'end' || n === 'readable' || n === 'close') livrerStdin(); return procStdin; };
+  procStdin.addListener = procStdin.on;
+  procStdin.once = (n, f) => { R.EventEmitter.prototype.once.call(procStdin, n, f); if (n === 'data' || n === 'end' || n === 'readable' || n === 'close') livrerStdin(); return procStdin; };
+  procStdin.resume = () => { stdinPause = false; livrerStdin(); return procStdin; };
+  procStdin.pause = () => { stdinPause = true; return procStdin; };
+  procStdin.read = () => { if (stdinPos > 0) return null; stdinPos = 1; const b = stdinOctets(); return b.length === 0 ? null : stdinEncodage ? b.toString(stdinEncodage) : b; };
+  procStdin.pipe = (dest) => { procStdin.on('data', (d) => dest.write(d)); return dest; };
+  procStdin[Symbol.asyncIterator] = async function* () { const b = stdinOctets(); if (b.length > 0) yield stdinEncodage ? b.toString(stdinEncodage) : b; };
+  void stdinPause;
+
+  const t0 = Date.now();
+  const hrtime = (prec) => {
+    const ms = (g.performance?.now?.() ?? Date.now() - t0) + 1e5; const s = Math.floor(ms / 1000); const ns = Math.floor((ms % 1000) * 1e6);
+    if (prec) { const ds = s - prec[0]; const dn = ns - prec[1]; return dn < 0 ? [ds - 1, dn + 1e9] : [ds, dn]; }
+    return [s, ns];
+  };
+  hrtime.bigint = () => BigInt(Math.floor((g.performance?.now?.() ?? Date.now() - t0) * 1e6)) + 100000000000n;
+  Object.assign(process, {
+    title: 'node', version: VERSION, versions: { node: VERSION.slice(1), v8: '12.4.254.21-node.21', uv: '1.48.0', modules: '127' }, arch: 'x64', platform: 'linux',
+    release: { name: 'node', lts: 'Jod' }, argv: ['/usr/local/bin/node', ...(ent.fichier ? [ent.fichier] : []), ...ent.argv], argv0: 'node', execPath: '/usr/local/bin/node', execArgv: [],
+    env: ENV, pid: 4242, ppid: 1, exitCode: undefined, stdout: procStdout, stderr: procStderr, stdin: procStdin,
+    features: { inspector: false }, config: { variables: {} }, hrtime, nextTick,
+    cwd: () => cwd,
+    chdir(d) { const c = cheminDe(d, 'directory'); if (typeDe(c) !== 'd') throw erreurFs(FS.has(c) ? 'ENOTDIR' : 'ENOENT', 'chdir', c); cwd = c; },
+    exit(code) { if (code !== undefined) process.exitCode = code; throw new SortieProcessus(Number(process.exitCode ?? 0) || 0); },
+    uptime: () => (Date.now() - t0) / 1000,
+    memoryUsage: Object.assign(() => ({ rss: 50331648, heapTotal: 6291456, heapUsed: 4194304, external: 1048576, arrayBuffers: 10240 }), { rss: () => 50331648 }),
+    cpuUsage: () => ({ user: 40000, system: 10000 }), resourceUsage: () => ({}), umask: () => 0o22, getuid: () => 1000, geteuid: () => 1000, getgid: () => 1000, getegid: () => 1000,
+    kill() { throw erreurFs('ENOSYS', 'kill'); }, abort() { throw new SortieProcessus(134); },
+    emitWarning(w, type) {
+      const nom = typeof type === 'string' ? type : type?.type ?? (w instanceof Error ? w.name : 'Warning');
+      ecrireErreur(`(node:4242) ${nom === 'Warning' ? '' : `[${w?.code ?? ''}] `.replace('[] ', '')}${nom}: ${w instanceof Error ? w.message : w}\n(Use \`node --trace-warnings ...\` to show where the warning was created)\n`);
+    },
+    binding() { throw new Error('No such module'); },
+  });
+  Object.defineProperty(process, 'exitCode', { get() { return codeSortie === undefined ? undefined : codeSortie; }, set(v) { codeSortie = v; }, enumerable: true, configurable: true });
+  codeSortie = undefined;
+
+  // console
+  let indentation = '';
+  const compteurs = new Map(); const chronos = new Map();
+  const ligneDe = (texte) => (indentation === '' ? texte : texte.split('\n').map((l) => indentation + l).join('\n'));
+  function tableau(donnees, colonnes) {
+    if (donnees === null || typeof donnees !== 'object') return R.format(donnees);
+    const fmt = (v) => R.inspect(v, { depth: 0, breakLength: Infinity, compact: 3 });
+    const lignes = []; const cles = new Set(); let aValeurs = false;
+    const entrees = donnees instanceof Map ? [...donnees.entries()].map(([k, v], i) => [i, v, k]) : donnees instanceof Set ? [...donnees].map((v, i) => [i, v]) : Object.entries(donnees);
+    const indexNom = donnees instanceof Map ? '(iteration index)' : donnees instanceof Set ? '(iteration index)' : '(index)';
+    for (const [k, v, cleMap] of entrees) {
+      const ligne = { __idx: String(k) };
+      if (cleMap !== undefined) ligne.Key = fmt(cleMap);
+      if (v !== null && typeof v === 'object' && !(donnees instanceof Map)) { for (const [kk, vv] of Object.entries(v)) { if (!colonnes || colonnes.includes(kk)) { cles.add(kk); ligne[kk] = fmt(vv); } } } else { aValeurs = true; ligne.__val = fmt(v); }
+      lignes.push(ligne);
+    }
+    const cols = [indexNom, ...(donnees instanceof Map ? ['Key'] : []), ...(colonnes ?? [...cles]), ...(aValeurs ? ['Values'] : [])];
+    const cell = (l, col) => (col === indexNom ? l.__idx : col === 'Values' ? (l.__val ?? '') : (l[col] ?? ''));
+    const larg = cols.map((c) => Math.max([...c].length, ...lignes.map((l) => [...cell(l, c)].length)) + 2);
+    const centre = (t, w) => ` ${t}${' '.repeat(Math.max(0, w - 1 - [...t].length))}`;
+    const sep = (a, b, c) => a + larg.map((w) => '─'.repeat(w)).join(b) + c;
+    return [sep('┌', '┬', '┐'), `│${cols.map((c, i) => centre(c, larg[i])).join('│')}│`, sep('├', '┼', '┤'), ...lignes.map((l) => `│${cols.map((c, i) => centre(cell(l, c), larg[i])).join('│')}│`), sep('└', '┴', '┘')].join('\n');
+  }
+  const console_ = {
+    log: (...a) => ecrireSortie(`${ligneDe(R.format(...a))}\n`),
+    error: (...a) => ecrireErreur(`${ligneDe(R.format(...a))}\n`),
+    dir: (o, opts) => ecrireSortie(`${ligneDe(R.inspect(o, { customInspect: false, ...opts }))}\n`),
+    dirxml: (...a) => console_.log(...a),
+    table: (d, cols) => ecrireSortie(`${ligneDe(tableau(d, cols))}\n`),
+    assert(c, ...a) { if (!c) { if (typeof a[0] === 'string') a[0] = `Assertion failed: ${a[0]}`; else a.unshift('Assertion failed'); console_.warn(...a); } },
+    count(l = 'default') { const n = (compteurs.get(l) ?? 0) + 1; compteurs.set(l, n); console_.log(`${l}: ${n}`); },
+    countReset(l = 'default') { compteurs.delete(l); },
+    group(...a) { if (a.length) console_.log(...a); indentation += '  '; },
+    groupEnd() { indentation = indentation.slice(0, -2); },
+    time(l = 'default') { chronos.set(l, Date.now()); },
+    timeEnd(l = 'default') { const d = chronos.get(l); if (d === undefined) return; chronos.delete(l); console_.log(`${l}: ${Date.now() - d}ms`); },
+    timeLog(l = 'default', ...a) { const d = chronos.get(l); if (d === undefined) return; console_.log(`${l}: ${Date.now() - d}ms`, ...a); },
+    trace(...a) { console_.error(`Trace${a.length ? `: ${R.format(...a)}` : ''}\n${(new Error().stack ?? '').split('\n').slice(1).join('\n')}`); },
+    clear() {},
+  };
+  console_.info = console_.log; console_.debug = console_.log; console_.warn = console_.error; console_.groupCollapsed = console_.group;
+  for (const k of Object.keys(console_)) { const f = console_[k]; Object.defineProperty(f, 'name', { value: k }); }
+
+  // =================================================================================================================== modules
+  const os = {
+    EOL: '\n', platform: () => 'linux', type: () => 'Linux', arch: () => 'x64', release: () => '6.0.0-devstation', version: () => '#1 DevStation', endianness: () => 'LE', machine: () => 'x86_64',
+    homedir: () => ENV.HOME ?? '/', tmpdir: () => '/tmp', hostname: () => ent.nomMachine ?? 'devstation', uptime: () => 12345.67, loadavg: () => [0, 0, 0],
+    totalmem: () => 8589934592, freemem: () => 4294967296, cpus: () => [], availableParallelism: () => 1, networkInterfaces: () => ({}),
+    userInfo: () => ({ uid: 1000, gid: 1000, username: ent.utilisateur ?? 'dev', homedir: ENV.HOME ?? '/', shell: '/bin/devsh' }), devNull: '/dev/null',
+    constants: { signals: { SIGINT: 2, SIGTERM: 15, SIGKILL: 9 }, errno: {} },
+  };
+  const octetsAleatoires = (n) => { const b = R.Buffer.alloc(n); for (let i = 0; i < n; i += 65536) g.crypto.getRandomValues(b.subarray(i, Math.min(n, i + 65536))); return b; };
+  const hachage = (algo) => {
+    const rot = (x, n) => (x << n) | (x >>> (32 - n));
+    const preparer = (m, grand) => {
+      const l = m.length; const nb = ((l + 9 + 63) >> 6) << 6; const t = new Uint8Array(nb); t.set(m); t[l] = 0x80;
+      const v = new DataView(t.buffer); const bits = l * 8;
+      if (grand) { v.setUint32(nb - 8, Math.floor(bits / 4294967296)); v.setUint32(nb - 4, bits >>> 0); } else { v.setUint32(nb - 8, bits >>> 0, true); v.setUint32(nb - 4, Math.floor(bits / 4294967296), true); }
+      return v;
+    };
+    if (algo === 'sha256') {
+      const K = new Uint32Array(64); const primes = []; for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+      primes.forEach((p, i) => { K[i] = Math.floor((p ** (1 / 3) % 1) * 4294967296); });
+      return (m) => {
+        const v = preparer(m, true); const H = new Uint32Array(primes.slice(0, 8).map((p) => Math.floor((p ** 0.5 % 1) * 4294967296)));
+        const w = new Uint32Array(64);
+        for (let o = 0; o < v.byteLength; o += 64) {
+          for (let i = 0; i < 16; i++) w[i] = v.getUint32(o + i * 4);
+          for (let i = 16; i < 64; i++) { const s0 = rot(w[i - 15], 25) ^ rot(w[i - 15], 14) ^ (w[i - 15] >>> 3); const s1 = rot(w[i - 2], 15) ^ rot(w[i - 2], 13) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+          let [a, b, c, d, e, f, gg, h] = H;
+          for (let i = 0; i < 64; i++) {
+            const S1 = rot(e, 26) ^ rot(e, 21) ^ rot(e, 7); const ch = (e & f) ^ (~e & gg); const t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+            const S0 = rot(a, 30) ^ rot(a, 19) ^ rot(a, 10); const mj = (a & b) ^ (a & c) ^ (b & c); const t2 = (S0 + mj) | 0;
+            h = gg; gg = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+          }
+          H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += gg; H[7] += h;
+        }
+        const out = new Uint8Array(32); const ov = new DataView(out.buffer); H.forEach((x, i) => ov.setUint32(i * 4, x)); return out;
+      };
+    }
+    if (algo === 'sha1') {
+      return (m) => {
+        const v = preparer(m, true); let h0 = 0x67452301; let h1 = 0xefcdab89 | 0; let h2 = 0x98badcfe | 0; let h3 = 0x10325476; let h4 = 0xc3d2e1f0 | 0; const w = new Uint32Array(80);
+        for (let o = 0; o < v.byteLength; o += 64) {
+          for (let i = 0; i < 16; i++) w[i] = v.getUint32(o + i * 4);
+          for (let i = 16; i < 80; i++) w[i] = rot(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+          let a = h0; let b = h1; let c = h2; let d = h3; let e = h4;
+          for (let i = 0; i < 80; i++) {
+            const [f, k] = i < 20 ? [(b & c) | (~b & d), 0x5a827999] : i < 40 ? [b ^ c ^ d, 0x6ed9eba1] : i < 60 ? [(b & c) | (b & d) | (c & d), 0x8f1bbcdc | 0] : [b ^ c ^ d, 0xca62c1d6 | 0];
+            const t = (rot(a, 5) + f + e + k + w[i]) | 0; e = d; d = c; c = rot(b, 30); b = a; a = t;
+          }
+          h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+        }
+        const out = new Uint8Array(20); const ov = new DataView(out.buffer); [h0, h1, h2, h3, h4].forEach((x, i) => ov.setUint32(i * 4, x)); return out;
+      };
+    }
+    if (algo === 'md5') {
+      const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]; const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0);
+      return (m) => {
+        const v = preparer(m, false); let a0 = 0x67452301; let b0 = 0xefcdab89 | 0; let c0 = 0x98badcfe | 0; let d0 = 0x10325476;
+        for (let o = 0; o < v.byteLength; o += 64) {
+          let a = a0; let b = b0; let c = c0; let d = d0;
+          for (let i = 0; i < 64; i++) {
+            let f; let gi;
+            if (i < 16) { f = (b & c) | (~b & d); gi = i; } else if (i < 32) { f = (d & b) | (~d & c); gi = (5 * i + 1) % 16; } else if (i < 48) { f = b ^ c ^ d; gi = (3 * i + 5) % 16; } else { f = c ^ (b | ~d); gi = (7 * i) % 16; }
+            f = (f + a + K[i] + v.getUint32(o + gi * 4, true)) | 0; a = d; d = c; c = b; b = (b + rot(f, S[(i >> 4) * 4 + (i % 4)])) | 0;
+          }
+          a0 = (a0 + a) | 0; b0 = (b0 + b) | 0; c0 = (c0 + c) | 0; d0 = (d0 + d) | 0;
+        }
+        const out = new Uint8Array(16); const ov = new DataView(out.buffer); [a0, b0, c0, d0].forEach((x, i) => ov.setUint32(i * 4, x, true)); return out;
+      };
+    }
+    return null;
+  };
+  const crypto = {
+    randomBytes: (n) => octetsAleatoires(n),
+    randomUUID: () => { const b = octetsAleatoires(16); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = b.toString('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; },
+    randomInt(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.floor((octetsAleatoires(4).readUInt32BE(0) / 4294967296) * (b - a)); },
+    getRandomValues: (t) => g.crypto.getRandomValues(t),
+    createHash(algo) {
+      const f = hachage(String(algo).toLowerCase());
+      if (!f) throw erreurNode('Digest method not supported', 'ERR_OSSL_EVP_UNSUPPORTED');
+      const morceaux = [];
+      const h = { update(d, e2) { morceaux.push(octetsDe(d, e2)); return h; }, digest(e2) { const tout = R.Buffer.concat(morceaux); const r = R.Buffer.from(f(tout)); return e2 ? r.toString(e2) : r; } };
+      return h;
+    },
+    getHashes: () => ['md5', 'sha1', 'sha256'],
+  };
+  const url = {
+    URL: g.URL, URLSearchParams: g.URLSearchParams,
+    fileURLToPath(u) { const x = typeof u === 'string' ? new g.URL(u) : u; if (x.protocol !== 'file:') throw erreurType('The URL must be of scheme file', 'ERR_INVALID_URL_SCHEME'); return decodeURIComponent(x.pathname); },
+    pathToFileURL(p) { return new g.URL(`file://${P.resolve(cwd, p).split('/').map(encodeURIComponent).join('/')}`); },
+  };
+  // readline : lit les lignes d'un flux (stdin ou fichier) ; `question` affiche l'invite et lit la ligne suivante
+  function creerInterface(opts) {
+    const o = opts ?? {};
+    const rl = new R.EventEmitter();
+    const sortie = o.output ?? null; const lignes = []; let reste = ''; let fin = false; let clos = false; let questions = [];
+    const livrer = () => {
+      while (lignes.length > 0) {
+        const l = lignes.shift();
+        if (questions.length > 0) { const q = questions.shift(); appelerProtege(() => q(l)); } else rl.emit('line', l);
+      }
+      if (fin && !clos) fermer();
+    };
+    const fermer = () => { if (clos) return; clos = true; rl.emit('close'); };
+    const entree = o.input ?? procStdin;
+    entree.on('data', (d) => { reste += typeof d === 'string' ? d : dec.decode(d); const morceaux = reste.split(/\r?\n/); reste = morceaux.pop(); lignes.push(...morceaux); livrer(); });
+    entree.on('end', () => { if (reste !== '') { lignes.push(reste); reste = ''; } fin = true; livrer(); });
+    rl.question = (q, a, b) => { const cb = typeof a === 'function' ? a : b; sortie?.write?.(q); if (clos) throw erreurNode('readline was closed', 'ERR_USE_AFTER_CLOSE'); questions.push(cb); };
+    rl.close = fermer; rl.setPrompt = () => {}; rl.prompt = () => { sortie?.write?.('> '); }; rl.write = () => {}; rl.pause = () => rl; rl.resume = () => rl; rl.getPrompt = () => '> ';
+    rl[Symbol.asyncIterator] = async function* () {
+      const file = []; let attente = null; let ferme = false;
+      rl.on('line', (l) => { file.push(l); attente?.(); }); rl.on('close', () => { ferme = true; attente?.(); });
+      for (;;) { if (file.length) { yield file.shift(); continue; } if (ferme) return; await new Promise((ok) => { attente = ok; }); attente = null; }
+    };
+    return rl;
+  }
+  const readline = { createInterface: creerInterface, promises: null, clearLine: () => true, cursorTo: () => true, moveCursor: () => true, clearScreenDown: () => true, emitKeypressEvents() {} };
+  readline.promises = { createInterface: (o) => { const rl = creerInterface(o); const q = rl.question; rl.question = (txt) => new Promise((ok) => q(txt, ok)); return rl; } };
+  const childProcess = new Proxy({}, { get() { throw erreurNode('child_process n\'est pas disponible dans le terminal de DevStation (aucun programme ne peut être lancé depuis un script).', 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'); } });
+
+  const integres = {
+    fs, 'fs/promises': fsPromesses, path: P, 'path/posix': P, os, util: R.util, events: R.EventEmitter, assert: R.assert, 'assert/strict': R.assert.strict, buffer: { Buffer: R.Buffer, constants: { MAX_LENGTH: 4294967296 } },
+    url, timers, 'timers/promises': timersPromises, readline, 'readline/promises': readline.promises, crypto, process, console: console_, string_decoder: { StringDecoder: class { constructor(e2 = 'utf8') { this.e = e2; } write(b) { return R.Buffer.from(b).toString(this.e); } end(b) { return b ? this.write(b) : ''; } } },
+    perf_hooks: { performance: g.performance }, child_process: childProcess, module: { builtinModules: [], createRequire: (f) => fabriquerRequire(typeof f === 'string' ? f.replace(/^file:\/\//, '') : url.fileURLToPath(f)) },
+    tty: { isatty: () => false }, v8: {}, worker_threads: { isMainThread: true, parentPort: null, workerData: null, threadId: 0 },
+  };
+  const NOMS_INTEGRES = new Set(Object.keys(integres));
+
+  // ------------------------------------------------------------------------------------------ modules ES (traduction vers CommonJS)
+  const reImport = /(?<=^|[;}])[ \t]*import\s+(?!\()([\s\S]*?)\s+from\s*(['"])([^'"\n]+)\2[ \t]*;?/gm;
+  const reImportSimple = /(?<=^|[;}])[ \t]*import\s*(['"])([^'"\n]+)\1[ \t]*;?/gm;
+  const EN_ESM = /^\s*(?:import\s*(?:[\w${*]|['"])|export\s+(?:default\b|const\b|let\b|var\b|function\b|class\b|async\b|\{|\*))/m;
+  function transformerEsm(code) {
+    const getters = [];
+    const nouvelles = (m) => '\n'.repeat((m.match(/\n/g) ?? []).length);
+    let t = code.replace(reImportSimple, (m, q, mod) => `require(${JSON.stringify(mod)});${nouvelles(m)}`);
+    t = t.replace(reImport, (m, clause, q, mod) => {
+      const req = `__h.ns(require(${JSON.stringify(mod)}))`;
+      const parties = []; let c = clause.trim();
+      const ns = /^(?:([\w$]+)\s*,\s*)?\*\s+as\s+([\w$]+)$/.exec(c);
+      const accolades = /^(?:([\w$]+)\s*,\s*)?\{([\s\S]*)\}$/.exec(c);
+      if (ns) { if (ns[1]) parties.push(`const ${ns[1]} = __h.def(require(${JSON.stringify(mod)}));`); parties.push(`const ${ns[2]} = ${req};`); } else if (accolades) {
+        if (accolades[1]) parties.push(`const ${accolades[1]} = __h.def(require(${JSON.stringify(mod)}));`);
+        const noms = accolades[2].split(',').map((s) => s.trim()).filter(Boolean).map((s) => { const [a, b] = s.split(/\s+as\s+/); return b ? `${a.replace(/^type\s+/, '')}: ${b}` : a; });
+        if (noms.length) parties.push(`const { ${noms.join(', ')} } = ${req};`);
+      } else { c = c.replace(/\s+/g, ' '); parties.push(`const ${c} = __h.def(require(${JSON.stringify(mod)}));`); }
+      return parties.join(' ') + nouvelles(m);
+    });
+    t = t.replace(/(?<=^|[;}])([ \t]*)export\s+default\s+(async\s+function\s*\*?|function\s*\*?|class)\s+([\w$]+)/gm, (m, sp, mot, nom) => { getters.push(['default', nom]); return `${sp}${mot} ${nom}`; });
+    t = t.replace(/(?<=^|[;}])([ \t]*)export\s+default\s+/gm, '$1exports.default = ');
+    t = t.replace(/(?<=^|[;}])([ \t]*)export\s+(async\s+function\s*\*?|function\s*\*?|class)\s+([\w$]+)/gm, (m, sp, mot, nom) => { getters.push([nom, nom]); return `${sp}${mot} ${nom}`; });
+    t = t.replace(/(?<=^|[;}])([ \t]*)export\s+(const|let|var)\s+(\{[^}]*\}|\[[^\]]*\]|[\w$]+)/gm, (m, sp, mot, noms) => {
+      const liste = /^[{[]/.test(noms) ? noms.slice(1, -1).split(',').map((s) => s.split(':').pop().split('=')[0].trim()).filter(Boolean) : [noms];
+      for (const n of liste) getters.push([n, n]);
+      return `${sp}${mot} ${noms}`;
+    });
+    t = t.replace(/(?<=^|[;}])[ \t]*export\s*\{([\s\S]*?)\}\s*(?:from\s*(['"])([^'"\n]+)\2)?[ \t]*;?/gm, (m, noms, q, mod) => {
+      const liste = noms.split(',').map((s) => s.trim()).filter(Boolean).map((s) => s.split(/\s+as\s+/));
+      if (mod) return `{ const __m = __h.ns(require(${JSON.stringify(mod)})); ${liste.map(([a, b]) => `Object.defineProperty(exports, ${JSON.stringify(b ?? a)}, { enumerable: true, get: () => __m[${JSON.stringify(a)}] });`).join(' ')} }${nouvelles(m)}`;
+      for (const [a, b] of liste) getters.push([b ?? a, a]);
+      return nouvelles(m);
+    });
+    t = t.replace(/(?<=^|[;}])[ \t]*export\s*\*\s*from\s*(['"])([^'"\n]+)\1[ \t]*;?/gm, (m, q, mod) => `Object.assign(exports, __h.ns(require(${JSON.stringify(mod)})));${nouvelles(m)}`);
+    const prefixe = `Object.defineProperty(exports, '__esModule', { value: true }); ${getters.map(([ext, loc]) => `Object.defineProperty(exports, ${JSON.stringify(ext)}, { enumerable: true, get: () => ${loc} });`).join(' ')} `;
+    return { code: t, prefixe };
+  }
+
+  // ------------------------------------------------------------------------------------------ chargement des modules (require)
+  const cache = {};
+  const NOMS_ENTREE = ['', '.js', '.json', '.cjs', '.mjs', '/index.js', '/index.json', '/index.cjs', '/index.mjs'];
+  function chercherFichier(c) {
+    if (typeDe(c) === 'f') return c;
+    if (typeDe(c) === 'd') {
+      const pj = `${c}/package.json`;
+      if (typeDe(pj) === 'f') { try { const j = JSON.parse(dec.decode(FS.get(pj).c)); const m = j.main ?? (typeof j.exports === 'string' ? j.exports : j.exports?.['.']?.require ?? j.exports?.['.']?.default ?? j.exports?.['.']); if (typeof m === 'string') { const r = chercherFichier(P.resolve(c, m)); if (r) return r; } } catch { /* package.json abîmé */ } }
+    }
+    for (const e2 of NOMS_ENTREE.slice(1)) if (typeDe(c + e2) === 'f') return c + e2;
+    return null;
+  }
+  function resoudreModule(spec, depuis) {
+    if (typeof spec !== 'string') throw erreurType(`The "id" argument must be of type string. Received ${decrire(spec)}`);
+    const nu = spec.startsWith('node:') ? spec.slice(5) : spec;
+    if (NOMS_INTEGRES.has(nu)) return { integre: nu };
+    let trouve = null;
+    if (spec.startsWith('./') || spec.startsWith('../') || spec.startsWith('/') || spec === '.' || spec === '..') trouve = chercherFichier(P.resolve(P.dirname(depuis), spec));
+    else if (spec.startsWith('file://')) trouve = chercherFichier(url.fileURLToPath(spec));
+    else for (let d = P.dirname(depuis); ; d = P.dirname(d)) { trouve = chercherFichier(P.join(d, 'node_modules', spec)); if (trouve || d === '/') break; }
+    if (!trouve) { const e = new Error(`Cannot find module '${spec}'\nRequire stack:\n- ${depuis}`); e.code = 'MODULE_NOT_FOUND'; e.requireStack = [depuis]; throw e; }
+    return { fichier: trouve };
+  }
+  function packageTypeModule(c) {
+    for (let d = P.dirname(c); ; d = P.dirname(d)) {
+      const pj = `${d === '/' ? '' : d}/package.json`;
+      if (typeDe(pj) === 'f') { try { return JSON.parse(dec.decode(FS.get(pj).c)).type === 'module'; } catch { return false; } }
+      if (d === '/') return false;
+    }
+  }
+  const aidesEsm = {
+    ns: (m) => (m && m.__esModule ? m : (m !== null && (typeof m === 'object' || typeof m === 'function') ? Object.assign(Object.create(null), m, { default: m }) : { default: m })),
+    def: (m) => (m && m.__esModule ? m.default : m),
+  };
+  async function importDynamique(spec, depuis) {
+    const r = resoudreModule(spec, depuis);
+    const m = r.integre ? integres[r.integre] : chargerFichier(r.fichier, null);
+    return aidesEsm.ns(m);
+  }
+  function fabriquerRequire(depuis, module_) {
+    const req = (spec) => {
+      const r = resoudreModule(spec, depuis);
+      return r.integre ? integres[r.integre] : chargerFichier(r.fichier, module_ ?? null);
+    };
+    req.resolve = (spec) => { const r = resoudreModule(spec, depuis); return r.integre ? spec : r.fichier; };
+    req.cache = cache; Object.defineProperty(req, 'main', { get: () => principal, enumerable: true });
+    return req;
+  }
+  let principal;
+  const CADRE_DEBUT = '(async function (exports, require, module, __filename, __dirname, __h) {';
+  function compiler(fichier, code, esm) {
+    let prefixe = ''; let corps = code;
+    if (esm) { const r = transformerEsm(code); corps = r.code; prefixe = r.prefixe; }
+    corps = corps.replace(/(?<![\w$.])import\s*\(/g, '__h.imp(').replace(/(?<![\w$.])import\.meta\b/g, '__h.meta');
+    if (corps.startsWith('#!')) corps = `//${corps}`;
+    const entete = esm ? CADRE_DEBUT : '(function (exports, require, module, __filename, __dirname, __h) {';
+    const f = (0, eval)(`${entete}${prefixe}${corps}\n})\n//# sourceURL=${fichier}`);
+    decalages[fichier] = entete.length + prefixe.length;
+    return { f };
+  }
+  function chargerFichier(fichier, parent) {
+    if (cache[fichier]) return cache[fichier].exports;
+    const brut = dec.decode(FS.get(fichier).c);
+    const module_ = { exports: {}, id: fichier, filename: fichier, loaded: false, children: [], paths: [], parent, path: P.dirname(fichier), require: null };
+    module_.require = fabriquerRequire(fichier, module_);
+    cache[fichier] = module_;
+    if (fichier.endsWith('.json')) {
+      try { module_.exports = JSON.parse(brut.replace(/^﻿/, '')); } catch (e) { delete cache[fichier]; e.message = `${fichier}: ${e.message}`; throw e; }
+      module_.loaded = true; return module_.exports;
+    }
+    const esm = fichier.endsWith('.mjs') || (!fichier.endsWith('.cjs') && (EN_ESM.test(brut) || (fichier.endsWith('.js') && packageTypeModule(fichier) && /\b(import|export)\b/.test(brut))));
+    const { f } = compiler(fichier, brut, esm);
+    const aides = { ...aidesEsm, imp: (s) => importDynamique(s, fichier), meta: { url: `file://${fichier}`, filename: fichier, dirname: P.dirname(fichier), resolve: (s) => (s.startsWith('.') ? `file://${P.resolve(P.dirname(fichier), s)}` : s) } };
+    let rendu;
+    try { rendu = f.call(module_.exports, module_.exports, module_.require, module_, fichier, P.dirname(fichier), aides); } catch (e) { delete cache[fichier]; throw e; }
+    if (esm && rendu && typeof rendu.then === 'function') {
+      rendu.catch((e) => { delete cache[fichier]; echecFatal(e); });
+      attentesModules.push(rendu);
+    }
+    module_.loaded = true;
+    return module_.exports;
+  }
+  const attentesModules = [];
+  const decalages = {};
+
+  // ================================================================================================================ erreurs fatales
+  function afficherErreurFatale(e, rejet) {
+    let corps; let entete = '';
+    const estErreur = e instanceof Error || (e && typeof e === 'object' && typeof e.stack === 'string');
+    if (estErreur) {
+      const m = /(\/[^\s()]*):(\d+):(\d+)/.exec(String(e.stack).split('\n').find((l) => l.startsWith('    at ') && /\(?\/[^\s()]*:\d+:\d+\)?$/.test(l)) ?? '');
+      if (m && FS.get(m[1])?.t === 'f') {
+        const lignes = dec.decode(FS.get(m[1]).c).split('\n'); const n = Number(m[2]); let col = Number(m[3]) - 1;
+        if (lignes[n - 1] !== undefined) {
+          // une erreur levée par « throw new X() » : Node montre le « throw », pas le « new »
+          if (!rejet) { const t = lignes[n - 1].lastIndexOf('throw', col); if (t >= 0 && lignes[n - 1].slice(t + 5, col).trim() === '') col = t; }
+          entete = `${m[1]}:${n}\n${lignes[n - 1]}\n${' '.repeat(Math.max(0, col))}^\n\n`;
+        }
+      }
+      corps = R.inspect(e);
+    } else if (rejet) {
+      corps = `[UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "${R.inspect(e)}".] {\n  code: 'ERR_UNHANDLED_REJECTION'\n}`;
+    } else corps = `Uncaught ${R.inspect(e)}\n(Use \`node --trace-uncaught ...\` to show where the exception was thrown)`;
+    ecrireErreur(`${entete}${corps}\n\nNode.js ${VERSION}\n`);
+  }
+  function echecFatal(e, rejet = false) {
+    if (fini) return;
+    if (e instanceof SortieProcessus) { terminer(e.code); return; }
+    const ecouteurs = process.listenerCount(rejet ? 'unhandledRejection' : 'uncaughtException');
+    if (ecouteurs > 0) {
+      try { if (rejet) process.emit('unhandledRejection', e, Promise.resolve()); else process.emit('uncaughtException', e, 'uncaughtException'); } catch (x) { echecFatal(x); }
+      planifierRepos();
+      return;
+    }
+    afficherErreurFatale(e, rejet);
+    codeSortie = rejet ? 1 : 1;
+    terminer(1, true);
+  }
+  function appelerProtege(f) {
+    try { f(); } catch (e) { echecFatal(e); }
+    if (!fini) viderTicks();
+  }
+  hote.surRejet?.((raison) => echecFatal(raison, true));
+
+  // ================================================================================================================ fin du processus
+  function planifierRepos() {
+    if (reposPlanifie || fini || actifs > 0) return;
+    reposPlanifie = true;
+    vraiSetTimeout(() => {
+      reposPlanifie = false;
+      if (fini || actifs > 0) return;
+      try { process.emit('beforeExit', codeSortie ?? 0); } catch (e) { echecFatal(e); return; }
+      if (fini) return;
+      if (actifs > 0) return;
+      terminer(codeSortie ?? 0);
+    }, 0);
+  }
+  function terminer(code, dejaErreur = false) {
+    if (fini) return;
+    codeSortie = code;
+    if (!dejaErreur) { try { process.emit('exit', code); } catch (e) { if (!(e instanceof SortieProcessus)) { afficherErreurFatale(e, false); codeSortie = 1; } else codeSortie = e.code; } }
+    else { try { process.emit('exit', code); } catch { /* ignoré */ } }
+    fini = true;
+    canalImmediat.port1.close(); canalImmediat.port2.close();
+    for (const t of minuteries) { vraiClearTimeout(t._id); vraiClearInterval(t._id); }
+    minuteries.clear();
+    const ecritures = [];
+    const supprimes = [...INITIAL.keys()].filter((k) => !FS.has(k) || (INITIAL.get(k).t !== FS.get(k).t));
+    supprimes.sort((a, b) => b.length - a.length).forEach((k) => ecritures.push({ op: 'supprimer', chemin: k }));
+    const nouveaux = [...FS.entries()].filter(([k, v]) => k !== '/' && INITIAL.get(k) !== v && (INITIAL.get(k)?.t !== v.t || v.t === 'f' || !INITIAL.has(k)));
+    nouveaux.sort((a, b) => (a[1].t === b[1].t ? (a[0] < b[0] ? -1 : 1) : a[1].t === 'd' ? -1 : 1));
+    for (const [k, v] of nouveaux) ecritures.push(v.t === 'd' ? { op: 'dossier', chemin: k } : { op: 'fichier', chemin: k, contenu: v.c });
+    resoudreFin({ code: Number(code) || 0, ecritures });
+  }
+
+  // ================================================================================================================ lancement
+  const globales = { process, console: console_, Buffer: R.Buffer, setTimeout: nSetTimeout, setInterval: nSetInterval, setImmediate: nSetImmediate, clearTimeout: annulerTimeout, clearInterval: annulerTimeout, clearImmediate: annulerTimeout, global: g };
+  for (const [k, v] of Object.entries(globales)) Object.defineProperty(g, k, { value: v, configurable: true, writable: true, enumerable: false });
+  // Les frames de la pile qui viennent du moteur de simulation sont cachées : on ne garde que celles du projet.
+  Error.prepareStackTrace = (err, sites) => {
+    let tete; try { tete = Error.prototype.toString.call(err); } catch { tete = 'Error'; }
+    const lignes = [];
+    for (const s of sites) {
+      const n = s.getScriptNameOrSourceURL?.() || s.getFileName?.() || '';
+      if (!(n.startsWith('/') || n === '[eval]')) continue;
+      let l = s.getLineNumber(); let c = s.getColumnNumber();
+      if (l === 1 && decalages[n]) c -= decalages[n];
+      let nom = s.getFunctionName();
+      const t = s.getTypeName?.();
+      if (!nom && t && !s.isToplevel?.() && !s.isEval?.()) nom = `${t}.<anonymous>`; else if (nom && t && t !== 'Object' && s.isMethodCall?.() && !nom.startsWith(`${t}.`)) nom = `${t}.${nom}`;
+      const lieu = `${n}:${l}:${c}`;
+      lignes.push(`\n    at ${s.isAsync?.() ? 'async ' : ''}${nom ? `${nom} (${lieu})` : lieu}`);
+    }
+    return tete + lignes.join('');
+  };
+
+  vraiSetTimeout(() => {
+    try {
+      if (ent.eval) {
+        const wrapper = (0, eval)('(function (exports, require, module, __filename, __dirname, __h, __code) { return eval(__code); })');
+        const module_ = { exports: {}, id: '[eval]', filename: P.join(cwd, '[eval]'), loaded: false, children: [], paths: [], parent: null, path: cwd, require: null };
+        module_.require = fabriquerRequire(P.join(cwd, '[eval]'), module_);
+        principal = module_;
+        const aides = { ...aidesEsm, imp: (s) => importDynamique(s, P.join(cwd, '[eval]')), meta: {} };
+        const r = wrapper.call(module_.exports, module_.exports, module_.require, module_, '[eval]', cwd, aides, `${ent.source}\n//# sourceURL=[eval]`);
+        if (ent.eval === 'p') console_.log(r);
+      } else {
+        const module_ = { exports: {}, id: '.', filename: ent.fichier, loaded: false, children: [], paths: [], parent: null, path: P.dirname(ent.fichier), require: null };
+        module_.require = fabriquerRequire(ent.fichier, module_);
+        principal = module_;
+        cache[ent.fichier] = module_;
+        // le fichier principal se lit depuis le disque (il a déjà été vérifié par la commande) : on le compile ici pour garder la même mécanique
+        const brut = ent.source;
+        const esm2 = ent.fichier.endsWith('.mjs') || (!ent.fichier.endsWith('.cjs') && (EN_ESM.test(brut) || (ent.fichier.endsWith('.js') && packageTypeModule(ent.fichier) && /\b(import|export)\b/.test(brut))));
+        const { f } = compiler(ent.fichier, brut, esm2);
+        const aides = { ...aidesEsm, imp: (s) => importDynamique(s, ent.fichier), meta: { url: `file://${ent.fichier}`, filename: ent.fichier, dirname: P.dirname(ent.fichier), resolve: (s) => (s.startsWith('.') ? `file://${P.resolve(P.dirname(ent.fichier), s)}` : s) } };
+        const rendu = f.call(module_.exports, module_.exports, module_.require, module_, ent.fichier, P.dirname(ent.fichier), aides);
+        if (esm2 && rendu && typeof rendu.then === 'function') rendu.then(() => {}, (e) => echecFatal(e));
+        module_.loaded = true;
+      }
+    } catch (e) { echecFatal(e); }
+    if (!fini) { viderTicks(); planifierRepos(); }
+  }, 0);
+  return termine;
+}
+return { executerScriptNode };
+};
+__defs['js/node-isole.js'] = () => {
+// Le lancement ISOLÉ de `node fichier.js` : le script tourne dans un Worker, lui-même créé dans un cadre (iframe) « sandbox » SANS
+// `allow-same-origin` : le code du projet n'a donc aucun accès à la page de l'IDE, à son disque ni à ses réglages ; et une règle de
+// sécurité du cadre (CSP `connect-src 'none'`) interdit TOUT accès au réseau (fetch, XMLHttpRequest, WebSocket). Arrêter le script =
+// retirer le cadre de la page. Le runtime lui-même est dans node-rt.js (testé sans navigateur) ; ici il n'y a que le transport.
+
+const { installerBase } = __m('js/node-rt-base.js');
+const { executerScriptNode } = __m('js/node-rt.js');
+
+/** Droits du cadre : surtout PAS `allow-same-origin`, `allow-top-navigation` ni `allow-popups`. */
+const SANDBOX_NODE = 'allow-scripts';
+
+/** Règle de sécurité du cadre (et donc du Worker qu'il crée) : rien n'est chargé, aucune connexion n'est permise. */
+const CSP_NODE = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'";
+
+/** Le programme du Worker : le socle, le runtime, et la boucle de messages. Les fonctions sont copiées telles quelles. */
+function texteWorker() {
+  return `"use strict";
+${installerBase.toString()}
+${executerScriptNode.toString()}
+self.onmessage = async (ev) => {
+  const ent = ev.data;
+  const R = {};
+  installerBase(R);
+  const minuterie = self.setTimeout.bind(self); // l'original : le script, lui, reçoit des minuteries de remplacement
+  let segs = []; let taille = 0; let dernier = Date.now(); let reveil = false;
+  const vider = () => { if (segs.length > 0) { self.postMessage({ t: 's', segs }); segs = []; taille = 0; } dernier = Date.now(); };
+  const pousser = (flux, texte) => {
+    if (segs.length > 0 && segs[segs.length - 1][0] === flux) segs[segs.length - 1][1] += texte; else segs.push([flux, texte]);
+    taille += texte.length;
+    if (taille > 16384 || Date.now() - dernier > 30) vider();
+    else if (!reveil) { reveil = true; minuterie(() => { reveil = false; vider(); }, 15); } // un script qui attend ne doit pas garder sa sortie
+  };
+  const hote = {
+    global: self,
+    sortie: (t) => pousser('o', t),
+    erreur: (t) => pousser('e', t),
+    surRejet: (f) => { self.addEventListener('unhandledrejection', (e) => { e.preventDefault(); f(e.reason); }); },
+  };
+  const r = await executerScriptNode(R, ent, hote);
+  vider();
+  self.postMessage({ t: 'fin', code: r.code, ecritures: r.ecritures });
+};
+`;
+}
+
+const PAGE_DU_CADRE = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP_NODE}"><script>
+let w = null;
+window.addEventListener('message', (e) => {
+  if (e.source !== parent) return;
+  const m = e.data;
+  if (m.t !== 'run' || w) return;
+  try {
+    w = new Worker(URL.createObjectURL(new Blob([m.worker], { type: 'text/javascript' })));
+    w.onmessage = (x) => parent.postMessage(x.data, '*');
+    w.onerror = (x) => { x.preventDefault(); parent.postMessage({ t: 'plantage', message: String(x.message || 'worker') }, '*'); };
+    w.postMessage(m.ent);
+  } catch (err) { parent.postMessage({ t: 'plantage', message: String(err && err.message || err) }, '*'); }
+});
+parent.postMessage({ t: 'pret' }, '*');
+<\/script>`;
+
+/**
+ * Lance un script dans le cadre isolé. Retourne `{ promesse, arreter }` : la promesse donne `{ code, ecritures }`, ou `{ erreur }` si le
+ * cadre n'a pas pu démarrer ; `arreter()` détruit tout de suite le cadre (et donc le Worker, même dans une boucle infinie).
+ * @param ent     voir node-rt.js
+ * @param options { surSortie(texte), surErreur(texte), delaiMs }
+ */
+function lancerNodeIsole(ent, { surSortie, surErreur, delaiMs = 30000 }) {
+  const cadre = document.createElement('iframe');
+  cadre.setAttribute('sandbox', SANDBOX_NODE);
+  cadre.setAttribute('aria-hidden', 'true');
+  cadre.tabIndex = -1;
+  cadre.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-10px;top:-10px;visibility:hidden';
+  cadre.srcdoc = PAGE_DU_CADRE;
+  let fini = false; let minuteur = null; let ok;
+  const promesse = new Promise((r) => { ok = r; });
+  const terminer = (resultat) => {
+    if (fini) return;
+    fini = true;
+    clearTimeout(minuteur);
+    window.removeEventListener('message', surMessage);
+    cadre.remove();
+    ok(resultat);
+  };
+  const surMessage = (e) => {
+    if (e.source !== cadre.contentWindow) return;
+    const m = e.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'pret') cadre.contentWindow.postMessage({ t: 'run', worker: texteWorker(), ent }, '*');
+    else if (m.t === 's' && Array.isArray(m.segs)) { for (const [flux, texte] of m.segs) { if (typeof texte !== 'string') continue; if (flux === 'e') surErreur(texte); else surSortie(texte); } }
+    else if (m.t === 'fin') terminer({ code: Number(m.code) || 0, ecritures: Array.isArray(m.ecritures) ? m.ecritures : [] });
+    else if (m.t === 'plantage') terminer({ erreur: String(m.message ?? '') });
+  };
+  window.addEventListener('message', surMessage);
+  minuteur = setTimeout(() => terminer({ delai: true }), delaiMs);
+  document.body.append(cadre);
+  return { promesse, arreter: () => terminer({ arrete: true }) };
+}
+return { SANDBOX_NODE, CSP_NODE, texteWorker, lancerNodeIsole };
+};
 __defs['js/ansi.js'] = () => {
 // Fonctions pures du terminal : lecture des séquences de couleur ANSI (SGR) dans la sortie des commandes, détection des liens
 // et des occurrences d'une recherche. Aucune page web ici : testé avec `node --test`. La sortie reste du TEXTE : l'interface
@@ -22938,6 +24995,7 @@ __defs['js/terminal-ui.js'] = () => {
 const { ICONES } = __m('js/icones.js');
 const { T, texteErreur } = __m('js/textes.js');
 const { creerShell } = __m('js/shell.js');
+const { lancerNodeIsole } = __m('js/node-isole.js');
 const { analyserAnsi, presentation, trouverLiens, trouverOccurrences, STYLE_VIDE } = __m('js/ansi.js');
 
 const X = T.terminal;
@@ -23069,7 +25127,7 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
       s.champ.focus();
     });
     const shell = creerShell({
-      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git, lireLigne,
+      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git, lireLigne, executerNode: lancerNodeIsole,
     });
     const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, attente: null, lecture: null, bouton: null, dossier, style: STYLE_VIDE, rech, ranges: [], courant: -1 };
     rech.brancher(s);

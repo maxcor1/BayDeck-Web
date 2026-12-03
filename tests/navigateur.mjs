@@ -2845,6 +2845,53 @@ try {
     await capture('terminal-archives');
   });
 
+  await essai('terminal : node fichier.js (Worker dans un cadre isolé : écrit le projet, réseau et IDE inaccessibles, boucle infinie arrêtée par Ctrl + C)', async () => {
+    const CHAMP = `${SESSION} .terminal-champ`;
+    const script = [
+      "console.log('bonjour', { a: [1, 2] });",
+      "require('fs').writeFileSync('res.txt', 'écrit par node\\n');",
+      '(async () => {',
+      "  try { await fetch('data:text/plain,ouvert'); console.log('FETCH OUVERT'); } catch (e) { console.log('fetch bloqué'); }",
+      "  try { const x = new XMLHttpRequest(); x.open('GET', 'data:text/plain,ouvert', false); x.send(); console.log('XHR OUVERT'); } catch (e) { console.log('xhr bloqué'); }",
+      "  await new Promise((fin) => { let regle = false; let ouvert = false; self.addEventListener('securitypolicyviolation', (e) => { regle = e.violatedDirective; }); const rendre = () => { console.log(ouvert ? 'WS OUVERT' : regle === 'connect-src' ? 'ws bloqué' : 'WS NON BLOQUÉ PAR LA RÈGLE ' + regle); fin(); }; try { const w = new WebSocket('ws://127.0.0.1:9'); w.onopen = () => { ouvert = true; rendre(); }; w.onerror = rendre; w.onclose = rendre; setTimeout(rendre, 3000); } catch (e) { regle = 'connect-src'; rendre(); } });",
+      "  try { const bases = await indexedDB.databases(); console.log('IDB OUVERT', bases.length); } catch (e) { console.log('idb bloqué'); }",
+      "  console.log(typeof window, typeof document, typeof localStorage, typeof parent);",
+      '})();',
+    ].join('\n');
+    await evaluer(`window.devstationWeb.disque.ecrire('/term-test/nodetest/a.js', ${JSON.stringify(script)})`);
+    await termCmd('cd ~/nodetest');
+    await termCmd('node a.js');
+    for (let i = 0; i < 40 && !/undefined undefined undefined/.test(await sortieTerm()); i++) await pause(250);
+    const sortie = await sortieTerm();
+    assert.match(sortie, /cadre isolé/, 'l’avertissement est affiché la première fois');
+    assert.match(sortie, /bonjour \{ a: \[ 1, 2 \] \}\n/, 'console.log sort comme dans Node');
+    for (const attendu of ['fetch bloqué', 'xhr bloqué', 'ws bloqué', 'idb bloqué']) assert.ok(sortie.includes(attendu), `${attendu} (réseau et données de l’IDE inaccessibles)\n${sortie.slice(-600)}`);
+    assert.ok(!/OUVERT/.test(sortie), 'rien ne doit être ouvert');
+    assert.match(sortie, /undefined undefined undefined undefined\n/, 'ni window, ni document, ni localStorage, ni parent');
+    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/term-test/nodetest/res.txt")'), 'écrit par node\n', 'le fichier écrit par le script est sur le disque du projet');
+    assert.equal(await evaluer('document.querySelectorAll("iframe[sandbox=\\"allow-scripts\\"]").length'), 0, 'le cadre est retiré une fois le script fini');
+    await termCmd('node a.js | head -1');
+    for (let i = 0; i < 20 && !/\nbonjour \{ a: \[ 1, 2 \] \}\n/.test((await sortieTerm()).split('node a.js | head -1')[1] ?? ''); i++) await pause(250);
+    assert.ok(!(await sortieTerm()).split('node a.js | head -1')[1].includes('cadre isolé'), 'l’avertissement ne revient pas');
+    // -p, -e, -v
+    await termCmd('node -p "6 * 7"');
+    for (let i = 0; i < 20 && !/\n42\n/.test(await sortieTerm()); i++) await pause(250);
+    assert.match(await sortieTerm(), /\n42\n/);
+    // Boucle infinie : la page reste vivante, Ctrl + C arrête le script
+    await termCmd('node -e "while (true) {}"');
+    await pause(600);
+    assert.equal(await evaluer(`document.querySelector('${CHAMP}').readOnly`), true, 'le script tourne : le champ est bloqué');
+    assert.equal(await evaluer('1 + 1'), 2, 'la page répond pendant que le script boucle (le script est dans un Worker)');
+    await touche('c', 'KeyC', 67, 2);
+    await pause(700);
+    assert.equal(await evaluer(`document.querySelector('${CHAMP}').readOnly`), false, 'Ctrl + C a arrêté le script');
+    assert.match(await sortieTerm(), /\^C\n/);
+    assert.equal(await evaluer('document.querySelectorAll("iframe[sandbox=\\"allow-scripts\\"]").length'), 0, 'le cadre est retiré');
+    await termCmd('echo encore là');
+    assert.match(await sortieTerm(), /\nencore là\n/);
+    await capture('terminal-node');
+  });
+
   await essai('terminal : recherche dans la sortie (Ctrl + Maj + F), précédent / suivant, aucun résultat, Échap', async () => {
     const BARRE = `${SESSION} .terminal-recherche`;
     await termCmd('echo alpha beta alpha');

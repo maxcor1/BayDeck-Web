@@ -7,6 +7,7 @@ import { decoder } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesArchives } from './shell-commandes-archives.js';
+import { creerCommandeNode } from './shell-commande-node.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
 import { estIncomplet } from './shell-analyse.js';
 
@@ -45,9 +46,10 @@ export function jokerVersRegex(motif) {
  * @param textes    les textes du terminal (textes-terminal-*.js)
  * @param options   { racine : dossier de départ, texteErreurDisque(e), maintenant(), ouvrir(chemin) : ouvre un fichier dans l'éditeur,
  *                    utilisateur, machine, couleurs : ajouter des couleurs ANSI quand la sortie va à l'écran,
- *                    lireLigne(invite) : promesse du texte tapé pour `read` quand rien n'est redirigé (null : pas de lecture possible) }
+ *                    lireLigne(invite) : promesse du texte tapé pour `read` quand rien n'est redirigé (null : pas de lecture possible),
+ *                    executerNode(ent, options) : lance `node` dans un cadre isolé (voir node-isole.js) ; null : la commande `node` n'existe pas }
  */
-export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null }) {
+export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs }) {
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0']]);
   let cwd = racine;
@@ -297,6 +299,7 @@ export function creerShell({ disque, textes, racine = '/', texteErreurDisque = (
     commandes: () => commandes,
   };
   Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils));
+  if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f'], [], ctx);
