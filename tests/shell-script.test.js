@@ -201,8 +201,8 @@ test('plusieurs lignes, commentaires, continuation, erreurs de syntaxe, estIncom
   assert.match(r.erreur, /erreur de syntaxe/);
   assert.equal(await sortie(m, 'echo }'), '}\n');
   assert.match((await m.lancer('fi')).erreur, /erreur de syntaxe/);
-  const t = await m.lancer('a=(1 2)');
-  assert.match(t.erreur, /tableaux/);
+  const t = await m.lancer('a=(1 | 2)');
+  assert.match(t.erreur, /tableau mal formé/);
 });
 
 test('autres commandes : xargs, printf -v, let, expr, declare, readonly, env, export, unset', async () => {

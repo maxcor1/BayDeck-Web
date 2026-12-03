@@ -7,6 +7,8 @@
 //   { t: 'var', nom, q, mod }   variable ; mod : null ou { op, … } (voir `analyserParam`)
 //   { t: 'sub', ast, q }   substitution de commande « $(…) »
 //   { t: 'ar', expr, q }   arithmétique « $((…)) »
+//   { t: 'tabl', nom, ajout, elems }   littéral de tableau passé à declare / local / readonly (« declare -A m=([a]=1) »)
+// Une variable avec indice (« ${a[i]} ») porte `idx` (texte) ; une affectation « a=(…) » porte `tableau` (éléments { cle, valeur, ajout }), « a[i]=v » porte `idx` (mot).
 // Les nœuds de l'arbre : seq, et, ou, pipe, simple, si, pour, pourArith, tantque, cas, groupe, sous, fonction, arith, cond.
 
 export class ErreurAnalyse extends Error {
@@ -15,6 +17,7 @@ export class ErreurAnalyse extends Error {
 const echec = (type, pres, incomplet) => { throw new ErreurAnalyse(type, pres, incomplet); };
 
 const NOM_VAR = /^[A-Za-z_][A-Za-z0-9_]*/;
+const DECLARANTS = new Set(['declare', 'typeset', 'local', 'readonly', 'export']);
 const SPECIAUX = '?#@*$!-';
 
 // -------------------------------------------------------------------------------------------- parties de mots
@@ -58,10 +61,19 @@ function analyserParam(contenu, q) {
   if (contenu.length > 1 && (contenu[0] === '#' || contenu[0] === '!') && /^[A-Za-z_0-9]/.test(contenu[1])) { prefixe = contenu[0]; contenu = contenu.slice(1); }
   const m = NOM_VAR.exec(contenu) ?? /^[0-9]+/.exec(contenu);
   if (m) { nom = m[0]; reste = contenu.slice(nom.length); } else if (contenu !== '' && SPECIAUX.includes(contenu[0])) { nom = contenu[0]; reste = contenu.slice(1); } else echec('subst', `\${${contenu}}`);
-  if (reste.startsWith('[')) echec('tableau', `\${${contenu}}`);
   const base = { t: 'var', nom, q, mod: null };
+  if (reste.startsWith('[')) { // « ${a[i]} », « ${a[@]} » : l'indice reste un texte (calculé ou développé à l'exécution)
+    let prof = 0; let f = -1;
+    for (let k = 0; k < reste.length; k++) { if (reste[k] === '[') prof++; else if (reste[k] === ']') { prof--; if (prof === 0) { f = k; break; } } }
+    if (f < 0 || f === 1) echec('subst', `\${${contenu}}`);
+    base.idx = reste.slice(1, f); reste = reste.slice(f + 1);
+  }
   if (prefixe === '#') { if (reste !== '') echec('subst', `\${#${nom}${reste}}`); base.mod = { op: 'longueur' }; return base; }
-  if (prefixe === '!') { if (reste !== '') echec('subst', `\${!${nom}${reste}}`); base.mod = { op: 'indirect' }; return base; }
+  if (prefixe === '!') {
+    if (reste !== '') echec('subst', `\${!${nom}${reste}}`);
+    base.mod = base.idx === '@' || base.idx === '*' ? { op: 'cles' } : { op: 'indirect' };
+    return base;
+  }
   if (reste === '') return base;
   const deux = reste[0] === ':';
   const r1 = deux ? reste.slice(1) : reste;
@@ -484,7 +496,11 @@ function analyserJetons(jetons) {
       if (t.k !== 'mot') break;
       if (mots.length === 0) {
         const a = affectation(t);
-        if (a) { affectations.push(a); p++; continue; }
+        if (a) { affectations.push(a); p += 1 + (a.consomme ?? 0); continue; }
+      } else if (DECLARANTS.has(mots[0].length === 1 && mots[0][0].t === 'lit' ? mots[0][0].s : '') && t.parts.length === 1 && t.parts[0].t === 'lit' && t.parts[0].q === 'n' && /^[A-Za-z_]\w*\+?=$/.test(t.parts[0].s) && estOp(jetons[p + 1], '(')) {
+        // « declare -A m=([a]=1 [b]=2) » : le littéral reste attaché à la commande
+        const l = litteralTableau(p + 1);
+        mots.push([{ t: 'tabl', nom: t.parts[0].s.replace(/\+?=$/, ''), ajout: t.parts[0].s.endsWith('+='), elems: l.elems }]); p += 1 + l.consomme; continue;
       }
       mots.push(t.parts); p++;
     }
@@ -492,15 +508,64 @@ function analyserJetons(jetons) {
     return { t: 'simple', affectations, mots, redirs, ligne };
   }
 
+  /** Coupe un mot « <clé>]=<valeur> » : `depart` = position (dans parts[0].s) de la clé. Retourne { cle: parts, valeur: parts, ajout } ou null. */
+  function couperCle(parts, depart) {
+    for (let k = 0; k < parts.length; k++) {
+      const x = parts[k];
+      if (x.t !== 'lit' || x.q !== 'n') continue;
+      const m = /\]\+?=/.exec(k === 0 ? x.s.slice(depart) : x.s);
+      if (!m) continue;
+      const pos = m.index + (k === 0 ? depart : 0);
+      let cle;
+      if (k === 0) cle = [{ t: 'lit', s: x.s.slice(depart, pos), q: 'n' }];
+      else { cle = parts.slice(0, k).map((y, i) => (i === 0 && y.t === 'lit' ? { ...y, s: y.s.slice(depart) } : y)); cle.push({ t: 'lit', s: x.s.slice(0, pos), q: 'n' }); }
+      const apres = x.s.slice(pos + m[0].length);
+      const valeur = [...(apres === '' ? [] : [{ t: 'lit', s: apres, q: 'n' }]), ...parts.slice(k + 1)];
+      return { cle: cle.filter((y) => !(y.t === 'lit' && y.s === '')), valeur, ajout: m[0].startsWith(']+') };
+    }
+    return null;
+  }
+
+  /** Les éléments d'un « ( … ) » après une affectation : jetons[p + 1] est la « ( ». Retourne { elems, consomme } (jetons lus après le mot). */
+  function litteralTableau(debut) {
+    const elems = []; let k = debut + 1;
+    for (;;) {
+      const t = jetons[k];
+      if (t === undefined) echec('syntaxe', '', true);
+      if (estOp(t, ')')) { k++; break; }
+      if (t.k === 'op' && t.v === '\n') { k++; continue; }
+      if (t.k !== 'mot') echec('tableau', texteJeton(t));
+      const parts = t.parts; const p0 = parts[0];
+      let cle = null; let valeur = parts; let ajout = false;
+      if (p0 && p0.t === 'lit' && p0.q === 'n' && p0.s.startsWith('[')) {
+        const c = couperCle(parts, 1);
+        if (c) { cle = c.cle; valeur = c.valeur; ajout = c.ajout; }
+      }
+      elems.push({ cle, valeur, ajout });
+      k++;
+    }
+    return { elems, consomme: k - debut };
+  }
+
   function affectation(t) {
     const premier = t.parts[0];
     if (!premier || premier.t !== 'lit' || premier.q !== 'n') return null;
     const m = /^([A-Za-z_]\w*)(\+?)=/.exec(premier.s);
-    if (!m) return null;
-    const reste = premier.s.slice(m[0].length);
-    const valeur = [...(reste === '' ? [] : [{ t: 'lit', s: reste, q: 'n' }]), ...t.parts.slice(1)];
-    if (valeur.length === 0 && estOp(jetons[p + 1], '(')) echec('tableau', m[1]); // « a=(1 2) » : tableau
-    return { nom: m[1], ajout: m[2] === '+', valeur };
+    if (m) {
+      const reste = premier.s.slice(m[0].length);
+      const valeur = [...(reste === '' ? [] : [{ t: 'lit', s: reste, q: 'n' }]), ...t.parts.slice(1)];
+      if (valeur.length === 0 && estOp(jetons[p + 1], '(')) { // « a=(1 2) » : tableau
+        const l = litteralTableau(p + 1);
+        return { nom: m[1], ajout: m[2] === '+', valeur: [], tableau: l.elems, consomme: l.consomme };
+      }
+      return { nom: m[1], ajout: m[2] === '+', valeur };
+    }
+    const e = /^([A-Za-z_]\w*)\[/.exec(premier.s); // « a[i]=valeur »
+    if (e) {
+      const c = couperCle(t.parts, e[0].length);
+      if (c && c.cle.length > 0) return { nom: e[1], ajout: c.ajout, valeur: c.valeur, idx: c.cle };
+    }
+    return null;
   }
 
   const ast = liste(null);

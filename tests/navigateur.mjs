@@ -2845,6 +2845,17 @@ try {
     await capture('terminal-archives');
   });
 
+  await essai('terminal : tableaux (indexés, associatifs, ${!a[@]}, mapfile, read -a, declare -p)', async () => {
+    await termCmd('fruits=(pomme "poire verte" prune); fruits+=(kiwi); echo "${#fruits[@]} ${fruits[1]} ${fruits[-1]}"');
+    assert.match(await sortieTerm(), /\n4 poire verte kiwi\n/);
+    await termCmd('declare -A age=([zoé]=7 [max]=12); age[lou]=3; for k in "${!age[@]}"; do echo "$k=${age[$k]}"; done | sort');
+    assert.match(await sortieTerm(), /\nlou=3\nmax=12\nzoé=7\n/);
+    await termCmd('printf "a\\nb\\nc\\n" | { mapfile -t L; echo "${#L[@]}:${L[2]}"; }');
+    assert.match(await sortieTerm(), /\n3:c\n/);
+    await termCmd('declare -p fruits');
+    assert.match(await sortieTerm(), /\ndeclare -a fruits=\(\[0\]="pomme" \[1\]="poire verte" \[2\]="prune" \[3\]="kiwi"\)\n/);
+  });
+
   await essai('terminal : node fichier.js (Worker dans un cadre isolé : écrit le projet, réseau et IDE inaccessibles, boucle infinie arrêtée par Ctrl + C)', async () => {
     const CHAMP = `${SESSION} .terminal-champ`;
     const script = [

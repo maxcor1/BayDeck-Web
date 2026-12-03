@@ -1,0 +1,147 @@
+[
+ {
+  "src": "a=(un \"deux trois\" quatre); echo \"${a[1]}|${#a[@]}|${a[@]}|${!a[@]}\"; for x in \"${a[@]}\"; do echo \"<$x>\"; done",
+  "sortie": "deux trois|3|un deux trois quatre|0 1 2\n<un>\n<deux trois>\n<quatre>\n",
+  "code": 0
+ },
+ {
+  "src": "a=(1 2 3); a+=(4 5); a[7]=x; echo ${#a[@]} ${a[-1]} ${a[@]:1:2} ${a[@]:3}; unset a[1]; echo \"${!a[@]}\"; echo \"${a[*]}\"",
+  "sortie": "6 x 2 3 4 5 x\n0 2 3 4 7\n1 3 4 5 x\n",
+  "code": 0
+ },
+ {
+  "src": "a=(x y z); IFS=,; echo \"${a[*]}\"; echo ${a[*]}; IFS=' '; echo \"${a[@]}\" | wc -w",
+  "sortie": "x,y,z\nx y z\n3\n",
+  "code": 0
+ },
+ {
+  "src": "a=(); echo ${#a[@]} \"[${a[@]}]\"; a[2]=c; echo ${#a[@]} ${!a[@]}; echo \"${a[0]:-vide}|${a[2]:-vide}|${a[5]:-vide}|${a[1]+set}|${a[2]+set}\"",
+  "sortie": "0 []\n1 2\nvide|c|vide||set\n",
+  "code": 0
+ },
+ {
+  "src": "declare -A m=([cle]=valeur [autre]=\"deux mots\"); echo \"${m[cle]}|${m[autre]}|${#m[@]}\"; m[nouveau]=n; for k in \"${!m[@]}\"; do echo \"$k=${m[$k]}\"; done | sort",
+  "sortie": "valeur|deux mots|2\nautre=deux mots\ncle=valeur\nnouveau=n\n",
+  "code": 0
+ },
+ {
+  "src": "declare -A m; m[a]=1; m[b]=2; m[a]+=9; echo ${m[a]} ${m[b]} ${#m[@]}; unset m[a]; echo ${#m[@]} ${m[a]:-none}; k=b; echo ${m[$k]}",
+  "sortie": "19 2 2\n1 none\n2\n",
+  "code": 0
+ },
+ {
+  "src": "a=(5 6 7); i=1; echo ${a[i]} ${a[i+1]} ${a[$i]} ${a[${#a[@]}-1]}; ((a[0]+=10)); ((a[1]++)); echo ${a[@]}; echo $((a[0] * 2)) $((a[2]-a[1]))",
+  "sortie": "6 7 6 7\n15 7 7\n30 0\n",
+  "code": 0
+ },
+ {
+  "src": "a=(pomme poire prune); echo ${a[@]#p} ${a[@]%e} ${a[@]/p/P} ${a[@]//p/P} ${a[@]^^} ${a[@]^}; echo ${#a[1]} ${a:-x} $a",
+  "sortie": "omme oire rune pomm poir prun Pomme Poire Prune Pomme Poire Prune POMME POIRE PRUNE Pomme Poire Prune\n5 pomme pomme\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -a l=(\"$@\"); echo ${#l[@]}: ${l[1]}; l+=(z); echo ${l[@]}; }; f a \"b c\" d; echo \"${l[@]:-global vide}\"",
+  "sortie": "3: b c\na b c d z\nglobal vide\n",
+  "code": 0
+ },
+ {
+  "src": "args=(\"$@\"); set -- a b c; args=(\"$@\"); echo ${#args[@]} ${args[2]}; shift; echo ${#args[@]}",
+  "sortie": "3 c\n3\n",
+  "code": 0
+ },
+ {
+  "src": "files=(*.txt); echo ${#files[@]} ${files[0]} ${files[1]}; other=(*.nope); echo ${other[0]}; echo ${#other[@]}",
+  "sortie": "2 a.txt b.txt\n*.nope\n1\n",
+  "code": 0
+ },
+ {
+  "src": "read -ra parts <<< \"un deux  trois\"; echo ${#parts[@]} ${parts[2]}; IFS=: read -ra p2 <<< \"a:b::c\"; echo ${#p2[@]} \"[${p2[2]}]\" ${p2[3]}",
+  "sortie": "3 trois\n4 [] c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'l1\\nl2\\nl3\\n' | { mapfile -t L; echo ${#L[@]} ${L[1]}; }; printf 'a\\nb\\n' | { mapfile X; echo \"${X[0]}|${#X[@]}\"; }",
+  "sortie": "3 l2\na\n|2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'p\\nq\\nr\\n' | { mapfile -t -n 2 -O 3 R; echo ${!R[@]} ${R[3]} ${R[4]}; }; : ; echo ${!R[@]} ${R[3]} ${R[4]}",
+  "sortie": "3 4 p q\n\n",
+  "code": 0
+ },
+ {
+  "src": "a=(1 2 3); b=(\"${a[@]}\" 4); echo ${b[@]} ${#b[@]}; c=(\"${a[@]:1}\"); echo ${c[@]}; d=${a[@]}; echo \"$d\"",
+  "sortie": "1 2 3 4 4\n2 3\n1 2 3\n",
+  "code": 0
+ },
+ {
+  "src": "a=(x y); a[5]=w; for i in \"${!a[@]}\"; do echo \"$i:${a[$i]}\"; done; echo ${a[@]:2}",
+  "sortie": "0:x\n1:y\n5:w\nw\n",
+  "code": 0
+ },
+ {
+  "src": "a=(a b c); [[ -v a[1] ]] && echo set1; [[ -v a[9] ]] && echo set9; [[ -v a ]] && echo seta; [ ${#a[@]} -eq 3 ] && echo trois",
+  "sortie": "set1\nseta\ntrois\n",
+  "code": 0
+ },
+ {
+  "src": "declare -a arr=(1 2 3); declare -p arr; declare -A h=([x]=1); declare -p h; declare -a e; declare -p e",
+  "sortie": "declare -a arr=([0]=\"1\" [1]=\"2\" [2]=\"3\")\ndeclare -A h=([x]=\"1\" )\ndeclare -a e\n",
+  "code": 0
+ },
+ {
+  "src": "a=(1 2); b=$a; echo $b ${a}; a=zz; echo ${a[@]} ${#a[@]}; s=plain; s[2]=two; echo ${s[@]} ${#s[@]}",
+  "sortie": "1 1\nzz 2 2\nplain two 2\n",
+  "code": 0
+ },
+ {
+  "src": "a=(\"a b\" \"c d\"); for x in ${a[@]}; do echo \"[$x]\"; done; for x in \"${a[@]}\"; do echo \"[$x]\"; done; for x in \"${a[*]}\"; do echo \"[$x]\"; done",
+  "sortie": "[a]\n[b]\n[c]\n[d]\n[a b]\n[c d]\n[a b c d]\n",
+  "code": 0
+ },
+ {
+  "src": "readonly r=(1 2); r[0]=9; echo \"code=$?\"; echo ${r[@]}",
+  "sortie": "",
+  "code": 1
+ },
+ {
+  "src": "a=(3 1 2); sorted=($(printf '%s\\n' \"${a[@]}\" | sort)); echo ${sorted[@]}; echo ${#sorted[@]}",
+  "sortie": "1 2 3\n3\n",
+  "code": 0
+ },
+ {
+  "src": "a=([2]=b [0]=a c); echo ${!a[@]} ${a[@]}; declare -A m=(k1 v1 k2 v2); echo ${m[k2]}",
+  "sortie": "0 1 2 a c b\nv2\n",
+  "code": 0
+ },
+ {
+  "src": "n=0; a=(); printf 'x\\ny\\nz\\n' | { while read -r l; do a+=(\"$l\"); n=$((n+1)); done; echo $n ${a[@]}; }; n=0; a=(); echo $n ${a[@]}; echo ${a[$((n-1))]}",
+  "sortie": "3 x y z\n0\n\n",
+  "code": 0
+ },
+ {
+  "src": "x=(1 2 3); unset x; echo \"[${x[@]}]\" ${#x[@]}; y=(1 2); unset 'y[@]'; echo \"[${y[@]}]\"",
+  "sortie": "[] 0\n[]\n",
+  "code": 0
+ },
+ {
+  "src": "f() { declare -A loc=([a]=1); echo ${loc[a]}; }; f; echo \"[${loc[a]}]\"; g() { declare -g -a glob=(9 8); }; g; echo ${glob[@]}",
+  "sortie": "1\n[]\n9 8\n",
+  "code": 0
+ },
+ {
+  "src": "a=(1 2 3); ( a+=(4); echo ${a[@]} ); echo ${a[@]}; echo $(echo ${a[@]})",
+  "sortie": "1 2 3 4\n1 2 3\n1 2 3\n",
+  "code": 0
+ },
+ {
+  "src": "a=(a b c d e); echo ${a[@]:1:-1}; echo ${a[@]: -2}; echo ${a[@]:0:2}; echo ${a[@]:9}",
+  "sortie": "",
+  "code": 1
+ },
+ {
+  "src": "a=(x); echo ${a[-1]}; echo ${a[-2]:-none}; echo \"${a[5]}\" \"end\"",
+  "sortie": "x\nnone\n end\n",
+  "code": 0
+ }
+]

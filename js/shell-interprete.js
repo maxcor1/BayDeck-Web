@@ -57,6 +57,34 @@ export function globVersRegex(motif) {
   return re;
 }
 
+/** Un tableau du shell : indexé (clés = nombres) ou associatif (clés = textes), comme `declare -a` / `declare -A`. */
+class Tab {
+  constructor(assoc = false) { this.assoc = assoc; this.m = new Map(); this.nu = false; /* déclaré (declare -a x) mais jamais rempli */ }
+  copie() { const t = new Tab(this.assoc); t.m = new Map(this.m); t.nu = this.nu; return t; }
+  cles() { const k = [...this.m.keys()]; return this.assoc ? k : k.sort((a, b) => a - b); }
+  valeurs() { return this.cles().map((k) => this.m.get(k)); }
+  max() { let mx = -1; for (const k of this.m.keys()) if (typeof k === 'number' && k > mx) mx = k; return mx; }
+  premier() { return this.m.get(this.assoc ? '0' : 0); }
+}
+const copiePortee = (m) => new Map([...m].map(([k, v]) => [k, v instanceof Tab ? v.copie() : v]));
+const decouperIFS = (t, ifs) => {
+  const blanc = (c) => ifs.includes(c) && /\s/.test(c);
+  const sortie = []; let cur = ''; let i = 0;
+  while (i < t.length && blanc(t[i])) i++;
+  while (i < t.length) {
+    const c = t[i];
+    if (ifs.includes(c)) {
+      sortie.push(cur); cur = '';
+      if (blanc(c)) { while (i < t.length && blanc(t[i])) i++; if (i < t.length && ifs.includes(t[i]) && !blanc(t[i])) { i++; while (i < t.length && blanc(t[i])) i++; } } else { i++; while (i < t.length && blanc(t[i])) i++; }
+      continue;
+    }
+    cur += c; i++;
+  }
+  if (cur !== '') sortie.push(cur);
+  return sortie;
+};
+const echapperDq = (v) => v.replace(/(["\\$`])/g, '\\$1');
+
 const estId = (n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n);
 const guillemeter = (v) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replace(/'/g, "'\\''")}'`);
 
@@ -70,6 +98,8 @@ export function creerInterprete(h) {
   const { T, env: vars, exportes, commandes } = h;
   const lectureSeule = new Set();
   const fonctions = new Map();
+  const tabs = new Map(); // les tableaux globaux (ceux d'une fonction sont dans `portees`, avec les variables locales)
+  let litterauxCourants = null; // « declare -A m=(…) » : les littéraux de tableau de la commande en cours (nom → { ajout, items })
   const alias = new Map();
   const pieges = new Map();
   const debut = Date.now();
@@ -96,21 +126,70 @@ export function creerInterprete(h) {
       default: break;
     }
     if (/^[1-9][0-9]*$/.test(nom)) return params.args[Number(nom) - 1];
-    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) return portees[i].get(nom);
+    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); return v instanceof Tab ? v.premier() : v; }
+    const t = tabs.get(nom);
+    if (t) return t.premier();
     return vars.get(nom);
   }
   function affecter(nom, valeur) {
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
-    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { portees[i].set(nom, valeur); return; }
+    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); if (v instanceof Tab) v.m.set(v.assoc ? '0' : 0, valeur); else portees[i].set(nom, valeur); return; }
+    const t = tabs.get(nom);
+    if (t) { t.m.set(t.assoc ? '0' : 0, valeur); return; }
     vars.set(nom, valeur);
   }
   function supprimerVar(nom) {
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { portees[i].delete(nom); return; }
-    vars.delete(nom); exportes.delete(nom);
+    vars.delete(nom); tabs.delete(nom); exportes.delete(nom);
+  }
+
+  // ------------------------------------------------------------------------------------------ tableaux
+  /** Le tableau visible sous ce nom, ou null (variable simple ou inconnue). */
+  function trouverTab(nom) {
+    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); return v instanceof Tab ? v : null; }
+    return tabs.get(nom) ?? null;
+  }
+  /** Met `tab` à la place de la variable `nom` (la plus proche : locale si elle existe, sinon globale). */
+  function poserTab(nom, tab) {
+    if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { portees[i].set(nom, tab); return; }
+    vars.delete(nom); tabs.set(nom, tab);
+  }
+  /** La clé d'un indice déjà développé : un texte (associatif) ou un nombre (indexé ; négatif = depuis la fin). */
+  function cleDeTexte(tab, texte, lecture = false) {
+    if (tab?.assoc) return texte;
+    let n = calculer(texte);
+    if (n < 0) n += (tab ? tab.max() : -1) + 1;
+    if (n < 0) { if (lecture) return null; throw new ErreurExec(T.script.indiceInvalide(texte)); }
+    return n;
+  }
+  async function cleDe(tab, brut, io, lecture = false) {
+    return cleDeTexte(tab, /[$`]/.test(brut) ? await developperTexteDe(analyserMotBrut(brut, true), io) : brut, lecture);
+  }
+  function lireElem(nom, cle, tab) {
+    if (cle === null) return undefined;
+    if (tab) return tab.m.get(cle);
+    return cle === 0 ? lire(nom) : undefined;
+  }
+  function ecrireElem(nom, cle, valeur) {
+    if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    let tab = trouverTab(nom);
+    if (!tab) { // une variable simple devient le premier élément d'un tableau
+      tab = new Tab(false);
+      const sc = lire(nom);
+      if (sc !== undefined) tab.m.set(0, sc);
+      poserTab(nom, tab);
+    }
+    tab.m.set(cle, valeur); tab.nu = false;
   }
   const calculer = (expr) => {
-    try { return evaluerArith(expr, { get: (n) => lire(n), set: (n, v) => affecter(n, String(v)) }); } catch (e) {
+    try {
+      return evaluerArith(expr, {
+        get: (n, num, brut) => (num === undefined ? lire(n) : (() => { const t = trouverTab(n); return lireElem(n, t?.assoc ? brut : (num < 0 ? num + (t ? t.max() : -1) + 1 : num), t); })()),
+        set: (n, v, num, brut) => { if (num === undefined) affecter(n, String(v)); else { const t = trouverTab(n); ecrireElem(n, t?.assoc ? brut : (num < 0 ? num + (t ? t.max() : -1) + 1 : num), String(v)); } },
+      });
+    } catch (e) {
       if (e instanceof ErreurArith) { const m = T.script.arith[e.code] ?? e.code; throw new ErreurExec(`${expr.trim()} : ${typeof m === 'function' ? m(e.detail) : m}`); }
       throw e;
     }
@@ -123,10 +202,11 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { vars: new Map(vars), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map((m) => new Map(m)), params, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
+    tabs.clear(); for (const [k, v] of p.tabs) tabs.set(k, v);
     exportes.clear(); for (const k of p.exportes) exportes.add(k);
     fonctions.clear(); for (const [k, v] of p.fonctions) fonctions.set(k, v);
     alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
@@ -191,12 +271,63 @@ export function creerInterprete(h) {
     return fait ? sortie + (i < n ? v.slice(i) : '') : v;
   }
 
+  /** Les opérations qui agissent sur un texte (retrait de préfixe / suffixe, remplacement, majuscules) : pour une variable et pour chaque élément d'un tableau. */
+  async function opChaine(mod, v, io, dq) {
+    switch (mod.op) {
+      case 'prefixe': return retirerPrefixe(v, await patternDe(mod.arg, io), mod.long);
+      case 'suffixe': return retirerSuffixe(v, await patternDe(mod.arg, io), mod.long);
+      case 'remplace': return remplacerMotif(v, await patternDe(mod.motif, io), await developperTexteDe(analyserMotBrut(mod.rempl, dq), io), mod.tout, mod.ancre);
+      case 'casse': {
+        const t = [...v];
+        const f = (c) => (mod.haut ? c.toUpperCase() : c.toLowerCase());
+        return mod.tout ? t.map(f).join('') : (t.length ? f(t[0]) + t.slice(1).join('') : '');
+      }
+      default: return v;
+    }
+  }
+
+  /** « ${a[@]} », « ${a[*]} », « ${#a[@]} », « ${!a[@]} », « ${a[@]:1:2} », « ${a[@]/x/y} » : tous les éléments. */
+  async function valeurTousElements(part, io) {
+    const { nom, mod } = part;
+    const dq = part.q === 'd';
+    const tab = trouverTab(nom);
+    let cles; let vals;
+    if (tab) { cles = tab.cles(); vals = cles.map((k) => tab.m.get(k)); } else { const v = lire(nom); vals = v === undefined ? [] : [v]; cles = vals.length ? [0] : []; }
+    const rendre = (liste) => (dq && part.idx === '@' ? { at: liste } : { s: liste.join(dq && part.idx === '*' ? (lire('IFS') ?? ' ')[0] ?? '' : ' ') });
+    if (mod === null) return rendre(vals);
+    const arg = (a) => developperTexteDe(analyserMotBrut(a, dq), io);
+    switch (mod.op) {
+      case 'longueur': return { s: String(vals.length) };
+      case 'cles': return rendre(cles.map(String));
+      case 'defaut': case 'affecte': return vals.length === 0 ? { s: await arg(mod.arg) } : rendre(vals);
+      case 'alt': return vals.length === 0 ? { s: '' } : { s: await arg(mod.arg) };
+      case 'erreur': if (vals.length === 0) throw new ErreurExec(T.script.parametreVide(nom, await arg(mod.arg))); return rendre(vals);
+      case 'sous': {
+        let off = calculer(await arg(mod.off)); const len = mod.len === null ? null : calculer(await arg(mod.len));
+        let paires = cles.map((k, n) => [k, vals[n]]);
+        if (tab && !tab.assoc) { if (off < 0) off = Math.max(0, off + tab.max() + 1); paires = paires.filter(([k]) => k >= off); } else { if (off < 0) off = Math.max(0, off + paires.length); paires = paires.slice(off); }
+        if (len !== null && len < 0) throw new ErreurExec(T.script.sousNegative(len));
+        if (len !== null) paires = paires.slice(0, len);
+        return rendre(paires.map((x) => x[1]));
+      }
+      default: { const sortie = []; for (const v of vals) sortie.push(await opChaine(mod, v, io, dq)); return rendre(sortie); }
+    }
+  }
+
   /** La valeur d'une partie « variable » : { s } (texte) ou { at: liste } pour « $@ ». */
   async function valeurVar(part, io) {
     const { nom, mod } = part;
     const dq = part.q === 'd';
+    if (part.idx === '@' || part.idx === '*') return valeurTousElements(part, io);
     const arg = (a) => developperTexteDe(analyserMotBrut(a, dq), io);
-    let v = lire(nom);
+    let v;
+    let cleElem = null;
+    if (part.idx !== undefined) {
+      const tab = trouverTab(nom);
+      cleElem = await cleDe(tab, part.idx, io, true);
+      if (cleElem === null) io.err(`${T.script.indiceInvalide(nom)}\n`);
+      v = lireElem(nom, cleElem, tab);
+    } else v = lire(nom);
     if (mod === null) {
       if (nom === '@') return dq ? { at: [...params.args] } : { s: params.args.join(' ') };
       if (nom === '*') return { s: params.args.join(dq ? (lire('IFS') ?? ' ')[0] ?? '' : ' ') };
@@ -208,7 +339,11 @@ export function creerInterprete(h) {
       case 'indirect': { const c = lire(v ?? ''); return { s: c ?? '' }; }
       case 'defaut': return { s: v === undefined || (mod.deuxPoints && v === '') ? await arg(mod.arg) : v };
       case 'affecte': {
-        if (v === undefined || (mod.deuxPoints && v === '')) { const d = await arg(mod.arg); if (/^[A-Za-z_]/.test(nom)) affecter(nom, d); return { s: d }; }
+        if (v === undefined || (mod.deuxPoints && v === '')) {
+          const d = await arg(mod.arg);
+          if (cleElem !== null) ecrireElem(nom, cleElem, d); else if (part.idx !== undefined) { /* indice invalide : rien */ } else if (/^[A-Za-z_]/.test(nom)) affecter(nom, d);
+          return { s: d };
+        }
         return { s: v };
       }
       case 'alt': return { s: v === undefined || (mod.deuxPoints && v === '') ? '' : await arg(mod.arg) };
@@ -216,9 +351,7 @@ export function creerInterprete(h) {
         if (v === undefined || (mod.deuxPoints && v === '')) throw new ErreurExec(T.script.parametreVide(nom, await arg(mod.arg)));
         return { s: v };
       }
-      case 'prefixe': return { s: retirerPrefixe(v ?? '', await patternDe(mod.arg, io), mod.long) };
-      case 'suffixe': return { s: retirerSuffixe(v ?? '', await patternDe(mod.arg, io), mod.long) };
-      case 'remplace': return { s: remplacerMotif(v ?? '', await patternDe(mod.motif, io), await arg(mod.rempl), mod.tout, mod.ancre) };
+      case 'prefixe': case 'suffixe': case 'remplace': case 'casse': return { s: await opChaine(mod, v ?? '', io, dq) };
       case 'sous': {
         const off = calculer(await arg(mod.off)); const len = mod.len === null ? null : calculer(await arg(mod.len));
         if (nom === '@' || nom === '*') {
@@ -232,11 +365,6 @@ export function creerInterprete(h) {
         const d = off < 0 ? Math.max(0, t.length + off) : off;
         const f = len === null ? t.length : len < 0 ? t.length + len : d + len;
         return { s: t.slice(d, Math.max(d, f)).join('') };
-      }
-      case 'casse': {
-        const t = [...(v ?? '')];
-        const f = (c) => (mod.haut ? c.toUpperCase() : c.toLowerCase());
-        return { s: mod.tout ? t.map(f).join('') : (t.length ? f(t[0]) + t.slice(1).join('') : '') };
       }
       default: return { s: v ?? '' };
     }
@@ -553,7 +681,13 @@ export function creerInterprete(h) {
     taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
     glob: (t, m) => globVersRegex(m).test(t),
     regex: (t, m) => regexPosix(m, { etendu: true }).test(t),
-    variable: (nom) => lire(nom) !== undefined,
+    variable: (nom) => {
+      const el = /^([A-Za-z_]\w*)\[(.*)\]$/s.exec(nom);
+      if (!el) return lire(nom) !== undefined;
+      const tab = trouverTab(el[1]);
+      if (el[2] === '@' || el[2] === '*') return tab ? tab.m.size > 0 : lire(el[1]) !== undefined;
+      return lireElem(el[1], cleDeTexte(tab, el[2]), tab) !== undefined;
+    },
   });
   function erreurTest(e) {
     const m = T.script.test[e.code] ?? e.code;
@@ -574,27 +708,86 @@ export function creerInterprete(h) {
     }
   }
 
+  // -------------------------------------------------------------------------------------- affectations et tableaux
+  /** Les éléments d'un littéral « (a b [k]=v) », développés : [{ cle: texte | null, valeur, ajout }]. */
+  async function evaluerLitteral(elems, io) {
+    const items = [];
+    for (const e of elems) {
+      if (e.cle) items.push({ cle: await developperTexteDe(e.cle, io), valeur: await developperTexteDe(e.valeur, io), ajout: e.ajout });
+      else for (const champ of await developperMot(e.valeur, io)) items.push({ cle: null, valeur: champ, ajout: false });
+    }
+    return items;
+  }
+  /** Remplit `tab` avec les éléments d'un littéral ; `ajout` : à la suite de ce qui existe (a+=(…)). */
+  function remplirTab(tab, items, ajout) {
+    tab.nu = false;
+    if (tab.assoc) {
+      let attente = null;
+      for (const it of items) {
+        if (it.cle !== null) tab.m.set(it.cle, (it.ajout ? (tab.m.get(it.cle) ?? '') : '') + it.valeur);
+        else if (attente === null) attente = it.valeur; else { tab.m.set(attente, it.valeur); attente = null; }
+      }
+      if (attente !== null) tab.m.set(attente, '');
+      return;
+    }
+    let suivant = ajout ? tab.max() + 1 : 0;
+    for (const it of items) {
+      if (it.cle !== null) suivant = cleDeTexte(tab, it.cle);
+      tab.m.set(suivant, (it.ajout ? (tab.m.get(suivant) ?? '') : '') + it.valeur);
+      suivant++;
+    }
+  }
+  /** « nom=(…) » ou « nom+=(…) » : crée ou complète le tableau visible sous ce nom (associatif s'il l'était déjà). */
+  function affecterLitteral(nom, items, ajout) {
+    const existant = trouverTab(nom);
+    let tab;
+    if (ajout && existant) tab = existant;
+    else {
+      tab = new Tab(existant?.assoc ?? false);
+      if (ajout) { const sc = lire(nom); if (sc !== undefined) tab.m.set(0, sc); }
+    }
+    remplirTab(tab, items, ajout);
+    poserTab(nom, tab);
+  }
+  /** Une affectation « nom=valeur », « nom+=valeur », « nom=(…) » ou « nom[i]=valeur ». */
+  async function appliquerAffectation(a, io) {
+    if (a.tableau) { affecterLitteral(a.nom, await evaluerLitteral(a.tableau, io), a.ajout); return; }
+    let v = await developperTexteDe(a.valeur, io);
+    if (a.idx) {
+      const tab = trouverTab(a.nom);
+      const cle = cleDeTexte(tab, await developperTexteDe(a.idx, io));
+      if (a.ajout) v = (lireElem(a.nom, cle, tab) ?? '') + v;
+      ecrireElem(a.nom, cle, v);
+      return;
+    }
+    if (a.ajout) v = (lire(a.nom) ?? '') + v;
+    affecter(a.nom, v);
+  }
+
   // -------------------------------------------------------------------------------------- commandes simples
   async function simple(n, io) {
     await verifier();
     ligneCourante = n.ligne;
     echecTolere = false;
     codeSub = null;
-    const argv = await developperMots(n.mots, io);
+    // « declare -A m=([a]=1) » : les littéraux de tableau sont développés ici, la commande reçoit seulement le nom
+    const lits = new Map();
+    const mots = [];
+    for (const mot of n.mots) {
+      if (mot.length === 1 && mot[0].t === 'tabl') { lits.set(mot[0].nom, { ajout: mot[0].ajout, items: await evaluerLitteral(mot[0].elems, io) }); mots.push([{ t: 'lit', s: mot[0].nom, q: 'n' }]); } else mots.push(mot);
+    }
+    const argv = await developperMots(mots, io);
     if (options.x) io.err(`+ ${[...n.affectations.map((a) => `${a.nom}=`), ...argv].map(guillemeter).join(' ')}\n`);
     if (argv.length === 0) {
       return avecRedirs(n.redirs, io, async () => {
-        for (const a of n.affectations) {
-          let v = await developperTexteDe(a.valeur, io);
-          if (a.ajout) v = (lire(a.nom) ?? '') + v;
-          affecter(a.nom, v);
-        }
+        for (const a of n.affectations) await appliquerAffectation(a, io);
         return codeSub ?? 0;
       });
     }
     // « X=1 commande » : valable pendant la commande seulement
     const anciennes = [];
     for (const a of n.affectations) {
+      if (a.tableau || a.idx) { await appliquerAffectation(a, io); continue; } // un tableau n'est pas restitué après la commande
       let v = await developperTexteDe(a.valeur, io);
       if (a.ajout) v = (lire(a.nom) ?? '') + v;
       anciennes.push([a.nom, vars.get(a.nom), vars.has(a.nom)]);
@@ -602,8 +795,9 @@ export function creerInterprete(h) {
       exportes.add(a.nom);
     }
     try {
-      return await avecRedirs(n.redirs, io, (i) => lancerArgv(argv, i));
+      return await avecRedirs(n.redirs, io, (i) => { litterauxCourants = lits.size > 0 ? lits : null; return lancerArgv(argv, i); });
     } finally {
+      litterauxCourants = null;
       for (const [nom, ancienne, existait] of anciennes.reverse()) { if (existait) vars.set(nom, ancienne); else { vars.delete(nom); exportes.delete(nom); } }
     }
   }
@@ -746,15 +940,12 @@ export function creerInterprete(h) {
     },
     local(ctx) {
       if (portees.length === 0) { ctx.err(T.erreurs.autre('local', T.script.localHorsFonction)); ctx.code = 1; return; }
-      for (const a of ctx.args) {
-        const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(a);
-        if (!m) { ctx.err(T.erreurs.autre('local', T.script.identifiant(a))); ctx.code = 1; continue; }
-        portees.at(-1).set(m[1], m[2] ?? '');
-      }
+      declarer(ctx, 'local', { local: true, herite: false });
     },
     declare(ctx) { declarer(ctx, 'declare'); },
     typeset(ctx) { declarer(ctx, 'typeset'); },
     readonly(ctx) {
+      if (litterauxCourants || ctx.args.some((a) => /^-[a-zA-Z]*[aA]/.test(a))) { declarer(ctx, 'readonly', { local: false, ro: true }); return; }
       for (const a of ctx.args) {
         const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(a);
         if (!m) { ctx.err(T.erreurs.autre('readonly', T.script.identifiant(a))); ctx.code = 1; continue; }
@@ -773,11 +964,20 @@ export function creerInterprete(h) {
       }
       if (afficher) for (const k of [...exportes].sort()) if (vars.has(k)) ctx.out(`declare -x ${k}="${vars.get(k).replace(/(["\\$`])/g, '\\$1')}"\n`);
     },
-    unset(ctx) {
+    async unset(ctx) {
       let fonction = false;
       for (const a of ctx.args) {
         if (a === '-f') { fonction = true; continue; }
         if (a === '-v') { fonction = false; continue; }
+        const el = !fonction ? /^([A-Za-z_]\w*)\[(.*)\]$/s.exec(a) : null;
+        if (el) { // unset 'a[1]' : un seul élément
+          try {
+            const tab = trouverTab(el[1]);
+            if (lectureSeule.has(el[1])) throw new ErreurExec(T.script.lectureSeule(el[1]));
+            if (el[2] === '@' || el[2] === '*') supprimerVar(el[1]); else if (tab) tab.m.delete(await cleDe(tab, el[2], ctx.io)); else if (el[2] === '0' && lire(el[1]) !== undefined) supprimerVar(el[1]);
+          } catch (e) { if (e instanceof ErreurExec) { ctx.err(e.message); ctx.code = 1; } else throw e; }
+          continue;
+        }
         if (fonction) fonctions.delete(a); else if (a !== '?') { try { supprimerVar(a); } catch (e) { if (e instanceof ErreurExec) { ctx.err(e.message); ctx.code = 1; } else throw e; } }
       }
     },
@@ -869,6 +1069,8 @@ export function creerInterprete(h) {
       await attendre(Math.min(v, 5) * 1000);
     },
     xargs(ctx) { return xargsCmd(ctx); },
+    mapfile(ctx) { mapfileCmd(ctx, 'mapfile'); },
+    readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
   };
   let enScript = false;
 
@@ -884,37 +1086,81 @@ export function creerInterprete(h) {
     }
   }
 
-  function declarer(ctx, nomCmd) {
-    let entier = false; let ro = false; let ex = false; let afficher = false; let local = portees.length > 0;
+  /** « declare -a a=([0]="x") » : la ligne qui décrit un tableau (format de bash). */
+  const decrireTab = (nom, tab) => (tab.nu && tab.m.size === 0 ? `declare -${tab.assoc ? 'A' : 'a'} ${nom}\n` : `declare -${tab.assoc ? 'A' : 'a'}${exportes.has(nom) ? 'x' : ''} ${nom}=(${tab.cles().map((k) => `[${k}]="${echapperDq(tab.m.get(k))}"`).join(' ')}${tab.assoc ? ' ' : ''})\n`);
+  const decrireTabSet = (nom, tab) => `${nom}=(${tab.cles().map((k) => `[${k}]="${echapperDq(tab.m.get(k))}"`).join(' ')}${tab.assoc ? ' ' : ''})\n`;
+  /** Tous les tableaux visibles (les locaux masquent les globaux). */
+  function tousLesTabs() {
+    const r = new Map(tabs);
+    for (const m of portees) for (const [k, v] of m) { if (v instanceof Tab) r.set(k, v); else r.delete(k); }
+    return r;
+  }
+
+  /** declare / typeset / local / readonly. opts : { local (forcé), herite (une variable locale reprend la valeur existante), ro }. */
+  function declarer(ctx, nomCmd, opts = {}) {
+    let entier = false; let ro = opts.ro === true; let ex = false; let afficher = false; let local = opts.local ?? portees.length > 0; let typeTab = null;
+    const lits = litterauxCourants ?? new Map(); litterauxCourants = null;
     const noms = [];
     for (const a of ctx.args) {
       if (/^-[a-zA-Z]+$/.test(a)) {
         for (const f of a.slice(1)) {
           if (f === 'i') entier = true; else if (f === 'r') ro = true; else if (f === 'x') ex = true; else if (f === 'p') afficher = true; else if (f === 'g') local = false;
+          else if (f === 'a' || f === 'A') typeTab = f;
           else if (f === 'f' || f === 'F') { for (const k of fonctions.keys()) ctx.out(`${f === 'F' ? 'declare -f ' : ''}${k}${f === 'F' ? '' : ' ()'}\n`); return; }
-          else { ctx.err(T.erreurs.autre(nomCmd, T.script.tableauxNonPris)); ctx.code = 1; return; }
+          else { ctx.err(T.erreurs.option(nomCmd, `-${f}`)); ctx.code = 2; return; }
         }
       } else noms.push(a);
     }
     if (noms.length === 0 || afficher) {
-      const liste = noms.length ? noms : [...vars.keys()].filter((k) => k !== '?').sort();
-      for (const k of liste) { const v = lire(k); if (v !== undefined) ctx.out(`declare ${exportes.has(k) ? '-x ' : '-- '}${k}="${v.replace(/(["\\$`])/g, '\\$1')}"\n`); }
+      const tous = tousLesTabs();
+      if (noms.length === 0 && typeTab) { for (const [k, t] of [...tous].sort(([a], [b]) => (a < b ? -1 : 1))) if (t.assoc === (typeTab === 'A')) ctx.out(decrireTab(k, t)); return; }
+      const liste = noms.length ? noms : [...new Set([...vars.keys(), ...tous.keys()])].filter((k) => k !== '?').sort();
+      for (const k of liste) {
+        if (tous.has(k)) { ctx.out(decrireTab(k, tous.get(k))); continue; }
+        const v = lire(k);
+        if (v !== undefined) ctx.out(`declare ${exportes.has(k) ? '-x ' : '-- '}${k}="${echapperDq(v)}"\n`);
+        else if (noms.length) { ctx.err(T.erreurs.autre(nomCmd, T.script.pasTrouve(k))); ctx.code = 1; }
+      }
       return;
     }
     for (const a of noms) {
       const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(a);
       if (!m) { ctx.err(T.erreurs.autre(nomCmd, T.script.identifiant(a))); ctx.code = 1; continue; }
+      const nom = m[1];
       let v = m[2];
-      if (v !== undefined && entier) v = String(calculer(v));
-      if (local) portees.at(-1).set(m[1], v ?? lire(m[1]) ?? ''); else if (v !== undefined) affecter(m[1], v); else if (!vars.has(m[1])) vars.set(m[1], '');
-      if (ex) exportes.add(m[1]);
-      if (ro) lectureSeule.add(m[1]);
+      try {
+        if (lectureSeule.has(nom) && (v !== undefined || lits.has(nom) || typeTab)) throw new ErreurExec(T.script.lectureSeule(nom));
+        const lit = lits.get(nom);
+        if (typeTab || lit) {
+          const portee = local ? portees.at(-1) : null;
+          let tab = portee ? (portee.get(nom) instanceof Tab ? portee.get(nom) : null) : (tabs.get(nom) ?? null);
+          const assoc = typeTab ? typeTab === 'A' : (tab?.assoc ?? false);
+          if (!tab || tab.assoc !== assoc) {
+            const sc = portee ? portee.get(nom) : vars.get(nom);
+            tab = new Tab(assoc); tab.nu = true;
+            if (typeof sc === 'string' && sc !== '') tab.m.set(assoc ? '0' : 0, sc);
+            if (portee) portee.set(nom, tab); else { vars.delete(nom); tabs.set(nom, tab); }
+          }
+          if (v !== undefined && !lit) { tab.m.set(assoc ? '0' : 0, v); tab.nu = false; }
+          if (lit) { if (!lit.ajout) tab.m.clear(); remplirTab(tab, lit.items, lit.ajout); }
+        } else {
+          if (v !== undefined && entier) v = String(calculer(v));
+          if (local) portees.at(-1).set(nom, v ?? (opts.herite === false ? '' : lire(nom) ?? ''));
+          else if (v !== undefined) affecter(nom, v); else if (!vars.has(nom) && !trouverTab(nom)) vars.set(nom, '');
+        }
+      } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre(nomCmd, e.message)); ctx.code = 1; continue; } throw e; }
+      if (ex) exportes.add(nom);
+      if (ro) lectureSeule.add(nom);
     }
   }
 
   function setCmd(ctx) {
     const args = [...ctx.args];
-    if (args.length === 0) { for (const k of [...vars.keys()].filter((x) => x !== '?').sort()) ctx.out(`${k}=${guillemeter(vars.get(k))}\n`); return; }
+    if (args.length === 0) {
+      const tous = tousLesTabs();
+      for (const k of [...new Set([...vars.keys(), ...tous.keys()])].filter((x) => x !== '?').sort()) { if (tous.has(k)) ctx.out(decrireTabSet(k, tous.get(k))); else ctx.out(`${k}=${guillemeter(vars.get(k))}\n`); }
+      return;
+    }
     while (args.length > 0) {
       const a = args.shift();
       if (a === '--') { params = { ...params, args }; return; }
@@ -976,7 +1222,7 @@ export function creerInterprete(h) {
   }
 
   async function readCmd(ctx) {
-    let brut = false; let invite = ''; let delim = '\n'; let nbCar = null;
+    let brut = false; let invite = ''; let delim = '\n'; let nbCar = null; let nomTab = null;
     const args = [...ctx.args]; const noms = [];
     while (args.length > 0) {
       const a = args.shift();
@@ -987,6 +1233,7 @@ export function creerInterprete(h) {
           if (f === 'r') brut = true; else if (f === 's') { /* pas d'écho : rien à masquer ici */ }
           else if (f === 'p') { invite = a.slice(k + 1) || args.shift() || ''; break; }
           else if (f === 'd') { delim = a.slice(k + 1) || args.shift() || '\n'; break; }
+          else if (f === 'a') { nomTab = a.slice(k + 1) || args.shift() || ''; break; }
           else if (f === 'n' || f === 'N') { const v = a.slice(k + 1) || args.shift(); nbCar = Number(v); if (!Number.isInteger(nbCar) || nbCar < 0) { ctx.err(T.erreurs.nombre('read', v)); ctx.code = 2; return; } break; }
           else if (f === 't' || f === 'u') { args.shift(); break; }
           else { ctx.err(T.erreurs.option('read', `-${f}`)); ctx.code = 2; return; }
@@ -995,6 +1242,7 @@ export function creerInterprete(h) {
       }
       noms.push(a);
     }
+    if (nomTab !== null && !estId(nomTab)) { ctx.err(T.erreurs.autre('read', T.script.identifiant(nomTab))); ctx.code = 1; return; }
     for (const nom of noms) if (!estId(nom)) { ctx.err(T.erreurs.autre('read', T.script.identifiant(nom))); ctx.code = 1; return; }
     let l;
     if (ctx.entree && (delim !== '\n' || nbCar !== null)) {
@@ -1009,6 +1257,12 @@ export function creerInterprete(h) {
         while (l.texte.endsWith('\\') && l.complet) { const s = await lireLigneDe(ctx, ''); if (!s) break; l = { texte: l.texte.slice(0, -1) + s.texte, complet: s.complet }; }
         l = { ...l, texte: l.texte.replace(/\\(.)/g, '$1') };
       }
+    }
+    if (nomTab !== null) {
+      const t = new Tab(false);
+      if (l !== null) decouperIFS(l.texte, lire('IFS') ?? ' \t\n').forEach((x, k) => t.m.set(k, x));
+      try { poserTab(nomTab, t); } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre('read', e.message)); ctx.code = 1; return; } throw e; }
+      ctx.code = l !== null && l.complet ? 0 : 1; return;
     }
     if (l === null) { for (const nom of noms.length ? noms : ['REPLY']) affecter(nom, ''); ctx.code = 1; return; }
     if (noms.length === 0) { affecter('REPLY', l.texte); ctx.code = l.complet ? 0 : 1; return; }
@@ -1027,6 +1281,46 @@ export function creerInterprete(h) {
       reste = reste.slice(q);
     });
     ctx.code = l.complet ? 0 : 1;
+  }
+
+  /** mapfile / readarray [-t] [-n N] [-s N] [-O origine] [-d délim] [nom] : les lignes de l'entrée dans un tableau (MAPFILE par défaut). */
+  function mapfileCmd(ctx, nomCmd) {
+    const args = [...ctx.args]; let retirer = false; let max = 0; let saut = 0; let origine = 0; let delim = '\n'; let nom = 'MAPFILE';
+    while (args.length > 0) {
+      const a = args.shift();
+      if (a === '--') { if (args.length) nom = args.shift(); break; }
+      if (/^-[a-zA-Z]+$/.test(a)) {
+        for (let k = 1; k < a.length; k++) {
+          const f = a[k];
+          if (f === 't') retirer = true;
+          else if ('nsOd'.includes(f)) {
+            const v = a.slice(k + 1) || args.shift();
+            if (f === 'd') delim = v ?? '\n';
+            else { const x = Number(v); if (!Number.isInteger(x) || x < 0) { ctx.err(T.erreurs.nombre(nomCmd, v ?? '')); ctx.code = 2; return; } if (f === 'n') max = x; else if (f === 's') saut = x; else origine = x; }
+            break;
+          } else { ctx.err(T.erreurs.option(nomCmd, `-${f}`)); ctx.code = 2; return; }
+        }
+        continue;
+      }
+      nom = a;
+    }
+    if (!estId(nom)) { ctx.err(T.erreurs.autre(nomCmd, T.script.identifiant(nom))); ctx.code = 1; return; }
+    if (!ctx.entree) { ctx.err(T.erreurs.manque(nomCmd, 'entrée')); ctx.code = 1; return; }
+    const texte = ctx.stdin ?? '';
+    const d = delim === '' ? '\0' : delim;
+    const morceaux = [];
+    let pos = 0;
+    while (pos < texte.length) {
+      const f = texte.indexOf(d, pos);
+      if (f < 0) { morceaux.push(texte.slice(pos)); break; }
+      morceaux.push(texte.slice(pos, retirer ? f : f + d.length)); pos = f + d.length;
+    }
+    let lignes = morceaux.slice(saut);
+    if (max > 0) lignes = lignes.slice(0, max);
+    const existant = trouverTab(nom);
+    const t = origine > 0 && existant && !existant.assoc ? existant : new Tab(false);
+    lignes.forEach((x, k) => t.m.set(origine + k, x));
+    try { poserTab(nom, t); } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre(nomCmd, e.message)); ctx.code = 1; return; } throw e; }
   }
 
   function exprCmd(ctx) {

@@ -25,7 +25,17 @@ function lexer(texte) {
       continue;
     }
     const id = /^\$?([A-Za-z_][A-Za-z0-9_]*)/.exec(texte.slice(i));
-    if (id) { jetons.push({ k: 'id', nom: id[1] }); i += id[0].length; continue; }
+    if (id) {
+      i += id[0].length;
+      const jeton = { k: 'id', nom: id[1] };
+      if (texte[i] === '[') { // « a[expr] » : élément de tableau
+        let prof = 0; let f = -1;
+        for (let k = i; k < texte.length; k++) { if (texte[k] === '[') prof++; else if (texte[k] === ']') { prof--; if (prof === 0) { f = k; break; } } }
+        if (f < 0) throw new ErreurArith('attendu', ']');
+        jeton.idx = texte.slice(i + 1, f); i = f + 1;
+      }
+      jetons.push(jeton); continue;
+    }
     const d = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}/.exec(texte.slice(i));
     if (d) { jetons.push({ k: 'id', nom: d[1] }); i += d[0].length; continue; }
     const p = /^\$([0-9#?])/.exec(texte.slice(i));
@@ -54,7 +64,7 @@ function analyser(jetons) {
     if (pk()?.k === 'op' && AFFECTATIONS.has(pk().v)) {
       if (g.t !== 'id') throw new ErreurArith('affectation');
       const op = jetons[p++].v;
-      return { t: 'aff', nom: g.nom, op, d: affectation() };
+      return { t: 'aff', nom: g.nom, idx: g.idx, op, d: affectation() };
     }
     return g;
   }
@@ -82,9 +92,9 @@ function analyser(jetons) {
     const j = pk();
     if (!j) throw new ErreurArith('fin');
     if (j.k === 'op' && ['+', '-', '!', '~'].includes(j.v)) { p++; return { t: 'un', op: j.v, e: unaire() }; }
-    if (j.k === 'op' && (j.v === '++' || j.v === '--')) { p++; const e = unaire(); if (e.t !== 'id') throw new ErreurArith('affectation'); return { t: 'pre', op: j.v, nom: e.nom }; }
+    if (j.k === 'op' && (j.v === '++' || j.v === '--')) { p++; const e = unaire(); if (e.t !== 'id') throw new ErreurArith('affectation'); return { t: 'pre', op: j.v, nom: e.nom, idx: e.idx }; }
     let e = primaire();
-    if (pk()?.k === 'op' && (pk().v === '++' || pk().v === '--')) { if (e.t !== 'id') throw new ErreurArith('affectation'); e = { t: 'post', op: jetons[p++].v, nom: e.nom }; }
+    if (pk()?.k === 'op' && (pk().v === '++' || pk().v === '--')) { if (e.t !== 'id') throw new ErreurArith('affectation'); e = { t: 'post', op: jetons[p++].v, nom: e.nom, idx: e.idx }; }
     if (droite && estOp('**')) { p++; return { t: 'bin', op: '**', g: e, d: unaire(true) }; }
     return e;
   }
@@ -92,7 +102,7 @@ function analyser(jetons) {
     const j = jetons[p++];
     if (!j) throw new ErreurArith('fin');
     if (j.k === 'n') return { t: 'num', v: j.v };
-    if (j.k === 'id') return { t: 'id', nom: j.nom };
+    if (j.k === 'id') return { t: 'id', nom: j.nom, idx: j.idx };
     if (j.k === 'op' && j.v === '(') { const e = virgule(); prendre(')'); return e; }
     throw new ErreurArith('signe', j.v ?? '');
   }
@@ -105,14 +115,22 @@ const ent = (x) => Math.trunc(x);
 
 /**
  * Évalue une expression arithmétique.
- * @param hooks { get(nom) : texte | undefined, set(nom, nombre) }
+ * @param hooks { get(nom, indice, brut) : texte | undefined, set(nom, nombre, indice, brut) } ; `indice` : nombre de « a[expr] » (undefined si pas d'indice),
+ *              `brut` : le texte de l'indice (pour les tableaux associatifs)
  * @returns {number}
  */
 export function evaluerArith(texte, hooks, profondeur = 0) {
   if (profondeur > 16) throw new ErreurArith('recursion');
   const ast = analyser(lexer(texte));
-  const valeur = (nom) => {
-    const v = hooks.get(nom);
+  const indiceDe = (n) => {
+    if (n.idx === undefined) return [undefined, undefined];
+    let num;
+    try { num = evaluerArith(n.idx, hooks, profondeur + 1); } catch (e) { if (!(e instanceof ErreurArith)) throw e; }
+    return [num, n.idx];
+  };
+  const valeur = (nom, n = {}) => {
+    const [num, brut] = indiceDe(n);
+    const v = hooks.get(nom, num, brut);
     if (v === undefined || v === '') return 0;
     if (/^[-+]?\d+$/.test(v.trim())) return Number(v.trim());
     return evaluerArith(v, hooks, profondeur + 1);
@@ -120,16 +138,16 @@ export function evaluerArith(texte, hooks, profondeur = 0) {
   const ev = (n) => {
     switch (n.t) {
       case 'num': return n.v;
-      case 'id': return valeur(n.nom);
+      case 'id': return valeur(n.nom, n);
       case 'virg': ev(n.g); return ev(n.d);
       case 'tern': return ev(n.c) !== 0 ? ev(n.a) : ev(n.b);
       case 'un': { const x = ev(n.e); return n.op === '-' ? -x : n.op === '+' ? x : n.op === '!' ? (x === 0 ? 1 : 0) : ~ent(x); }
-      case 'pre': { const x = valeur(n.nom) + (n.op === '++' ? 1 : -1); hooks.set(n.nom, x); return x; }
-      case 'post': { const x = valeur(n.nom); hooks.set(n.nom, x + (n.op === '++' ? 1 : -1)); return x; }
+      case 'pre': { const x = valeur(n.nom, n) + (n.op === '++' ? 1 : -1); hooks.set(n.nom, x, ...indiceDe(n)); return x; }
+      case 'post': { const x = valeur(n.nom, n); hooks.set(n.nom, x + (n.op === '++' ? 1 : -1), ...indiceDe(n)); return x; }
       case 'aff': {
         const d = ev(n.d);
-        const x = n.op === '=' ? d : operer(n.op.slice(0, -1), valeur(n.nom), d);
-        hooks.set(n.nom, x); return x;
+        const x = n.op === '=' ? d : operer(n.op.slice(0, -1), valeur(n.nom, n), d);
+        hooks.set(n.nom, x, ...indiceDe(n)); return x;
       }
       case 'bin': {
         if (n.op === '&&') return ev(n.g) !== 0 && ev(n.d) !== 0 ? 1 : 0;
