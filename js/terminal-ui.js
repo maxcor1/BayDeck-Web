@@ -4,9 +4,13 @@
 import { ICONES } from './icones.js';
 import { T, texteErreur } from './textes.js';
 import { creerShell } from './shell.js';
+import { analyserAnsi, presentation, trouverLiens, trouverOccurrences, STYLE_VIDE } from './ansi.js';
 
 const X = T.terminal;
 const MAX_SEGMENTS = 3000;
+const TAILLE_DEFAUT = 13; // px
+const TAILLE_MIN = 8;
+const TAILLE_MAX = 28;
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -41,7 +45,12 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   boutonNouveau.innerHTML = ICONES.plus;
   boutonNouveau.title = X.nouveau;
   boutonNouveau.setAttribute('aria-label', X.nouveau);
-  barre.append(onglets, boutonNouveau);
+  const boutonRecherche = el('button', 'bouton-icone terminal-loupe');
+  boutonRecherche.type = 'button';
+  boutonRecherche.innerHTML = ICONES.chercher;
+  boutonRecherche.title = X.boutonRecherche;
+  boutonRecherche.setAttribute('aria-label', X.boutonRecherche);
+  barre.append(onglets, boutonRecherche, boutonNouveau);
   const corps = el('div', 'terminal-corps');
   const vide = el('p', 'terminal-vide', X.aucunProjet);
   conteneur.append(barre, corps, vide);
@@ -53,10 +62,34 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   const courant = () => (racine ? projets.get(racine) ?? null : null);
 
   // --- Sessions -------------------------------------------------------------------------------
+  /** Ajoute un texte avec des liens cliquables (adresses http et https seulement ; le texte reste du texte). */
+  function ajouterAvecLiens(parent, texte) {
+    let i = 0;
+    for (const l of trouverLiens(texte)) {
+      if (l.debut > i) parent.append(texte.slice(i, l.debut));
+      const a = el('a', 'terminal-lien', l.url);
+      a.href = l.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      parent.append(a);
+      i = l.fin;
+    }
+    if (i < texte.length) parent.append(texte.slice(i));
+  }
+
+  /** Écrit la sortie d'une commande : les séquences de couleur ANSI deviennent des styles, les adresses des liens. */
   function ecrire(s, texte, classe = '') {
     if (texte === '') return;
-    const span = el('span', `terminal-texte ${classe}`.trim(), texte);
-    s.sortie.append(span);
+    const { morceaux, style } = analyserAnsi(texte, s.style);
+    s.style = style;
+    for (const m of morceaux) {
+      const p = presentation(m.style);
+      const span = el('span', ['terminal-texte', classe, ...p.classes].filter(Boolean).join(' '));
+      if (p.couleur) span.style.color = p.couleur;
+      if (p.fond) span.style.backgroundColor = p.fond;
+      ajouterAvecLiens(span, m.texte);
+      s.sortie.append(span);
+    }
     while (s.sortie.childElementCount > MAX_SEGMENTS) s.sortie.firstElementChild.remove();
     s.sortie.scrollTop = s.sortie.scrollHeight;
   }
@@ -92,11 +125,13 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     champ.setAttribute('autocapitalize', 'off');
     champ.setAttribute('autocorrect', 'off');
     saisie.append(invite, champ);
-    element.append(sortie, saisie);
+    const rech = creerBarreRecherche();
+    element.append(sortie, saisie, rech.barre);
     const shell = creerShell({
       disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git,
     });
-    const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, bouton: null, dossier };
+    const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, bouton: null, dossier, style: STYLE_VIDE, rech, ranges: [], courant: -1 };
+    rech.brancher(s);
     element.hidden = true;
     corps.append(element);
     projet.sessions.push(s);
@@ -115,15 +150,17 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     s.pos = -1;
     s.brouillon = '';
     ligneDeCommande(s, ligne);
+    s.style = STYLE_VIDE; // chaque commande repart d'un texte sans couleur
     s.occupe = true;
     s.champ.readOnly = true;
     let resultat;
     try { resultat = await s.shell.executer(ligne); } catch (e) { resultat = { segments: [{ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }], effacer: false, quitter: false }; }
-    if (resultat.effacer) s.sortie.replaceChildren();
+    if (resultat.effacer) { s.sortie.replaceChildren(); s.style = STYLE_VIDE; }
     for (const seg of resultat.segments) ecrire(s, seg.texte, seg.flux === 'erreur' ? 'terminal-erreur' : '');
     s.occupe = false;
     s.champ.readOnly = false;
     majInvite(s);
+    if (!s.rech.barre.hidden) chercher(s, true);
     if (resultat.quitter) { fermer(s); return; }
     if (courant()?.actif === s) s.champ.focus();
   }
@@ -147,6 +184,14 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   }
 
   function surTouche(e, s) {
+    // Recherche et zoom marchent aussi pendant qu'une commande tourne.
+    if (!e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (e.shiftKey && k === 'f') { e.preventDefault(); ouvrirRecherche(s); return; }
+      if (k === '+' || k === '=') { e.preventDefault(); zoomer(1); return; }
+      if (k === '-' || k === '_') { e.preventDefault(); zoomer(-1); return; }
+      if (k === '0' && !e.shiftKey) { e.preventDefault(); zoomer(0); return; }
+    }
     if (e.isComposing || s.occupe) { if (s.occupe && e.key !== 'Tab') e.preventDefault(); return; }
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === 'Enter') { e.preventDefault(); lancer(s); return; }
@@ -176,9 +221,129 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
         e.preventDefault();
         ligneDeCommande(s, `${s.champ.value}${X.interrompu}`);
         s.champ.value = ''; s.pos = -1;
-      } else if (k === 'l') { e.preventDefault(); s.sortie.replaceChildren(); } else if (k === 'u') { e.preventDefault(); s.champ.value = ''; }
+      } else if (k === 'l') { e.preventDefault(); s.sortie.replaceChildren(); s.style = STYLE_VIDE; } else if (k === 'u') { e.preventDefault(); s.champ.value = ''; }
     }
   }
+
+  // --- Zoom du texte (comme le natif : agrandir, réduire, taille d'origine ; pas enregistré) ---------
+  let taille = TAILLE_DEFAUT;
+  function zoomer(delta) {
+    taille = delta === 0 ? TAILLE_DEFAUT : Math.max(TAILLE_MIN, Math.min(TAILLE_MAX, taille + delta));
+    conteneur.style.setProperty('--terminal-taille', `${taille}px`);
+  }
+  // Ctrl + molette : zoom du terminal (et non de la page) tant que le pointeur est sur lui.
+  corps.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    zoomer(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+
+  // --- Recherche dans la sortie ------------------------------------------------------------------
+  const surlignage = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight === 'function';
+
+  function creerBarreRecherche() {
+    const barre = el('div', 'terminal-recherche');
+    barre.hidden = true;
+    barre.setAttribute('role', 'search');
+    const champ = el('input', 'terminal-recherche-champ');
+    champ.type = 'text';
+    champ.spellcheck = false;
+    champ.autocomplete = 'off';
+    champ.placeholder = X.rechercher;
+    champ.setAttribute('aria-label', X.rechercher);
+    const compte = el('span', 'terminal-recherche-compte');
+    compte.setAttribute('role', 'status');
+    const bouton = (classe, icone, nom) => {
+      const b = el('button', `bouton-icone ${classe}`);
+      b.type = 'button'; b.innerHTML = icone; b.title = nom; b.setAttribute('aria-label', nom);
+      return b;
+    };
+    const precedent = bouton('terminal-recherche-precedent', ICONES.haut, X.occurrencePrecedente);
+    const suivant = bouton('terminal-recherche-suivant', ICONES.bas, X.occurrenceSuivante);
+    const fermerBouton = bouton('terminal-recherche-fermer', ICONES.fermer, X.fermerRecherche);
+    barre.append(champ, compte, precedent, suivant, fermerBouton);
+    return {
+      barre, champ, compte,
+      brancher(s) {
+        champ.addEventListener('input', () => chercher(s));
+        champ.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); aller(s, e.shiftKey ? 1 : -1); } // Entrée : vers le haut, comme dans le natif
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermerRecherche(s); }
+        });
+        precedent.addEventListener('click', () => aller(s, -1));
+        suivant.addEventListener('click', () => aller(s, 1));
+        fermerBouton.addEventListener('click', () => fermerRecherche(s));
+      },
+    };
+  }
+
+  /** Les occurrences de la recherche : une plage de texte par occurrence (retrouvées dans les nœuds texte de la sortie). */
+  function plagesDe(s, requete) {
+    const noeuds = []; let total = '';
+    const marcheur = document.createTreeWalker(s.sortie, NodeFilter.SHOW_TEXT);
+    while (marcheur.nextNode()) { noeuds.push({ noeud: marcheur.currentNode, debut: total.length }); total += marcheur.currentNode.data; }
+    const positions = trouverOccurrences(total, requete);
+    const plages = [];
+    let k = 0;
+    const lieu = (pos) => { while (k + 1 < noeuds.length && noeuds[k + 1].debut <= pos) k++; return [noeuds[k].noeud, pos - noeuds[k].debut]; };
+    for (const p of positions) {
+      k = 0; // les positions montent, mais une plage finit après son début : on repart du début pour rester simple et sûr
+      const [n1, o1] = lieu(p);
+      const [n2, o2] = lieu(p + requete.length - 1);
+      const r = document.createRange();
+      r.setStart(n1, o1); r.setEnd(n2, o2 + 1);
+      plages.push(r);
+    }
+    return plages;
+  }
+
+  function effacerSurlignage() {
+    if (surlignage) { CSS.highlights.delete('terminal-trouve'); CSS.highlights.delete('terminal-courant'); }
+  }
+
+  function montrerCourant(s) {
+    const r = s.rech;
+    if (surlignage) {
+      CSS.highlights.set('terminal-trouve', new Highlight(...s.ranges));
+      if (s.courant >= 0) CSS.highlights.set('terminal-courant', new Highlight(s.ranges[s.courant]));
+      else CSS.highlights.delete('terminal-courant');
+    } else if (s.courant >= 0) {
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(s.ranges[s.courant]);
+    }
+    if (s.courant >= 0) s.ranges[s.courant].startContainer.parentElement?.scrollIntoView({ block: 'center' });
+    r.compte.textContent = r.champ.value === '' ? '' : s.ranges.length === 0 ? X.aucunResultat : X.resultat(s.courant + 1, s.ranges.length);
+  }
+
+  /** Relance la recherche (après une frappe ou une nouvelle sortie) ; `garder` : reste sur la même occurrence si possible. */
+  function chercher(s, garder = false) {
+    const ancien = s.courant;
+    s.ranges = s.rech.champ.value === '' ? [] : plagesDe(s, s.rech.champ.value);
+    s.courant = s.ranges.length === 0 ? -1 : garder && ancien >= 0 ? Math.min(ancien, s.ranges.length - 1) : s.ranges.length - 1; // on part de la plus basse
+    montrerCourant(s);
+  }
+
+  function aller(s, sens) {
+    if (s.ranges.length === 0) return;
+    s.courant = (s.courant + sens + s.ranges.length) % s.ranges.length;
+    montrerCourant(s);
+  }
+
+  function ouvrirRecherche(s) {
+    s.rech.barre.hidden = false;
+    s.rech.champ.focus();
+    s.rech.champ.select();
+    chercher(s);
+  }
+
+  function fermerRecherche(s) {
+    s.rech.barre.hidden = true;
+    s.ranges = []; s.courant = -1;
+    effacerSurlignage();
+    s.rech.compte.textContent = '';
+    if (courant()?.actif === s) s.champ.focus();
+  }
+
+  boutonRecherche.addEventListener('click', () => { const s = courant()?.actif; if (s) ouvrirRecherche(s); });
 
   // --- Onglets --------------------------------------------------------------------------------
   function dessinerOnglets() {
@@ -221,7 +386,9 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     p.actif = s;
     for (const x of p.sessions) x.element.hidden = x !== s;
     dessinerOnglets();
-    if (s) { s.sortie.scrollTop = s.sortie.scrollHeight; if (focus) s.champ.focus(); }
+    effacerSurlignage();
+    if (s && !s.rech.barre.hidden) montrerCourant(s);
+    if (s) { if (s.rech.barre.hidden) s.sortie.scrollTop = s.sortie.scrollHeight; if (focus) s.champ.focus(); }
   }
 
   function fermer(s) {
@@ -245,6 +412,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     const p = courant();
     vide.hidden = racine !== null;
     boutonNouveau.disabled = racine === null;
+    boutonRecherche.disabled = racine === null;
     corps.hidden = racine === null;
     for (const autre of projets.values()) for (const s of autre.sessions) s.element.hidden = true;
     if (p) activer(p.actif ?? p.sessions[0]); else onglets.replaceChildren();

@@ -288,18 +288,41 @@ div.diagnostic:hover { background: transparent; }
 .terminal-onglet[aria-selected="true"] { background: var(--fond); color: var(--texte); box-shadow: inset 0 -2px 0 var(--jaune); }
 .terminal-onglet-titre { padding: 0 4px; font: inherit; font-size: 12.5px; color: inherit; background: none; border: 0; cursor: pointer; }
 .terminal-onglet-fermer { width: 22px; height: 22px; margin: 0 4px; }
-.terminal-nouveau { flex: none; width: 28px; height: 28px; margin: 0 4px; }
-.terminal-nouveau:disabled { opacity: .4; pointer-events: none; }
+.terminal-nouveau, .terminal-loupe { flex: none; width: 28px; height: 28px; margin: 0 4px; }
+.terminal-loupe { margin-right: 0; }
+.terminal-nouveau:disabled, .terminal-loupe:disabled { opacity: .4; pointer-events: none; }
 .terminal-corps { position: relative; display: flex; flex: 1; min-height: 0; }
 .terminal-corps[hidden] { display: none; }
 .terminal-session { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .terminal-session[hidden] { display: none; }
-.terminal-sortie { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px 0; font: 13px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.terminal { --terminal-taille: 13px; }
+.terminal-sortie { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px 0; font: var(--terminal-taille) / 1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .terminal-commande { white-space: pre-wrap; }
 .terminal-invite { color: var(--accent); }
 .terminal-info { color: var(--discret); }
 .terminal-erreur { color: var(--danger); }
-.terminal-saisie { display: flex; flex: none; align-items: baseline; gap: 6px; padding: 2px 10px 6px; font: 13px/1.45 var(--mono); }
+.terminal-lien { color: var(--bleu); text-decoration: underline; text-underline-offset: 2px; }
+.terminal-lien:hover { color: var(--accent); }
+.terminal-session { position: relative; }
+.terminal-recherche { position: absolute; top: 6px; right: 14px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--surface); border: 1px solid var(--bordure); box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
+.terminal-recherche[hidden] { display: none; }
+.terminal-recherche-champ { width: 180px; padding: 3px 6px; font: inherit; font-size: 12.5px; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+.terminal-recherche-compte { min-width: 56px; font-size: 12px; color: var(--discret); text-align: center; white-space: nowrap; }
+.terminal-recherche .bouton-icone { width: 24px; height: 24px; }
+::highlight(terminal-trouve) { background-color: rgb(239 196 119 / .35); color: inherit; }
+::highlight(terminal-courant) { background-color: var(--accent); color: var(--fond); }
+/* Couleurs ANSI de la sortie (palette sobre, lisible sur fond sombre) */
+.ansi-fg-0 { color: rgb(110, 118, 135); } .ansi-fg-1 { color: rgb(255, 120, 120); } .ansi-fg-2 { color: rgb(120, 220, 160); } .ansi-fg-3 { color: rgb(239, 196, 119); }
+.ansi-fg-4 { color: rgb(120, 170, 255); } .ansi-fg-5 { color: rgb(215, 140, 235); } .ansi-fg-6 { color: rgb(110, 215, 225); } .ansi-fg-7 { color: rgb(210, 216, 226); }
+.ansi-fg-8 { color: rgb(140, 148, 165); } .ansi-fg-9 { color: rgb(255, 150, 150); } .ansi-fg-10 { color: rgb(150, 240, 185); } .ansi-fg-11 { color: rgb(255, 220, 140); }
+.ansi-fg-12 { color: rgb(150, 195, 255); } .ansi-fg-13 { color: rgb(235, 170, 250); } .ansi-fg-14 { color: rgb(140, 235, 245); } .ansi-fg-15 { color: rgb(245, 247, 250); }
+.ansi-bg-0 { background: rgb(60, 66, 80); } .ansi-bg-1 { background: rgb(150, 50, 60); } .ansi-bg-2 { background: rgb(40, 110, 75); } .ansi-bg-3 { background: rgb(140, 110, 40); }
+.ansi-bg-4 { background: rgb(50, 85, 150); } .ansi-bg-5 { background: rgb(120, 70, 140); } .ansi-bg-6 { background: rgb(40, 115, 125); } .ansi-bg-7 { background: rgb(190, 196, 206); }
+.ansi-bg-8 { background: rgb(90, 98, 115); } .ansi-bg-9 { background: rgb(190, 80, 90); } .ansi-bg-10 { background: rgb(70, 150, 105); } .ansi-bg-11 { background: rgb(180, 145, 70); }
+.ansi-bg-12 { background: rgb(80, 120, 190); } .ansi-bg-13 { background: rgb(160, 100, 180); } .ansi-bg-14 { background: rgb(70, 150, 160); } .ansi-bg-15 { background: rgb(230, 234, 240); }
+.ansi-gras { font-weight: 700; } .ansi-faible { opacity: .6; } .ansi-souligne { text-decoration: underline; }
+.ansi-inverse-texte { color: var(--fond); } .ansi-inverse-fond { background: var(--texte); }
+.terminal-saisie { display: flex; flex: none; align-items: baseline; gap: 6px; padding: 2px 10px 6px; font: var(--terminal-taille) / 1.45 var(--mono); }
 .terminal-champ { flex: 1; min-width: 0; padding: 0; font: inherit; color: var(--texte); background: transparent; border: 0; outline: none; caret-color: var(--accent); }
 .terminal-saisie:focus-within { box-shadow: inset 2px 0 0 var(--accent); }
 .terminal-vide { margin: 0; padding: 20px; text-align: center; color: var(--discret); }

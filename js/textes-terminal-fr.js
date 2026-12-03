@@ -3,6 +3,13 @@
 export const terminalFr = {
   titre: 'Terminal',
   nouveau: 'Nouveau terminal',
+  boutonRecherche: 'Rechercher dans le terminal (Ctrl + Maj + F)',
+  rechercher: 'Rechercher',
+  occurrencePrecedente: 'Occurrence précédente (Entrée)',
+  occurrenceSuivante: 'Occurrence suivante (Maj + Entrée)',
+  fermerRecherche: 'Fermer (Échap)',
+  aucunResultat: 'Aucun résultat',
+  resultat: (i, n) => `${i} / ${n}`,
   fermer: (nom) => `Fermer ${nom}`,
   nomOnglet: (n) => `Terminal ${n}`,
   entree: 'Ligne de commande',

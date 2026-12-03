@@ -2744,6 +2744,80 @@ try {
     assert.equal(await evaluer('document.querySelector(".terminal-nouveau").disabled'), true);
   });
 
+  await essai('terminal : couleurs ANSI (jamais du HTML), liens http(s) cliquables, rien d’autre n’est lié', async () => {
+    const E = '\u001b';
+    await evaluer(`window.devstationWeb.disque.ecrire('/term-test/couleurs.txt', ${JSON.stringify(`${E}[31mrouge${E}[0m normal ${E}[1;32mvert gras${E}[0m ${E}[38;5;196mvif${E}[0m ${E}[2J\nvoir https://exemple.org/page, et javascript:alert(1) <img src=x onerror=alert(2)>\n`)})`);
+    await evaluer('location.hash = "#projet/term-test"');
+    await pause(400);
+    await termCmd('cat couleurs.txt');
+    assert.equal(await texteDe(`${SESSION} .terminal-texte.ansi-fg-1`), 'rouge');
+    assert.equal(await texteDe(`${SESSION} .terminal-texte.ansi-fg-2.ansi-gras`), 'vert gras');
+    assert.equal(await evaluer(`[...document.querySelectorAll('${SESSION} .terminal-texte')].find((e) => e.textContent.includes('vif')).style.color`), 'rgb(255, 0, 0)', 'couleur 256 en ligne');
+    assert.doesNotMatch(await sortieTerm(), /\[31m|\[0m|\[2J|\u001b/, 'les séquences ne sont pas affichées');
+    assert.equal(await evaluer(`document.querySelectorAll('${SESSION} .terminal-sortie img').length`), 0, 'le texte reste du texte');
+    assert.match(await sortieTerm(), /<img src=x onerror=alert\(2\)>/);
+    assert.equal(await evaluer(`document.querySelectorAll('${SESSION} a.terminal-lien').length`), 1, 'un seul lien : jamais javascript:');
+    assert.equal(await evaluer(`document.querySelector('${SESSION} a.terminal-lien').getAttribute('href')`), 'https://exemple.org/page');
+    assert.equal(await texteDe(`${SESSION} a.terminal-lien`), 'https://exemple.org/page', 'sans la virgule finale');
+    assert.equal(await evaluer(`document.querySelector('${SESSION} a.terminal-lien').target`), '_blank');
+    assert.match(await evaluer(`document.querySelector('${SESSION} a.terminal-lien').rel`), /noopener/);
+    await capture('terminal-couleurs');
+  });
+
+  await essai('terminal : recherche dans la sortie (Ctrl + Maj + F), précédent / suivant, aucun résultat, Échap', async () => {
+    const BARRE = `${SESSION} .terminal-recherche`;
+    await termCmd('echo alpha beta alpha');
+    await termCmd('echo gamma ALPHA');
+    await cliquer(`${SESSION} .terminal-champ`);
+    await touche('f', 'KeyF', 70, 10); // Ctrl + Maj + F
+    await pause(150);
+    assert.equal(await evaluer(`!document.querySelector('${BARRE}').hidden`), true, 'la barre s’ouvre');
+    assert.equal(await evaluer(`document.activeElement === document.querySelector('${BARRE} input')`), true, 'le champ de recherche a le focus');
+    await taper('alpha');
+    await pause(200);
+    const total = await evaluer(`(document.querySelector('${SESSION} .terminal-sortie').textContent.toLowerCase().match(/alpha/g) ?? []).length`);
+    assert.ok(total >= 6, `au moins six occurrences (${total})`);
+    assert.equal(await texteDe(`${BARRE} .terminal-recherche-compte`), `${total} / ${total}`, 'on part de la dernière occurrence');
+    assert.equal(await evaluer(`CSS.highlights?.get('terminal-trouve')?.size ?? ${total}`), total, 'toutes les occurrences sont surlignées');
+    await touche('Enter', 'Enter', 13);
+    await pause(100);
+    assert.equal(await texteDe(`${BARRE} .terminal-recherche-compte`), `${total - 1} / ${total}`, 'Entrée : l’occurrence précédente (vers le haut)');
+    await touche('Enter', 'Enter', 13, 8);
+    await pause(100);
+    assert.equal(await texteDe(`${BARRE} .terminal-recherche-compte`), `${total} / ${total}`, 'Maj + Entrée : la suivante');
+    await evaluer(`(() => { const c = document.querySelector('${BARRE} input'); c.value = 'zzzzqq'; c.dispatchEvent(new Event('input')); })()`);
+    assert.equal(await texteDe(`${BARRE} .terminal-recherche-compte`), 'Aucun résultat');
+    await touche('Escape', 'Escape', 27);
+    await pause(100);
+    assert.equal(await evaluer(`document.querySelector('${BARRE}').hidden`), true, 'Échap ferme la barre');
+    assert.equal(await evaluer(`document.activeElement === document.querySelector('${SESSION} .terminal-champ')`), true, 'le focus revient à la ligne de commande');
+    assert.equal(await evaluer("CSS.highlights?.get('terminal-trouve')?.size ?? 0"), 0, 'plus de surlignage');
+    await cliquer(`.terminal-loupe`); // le bouton de la barre ouvre aussi la recherche
+    assert.equal(await evaluer(`!document.querySelector('${BARRE}').hidden`), true);
+    await touche('Escape', 'Escape', 27);
+  });
+
+  await essai('terminal : zoom du texte (Ctrl + « + » / « - » / « 0 », Ctrl + molette), borné', async () => {
+    const taille = () => evaluer(`getComputedStyle(document.querySelector('${SESSION} .terminal-sortie')).fontSize`);
+    await cliquer(`${SESSION} .terminal-champ`);
+    assert.equal(await taille(), '13px');
+    await touche('=', 'Equal', 187, 2);
+    assert.equal(await taille(), '14px');
+    await touche('=', 'Equal', 187, 2);
+    await touche('-', 'Minus', 189, 2);
+    assert.equal(await taille(), '14px');
+    await touche('0', 'Digit0', 48, 2);
+    assert.equal(await taille(), '13px', 'Ctrl + 0 : taille d’origine');
+    await evaluer(`document.querySelector('.terminal-corps').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }))`);
+    assert.equal(await taille(), '14px', 'Ctrl + molette');
+    for (let i = 0; i < 30; i++) await evaluer(`document.querySelector('.terminal-corps').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }))`);
+    assert.equal(await taille(), '28px', 'borné à 28');
+    for (let i = 0; i < 40; i++) await evaluer(`document.querySelector('.terminal-corps').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true }))`);
+    assert.equal(await taille(), '8px', 'borné à 8');
+    await touche('0', 'Digit0', 48, 2);
+    assert.equal(await taille(), '13px');
+  });
+
   await essai('terminal : nettoyage (supprime les projets de test)', async () => {
     await evaluer('window.devstationWeb.editeurs.get("term-test")?.enregistrerTout()');
     await evaluer('window.devstationWeb.disque.supprimer("/term-test")');

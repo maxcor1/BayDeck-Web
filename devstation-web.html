@@ -298,18 +298,41 @@ div.diagnostic:hover { background: transparent; }
 .terminal-onglet[aria-selected="true"] { background: var(--fond); color: var(--texte); box-shadow: inset 0 -2px 0 var(--jaune); }
 .terminal-onglet-titre { padding: 0 4px; font: inherit; font-size: 12.5px; color: inherit; background: none; border: 0; cursor: pointer; }
 .terminal-onglet-fermer { width: 22px; height: 22px; margin: 0 4px; }
-.terminal-nouveau { flex: none; width: 28px; height: 28px; margin: 0 4px; }
-.terminal-nouveau:disabled { opacity: .4; pointer-events: none; }
+.terminal-nouveau, .terminal-loupe { flex: none; width: 28px; height: 28px; margin: 0 4px; }
+.terminal-loupe { margin-right: 0; }
+.terminal-nouveau:disabled, .terminal-loupe:disabled { opacity: .4; pointer-events: none; }
 .terminal-corps { position: relative; display: flex; flex: 1; min-height: 0; }
 .terminal-corps[hidden] { display: none; }
 .terminal-session { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .terminal-session[hidden] { display: none; }
-.terminal-sortie { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px 0; font: 13px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.terminal { --terminal-taille: 13px; }
+.terminal-sortie { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px 0; font: var(--terminal-taille) / 1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .terminal-commande { white-space: pre-wrap; }
 .terminal-invite { color: var(--accent); }
 .terminal-info { color: var(--discret); }
 .terminal-erreur { color: var(--danger); }
-.terminal-saisie { display: flex; flex: none; align-items: baseline; gap: 6px; padding: 2px 10px 6px; font: 13px/1.45 var(--mono); }
+.terminal-lien { color: var(--bleu); text-decoration: underline; text-underline-offset: 2px; }
+.terminal-lien:hover { color: var(--accent); }
+.terminal-session { position: relative; }
+.terminal-recherche { position: absolute; top: 6px; right: 14px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--surface); border: 1px solid var(--bordure); box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
+.terminal-recherche[hidden] { display: none; }
+.terminal-recherche-champ { width: 180px; padding: 3px 6px; font: inherit; font-size: 12.5px; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure); }
+.terminal-recherche-compte { min-width: 56px; font-size: 12px; color: var(--discret); text-align: center; white-space: nowrap; }
+.terminal-recherche .bouton-icone { width: 24px; height: 24px; }
+::highlight(terminal-trouve) { background-color: rgb(239 196 119 / .35); color: inherit; }
+::highlight(terminal-courant) { background-color: var(--accent); color: var(--fond); }
+/* Couleurs ANSI de la sortie (palette sobre, lisible sur fond sombre) */
+.ansi-fg-0 { color: rgb(110, 118, 135); } .ansi-fg-1 { color: rgb(255, 120, 120); } .ansi-fg-2 { color: rgb(120, 220, 160); } .ansi-fg-3 { color: rgb(239, 196, 119); }
+.ansi-fg-4 { color: rgb(120, 170, 255); } .ansi-fg-5 { color: rgb(215, 140, 235); } .ansi-fg-6 { color: rgb(110, 215, 225); } .ansi-fg-7 { color: rgb(210, 216, 226); }
+.ansi-fg-8 { color: rgb(140, 148, 165); } .ansi-fg-9 { color: rgb(255, 150, 150); } .ansi-fg-10 { color: rgb(150, 240, 185); } .ansi-fg-11 { color: rgb(255, 220, 140); }
+.ansi-fg-12 { color: rgb(150, 195, 255); } .ansi-fg-13 { color: rgb(235, 170, 250); } .ansi-fg-14 { color: rgb(140, 235, 245); } .ansi-fg-15 { color: rgb(245, 247, 250); }
+.ansi-bg-0 { background: rgb(60, 66, 80); } .ansi-bg-1 { background: rgb(150, 50, 60); } .ansi-bg-2 { background: rgb(40, 110, 75); } .ansi-bg-3 { background: rgb(140, 110, 40); }
+.ansi-bg-4 { background: rgb(50, 85, 150); } .ansi-bg-5 { background: rgb(120, 70, 140); } .ansi-bg-6 { background: rgb(40, 115, 125); } .ansi-bg-7 { background: rgb(190, 196, 206); }
+.ansi-bg-8 { background: rgb(90, 98, 115); } .ansi-bg-9 { background: rgb(190, 80, 90); } .ansi-bg-10 { background: rgb(70, 150, 105); } .ansi-bg-11 { background: rgb(180, 145, 70); }
+.ansi-bg-12 { background: rgb(80, 120, 190); } .ansi-bg-13 { background: rgb(160, 100, 180); } .ansi-bg-14 { background: rgb(70, 150, 160); } .ansi-bg-15 { background: rgb(230, 234, 240); }
+.ansi-gras { font-weight: 700; } .ansi-faible { opacity: .6; } .ansi-souligne { text-decoration: underline; }
+.ansi-inverse-texte { color: var(--fond); } .ansi-inverse-fond { background: var(--texte); }
+.terminal-saisie { display: flex; flex: none; align-items: baseline; gap: 6px; padding: 2px 10px 6px; font: var(--terminal-taille) / 1.45 var(--mono); }
 .terminal-champ { flex: 1; min-width: 0; padding: 0; font: inherit; color: var(--texte); background: transparent; border: 0; outline: none; caret-color: var(--accent); }
 .terminal-saisie:focus-within { box-shadow: inset 2px 0 0 var(--accent); }
 .terminal-vide { margin: 0; padding: 20px; text-align: center; color: var(--discret); }
@@ -4140,6 +4163,13 @@ __defs['js/textes-terminal-fr.js'] = () => {
 const terminalFr = {
   titre: 'Terminal',
   nouveau: 'Nouveau terminal',
+  boutonRecherche: 'Rechercher dans le terminal (Ctrl + Maj + F)',
+  rechercher: 'Rechercher',
+  occurrencePrecedente: 'Occurrence précédente (Entrée)',
+  occurrenceSuivante: 'Occurrence suivante (Maj + Entrée)',
+  fermerRecherche: 'Fermer (Échap)',
+  aucunResultat: 'Aucun résultat',
+  resultat: (i, n) => `${i} / ${n}`,
   fermer: (nom) => `Fermer ${nom}`,
   nomOnglet: (n) => `Terminal ${n}`,
   entree: 'Ligne de commande',
@@ -5463,6 +5493,13 @@ __defs['js/textes-terminal-en.js'] = () => {
 const terminalEn = {
   titre: 'Terminal',
   nouveau: 'New terminal',
+  boutonRecherche: 'Search the terminal (Ctrl + Shift + F)',
+  rechercher: 'Search',
+  occurrencePrecedente: 'Previous match (Enter)',
+  occurrenceSuivante: 'Next match (Shift + Enter)',
+  fermerRecherche: 'Close (Esc)',
+  aucunResultat: 'No results',
+  resultat: (i, n) => `${i} / ${n}`,
   fermer: (nom) => `Close ${nom}`,
   nomOnglet: (n) => `Terminal ${n}`,
   entree: 'Command line',
@@ -18503,6 +18540,127 @@ function creerShell({ disque, textes, racine = '/', texteErreurDisque = (e) => e
 }
 return { LIMITE_SORTIE, analyserLigne, resoudreChemin, jokerVersRegex, creerShell };
 };
+__defs['js/ansi.js'] = () => {
+// Fonctions pures du terminal : lecture des séquences de couleur ANSI (SGR) dans la sortie des commandes, détection des liens
+// et des occurrences d'une recherche. Aucune page web ici : testé avec `node --test`. La sortie reste du TEXTE : l'interface
+// la dessine par `textContent`, jamais comme du HTML.
+
+/** Le style de départ : rien de particulier. `fg` / `bg` : un numéro de couleur (0 à 15), un texte « rgb(r, g, b) » ou null. */
+const STYLE_VIDE = Object.freeze({ fg: null, bg: null, gras: false, faible: false, souligne: false, inverse: false });
+
+// Une séquence d'échappement : CSI (« ESC [ … lettre »), OSC (« ESC ] … BEL »), ou « ESC » + un signe.
+const SEQUENCE = /\u001b\[([0-9;:?]*)[ -/]*([@-~])|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[()][A-Za-z0-9]|\u001b[^[\]()]/g;
+
+/** La couleur d'un numéro de la palette à 256 couleurs : 0 à 15 gardés tels quels, le reste en « rgb(…) ». */
+function couleur256(n) {
+  if (n < 16) return n;
+  if (n >= 232) { const v = 8 + (n - 232) * 10; return `rgb(${v}, ${v}, ${v})`; }
+  const i = n - 16; const niveau = (x) => (x === 0 ? 0 : 55 + x * 40);
+  return `rgb(${niveau(Math.floor(i / 36))}, ${niveau(Math.floor(i / 6) % 6)}, ${niveau(i % 6)})`;
+}
+
+/** Applique les paramètres d'une séquence « ESC [ … m » à un style (retourne un nouveau style). */
+function appliquerSgr(style, parametres) {
+  const s = { ...style };
+  const p = parametres === '' ? [0] : parametres.replace(/:/g, ';').split(';').map((x) => (x === '' ? 0 : Number(x)));
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (!Number.isFinite(c)) continue;
+    if (c === 0) Object.assign(s, STYLE_VIDE);
+    else if (c === 1) s.gras = true;
+    else if (c === 2) s.faible = true;
+    else if (c === 22) { s.gras = false; s.faible = false; }
+    else if (c === 4) s.souligne = true;
+    else if (c === 24) s.souligne = false;
+    else if (c === 7) s.inverse = true;
+    else if (c === 27) s.inverse = false;
+    else if (c >= 30 && c <= 37) s.fg = c - 30;
+    else if (c >= 90 && c <= 97) s.fg = c - 90 + 8;
+    else if (c === 39) s.fg = null;
+    else if (c >= 40 && c <= 47) s.bg = c - 40;
+    else if (c >= 100 && c <= 107) s.bg = c - 100 + 8;
+    else if (c === 49) s.bg = null;
+    else if (c === 38 || c === 48) {
+      let v = null;
+      if (p[i + 1] === 5 && Number.isFinite(p[i + 2])) { v = couleur256(Math.max(0, Math.min(255, p[i + 2]))); i += 2; }
+      else if (p[i + 1] === 2 && [p[i + 2], p[i + 3], p[i + 4]].every(Number.isFinite)) { v = `rgb(${[p[i + 2], p[i + 3], p[i + 4]].map((x) => Math.max(0, Math.min(255, x))).join(', ')})`; i += 4; }
+      if (v !== null) { if (c === 38) s.fg = v; else s.bg = v; }
+    }
+  }
+  return s;
+}
+
+/**
+ * Découpe un texte en morceaux de même style. Les séquences de couleur changent le style ; les autres séquences
+ * d'échappement sont retirées (curseur, effacement… : il n'y a pas d'écran à piloter). `\r\n` devient `\n`, les `\r` seuls
+ * et les autres signes de contrôle (sauf retour à la ligne et tabulation) sont retirés.
+ * @returns {{ morceaux: Array<{ texte: string, style: object }>, style: object }}  le style à reprendre pour la suite
+ */
+function analyserAnsi(texte, styleDepart = STYLE_VIDE) {
+  const morceaux = [];
+  let style = styleDepart;
+  let i = 0;
+  const nettoyer = (t) => t.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+  const ajouter = (t) => { const n = nettoyer(t); if (n !== '') morceaux.push({ texte: n, style }); };
+  if (!texte.includes('\u001b')) { ajouter(texte); return { morceaux, style }; }
+  SEQUENCE.lastIndex = 0;
+  let m;
+  while ((m = SEQUENCE.exec(texte)) !== null) {
+    ajouter(texte.slice(i, m.index));
+    if (m[2] === 'm') style = appliquerSgr(style, m[1]);
+    i = m.index + m[0].length;
+  }
+  ajouter(texte.slice(i));
+  return { morceaux, style };
+}
+
+/**
+ * Les classes CSS (et la couleur en ligne pour les couleurs hors palette) d'un style.
+ * @returns {{ classes: string[], couleur: string|null, fond: string|null }}
+ */
+function presentation(style) {
+  const classes = [];
+  let { fg, bg } = style;
+  if (style.inverse) {
+    [fg, bg] = [bg, fg];
+    if (fg === null) classes.push('ansi-inverse-texte');
+    if (bg === null) classes.push('ansi-inverse-fond');
+  }
+  let couleur = null; let fond = null;
+  if (typeof fg === 'number') classes.push(`ansi-fg-${fg}`); else if (typeof fg === 'string') couleur = fg;
+  if (typeof bg === 'number') classes.push(`ansi-bg-${bg}`); else if (typeof bg === 'string') fond = bg;
+  if (style.gras) classes.push('ansi-gras');
+  if (style.faible) classes.push('ansi-faible');
+  if (style.souligne) classes.push('ansi-souligne');
+  return { classes, couleur, fond };
+}
+
+/** Les adresses http(s) d'un texte : [{ debut, fin, url }] (sans ponctuation finale ni parenthèse ou guillemet fermant). */
+function trouverLiens(texte) {
+  const liens = [];
+  const re = /https?:\/\/[^\s"'<>`)\]}]+/g;
+  let m;
+  while ((m = re.exec(texte)) !== null) {
+    let fin = m.index + m[0].length;
+    while (fin > m.index && '.,;:!?'.includes(texte[fin - 1])) fin--;
+    if (fin - m.index > 8 /* plus long que le préfixe seul */) liens.push({ debut: m.index, fin, url: texte.slice(m.index, fin) });
+  }
+  return liens;
+}
+
+const MAX_OCCURRENCES = 2000;
+
+/** Les positions de début des occurrences de `requete` dans `texte`, sans tenir compte de la casse (2 000 au plus). */
+function trouverOccurrences(texte, requete) {
+  if (requete === '') return [];
+  let t = texte.toLowerCase(); let q = requete.toLowerCase();
+  if (t.length !== texte.length) { t = texte; q = requete; } // certaines lettres changent de longueur en minuscules : recherche exacte
+  const positions = [];
+  for (let i = t.indexOf(q); i >= 0 && positions.length < MAX_OCCURRENCES; i = t.indexOf(q, i + q.length)) positions.push(i);
+  return positions;
+}
+return { STYLE_VIDE, couleur256, appliquerSgr, analyserAnsi, presentation, trouverLiens, MAX_OCCURRENCES, trouverOccurrences };
+};
 __defs['js/terminal-ui.js'] = () => {
 // La fenêtre « Terminal » : un terminal SIMULÉ (aucun programme n'est lancé) qui agit sur les fichiers du projet ouvert.
 // Chaque projet a ses terminaux (en onglets), qui démarrent dans le dossier du projet. Voir shell.js pour les commandes.
@@ -18510,9 +18668,13 @@ __defs['js/terminal-ui.js'] = () => {
 const { ICONES } = __m('js/icones.js');
 const { T, texteErreur } = __m('js/textes.js');
 const { creerShell } = __m('js/shell.js');
+const { analyserAnsi, presentation, trouverLiens, trouverOccurrences, STYLE_VIDE } = __m('js/ansi.js');
 
 const X = T.terminal;
 const MAX_SEGMENTS = 3000;
+const TAILLE_DEFAUT = 13; // px
+const TAILLE_MIN = 8;
+const TAILLE_MAX = 28;
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -18547,7 +18709,12 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   boutonNouveau.innerHTML = ICONES.plus;
   boutonNouveau.title = X.nouveau;
   boutonNouveau.setAttribute('aria-label', X.nouveau);
-  barre.append(onglets, boutonNouveau);
+  const boutonRecherche = el('button', 'bouton-icone terminal-loupe');
+  boutonRecherche.type = 'button';
+  boutonRecherche.innerHTML = ICONES.chercher;
+  boutonRecherche.title = X.boutonRecherche;
+  boutonRecherche.setAttribute('aria-label', X.boutonRecherche);
+  barre.append(onglets, boutonRecherche, boutonNouveau);
   const corps = el('div', 'terminal-corps');
   const vide = el('p', 'terminal-vide', X.aucunProjet);
   conteneur.append(barre, corps, vide);
@@ -18559,10 +18726,34 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   const courant = () => (racine ? projets.get(racine) ?? null : null);
 
   // --- Sessions -------------------------------------------------------------------------------
+  /** Ajoute un texte avec des liens cliquables (adresses http et https seulement ; le texte reste du texte). */
+  function ajouterAvecLiens(parent, texte) {
+    let i = 0;
+    for (const l of trouverLiens(texte)) {
+      if (l.debut > i) parent.append(texte.slice(i, l.debut));
+      const a = el('a', 'terminal-lien', l.url);
+      a.href = l.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      parent.append(a);
+      i = l.fin;
+    }
+    if (i < texte.length) parent.append(texte.slice(i));
+  }
+
+  /** Écrit la sortie d'une commande : les séquences de couleur ANSI deviennent des styles, les adresses des liens. */
   function ecrire(s, texte, classe = '') {
     if (texte === '') return;
-    const span = el('span', `terminal-texte ${classe}`.trim(), texte);
-    s.sortie.append(span);
+    const { morceaux, style } = analyserAnsi(texte, s.style);
+    s.style = style;
+    for (const m of morceaux) {
+      const p = presentation(m.style);
+      const span = el('span', ['terminal-texte', classe, ...p.classes].filter(Boolean).join(' '));
+      if (p.couleur) span.style.color = p.couleur;
+      if (p.fond) span.style.backgroundColor = p.fond;
+      ajouterAvecLiens(span, m.texte);
+      s.sortie.append(span);
+    }
     while (s.sortie.childElementCount > MAX_SEGMENTS) s.sortie.firstElementChild.remove();
     s.sortie.scrollTop = s.sortie.scrollHeight;
   }
@@ -18598,11 +18789,13 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     champ.setAttribute('autocapitalize', 'off');
     champ.setAttribute('autocorrect', 'off');
     saisie.append(invite, champ);
-    element.append(sortie, saisie);
+    const rech = creerBarreRecherche();
+    element.append(sortie, saisie, rech.barre);
     const shell = creerShell({
       disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git,
     });
-    const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, bouton: null, dossier };
+    const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, bouton: null, dossier, style: STYLE_VIDE, rech, ranges: [], courant: -1 };
+    rech.brancher(s);
     element.hidden = true;
     corps.append(element);
     projet.sessions.push(s);
@@ -18621,15 +18814,17 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     s.pos = -1;
     s.brouillon = '';
     ligneDeCommande(s, ligne);
+    s.style = STYLE_VIDE; // chaque commande repart d'un texte sans couleur
     s.occupe = true;
     s.champ.readOnly = true;
     let resultat;
     try { resultat = await s.shell.executer(ligne); } catch (e) { resultat = { segments: [{ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }], effacer: false, quitter: false }; }
-    if (resultat.effacer) s.sortie.replaceChildren();
+    if (resultat.effacer) { s.sortie.replaceChildren(); s.style = STYLE_VIDE; }
     for (const seg of resultat.segments) ecrire(s, seg.texte, seg.flux === 'erreur' ? 'terminal-erreur' : '');
     s.occupe = false;
     s.champ.readOnly = false;
     majInvite(s);
+    if (!s.rech.barre.hidden) chercher(s, true);
     if (resultat.quitter) { fermer(s); return; }
     if (courant()?.actif === s) s.champ.focus();
   }
@@ -18653,6 +18848,14 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
   }
 
   function surTouche(e, s) {
+    // Recherche et zoom marchent aussi pendant qu'une commande tourne.
+    if (!e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (e.shiftKey && k === 'f') { e.preventDefault(); ouvrirRecherche(s); return; }
+      if (k === '+' || k === '=') { e.preventDefault(); zoomer(1); return; }
+      if (k === '-' || k === '_') { e.preventDefault(); zoomer(-1); return; }
+      if (k === '0' && !e.shiftKey) { e.preventDefault(); zoomer(0); return; }
+    }
     if (e.isComposing || s.occupe) { if (s.occupe && e.key !== 'Tab') e.preventDefault(); return; }
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === 'Enter') { e.preventDefault(); lancer(s); return; }
@@ -18682,9 +18885,129 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
         e.preventDefault();
         ligneDeCommande(s, `${s.champ.value}${X.interrompu}`);
         s.champ.value = ''; s.pos = -1;
-      } else if (k === 'l') { e.preventDefault(); s.sortie.replaceChildren(); } else if (k === 'u') { e.preventDefault(); s.champ.value = ''; }
+      } else if (k === 'l') { e.preventDefault(); s.sortie.replaceChildren(); s.style = STYLE_VIDE; } else if (k === 'u') { e.preventDefault(); s.champ.value = ''; }
     }
   }
+
+  // --- Zoom du texte (comme le natif : agrandir, réduire, taille d'origine ; pas enregistré) ---------
+  let taille = TAILLE_DEFAUT;
+  function zoomer(delta) {
+    taille = delta === 0 ? TAILLE_DEFAUT : Math.max(TAILLE_MIN, Math.min(TAILLE_MAX, taille + delta));
+    conteneur.style.setProperty('--terminal-taille', `${taille}px`);
+  }
+  // Ctrl + molette : zoom du terminal (et non de la page) tant que le pointeur est sur lui.
+  corps.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    zoomer(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+
+  // --- Recherche dans la sortie ------------------------------------------------------------------
+  const surlignage = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight === 'function';
+
+  function creerBarreRecherche() {
+    const barre = el('div', 'terminal-recherche');
+    barre.hidden = true;
+    barre.setAttribute('role', 'search');
+    const champ = el('input', 'terminal-recherche-champ');
+    champ.type = 'text';
+    champ.spellcheck = false;
+    champ.autocomplete = 'off';
+    champ.placeholder = X.rechercher;
+    champ.setAttribute('aria-label', X.rechercher);
+    const compte = el('span', 'terminal-recherche-compte');
+    compte.setAttribute('role', 'status');
+    const bouton = (classe, icone, nom) => {
+      const b = el('button', `bouton-icone ${classe}`);
+      b.type = 'button'; b.innerHTML = icone; b.title = nom; b.setAttribute('aria-label', nom);
+      return b;
+    };
+    const precedent = bouton('terminal-recherche-precedent', ICONES.haut, X.occurrencePrecedente);
+    const suivant = bouton('terminal-recherche-suivant', ICONES.bas, X.occurrenceSuivante);
+    const fermerBouton = bouton('terminal-recherche-fermer', ICONES.fermer, X.fermerRecherche);
+    barre.append(champ, compte, precedent, suivant, fermerBouton);
+    return {
+      barre, champ, compte,
+      brancher(s) {
+        champ.addEventListener('input', () => chercher(s));
+        champ.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); aller(s, e.shiftKey ? 1 : -1); } // Entrée : vers le haut, comme dans le natif
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermerRecherche(s); }
+        });
+        precedent.addEventListener('click', () => aller(s, -1));
+        suivant.addEventListener('click', () => aller(s, 1));
+        fermerBouton.addEventListener('click', () => fermerRecherche(s));
+      },
+    };
+  }
+
+  /** Les occurrences de la recherche : une plage de texte par occurrence (retrouvées dans les nœuds texte de la sortie). */
+  function plagesDe(s, requete) {
+    const noeuds = []; let total = '';
+    const marcheur = document.createTreeWalker(s.sortie, NodeFilter.SHOW_TEXT);
+    while (marcheur.nextNode()) { noeuds.push({ noeud: marcheur.currentNode, debut: total.length }); total += marcheur.currentNode.data; }
+    const positions = trouverOccurrences(total, requete);
+    const plages = [];
+    let k = 0;
+    const lieu = (pos) => { while (k + 1 < noeuds.length && noeuds[k + 1].debut <= pos) k++; return [noeuds[k].noeud, pos - noeuds[k].debut]; };
+    for (const p of positions) {
+      k = 0; // les positions montent, mais une plage finit après son début : on repart du début pour rester simple et sûr
+      const [n1, o1] = lieu(p);
+      const [n2, o2] = lieu(p + requete.length - 1);
+      const r = document.createRange();
+      r.setStart(n1, o1); r.setEnd(n2, o2 + 1);
+      plages.push(r);
+    }
+    return plages;
+  }
+
+  function effacerSurlignage() {
+    if (surlignage) { CSS.highlights.delete('terminal-trouve'); CSS.highlights.delete('terminal-courant'); }
+  }
+
+  function montrerCourant(s) {
+    const r = s.rech;
+    if (surlignage) {
+      CSS.highlights.set('terminal-trouve', new Highlight(...s.ranges));
+      if (s.courant >= 0) CSS.highlights.set('terminal-courant', new Highlight(s.ranges[s.courant]));
+      else CSS.highlights.delete('terminal-courant');
+    } else if (s.courant >= 0) {
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(s.ranges[s.courant]);
+    }
+    if (s.courant >= 0) s.ranges[s.courant].startContainer.parentElement?.scrollIntoView({ block: 'center' });
+    r.compte.textContent = r.champ.value === '' ? '' : s.ranges.length === 0 ? X.aucunResultat : X.resultat(s.courant + 1, s.ranges.length);
+  }
+
+  /** Relance la recherche (après une frappe ou une nouvelle sortie) ; `garder` : reste sur la même occurrence si possible. */
+  function chercher(s, garder = false) {
+    const ancien = s.courant;
+    s.ranges = s.rech.champ.value === '' ? [] : plagesDe(s, s.rech.champ.value);
+    s.courant = s.ranges.length === 0 ? -1 : garder && ancien >= 0 ? Math.min(ancien, s.ranges.length - 1) : s.ranges.length - 1; // on part de la plus basse
+    montrerCourant(s);
+  }
+
+  function aller(s, sens) {
+    if (s.ranges.length === 0) return;
+    s.courant = (s.courant + sens + s.ranges.length) % s.ranges.length;
+    montrerCourant(s);
+  }
+
+  function ouvrirRecherche(s) {
+    s.rech.barre.hidden = false;
+    s.rech.champ.focus();
+    s.rech.champ.select();
+    chercher(s);
+  }
+
+  function fermerRecherche(s) {
+    s.rech.barre.hidden = true;
+    s.ranges = []; s.courant = -1;
+    effacerSurlignage();
+    s.rech.compte.textContent = '';
+    if (courant()?.actif === s) s.champ.focus();
+  }
+
+  boutonRecherche.addEventListener('click', () => { const s = courant()?.actif; if (s) ouvrirRecherche(s); });
 
   // --- Onglets --------------------------------------------------------------------------------
   function dessinerOnglets() {
@@ -18727,7 +19050,9 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     p.actif = s;
     for (const x of p.sessions) x.element.hidden = x !== s;
     dessinerOnglets();
-    if (s) { s.sortie.scrollTop = s.sortie.scrollHeight; if (focus) s.champ.focus(); }
+    effacerSurlignage();
+    if (s && !s.rech.barre.hidden) montrerCourant(s);
+    if (s) { if (s.rech.barre.hidden) s.sortie.scrollTop = s.sortie.scrollHeight; if (focus) s.champ.focus(); }
   }
 
   function fermer(s) {
@@ -18751,6 +19076,7 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     const p = courant();
     vide.hidden = racine !== null;
     boutonNouveau.disabled = racine === null;
+    boutonRecherche.disabled = racine === null;
     corps.hidden = racine === null;
     for (const autre of projets.values()) for (const s of autre.sessions) s.element.hidden = true;
     if (p) activer(p.actif ?? p.sessions[0]); else onglets.replaceChildren();
