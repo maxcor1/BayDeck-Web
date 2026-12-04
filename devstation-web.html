@@ -22247,10 +22247,14 @@ function creerInterprete(h) {
     expr(ctx) { exprCmd(ctx); },
     printf(ctx) {
       if (ctx.args[0] === '-v') {
-        const nom = ctx.args[1];
-        if (nom === undefined || !estId(nom) || ctx.args.length < 3) { ctx.err(T.erreurs.manque('printf', 'variable et format')); ctx.code = 2; return; }
-        affecter(nom, formaterPrintf(ctx.args[2], ctx.args.slice(3)));
-        return;
+        const cible = ctx.args[1];
+        if (cible === undefined || ctx.args.length < 3) { ctx.err(T.erreurs.manque('printf', 'variable et format')); ctx.code = 2; return; }
+        const elem = /^([A-Za-z_][A-Za-z0-9_]*)\[(.*)\]$/s.exec(cible); // « a[1] », « m[clé] » : un élément de tableau
+        if (!elem && !estId(cible)) { ctx.err(T.erreurs.autre('printf', T.script.identifiant(cible))); ctx.code = 2; return; }
+        const texte = formaterPrintf(ctx.args[2], ctx.args.slice(3));
+        return (async () => { // comme bash : une variable en lecture seule affiche l'erreur et rend 1, sans arrêter le script
+          try { if (elem) ecrireElem(elem[1], await cleDe(trouverTab(elem[1]), elem[2], ctx.io), texte); else affecter(cible, texte); } catch (e) { if (!(e instanceof ErreurExec)) throw e; ctx.err(T.erreurs.autre('printf', e.message)); ctx.code = 1; }
+        })();
       }
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('printf', 'format')); ctx.code = 2; return; }
       ctx.out(formaterPrintf(ctx.args[0], ctx.args.slice(1)));

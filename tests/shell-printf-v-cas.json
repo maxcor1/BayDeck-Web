@@ -1,0 +1,92 @@
+[
+ {
+  "src": "printf -v 'a[1]' '%s' hi; echo \"${a[1]}\"",
+  "sortie": "hi\n",
+  "code": 0
+ },
+ {
+  "src": "a=(x y z); printf -v 'a[2]' '%s-%s' p q; echo \"${a[@]}\"",
+  "sortie": "x y p-q\n",
+  "code": 0
+ },
+ {
+  "src": "declare -A m; printf -v 'm[k]' '%d' 42; echo \"${m[k]}\"",
+  "sortie": "42\n",
+  "code": 0
+ },
+ {
+  "src": "i=1; printf -v \"a[$i]\" '%s' v; echo \"${a[1]}\"",
+  "sortie": "v\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v 'a[$i]' '%s' w; i=0; i=2; printf -v 'a[$i]' '%s' w; echo \"${a[2]}\"",
+  "sortie": "w\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v 'a[1+1]' '%s' e; echo \"${a[2]}\"",
+  "sortie": "e\n",
+  "code": 0
+ },
+ {
+  "src": "a=(1 2 3); printf -v 'a[-1]' '%s' last; echo \"${a[@]}\"",
+  "sortie": "1 2 last\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v v '%s' 'a b'; echo \"[$v]\"",
+  "sortie": "[a b]\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v v; echo \"c=$?\"",
+  "sortie": "c=2\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v 'a[1' x y; echo \"c=$?\"",
+  "sortie": "c=2\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v 1x '%s' x; echo \"c=$?\"",
+  "sortie": "c=2\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v v '%s\\n' 1 2 3; echo \"[$v]\"",
+  "sortie": "[1\n2\n3\n]\n",
+  "code": 0
+ },
+ {
+  "src": "declare -A m; k='a b'; printf -v \"m[$k]\" '%s' sp; echo \"${m[a b]}\"",
+  "sortie": "sp\n",
+  "code": 0
+ },
+ {
+  "src": "readonly r=1; printf -v r '%s' 2; echo \"c=$?\"",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v v ''; echo \"[${v-unset}]\"",
+  "sortie": "[]\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v 'a[0]' '%s' z; echo \"${a[0]}\" \"${#a[@]}\"",
+  "sortie": "z 1\n",
+  "code": 0
+ },
+ {
+  "src": "a=base; printf -v 'a[1]' '%s' two; echo \"${a[@]}\"",
+  "sortie": "base two\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -a t; printf -v 't[0]' '%s' L; echo \"${t[0]}\"; }; f; echo \"[${t[0]}]\"",
+  "sortie": "L\n[]\n",
+  "code": 0
+ }
+]
