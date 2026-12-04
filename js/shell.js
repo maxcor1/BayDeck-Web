@@ -9,6 +9,7 @@ import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerCommandeNode } from './shell-commande-node.js';
 import { creerFind } from './shell-find.js';
+import { creerAwk } from './shell-awk.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
 import { estIncomplet } from './shell-analyse.js';
 
@@ -293,8 +294,9 @@ export function creerShell(optionsShell) {
     T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk,
     commandes: () => commandes,
     lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
+    lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {

@@ -1,0 +1,1292 @@
+[
+ {
+  "src": "printf 'a 1\\nb 2\\nc 3\\n' | awk '{ s += $2; print $1, s } END { print NR, s }'",
+  "sortie": "a 1\nb 3\nc 6\n3 6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'one two three\\nfour five\\n' | awk '{ print NF, $NF, $(NF-1) }'",
+  "sortie": "3 three two\n2 five four\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a:b:c\\nd:e:f\\n' | awk -F: '{ print $2 }'",
+  "sortie": "b\ne\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a:b:c\\n' | awk -F: -v OFS=- '{ $1 = $1; print }'",
+  "sortie": "a-b-c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a,b,,d\\n' | awk -F, '{ print NF; for (i = 1; i <= NF; i++) printf \"[%s]\", $i; print \"\" }'",
+  "sortie": "4\n[a][b][][d]\n",
+  "code": 0
+ },
+ {
+  "src": "printf '  lead  and   trail  \\n' | awk '{ print NF; print $1 \"|\" $2 \"|\" $3 }'",
+  "sortie": "3\nlead|and|trail\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ $2 = \"\"; print; print NF }'",
+  "sortie": "a  c\n3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ $5 = \"e\"; print; print NF }'",
+  "sortie": "a b c  e\n5\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c d\\n' | awk '{ NF = 2; print; print NF }'",
+  "sortie": "a b\n2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ $0 = \"x y\"; print $1, NF }'",
+  "sortie": "x 2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n4\\n5\\n' | awk 'NR % 2 == 1'",
+  "sortie": "1\n3\n5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n4\\n5\\n' | awk 'NR >= 2 && NR <= 4'",
+  "sortie": "2\n3\n4\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n4\\n5\\n' | awk 'NR==2,NR==4 { print \"r\", $0 }'",
+  "sortie": "r 2\nr 3\nr 4\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'apple\\nbanana\\ncherry\\n' | awk '/an/'",
+  "sortie": "banana\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'apple\\nbanana\\ncherry\\n' | awk '!/an/'",
+  "sortie": "apple\ncherry\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'apple\\nbanana\\ncherry\\n' | awk '$0 ~ /^b/ { print \"B:\" $0 }'",
+  "sortie": "B:banana\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'apple\\nbanana\\ncherry\\n' | awk '$1 !~ /e/'",
+  "sortie": "banana\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x 10\\ny 5\\nz 20\\n' | awk '$2 > 8'",
+  "sortie": "x 10\nz 20\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x 10\\ny 5\\nz 20\\n' | awk '$2 > max { max = $2; who = $1 } END { print who, max }'",
+  "sortie": "z 20\n",
+  "code": 0
+ },
+ {
+  "src": "printf '10\\n9\\n100\\n' | awk '$1 > 9'",
+  "sortie": "10\n100\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\nabd\\n' | awk '$1 == \"abc\"'",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1.0\\n1\\n' | awk '$1 == 1'",
+  "sortie": "1.0\n1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1 + 2, 7 / 2, 7 % 3, 2 ^ 10, 2 ** 3, -3 ^ 2 }'",
+  "sortie": "3 3.5 1 1024 8 -9\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1/3; print 100000 * 100000; print 0.1 + 0.2; print 1e6, 1e-5, 123456789012 }'",
+  "sortie": "0.333333\n10000000000\n0.3\n1000000 1e-05 123456789012\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x = 5; x += 2; x -= 1; x *= 3; x /= 2; x %= 5; x ^= 2; print x }'",
+  "sortie": "16\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { i = 5; print i++, i, ++i, i--, --i }'",
+  "sortie": "5 6 7 7 5\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1 == 1, 1 < 2, \"a\" < \"b\", \"a\" == \"a\", 2 < 10, \"2\" < \"10\" }'",
+  "sortie": "1 1 1 1 1 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print (1 < 2) ? \"yes\" : \"no\"; print 5 > 3 ? \"x\" : \"y\" }'; cat 3 2>/dev/null; rm -f 3",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print length(\"hello\"), length(\"\"), length(12345) }'",
+  "sortie": "5 0 5\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print substr(\"hello\", 2, 3), substr(\"hello\", 2), substr(\"hello\", 0), substr(\"hello\", -1, 3), substr(\"hello\", 4, 100), substr(\"hello\", 1.5, 2) }'",
+  "sortie": "ell ello hello hel lo he\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print index(\"hello\", \"ll\"), index(\"hello\", \"z\"), index(\"\", \"a\") }'",
+  "sortie": "3 0 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print toupper(\"abc\"), tolower(\"ABC\") }'",
+  "sortie": "ABC abc\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"hello world\"; n = gsub(/o/, \"0\", s); print n, s }'",
+  "sortie": "2 hell0 w0rld\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"hello\"; sub(/l+/, \"[&]\", s); print s }'",
+  "sortie": "he[ll]o\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"a.b.c\"; gsub(\".\", \"-\", s); print s }'",
+  "sortie": "-----\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"a.b.c\"; gsub(/\\./, \"-\", s); print s }'",
+  "sortie": "a-b-c\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"aaa\"; gsub(/a/, \"\\\\&\", s); print s }'",
+  "sortie": "&&&\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"abc\"; gsub(/x*/, \"-\", s); print s }'",
+  "sortie": "-a-b-c-\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"abc\"; gsub(/b*/, \"-\", s); print s }'",
+  "sortie": "-a-c-\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"hello\"; gsub(/^/, \">\", s); gsub(/$/, \"<\", s); print s }'",
+  "sortie": ">hello<\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'foo bar foo\\n' | awk '{ gsub(/foo/, \"X\"); print }'",
+  "sortie": "X bar X\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'foo bar foo\\n' | awk '{ n = gsub(/foo/, \"X\", $1); print n, $0 }'",
+  "sortie": "1 X bar foo\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print match(\"foobar\", /o+/), RSTART, RLENGTH; print match(\"foobar\", /z/), RSTART, RLENGTH }'",
+  "sortie": "2 2 2\n0 0 -1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { n = split(\"a b c\", arr); print n, arr[1], arr[3] }'",
+  "sortie": "3 a c\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { n = split(\"a,b,,c\", arr, \",\"); print n; for (i = 1; i <= n; i++) printf \"[%s]\", arr[i]; print \"\" }'",
+  "sortie": "4\n[a][b][][c]\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { n = split(\"a1b22c\", arr, /[0-9]+/); print n, arr[1], arr[2], arr[3] }'",
+  "sortie": "3 a b c\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { n = split(\"abc\", arr, \"\"); print n, arr[1], arr[3] }'",
+  "sortie": "3 a c\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { n = split(\"\", arr); print n, length(arr) }'",
+  "sortie": "0 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print sprintf(\"%05.1f|%-5s|%5s|%x|%o|%c|%c|%e\", 3.14159, \"ab\", \"cd\", 255, 8, 65, \"hello\", 12345.678) }'",
+  "sortie": "003.1|ab   |   cd|ff|10|A|h|1.234568e+04\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%d %i %5d %-5d| %+d % d\\n\", 42.9, -7.9, 12, 12, 5, 5 }'",
+  "sortie": "42 -7    12 12   | +5  5\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%s %s\\n\", 1e6, 0.000001; printf \"%g %g %g %g\\n\", 100000, 1000000, 0.0001, 0.00001 }'",
+  "sortie": "1000000 1e-06\n100000 1e+06 0.0001 1e-05\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%.3s|%10.2f|%-10.2f|\\n\", \"abcdef\", 3.14159, 2.71828 }'",
+  "sortie": "abc|      3.14|2.72      |\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%5.2f%%\\n\", 45.678 }'",
+  "sortie": "45.68%\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%.0f %.0f %.0f %.0f\\n\", 0.5, 1.5, 2.5, 3.5 }'",
+  "sortie": "0 2 2 4\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%d\\n\", \"abc\"; printf \"%d\\n\", \"12abc\"; printf \"%s\\n\" }'",
+  "sortie": "0\n12\n",
+  "code": 2
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%*d|%-*d|\\n\", 5, 42, 5, 42 }'",
+  "sortie": "   42|42   |\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print int(3.9), int(-3.9), int(\"4x\"), sqrt(16), exp(0), log(1), sin(0), cos(0), atan2(0, -1) }'",
+  "sortie": "3 -3 4 4 1 0 0 1 3.14159\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[\"x\"] = 1; a[\"y\"] = 2; delete a[\"x\"]; print length(a), (\"x\" in a), (\"y\" in a) }'",
+  "sortie": "1 0 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[1] = \"a\"; a[2] = \"b\"; a[3] = \"c\"; for (i = 1; i <= 3; i++) printf \"%s\", a[i]; print \"\" }'",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[\"k\"]; if (\"k\" in a) print \"in\"; if (!(\"z\" in a)) print \"notin\" }'",
+  "sortie": "in\nnotin\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[1,2] = \"x\"; for (k in a) { split(k, p, SUBSEP); print p[1], p[2] }; if ((1,2) in a) print \"yes\" }'",
+  "sortie": "1 2\nyes\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[\"b\"]; a[\"a\"]; a[\"c\"]; n = 0; for (k in a) n++; print n }'",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { delete a; a[1]; delete a; print length(a) }'",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb\\na\\nc\\nb\\na\\n' | awk '{ c[$1]++ } END { for (k in c) print k, c[k] | \"sort\" }'",
+  "sortie": "a 3\nb 2\nc 1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb\\na\\n' | awk '!seen[$0]++'",
+  "sortie": "a\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'k1 1\\nk2 2\\nk1 3\\n' | awk '{ s[$1] += $2 } END { print s[\"k1\"], s[\"k2\"] }'",
+  "sortie": "4 2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function f(x) { return x * 2 } BEGIN { print f(21) }'",
+  "sortie": "42\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function fact(n) { return n <= 1 ? 1 : n * fact(n - 1) } BEGIN { print fact(10) }'",
+  "sortie": "3628800\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function fib(n) { return n < 2 ? n : fib(n-1) + fib(n-2) } BEGIN { print fib(15) }'",
+  "sortie": "610\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function g(a, b) { b = a + 1; return b } BEGIN { b = 100; print g(1), b }'",
+  "sortie": "2 100\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function fill(arr, n,  i) { for (i = 1; i <= n; i++) arr[i] = i * i } BEGIN { fill(sq, 4); print sq[1], sq[2], sq[3], sq[4] }'",
+  "sortie": "1 4 9 16\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function sum(arr,  k, t) { for (k in arr) t += arr[k]; return t } BEGIN { x[1] = 5; x[2] = 7; print sum(x) }'",
+  "sortie": "12\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function noret() { y = 1 } BEGIN { v = noret(); print \"[\" v \"]\" }'",
+  "sortie": "[]\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { while (i < 3) { print i; i++ } }'",
+  "sortie": "\n1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { do { print i; i++ } while (i < 3) }'",
+  "sortie": "\n1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { for (i = 0; i < 5; i++) { if (i == 1) continue; if (i == 3) break; print i } }'",
+  "sortie": "0\n2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { for (;;) { if (++n > 3) break }; print n }'",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { if (1) print \"a\"; else print \"b\"; if (0) print \"c\"; else print \"d\" }'",
+  "sortie": "a\nd\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { if (0) { print \"x\" } else if (1) { print \"y\" } else { print \"z\" } }'",
+  "sortie": "y\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | awk '{ if ($1 == 2) next; print }'",
+  "sortie": "1\n3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | awk '{ print; if (NR == 2) exit }'",
+  "sortie": "1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | awk '{ print } END { print \"done\", NR }'",
+  "sortie": "1\n2\n3\ndone 3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n' | awk 'BEGIN { print \"start\" } { print } END { print \"end\" }'",
+  "sortie": "start\n1\n2\nend\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { exit 3 }'; echo $?",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n' | awk '{ exit 4 } END { print \"end ran\" }'; echo $?",
+  "sortie": "end ran\n4\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n' | awk 'END { exit 5 }'; echo $?",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk '{ print $1 > \"/dev/stderr\" }' 2>&1",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"x\" > \"/dev/stdout\" }'",
+  "sortie": "x\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%s\\n\", \"a\" \"b\" \"c\"; print \"a\" \"b\", \"c\" }'",
+  "sortie": "abc\nab c\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1 \" \" 2; print 1+1 \"x\"; print \"x\" 1+1 }'",
+  "sortie": "1 2\n2x\nx2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x = \"3x\"; print x + 0, x * 2, +x }'",
+  "sortie": "3 6 3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print -\"3\", !0, !1, !\"\", !\"a\", !x }'",
+  "sortie": "-3 1 0 1 0 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print length() }' </dev/null",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'hello world\\n' | awk '{ print length, length() , length($1) }'",
+  "sortie": "11 11 5\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc d\\n' | awk 'BEGIN { OFS = \"-\" } { print $1, $2 }'",
+  "sortie": "a-b\nc-d\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc d\\n' | awk 'BEGIN { ORS = \";\" } { print $1 } END { printf \"\\n\" }'",
+  "sortie": "a;c;\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc d\\n' | awk '{ print NR, FNR, NF }'",
+  "sortie": "1 1 2\n2 2 2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1.txt; printf 'c d\\ne f\\n' > f2.txt; awk '{ print FILENAME, FNR, NR, $1 }' f1.txt f2.txt",
+  "sortie": "f1.txt 1 1 a\nf2.txt 1 2 c\nf2.txt 2 3 e\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1.txt; awk '{ print FILENAME }' f1.txt; awk 'END { print FILENAME }' f1.txt",
+  "sortie": "f1.txt\nf1.txt\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' > f1.txt; awk '{ print v, $0 }' v=1 f1.txt v=2 f1.txt",
+  "sortie": "1 x\n2 x\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a,b\\n' | awk -F',' '{ print $2 }'",
+  "sortie": "b\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk -F ' ' '{ print $2 }'",
+  "sortie": "b\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb c\\n' | awk -F'\\t' '{ print $2 }'",
+  "sortie": "b c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a|b|c\\n' | awk -F'|' '{ print $3 }'",
+  "sortie": "c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a1b22c\\n' | awk -F'[0-9]+' '{ print $1, $2, $3 }'",
+  "sortie": "a b c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a  b\\n' | awk -F' +' '{ print NF }'",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' | awk 'BEGIN { FS = \"\" } { print NF, $2 }'",
+  "sortie": "3 b\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk -v x=5 '{ print x + 1 }'",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "awk -v 's=a\\tb' 'BEGIN { print s }'",
+  "sortie": "a\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ for (i = NF; i > 0; i--) printf \"%s%s\", $i, (i > 1 ? \" \" : \"\\n\") }'",
+  "sortie": "c b a\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\nc\\n\\n\\nd\\n' | awk 'BEGIN { RS = \"\" } { print NR \": \" $0; print NF }'",
+  "sortie": "1: a\n1\n2: b\nc\n2\n3: d\n1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc d\\n\\ne f\\n' | awk 'BEGIN { RS = \"\"; FS = \"\\n\" } { print NF, $1 }'",
+  "sortie": "2 a b\n1 e f\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a;b;c' | awk 'BEGIN { RS = \";\" } { print NR, $0 }'",
+  "sortie": "1 a\n2 b\n3 c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a12b345c\\n' | awk 'BEGIN { RS = \"[0-9]+\" } { print NR, $0 }'",
+  "sortie": "1 a\n2 b\n3 c\n\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | awk 'NR == 1 { getline; print \"after getline:\", $0 }'",
+  "sortie": "after getline: 2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | awk 'NR == 1 { getline x; print \"x=\" x, \"NR=\" NR, $0 }'",
+  "sortie": "x=2 NR=2 1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | awk '{ while ((getline line) > 0) n++ ; print n, NR }'",
+  "sortie": "2 3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'l1\\nl2\\n' > g.txt; awk 'BEGIN { while ((getline line < \"g.txt\") > 0) print \"got\", line; close(\"g.txt\") }'",
+  "sortie": "got l1\ngot l2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { r = (getline line < \"/nonexistent/x\"); print r }'",
+  "sortie": "-1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'l1\\nl2\\n' > g.txt; awk 'BEGIN { getline < \"g.txt\"; print $0, NR; getline y < \"g.txt\"; print y }'",
+  "sortie": "l1 0\nl2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'b\\na\\nc\\n' | awk '{ print | \"sort\" }'",
+  "sortie": "a\nb\nc\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' | awk '{ print \"out\" > \"o.txt\" } END { close(\"o.txt\"); while ((getline l < \"o.txt\") > 0) print \"read\", l }'",
+  "sortie": "read out\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n' | awk '{ print > \"w.txt\" }'; cat w.txt",
+  "sortie": "1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n' > w.txt; printf '2\\n' | awk '{ print >> \"w.txt\" }'; cat w.txt",
+  "sortie": "1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | awk '{ printf \"%s-%s\\n\", \"x\", \"y\" > \"p.txt\" }'; cat p.txt",
+  "sortie": "x-y\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ $2 = toupper($2) } 1'",
+  "sortie": "a B c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '1; { print \"two\" }'",
+  "sortie": "a b c\ntwo\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ print $1 } ; { print $2 }'",
+  "sortie": "a\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk '{ print ($1 == \"a\") ? \"A\" : \"other\" }'",
+  "sortie": "A\n",
+  "code": 0
+ },
+ {
+  "src": "printf '5\\n' | awk '{ print $1 * 2, $1 / 2, $1 ^ 2, $1 % 3, -$1 }'",
+  "sortie": "10 2.5 25 2 -5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '3 4\\n' | awk '{ print sqrt($1 * $1 + $2 * $2) }'",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1 2 3\\n' | awk '{ for (i = 1; i <= NF; i++) s += $i; print s, s / NF }'",
+  "sortie": "6 2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' | awk '{ $3 = \"z\"; print NF; print }'",
+  "sortie": "3\nx  z\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ print $(1+1), $NF-1, $(NF)-1 }'",
+  "sortie": "b -1 -1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '2 3\\n' | awk '{ print $1$2, $1 $2, $1+$2 }'",
+  "sortie": "23 23 5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n' | awk '{ print $1, $2 \"|\" }'",
+  "sortie": "1 |\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk '{ print NF; $0 = \"x y z w\"; print NF }'",
+  "sortie": "2\n4\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x[\"a\"] = 1; for (k in x) print k, x[k] }'",
+  "sortie": "a 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = sprintf(\"%c%c%c\", 72, 105, 33); print s }'",
+  "sortie": "Hi!\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%s %s %s\\n\", substr(\"abc\", 2), index(\"abc\", \"c\"), length(\"abc\") }'",
+  "sortie": "bc 3 3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf(\"%d-%d\\n\", 1, 2) }'",
+  "sortie": "1-2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print(1, 2) }'",
+  "sortie": "1 2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print (1)(2) }'",
+  "sortie": "12\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print (1 < 2) }'",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1, 2 > \"/dev/stdout\" }'",
+  "sortie": "1 2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { CONVFMT = \"%.2g\"; a = 3.14159; b = a \"\"; print b }'",
+  "sortie": "3.1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { OFMT = \"%.2f\"; print 3.14159, 3.14159 \"\" }'",
+  "sortie": "3.14 3.14159\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1e300 * 1e300, -1e300 * 1e300 }'",
+  "sortie": "+inf -inf\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x = 1; x = x \"\" ; print (x == 1), (x == \"1\") }'",
+  "sortie": "1 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { if (!(3 in a)) print \"no\"; a[3]; if (3 in a) print \"yes\" }'",
+  "sortie": "no\nyes\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'b 2\\na 1\\n' | awk '{ print $2, $1 }' | sort",
+  "sortie": "1 a\n2 b\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a = \"A\"; b = a++; print a, b }'",
+  "sortie": "1 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print length(x), x + 0, \"[\" x \"]\" }'",
+  "sortie": "0 0 []\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print substr(\"hello\", 2, -1) \"|\" substr(\"\", 1, 2) \"|\" substr(\"abc\", 10) \"|\" }'",
+  "sortie": "|||\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print index(\"abc\", \"\") }'",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print toupper(substr(\"hello\", 1, 1)) substr(\"hello\", 2) }'",
+  "sortie": "Hello\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'The Quick Brown\\n' | awk '{ print tolower($0); print toupper($2) }'",
+  "sortie": "the quick brown\nQUICK\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'one\\ntwo\\nthree\\n' | awk 'END { print $0, NR }'",
+  "sortie": "three 3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n4\\n' | awk 'NR == 2, NR == 3'",
+  "sortie": "2\n3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nSTART\\nb\\nEND\\nc\\n' | awk '/START/,/END/'",
+  "sortie": "START\nb\nEND\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nSTART\\nb\\nEND\\nc\\nSTART\\nd\\n' | awk '/START/,/END/ { print NR\": \"$0 }'",
+  "sortie": "2: START\n3: b\n4: END\n6: START\n7: d\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' | awk '{ print gensub(/(x)/, \"[\\\\1]\", \"g\") }'",
+  "sortie": "[x]\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print gensub(/a/, \"b\", 2, \"aaa\") }'",
+  "sortie": "aba\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { n = split(\"c a b\", arr); asort(arr); print arr[1], arr[2], arr[3] }'",
+  "sortie": "a b c\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print and(12, 10), or(12, 10), xor(12, 10), lshift(1, 4), rshift(16, 2) }'",
+  "sortie": "8 14 6 16 4\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print strtonum(\"0x1f\"), strtonum(\"077\"), strtonum(\"12\") }'",
+  "sortie": "31 63 12\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print strftime(\"%Y\", 0, 1), strftime(\"%H:%M:%S\", 3661, 1) }'",
+  "sortie": "1970 01:01:01\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { match(\"abc123\", /([a-z]+)([0-9]+)/, m); print m[0], m[1], m[2] }'",
+  "sortie": "abc123 abc 123\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"a\\tb\\\\n\\\"q\\\"\" }'",
+  "sortie": "a\tb\\n\"q\"\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"\\101\\102\" }'",
+  "sortie": "AB\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"x\" ; print \"y\" }'",
+  "sortie": "x\ny\n",
+  "code": 0
+ },
+ {
+  "src": "awk '\nBEGIN {\n  n = 3\n  for (i = 1; i <= n; i++)\n    print i\n}\n'",
+  "sortie": "1\n2\n3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a = 1; b = 2\nprint a + b }'",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"a\" \\\n\"b\"; print s }'",
+  "sortie": "ab\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk '# comment\n{ print $2 } # trailing'",
+  "sortie": "b\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x = 1 ; y = x ? \"t\" : \"f\" ; print y }'",
+  "sortie": "t\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1 && 0, 1 || 0, !1 || 1 }'",
+  "sortie": "0 1 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"a\" ~ \"a\", \"abc\" ~ /b/, \"abc\" ~ \"^b\", \"a\" !~ \"b\" }'",
+  "sortie": "1 1 0 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 2 < 10, \"2\" < \"10\", 2 < \"10\", \"abc\" < 5 }'",
+  "sortie": "1 0 0 0\n",
+  "code": 0
+ },
+ {
+  "src": "printf '10 9\\n' | awk '{ print ($1 > $2), ($1 \"\" > $2 \"\") }'",
+  "sortie": "1 0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | awk -f /dev/stdin 2>&1 | head -2",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "printf '{ print \"from file\", $0 }\\n' > prog.awk; printf 'x\\n' | awk -f prog.awk",
+  "sortie": "from file x\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print substr(\"hello\", 0, 2), substr(\"hello\", -1), substr(\"hello\", 5, 1), substr(\"hello\", 6) \"|\" }'",
+  "sortie": "he hello o |\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1 / 0 }' 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ NF = 5; print; print NF }'",
+  "sortie": "a b c  \n5\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%d\\n\", \"abc\"; printf \"%d\\n\", \"12abc\"; printf \"%s|\\n\", \"z\" }'",
+  "sortie": "0\n12\nz|\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'the quick brown fox\\nthe lazy dog\\nthe end\\n' | awk '{ for (i = 1; i <= NF; i++) w[$i]++ } END { for (k in w) print w[k], k | \"sort -k1,1nr -k2\"; close(\"sort -k1,1nr -k2\") }'",
+  "sortie": "3 the\n1 brown\n1 dog\n1 end\n1 fox\n1 lazy\n1 quick\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'name,age\\nann,30\\nbob,25\\ncy,41\\n' | awk -F, 'NR > 1 { s += $2; n++ } END { printf \"avg=%.2f n=%d\\n\", s / n, n }'",
+  "sortie": "avg=32.00 n=3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'name,age\\nann,30\\nbob,25\\n' | awk -F, 'NR == 1 { for (i = 1; i <= NF; i++) h[i] = $i; next } { for (i = 1; i <= NF; i++) printf \"%s=%s%s\", h[i], $i, (i < NF ? \";\" : \"\\n\") }'",
+  "sortie": "name=ann;age=30\nname=bob;age=25\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a 1\\nb 2\\nc 3\\n' | awk '{ a[NR] = $0 } END { for (i = NR; i >= 1; i--) print a[i] }'",
+  "sortie": "c 3\nb 2\na 1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '3\\n1\\n2\\n' | awk '{ a[NR] = $1 } END { n = NR; for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (a[j] < a[i]) { t = a[i]; a[i] = a[j]; a[j] = t } for (i = 1; i <= n; i++) print a[i] }'",
+  "sortie": "1\n2\n3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x=1\\ny=22\\n' | awk -F= '{ printf \"%-5s|%5s|\\n\", $1, $2 }'",
+  "sortie": "x    |    1|\ny    |   22|\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk '{ printf \"%s\\n\", $0 > \"/dev/stdout\" }'",
+  "sortie": "a b\n",
+  "code": 0
+ },
+ {
+  "src": "printf '10 20\\n30 40\\n' | awk '{ s = 0; for (i = 1; i <= NF; i++) s += $i; print s }'",
+  "sortie": "30\n70\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1 2\\n3 4\\n' | awk '{ for (i = 1; i <= NF; i++) m[NR, i] = $i } END { for (i = 1; i <= 2; i++) { for (j = 1; j <= 2; j++) printf \"%s \", m[j, i]; print \"\" } }'",
+  "sortie": "1 3 \n2 4 \n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"a-b-c\"; n = split(s, p, \"-\"); for (i = n; i >= 1; i--) printf \"%s%s\", p[i], (i > 1 ? \"-\" : \"\\n\") }'",
+  "sortie": "c-b-a\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { re = \"^[a-c]+$\"; print (\"abc\" ~ re), (\"abd\" ~ re) }'",
+  "sortie": "1 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { re = \"\\\\.\"; s = \"a.b\"; gsub(re, \"-\", s); print s }'",
+  "sortie": "a-b\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { re = \"[.]\"; s = \"a.b.c\"; n = split(s, p, re); print n, p[2] }'",
+  "sortie": "3 b\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"a+b\" ~ /a\\+b/, \"a+b\" ~ \"a\\\\+b\", \"a+b\" ~ \"a+b\" }'",
+  "sortie": "1 1 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"ab\" ~ /^(a|b)+$/, \"abc\" ~ /^(a|b)+$/, \"aaa\" ~ /^a{2,3}$/, \"a\" ~ /^a{2,3}$/ }'",
+  "sortie": "1 0 1 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"A1\" ~ /^[[:upper:]][[:digit:]]$/, \"a1\" ~ /^[[:upper:]]/, \"a b\" ~ /[[:space:]]/ }'",
+  "sortie": "1 0 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"a/b\" ~ /a\\/b/, \"a/b\" ~ \"a/b\" }'",
+  "sortie": "1 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { s = \"x\"; s = s s; s = s s; print s, length(s) }'",
+  "sortie": "xxxx 4\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { n = split(\"3 1 2\", a); asort(a); for (i = 1; i <= n; i++) printf \"%s \", a[i]; print \"\" }'",
+  "sortie": "1 2 3 \n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[\"x\"] = 1; b = \"x\"; print (b in a), a[b] }'",
+  "sortie": "1 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[1] = 1; a[\"1\"] = 2; a[01] = 3; print length(a), a[1] }'",
+  "sortie": "1 3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a[0.5] = \"h\"; a[1/2] = \"q\"; print length(a), a[0.5] }'",
+  "sortie": "1 q\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x[1] = 1; delete x[1]; delete x[2]; print length(x) }'",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function f(a) { a[1] = \"set\" } BEGIN { f(arr); print arr[1] }'",
+  "sortie": "set\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function f(a) { return length(a) } BEGIN { x[1]; x[2]; print f(x) }'",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function max(a, b) { return a > b ? a : b } BEGIN { print max(3, 10), max(\"abc\", \"abd\") }'",
+  "sortie": "10 abd\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function rev(s,  i, r) { for (i = length(s); i > 0; i--) r = r substr(s, i, 1); return r } BEGIN { print rev(\"hello\") }'",
+  "sortie": "olleh\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function a(n) { return n > 0 ? b(n - 1) : \"end\" } function b(n) { return a(n) } BEGIN { print a(5) }'",
+  "sortie": "end\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function f() { return } BEGIN { x = f(); print \"[\" x \"]\", length(x) }'",
+  "sortie": "[] 0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'function g(x) { x = 5 } BEGIN { y = 1; g(y); print y }'",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { getline; print \"first:\", $0 }' <<< 'hello'",
+  "sortie": "first: hello\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb\\nc\\n' | awk 'NR==1 { next } { print } END { print NR }'",
+  "sortie": "b\nc\n3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk '{ $1 = \"\"; print NF, \"[\" $0 \"]\" }'",
+  "sortie": "2 [ b]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' | awk '{ $(NF + 1) = \"d\"; print; print NF }'",
+  "sortie": "a b c d\n4\n",
+  "code": 0
+ },
+ {
+  "src": "printf '  a  b  \\n' | awk '{ $1 = $1; print \"[\" $0 \"]\" }'",
+  "sortie": "[a b]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a,b\\n' | awk 'BEGIN { FS = \",\" ; OFS = \";\" } { $1 = $1 } 1'",
+  "sortie": "a;b\n",
+  "code": 0
+ },
+ {
+  "src": "printf '5 apples\\n' | awk '{ $1 *= 2 } 1'",
+  "sortie": "10 apples\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1 2 3\\n' | awk '{ $2 = $2 + 10; print }'",
+  "sortie": "1 12 3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1.50\\n' | awk '{ print $1 + 0, $1 * 1, $1 \"\" }'",
+  "sortie": "1.5 1.5 1.50\n",
+  "code": 0
+ },
+ {
+  "src": "printf '007\\n' | awk '{ print $1 + 0, $1, ($1 == 7) }'",
+  "sortie": "7 007 1\n",
+  "code": 0
+ },
+ {
+  "src": "printf ' 12 \\n' | awk -F, '{ print $1 + 1, ($1 == 12) }'",
+  "sortie": "13 1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1e3\\n0x10\\n+5\\n.5\\n' | awk '{ print $1 + 0 }'",
+  "sortie": "1000\n0\n5\n0.5\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' | awk '{ print ($1 == 0), ($1 < 1), ($1 > \"a\") }'",
+  "sortie": "0 0 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x = \"10\"; y = 9; print (x > y), (x + 0 > y) }'",
+  "sortie": "0 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print length(1/3), 1/3 \"\" }'",
+  "sortie": "8 0.333333\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 3 \" \" 4, 3 4, 3+4 \"\" 5 }'",
+  "sortie": "3 4 34 75\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 2^3^2, -2^2, 2^-1, !1 + 1 }'",
+  "sortie": "512 -4 0.5 1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 10 % 3, -10 % 3, 10 % -3, 5.5 % 2 }'",
+  "sortie": "1 -1 1 1.5\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1 - 1 - 1, 2 / 2 / 2, 8 / 2 * 2 }'",
+  "sortie": "-1 0.5 8\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { a = 1; a += a += 2; print a }'",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { x = y = 3; print x, y }'",
+  "sortie": "3 3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print (1, 2) in a }'",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%s %s %s\\n\", \"a\", \"b\" }' 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print 1 +* 2 }' 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"unterminated }' 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN {' 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { foo(1) }' 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=2\n",
+  "code": 0
+ },
+ {
+  "src": "awk '{ print }' /nonexistent/file 2>/dev/null; echo \"code=$?\"",
+  "sortie": "code=2\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { exit } END { print \"end\" }'",
+  "sortie": "end\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' | awk '{ exit 1 } END { print \"end\" }'; echo $?",
+  "sortie": "end\n1\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print length(ENVIRON) > 0 }'; rm -f 0",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "FOO=bar awk 'BEGIN { print ENVIRON[\"FOO\"] }'",
+  "sortie": "bar\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print ARGC, ARGV[1], ARGV[2] }' a b",
+  "sortie": "3 a b\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' | awk 'NR == 2 { print \"two\"; next } { print \"other\" }'",
+  "sortie": "other\ntwo\nother\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n' > n.txt; awk 'FNR == 1 { f++ } END { print f, NR }' n.txt n.txt",
+  "sortie": "2 6\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n' > n.txt; awk 'FNR == 1 { print FILENAME; nextfile } { print \"not reached\" }' n.txt n.txt",
+  "sortie": "n.txt\nn.txt\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | awk '{ print $1 \":\" $2 > \"/dev/stderr\" }' 2>&1 >/dev/null",
+  "sortie": "a:b\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | awk '{ print \"x\" | \"cat\" }'",
+  "sortie": "x\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | awk '{ print \"x\" | \"cat 1>&2\" }' 2>&1",
+  "sortie": "x\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print \"b\\na\" | \"sort\"; close(\"sort\"); print \"after\" }'",
+  "sortie": "a\nb\nafter\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"no newline\" }'; echo",
+  "sortie": "no newline\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%s\", \"\" }' | wc -c",
+  "sortie": "0\n",
+  "code": 0
+ }
+]

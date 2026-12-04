@@ -1,0 +1,32 @@
+[
+ {
+  "src": "awk 'BEGIN { print substr(\"héllo wörld\", 2, 4) }'",
+  "sortie": "éllo\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { print toupper(\"héllo\"), index(\"héllo\", \"l\"), length(\"日本語\") }'",
+  "sortie": "HÉLLO 3 3\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%5s|%-5s|\\n\", \"é\", \"é\" }'",
+  "sortie": "    é|é    |\n",
+  "code": 0
+ },
+ {
+  "src": "awk 'BEGIN { printf \"%c%c\\n\", 233, 26085 }'",
+  "sortie": "é日\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'été\\nnoël\\n' | awk '{ print length($0), toupper($0) }'",
+  "sortie": "3 ÉTÉ\n4 NOËL\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a→b\\n' | awk -F'→' '{ print $2 $1 }'",
+  "sortie": "ba\n",
+  "code": 0
+ }
+]

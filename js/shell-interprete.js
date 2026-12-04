@@ -1879,6 +1879,8 @@ export function creerInterprete(h) {
     builtins,
     noms: () => [...fonctions.keys(), ...alias.keys()],
     lancerArgv: (argv, io) => lancerArgv(argv, io),
+    /** Une ligne de commande complète (tubes, redirections…) dans un sous-shell : pour « print | "cmd" » d'awk. */
+    executerLigne: (texte, io) => sousShell(() => executerTexte(texte, io)),
     developper: (mot, io) => developperMot(mot, io),
   };
 }
