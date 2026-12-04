@@ -154,6 +154,19 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     return s;
   }
 
+  /** Nombre de colonnes du terminal : largeur utile de la zone de sortie divisée par la largeur d'un caractère. */
+  function colonnesDe(s) {
+    const sonde = el('span', 'terminal-texte');
+    sonde.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
+    sonde.textContent = '0'.repeat(50);
+    s.sortie.append(sonde);
+    const largeurCar = sonde.getBoundingClientRect().width / 50;
+    sonde.remove();
+    const st = getComputedStyle(s.sortie);
+    const utile = s.sortie.clientWidth - Number.parseFloat(st.paddingLeft) - Number.parseFloat(st.paddingRight);
+    return largeurCar > 0 && utile > 0 ? Math.max(20, Math.floor(utile / largeurCar)) : 0;
+  }
+
   async function lancer(s) {
     const ligne = s.champ.value;
     s.champ.value = '';
@@ -192,7 +205,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
       if (minuterie === null) minuterie = setTimeout(vider, 30);
     };
     let resultat;
-    try { resultat = await s.shell.executer(texte, { surSegment, interactif: true }); } catch (e) { tampon.push({ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }); resultat = { quitter: false }; }
+    try { resultat = await s.shell.executer(texte, { surSegment, interactif: true, colonnes: colonnesDe(s) }); } catch (e) { tampon.push({ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }); resultat = { quitter: false }; }
     if (minuterie !== null) clearTimeout(minuterie);
     vider();
     s.lecture = null;

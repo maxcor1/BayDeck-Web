@@ -4249,7 +4249,7 @@ const terminalFr = {
     estDossier: 'c’est un dossier',
     nonExecutable: 'ce fichier n’est pas un script exécutable (fichier .sh ou première ligne « #!/bin/sh »)',
     exprInvalide: 'expression invalide',
-    type: { alias: (n, v) => `${n} est un alias pour « ${v} »`, fonction: (n) => `${n} est une fonction` },
+    type: { alias: (n, v) => `${n} est un alias pour « ${v} »`, fonction: (n) => `${n} est une fonction`, motCle: (n) => `${n} est un mot-clé du shell` },
     test: {
       entier: (v) => `« ${v} » : nombre entier attendu`,
       attendu: (v) => (v === 'expression' ? 'expression attendue' : `« ${v} » inattendu`),
@@ -5804,7 +5804,7 @@ const terminalEn = {
     estDossier: 'is a directory',
     nonExecutable: 'this file is not an executable script (.sh file or first line “#!/bin/sh”)',
     exprInvalide: 'invalid expression',
-    type: { alias: (n, v) => `${n} is aliased to “${v}”`, fonction: (n) => `${n} is a function` },
+    type: { alias: (n, v) => `${n} is aliased to “${v}”`, fonction: (n) => `${n} is a function`, motCle: (n) => `${n} is a shell keyword` },
     test: {
       entier: (v) => `“${v}”: integer expression expected`,
       attendu: (v) => (v === 'expression' ? 'expression expected' : `unexpected “${v}”`),
@@ -21042,6 +21042,8 @@ const decouperIFS = (t, ifs) => {
 };
 const echapperDq = (v) => v.replace(/(["\\$`])/g, '\\$1');
 
+/** Les mots réservés du shell : « type if » ne répond pas « introuvable ». */
+const MOTS_CLES = new Set(['if', 'then', 'else', 'elif', 'fi', 'case', 'esac', 'for', 'select', 'while', 'until', 'do', 'done', 'in', 'function', 'time', '{', '}', '!', '[[', ']]', 'coproc']);
 const estId = (n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n);
 const guillemeter = (v) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replace(/'/g, "'\\''")}'`);
 
@@ -21286,6 +21288,7 @@ function creerInterprete(h) {
     const dq = part.q === 'd';
     if (part.idx === '@' || part.idx === '*') return valeurTousElements(part, io);
     const arg = (a) => developperTexteDe(analyserMotBrut(a, dq), io);
+    const operande = async (a) => (dq ? { s: await arg(a) } : { segs: (await segments(analyserMotBrut(a, false), io)).map((x) => (x.at || x.prot ? x : { ...x, div: true })) });
     let v;
     let cleElem = null;
     if (part.idx !== undefined) {
@@ -21303,16 +21306,17 @@ function creerInterprete(h) {
     switch (mod.op) {
       case 'longueur': return { s: String([...(v ?? '')].length) };
       case 'indirect': { const c = lire(v ?? ''); return { s: c ?? '' }; }
-      case 'defaut': return { s: v === undefined || (mod.deuxPoints && v === '') ? await arg(mod.arg) : v };
+      // Sans guillemets autour du ${…}, le mot par défaut garde ses propres guillemets : « ${v:-'a  b'} » reste un seul mot (comme bash)
+      case 'defaut': return v === undefined || (mod.deuxPoints && v === '') ? operande(mod.arg) : { s: v };
       case 'affecte': {
         if (v === undefined || (mod.deuxPoints && v === '')) {
           const d = await arg(mod.arg);
           if (cleElem !== null) ecrireElem(nom, cleElem, d); else if (part.idx !== undefined) { /* indice invalide : rien */ } else if (/^[A-Za-z_]/.test(nom)) affecter(nom, d);
-          return { s: d };
+          return { s: d }; // bash assigne, puis découpe la valeur affectée (les guillemets de l'opérande n'y sont plus)
         }
         return { s: v };
       }
-      case 'alt': return { s: v === undefined || (mod.deuxPoints && v === '') ? '' : await arg(mod.arg) };
+      case 'alt': return v === undefined || (mod.deuxPoints && v === '') ? { s: '' } : operande(mod.arg);
       case 'erreur': {
         if (v === undefined || (mod.deuxPoints && v === '')) throw new ErreurExec(T.script.parametreVide(nom, await arg(mod.arg)));
         return { s: v };
@@ -21350,7 +21354,7 @@ function creerInterprete(h) {
         if (s !== '' || part.q !== 'n') segs.push({ s, prot: part.q !== 'n', div: false });
       } else if (part.t === 'var') {
         const r = await valeurVar(part, io);
-        if (r.at) segs.push({ at: r.at }); else segs.push({ s: r.s, prot: part.q === 'd', div: part.q === 'n' });
+        if (r.at) segs.push({ at: r.at }); else if (r.segs) segs.push(...r.segs); else segs.push({ s: r.s, prot: part.q === 'd', div: part.q === 'n' });
       } else if (part.t === 'sub') segs.push({ s: await substitution(part.ast, io), prot: part.q === 'd', div: part.q === 'n' });
       else segs.push({ s: String(await calculerDev(part.expr, io)), prot: part.q === 'd', div: part.q === 'n' });
     }
@@ -22214,6 +22218,7 @@ function creerInterprete(h) {
       for (const a of ctx.args) {
         if (a === '-t') { court = true; continue; }
         if (alias.has(a)) ctx.out(court ? 'alias\n' : `${T.script.type.alias(a, alias.get(a))}\n`);
+        else if (MOTS_CLES.has(a)) ctx.out(court ? 'keyword\n' : `${T.script.type.motCle(a)}\n`);
         else if (fonctions.has(a)) ctx.out(court ? 'function\n' : `${T.script.type.fonction(a)}\n`);
         else if (Object.hasOwn(commandes, a)) ctx.out(court ? 'builtin\n' : `${a}: ${T.type}\n`);
         else { if (!court) ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; }
@@ -22224,7 +22229,7 @@ function creerInterprete(h) {
       while (args[0] && /^-[vV]$/.test(args[0])) { v = true; args.shift(); }
       while (args[0] === '-p' || args[0] === '--') args.shift();
       if (args.length === 0) return undefined;
-      if (v) { for (const a of args) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else if (fonctions.has(a) || Object.hasOwn(commandes, a)) ctx.out(`${a}\n`); else ctx.code = 1; } return undefined; }
+      if (v) { for (const a of args) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else if (MOTS_CLES.has(a) || fonctions.has(a) || Object.hasOwn(commandes, a)) ctx.out(`${a}\n`); else ctx.code = 1; } return undefined; }
       return (async () => { ctx.code = await lancerArgv(args, ctx.io, { sansFonctions: true }); })();
     },
     eval(ctx) { return (async () => { ctx.code = await executerTexte(ctx.args.join(' '), ctx.io); })(); },
@@ -23966,7 +23971,9 @@ function creerShell(optionsShell) {
      * Exécute une ligne (ou un script de plusieurs lignes). `surSegment(segment)` est appelé à mesure que la sortie arrive.
      * Retourne { segments: [{ flux, texte }], sortie, erreur, code, effacer, quitter }.
      */
-    async executer(ligne, { surSegment = null, interactif = false } = {}) {
+    async executer(ligne, { surSegment = null, interactif = false, colonnes = 0 } = {}) {
+      // Comme un vrai shell interactif : COLUMNS suit la largeur du terminal (utile à « select »)
+      if (interactif && colonnes > 0) env.set('COLUMNS', String(Math.floor(colonnes)));
       const texte = ligne.trim();
       if (texte === '') { // une ligne vide ne change pas `$?`, mais bash signale quand même les tâches de fond terminées
         const segments = interactif ? interprete.avisTaches().map((l) => ({ flux: 'erreur', texte: `${l}\n` })) : [];
@@ -26222,6 +26229,19 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     return s;
   }
 
+  /** Nombre de colonnes du terminal : largeur utile de la zone de sortie divisée par la largeur d'un caractère. */
+  function colonnesDe(s) {
+    const sonde = el('span', 'terminal-texte');
+    sonde.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
+    sonde.textContent = '0'.repeat(50);
+    s.sortie.append(sonde);
+    const largeurCar = sonde.getBoundingClientRect().width / 50;
+    sonde.remove();
+    const st = getComputedStyle(s.sortie);
+    const utile = s.sortie.clientWidth - Number.parseFloat(st.paddingLeft) - Number.parseFloat(st.paddingRight);
+    return largeurCar > 0 && utile > 0 ? Math.max(20, Math.floor(utile / largeurCar)) : 0;
+  }
+
   async function lancer(s) {
     const ligne = s.champ.value;
     s.champ.value = '';
@@ -26260,7 +26280,7 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
       if (minuterie === null) minuterie = setTimeout(vider, 30);
     };
     let resultat;
-    try { resultat = await s.shell.executer(texte, { surSegment, interactif: true }); } catch (e) { tampon.push({ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }); resultat = { quitter: false }; }
+    try { resultat = await s.shell.executer(texte, { surSegment, interactif: true, colonnes: colonnesDe(s) }); } catch (e) { tampon.push({ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }); resultat = { quitter: false }; }
     if (minuterie !== null) clearTimeout(minuterie);
     vider();
     s.lecture = null;

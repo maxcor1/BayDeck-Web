@@ -89,7 +89,7 @@ export const terminalEn = {
     estDossier: 'is a directory',
     nonExecutable: 'this file is not an executable script (.sh file or first line “#!/bin/sh”)',
     exprInvalide: 'invalid expression',
-    type: { alias: (n, v) => `${n} is aliased to “${v}”`, fonction: (n) => `${n} is a function` },
+    type: { alias: (n, v) => `${n} is aliased to “${v}”`, fonction: (n) => `${n} is a function`, motCle: (n) => `${n} is a shell keyword` },
     test: {
       entier: (v) => `“${v}”: integer expression expected`,
       attendu: (v) => (v === 'expression' ? 'expression expected' : `unexpected “${v}”`),

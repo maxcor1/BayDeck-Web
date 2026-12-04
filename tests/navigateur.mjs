@@ -2870,6 +2870,12 @@ try {
     assert.match(t, /jobs=0/);
     await termCmd('printf "2\\n" | { select x in a b; do echo "choisi=$x"; break; done; } 2>&1');
     assert.match(await sortieTerm(), /1\) a\n2\) b\n#\? choisi=b/);
+    await termCmd('echo "cols=$COLUMNS"; type if');
+    const info = await sortieTerm();
+    assert.match(info, /cols=([2-9]\d|\d{3})\n/, 'COLUMNS suit la largeur du terminal');
+    assert.match(info, /if (is a shell keyword|est un mot-clé du shell)/);
+    await termCmd('printf "<%s>" ${v:-\'a  b\' c}; echo');
+    assert.match(await sortieTerm(), /<a {2}b><c>/);
   });
 
   await essai('terminal : $\'…\', find -exec et getopts', async () => {

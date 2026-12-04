@@ -89,6 +89,8 @@ const decouperIFS = (t, ifs) => {
 };
 const echapperDq = (v) => v.replace(/(["\\$`])/g, '\\$1');
 
+/** Les mots réservés du shell : « type if » ne répond pas « introuvable ». */
+const MOTS_CLES = new Set(['if', 'then', 'else', 'elif', 'fi', 'case', 'esac', 'for', 'select', 'while', 'until', 'do', 'done', 'in', 'function', 'time', '{', '}', '!', '[[', ']]', 'coproc']);
 const estId = (n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n);
 const guillemeter = (v) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replace(/'/g, "'\\''")}'`);
 
@@ -333,6 +335,7 @@ export function creerInterprete(h) {
     const dq = part.q === 'd';
     if (part.idx === '@' || part.idx === '*') return valeurTousElements(part, io);
     const arg = (a) => developperTexteDe(analyserMotBrut(a, dq), io);
+    const operande = async (a) => (dq ? { s: await arg(a) } : { segs: (await segments(analyserMotBrut(a, false), io)).map((x) => (x.at || x.prot ? x : { ...x, div: true })) });
     let v;
     let cleElem = null;
     if (part.idx !== undefined) {
@@ -350,16 +353,17 @@ export function creerInterprete(h) {
     switch (mod.op) {
       case 'longueur': return { s: String([...(v ?? '')].length) };
       case 'indirect': { const c = lire(v ?? ''); return { s: c ?? '' }; }
-      case 'defaut': return { s: v === undefined || (mod.deuxPoints && v === '') ? await arg(mod.arg) : v };
+      // Sans guillemets autour du ${…}, le mot par défaut garde ses propres guillemets : « ${v:-'a  b'} » reste un seul mot (comme bash)
+      case 'defaut': return v === undefined || (mod.deuxPoints && v === '') ? operande(mod.arg) : { s: v };
       case 'affecte': {
         if (v === undefined || (mod.deuxPoints && v === '')) {
           const d = await arg(mod.arg);
           if (cleElem !== null) ecrireElem(nom, cleElem, d); else if (part.idx !== undefined) { /* indice invalide : rien */ } else if (/^[A-Za-z_]/.test(nom)) affecter(nom, d);
-          return { s: d };
+          return { s: d }; // bash assigne, puis découpe la valeur affectée (les guillemets de l'opérande n'y sont plus)
         }
         return { s: v };
       }
-      case 'alt': return { s: v === undefined || (mod.deuxPoints && v === '') ? '' : await arg(mod.arg) };
+      case 'alt': return v === undefined || (mod.deuxPoints && v === '') ? { s: '' } : operande(mod.arg);
       case 'erreur': {
         if (v === undefined || (mod.deuxPoints && v === '')) throw new ErreurExec(T.script.parametreVide(nom, await arg(mod.arg)));
         return { s: v };
@@ -397,7 +401,7 @@ export function creerInterprete(h) {
         if (s !== '' || part.q !== 'n') segs.push({ s, prot: part.q !== 'n', div: false });
       } else if (part.t === 'var') {
         const r = await valeurVar(part, io);
-        if (r.at) segs.push({ at: r.at }); else segs.push({ s: r.s, prot: part.q === 'd', div: part.q === 'n' });
+        if (r.at) segs.push({ at: r.at }); else if (r.segs) segs.push(...r.segs); else segs.push({ s: r.s, prot: part.q === 'd', div: part.q === 'n' });
       } else if (part.t === 'sub') segs.push({ s: await substitution(part.ast, io), prot: part.q === 'd', div: part.q === 'n' });
       else segs.push({ s: String(await calculerDev(part.expr, io)), prot: part.q === 'd', div: part.q === 'n' });
     }
@@ -1261,6 +1265,7 @@ export function creerInterprete(h) {
       for (const a of ctx.args) {
         if (a === '-t') { court = true; continue; }
         if (alias.has(a)) ctx.out(court ? 'alias\n' : `${T.script.type.alias(a, alias.get(a))}\n`);
+        else if (MOTS_CLES.has(a)) ctx.out(court ? 'keyword\n' : `${T.script.type.motCle(a)}\n`);
         else if (fonctions.has(a)) ctx.out(court ? 'function\n' : `${T.script.type.fonction(a)}\n`);
         else if (Object.hasOwn(commandes, a)) ctx.out(court ? 'builtin\n' : `${a}: ${T.type}\n`);
         else { if (!court) ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; }
@@ -1271,7 +1276,7 @@ export function creerInterprete(h) {
       while (args[0] && /^-[vV]$/.test(args[0])) { v = true; args.shift(); }
       while (args[0] === '-p' || args[0] === '--') args.shift();
       if (args.length === 0) return undefined;
-      if (v) { for (const a of args) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else if (fonctions.has(a) || Object.hasOwn(commandes, a)) ctx.out(`${a}\n`); else ctx.code = 1; } return undefined; }
+      if (v) { for (const a of args) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else if (MOTS_CLES.has(a) || fonctions.has(a) || Object.hasOwn(commandes, a)) ctx.out(`${a}\n`); else ctx.code = 1; } return undefined; }
       return (async () => { ctx.code = await lancerArgv(args, ctx.io, { sansFonctions: true }); })();
     },
     eval(ctx) { return (async () => { ctx.code = await executerTexte(ctx.args.join(' '), ctx.io); })(); },

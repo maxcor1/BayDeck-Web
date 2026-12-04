@@ -389,7 +389,9 @@ export function creerShell(optionsShell) {
      * Exécute une ligne (ou un script de plusieurs lignes). `surSegment(segment)` est appelé à mesure que la sortie arrive.
      * Retourne { segments: [{ flux, texte }], sortie, erreur, code, effacer, quitter }.
      */
-    async executer(ligne, { surSegment = null, interactif = false } = {}) {
+    async executer(ligne, { surSegment = null, interactif = false, colonnes = 0 } = {}) {
+      // Comme un vrai shell interactif : COLUMNS suit la largeur du terminal (utile à « select »)
+      if (interactif && colonnes > 0) env.set('COLUMNS', String(Math.floor(colonnes)));
       const texte = ligne.trim();
       if (texte === '') { // une ligne vide ne change pas `$?`, mais bash signale quand même les tâches de fond terminées
         const segments = interactif ? interprete.avisTaches().map((l) => ({ flux: 'erreur', texte: `${l}\n` })) : [];

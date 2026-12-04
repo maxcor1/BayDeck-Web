@@ -1,0 +1,97 @@
+[
+ {
+  "src": "echo ${v:-'a  b'}",
+  "sortie": "a  b\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:-'a b' c}; echo",
+  "sortie": "<a b><c>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:-\"x  y\" z}; echo",
+  "sortie": "<x  y><z>\n",
+  "code": 0
+ },
+ {
+  "src": "w='1  2'; printf '<%s>' ${v:-$w}; echo",
+  "sortie": "<1><2>\n",
+  "code": 0
+ },
+ {
+  "src": "w='1  2'; printf '<%s>' ${v:-\"$w\"}; echo",
+  "sortie": "<1  2>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:-$'a\\tb' c}; echo",
+  "sortie": "<a\tb><c>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:=p  q}; echo; echo \"$v\"",
+  "sortie": "<p><q>\np  q\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:='p  q'}; echo; echo \"$v\"",
+  "sortie": "<p><q>\np  q\n",
+  "code": 0
+ },
+ {
+  "src": "v=1; printf '<%s>' ${v:+'a  b' c}; echo",
+  "sortie": "<a  b><c>\n",
+  "code": 0
+ },
+ {
+  "src": "v=1; printf '<%s>' \"${v:+'a  b' c}\"; echo",
+  "sortie": "<'a  b' c>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' \"${v:-'a  b' c}\"; echo",
+  "sortie": "<'a  b' c>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v-'a  b'}${u:-'c d'}; echo",
+  "sortie": "<a  bc d>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:-*}; echo",
+  "sortie": "<*>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:-'*'}; echo",
+  "sortie": "<*>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:-\\*}; echo",
+  "sortie": "<*>\n",
+  "code": 0
+ },
+ {
+  "src": "v=set; printf '<%s>' ${v:-'a  b'}; echo",
+  "sortie": "<set>\n",
+  "code": 0
+ },
+ {
+  "src": "printf '<%s>' ${v:-}; echo; printf '<%s>' ${v:-''}; echo",
+  "sortie": "<>\n<>\n",
+  "code": 0
+ },
+ {
+  "src": "x=${v:-'a  b'}; printf '<%s>' \"$x\"; echo",
+  "sortie": "<a  b>\n",
+  "code": 0
+ },
+ {
+  "src": "for i in ${v:-'a b' c}; do echo \"[$i]\"; done",
+  "sortie": "[a b]\n[c]\n",
+  "code": 0
+ }
+]

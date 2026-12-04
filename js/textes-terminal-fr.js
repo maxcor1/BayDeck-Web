@@ -89,7 +89,7 @@ export const terminalFr = {
     estDossier: 'c’est un dossier',
     nonExecutable: 'ce fichier n’est pas un script exécutable (fichier .sh ou première ligne « #!/bin/sh »)',
     exprInvalide: 'expression invalide',
-    type: { alias: (n, v) => `${n} est un alias pour « ${v} »`, fonction: (n) => `${n} est une fonction` },
+    type: { alias: (n, v) => `${n} est un alias pour « ${v} »`, fonction: (n) => `${n} est une fonction`, motCle: (n) => `${n} est un mot-clé du shell` },
     test: {
       entier: (v) => `« ${v} » : nombre entier attendu`,
       attendu: (v) => (v === 'expression' ? 'expression attendue' : `« ${v} » inattendu`),
