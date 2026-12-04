@@ -6,6 +6,7 @@
 //   { t: 'lit', s, q }   texte ; q : 'n' (nu), 's' (apostrophes), 'd' (guillemets), 'e' (échappé)
 //   { t: 'var', nom, q, mod }   variable ; mod : null ou { op, … } (voir `analyserParam`)
 //   { t: 'sub', ast, q }   substitution de commande « $(…) »
+//   { t: 'proc', sens, ast, q }   substitution de processus « <(…) » (sens '<') ou « >(…) » (sens '>')
 //   { t: 'ar', expr, q }   arithmétique « $((…)) »
 //   { t: 'tabl', nom, ajout, elems }   littéral de tableau passé à declare / local / readonly (« declare -A m=([a]=1) »)
 // Une variable avec indice (« ${a[i]} ») porte `idx` (texte) ; une affectation « a=(…) » porte `tableau` (éléments { cle, valeur, ajout }), « a[i]=v » porte `idx` (mot).
@@ -144,6 +145,18 @@ function analyserParam(contenu, q) {
 }
 
 /** « $… » à partir de src[i] === '$' : { part, fin } ou null (le « $ » reste un simple signe). */
+/** La « ) » qui ferme un « <( » ou « >( » ouvert avant `depart` (les « ) » d'un `case` ne comptent pas, comme pour « $( »). */
+function fermerProc(src, depart) {
+  let d = depart;
+  for (;;) {
+    const f = fermer(src, d, '(', ')');
+    try { analyserInterne(src.slice(depart, f)); return f; } catch (e) {
+      if (e instanceof ErreurAnalyse && e.incomplet) { d = f + 1; continue; }
+      throw e;
+    }
+  }
+}
+
 function lireDollar(src, i, q) {
   const c = src[i + 1];
   if (c === '(') {
@@ -193,6 +206,11 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false } = {})
     const c = src[i];
     if (mode === 'cmd') {
       if (' \t\r\n'.includes(c)) break;
+      if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
+        const f = fermerProc(src, i + 2);
+        parts.push({ t: 'proc', sens: c, ast: analyserInterne(src.slice(i + 2, f)), q: 'n' });
+        i = f + 1; continue;
+      }
       if (!condition && '|&;()<>'.includes(c)) break;
       if (condition && (c === ';' || ((c === '&' || c === '|') && src.slice(depart, i) === ']]'))) break; // « [[ … ]]; cmd » et « [[ … ]]&& cmd » : l'opérateur collé à « ]] » termine le mot
     }
@@ -322,14 +340,14 @@ function lexer(src) {
       if (deux === '||' || deux === '&&' || deux === ';;') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
       if (v !== null) { jetons.push({ k: 'op', v, ligne }); i += v.length; continue; }
     }
-    // redirections : n> n>> n< n>&m &> &>> << <<- <<<
-    const r = /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
+    // redirections : n> n>> n< n>&m &> &>> << <<- <<<  (« <( » et « >( » sont des substitutions de processus : des mots)
+    const r = (c === '<' || c === '>') && src[i + 1] === '(' ? null : /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
     if (r) {
       i += r[0].length;
       const op = r[2] === '>|' ? '>' : r[2];
       const fd = r[1] === '' ? (op[0] === '<' ? 0 : 1) : Number(r[1]);
       while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
-      if (i >= n || '\n|&;()'.includes(src[i]) || (src[i] === '<' || src[i] === '>')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
+      if (i >= n || '\n|&;()'.includes(src[i]) || ((src[i] === '<' || src[i] === '>') && src[i + 1] !== '(')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
       const mot = lireMot(src, i, 'cmd');
       i = mot.fin;
       const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne };

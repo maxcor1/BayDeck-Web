@@ -51,7 +51,25 @@ export function jokerVersRegex(motif) {
  *                    executerNode(ent, options) : lance `node` dans un cadre isolé (voir node-isole.js) ; null : la commande `node` n'existe pas }
  */
 export function creerShell(optionsShell) {
-  const { disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs, surSortieFond = null } = optionsShell;
+  const { disque: disqueReel, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs, surSortieFond = null } = optionsShell;
+  // Fichiers « fantômes » : « <(cmd) » et « >(cmd) » donnent un chemin /dev/fd/N que les commandes lisent ou écrivent comme un fichier.
+  // Ils vivent en mémoire (jamais sur le disque ni dans l'arbre des projets) et sont libérés à la fin de la commande qui les utilise.
+  const fantomes = new Map(); // chemin → { octets }
+  let prochainFd = 63;
+  const MAX_FANTOMES = 50;
+  const encodeur = new TextEncoder();
+  const disque = new Proxy(disqueReel, {
+    get(cible, cle) {
+      const v = Reflect.get(cible, cle);
+      if (typeof v !== 'function') return v;
+      if (fantomes.size === 0) return v.bind(cible);
+      if (cle === 'existe') return (c) => fantomes.has(c) || v.call(cible, c);
+      if (cle === 'type') return (c) => (fantomes.has(c) ? 'fichier' : v.call(cible, c));
+      if (cle === 'lire') return (c) => (fantomes.has(c) ? fantomes.get(c).octets : v.call(cible, c));
+      if (cle === 'ecrire') return async (c, contenu) => { const f = fantomes.get(c); if (f) { f.octets = typeof contenu === 'string' ? encodeur.encode(contenu) : contenu; return undefined; } return v.call(cible, c, contenu); };
+      return v.bind(cible);
+    },
+  });
   const partage = optionsShell.partageTaches ?? { vivants: 0, pid: 5000 }; // les tâches de fond de tout le terminal (ce shell et ses copies) : plafond et numéros de processus
   const profondeur = optionsShell.profondeurTaches ?? 0;
   const T = textes;
@@ -163,7 +181,7 @@ export function creerShell(optionsShell) {
         const fin = e.texte.endsWith('\n');
         if (o.opts.has('n')) {
           const utiles = fin ? lignes.slice(0, -1) : lignes;
-          ctx.out(`${utiles.map((l) => `${String(numero++).padStart(6)}  ${l}`).join('\n')}${fin ? '\n' : ''}`);
+          ctx.out(`${utiles.map((l) => `${String(numero++).padStart(6)}\t${l}`).join('\n')}${fin ? '\n' : ''}`);
         } else ctx.out(e.texte);
       }
     },
@@ -356,6 +374,17 @@ export function creerShell(optionsShell) {
     fixerDossier: ([c, p]) => { cwd = c; precedent = p; env.set('PWD', c); },
     lireLigne: lireLigne ? (invite) => lireLigne(invite) : null,
     partage, profondeur, surSortieFond,
+    /** Crée un fichier fantôme (entrée d'un « <(cmd) » : ses octets ; sortie d'un « >(cmd) » : vide) ; rend son chemin, ou null s'il y en a trop. */
+    creerFantome: (octets) => {
+      if (fantomes.size >= MAX_FANTOMES) return null;
+      while (fantomes.has(`/dev/fd/${prochainFd}`)) prochainFd = prochainFd <= 3 ? 63 : prochainFd - 1;
+      const chemin = `/dev/fd/${prochainFd}`;
+      prochainFd = prochainFd <= 3 ? 63 : prochainFd - 1;
+      fantomes.set(chemin, { octets });
+      return chemin;
+    },
+    /** Le contenu écrit dans un fichier fantôme, puis sa libération. */
+    fermerFantome: (chemin) => { const f = fantomes.get(chemin); fantomes.delete(chemin); return f?.octets ?? new Uint8Array(); },
     /** « cmd & » : une copie du shell (variables, fonctions, dossier courant copiés ; disque partagé ; pas de lecture au clavier) qui exécute la commande en parallèle. */
     fork: (etat, sortieFond) => {
       const enfant = creerShell({ ...optionsShell, lireLigne: null, surSortieFond: sortieFond, partageTaches: partage, profondeurTaches: profondeur + 1 });

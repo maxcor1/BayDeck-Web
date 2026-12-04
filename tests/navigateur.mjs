@@ -2870,6 +2870,8 @@ try {
     assert.match(t, /jobs=0/);
     await termCmd('printf "2\\n" | { select x in a b; do echo "choisi=$x"; break; done; } 2>&1');
     assert.match(await sortieTerm(), /1\) a\n2\) b\n#\? choisi=b/);
+    await termCmd('cat <(echo depuis-proc) | tr a-z A-Z; declare -n rr=zz; zz=cible; echo "nameref=$rr"; printf -v \'tt[1]\' %s elem; echo "${tt[1]}"');
+    assert.match(await sortieTerm(), /DEPUIS-PROC\nnameref=cible\nelem/, '<( ), declare -n et printf -v \'t[1]\' dans le vrai terminal');
     await termCmd('echo "cols=$COLUMNS"; type if');
     const info = await sortieTerm();
     assert.match(info, /cols=([2-9]\d|\d{3})\n/, 'COLUMNS suit la largeur du terminal');

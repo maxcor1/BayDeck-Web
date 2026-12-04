@@ -77,6 +77,7 @@ export const terminalEn = {
     retour: 'can only be used in a function or a script',
     localHorsFonction: 'can only be used in a function',
     identifiant: (n) => `“${n}”: not a valid identifier`,
+    procTrop: 'too many process substitutions at once',
     refInvalide: (n) => `“${n}”: invalid variable name for name reference`,
     refCirculaire: (n) => `${n}: nameref variable self references not allowed`,
     aliasInconnu: (n) => `${n}: not found`,

@@ -77,6 +77,7 @@ export const terminalFr = {
     retour: 'utilisable seulement dans une fonction ou un script',
     localHorsFonction: 'utilisable seulement dans une fonction',
     identifiant: (n) => `« ${n} » : identifiant invalide`,
+    procTrop: 'trop de substitutions de processus « <( » ou « >( » en même temps',
     refInvalide: (n) => `« ${n} » : nom de variable invalide pour une référence de nom`,
     refCirculaire: (n) => `${n} : une référence de nom ne peut pas se désigner elle-même`,
     aliasInconnu: (n) => `${n} : introuvable`,

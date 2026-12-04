@@ -129,7 +129,7 @@ test('echo, variables, tilde, guillemets, jokers', async () => {
 test('cat, head, tail, wc, avec fichiers, entrée standard, numéros, erreurs', async () => {
   const m = await monde({ '/p/a.txt': '1\n2\n3\n4\n5\n', '/p/b.txt': 'x y\nz\n', '/p/bin': new Uint8Array([0, 1, 2]) });
   assert.equal(await sortie(m, 'cat b.txt'), 'x y\nz\n');
-  assert.equal(await sortie(m, 'cat -n b.txt'), '     1  x y\n     2  z\n');
+  assert.equal(await sortie(m, 'cat -n b.txt'), '     1\tx y\n     2\tz\n');
   assert.equal(await sortie(m, 'cat a.txt b.txt | wc -l'), '7\n');
   assert.equal(await sortie(m, 'head -n 2 a.txt'), '1\n2\n');
   assert.equal(await sortie(m, 'tail -n 2 a.txt'), '4\n5\n');

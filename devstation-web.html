@@ -4237,6 +4237,7 @@ const terminalFr = {
     retour: 'utilisable seulement dans une fonction ou un script',
     localHorsFonction: 'utilisable seulement dans une fonction',
     identifiant: (n) => `« ${n} » : identifiant invalide`,
+    procTrop: 'trop de substitutions de processus « <( » ou « >( » en même temps',
     refInvalide: (n) => `« ${n} » : nom de variable invalide pour une référence de nom`,
     refCirculaire: (n) => `${n} : une référence de nom ne peut pas se désigner elle-même`,
     aliasInconnu: (n) => `${n} : introuvable`,
@@ -5794,6 +5795,7 @@ const terminalEn = {
     retour: 'can only be used in a function or a script',
     localHorsFonction: 'can only be used in a function',
     identifiant: (n) => `“${n}”: not a valid identifier`,
+    procTrop: 'too many process substitutions at once',
     refInvalide: (n) => `“${n}”: invalid variable name for name reference`,
     refCirculaire: (n) => `${n}: nameref variable self references not allowed`,
     aliasInconnu: (n) => `${n}: not found`,
@@ -20022,6 +20024,7 @@ __defs['js/shell-analyse.js'] = () => {
 //   { t: 'lit', s, q }   texte ; q : 'n' (nu), 's' (apostrophes), 'd' (guillemets), 'e' (échappé)
 //   { t: 'var', nom, q, mod }   variable ; mod : null ou { op, … } (voir `analyserParam`)
 //   { t: 'sub', ast, q }   substitution de commande « $(…) »
+//   { t: 'proc', sens, ast, q }   substitution de processus « <(…) » (sens '<') ou « >(…) » (sens '>')
 //   { t: 'ar', expr, q }   arithmétique « $((…)) »
 //   { t: 'tabl', nom, ajout, elems }   littéral de tableau passé à declare / local / readonly (« declare -A m=([a]=1) »)
 // Une variable avec indice (« ${a[i]} ») porte `idx` (texte) ; une affectation « a=(…) » porte `tableau` (éléments { cle, valeur, ajout }), « a[i]=v » porte `idx` (mot).
@@ -20160,6 +20163,18 @@ function analyserParam(contenu, q) {
 }
 
 /** « $… » à partir de src[i] === '$' : { part, fin } ou null (le « $ » reste un simple signe). */
+/** La « ) » qui ferme un « <( » ou « >( » ouvert avant `depart` (les « ) » d'un `case` ne comptent pas, comme pour « $( »). */
+function fermerProc(src, depart) {
+  let d = depart;
+  for (;;) {
+    const f = fermer(src, d, '(', ')');
+    try { analyserInterne(src.slice(depart, f)); return f; } catch (e) {
+      if (e instanceof ErreurAnalyse && e.incomplet) { d = f + 1; continue; }
+      throw e;
+    }
+  }
+}
+
 function lireDollar(src, i, q) {
   const c = src[i + 1];
   if (c === '(') {
@@ -20209,6 +20224,11 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false } = {})
     const c = src[i];
     if (mode === 'cmd') {
       if (' \t\r\n'.includes(c)) break;
+      if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
+        const f = fermerProc(src, i + 2);
+        parts.push({ t: 'proc', sens: c, ast: analyserInterne(src.slice(i + 2, f)), q: 'n' });
+        i = f + 1; continue;
+      }
       if (!condition && '|&;()<>'.includes(c)) break;
       if (condition && (c === ';' || ((c === '&' || c === '|') && src.slice(depart, i) === ']]'))) break; // « [[ … ]]; cmd » et « [[ … ]]&& cmd » : l'opérateur collé à « ]] » termine le mot
     }
@@ -20338,14 +20358,14 @@ function lexer(src) {
       if (deux === '||' || deux === '&&' || deux === ';;') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
       if (v !== null) { jetons.push({ k: 'op', v, ligne }); i += v.length; continue; }
     }
-    // redirections : n> n>> n< n>&m &> &>> << <<- <<<
-    const r = /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
+    // redirections : n> n>> n< n>&m &> &>> << <<- <<<  (« <( » et « >( » sont des substitutions de processus : des mots)
+    const r = (c === '<' || c === '>') && src[i + 1] === '(' ? null : /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
     if (r) {
       i += r[0].length;
       const op = r[2] === '>|' ? '>' : r[2];
       const fd = r[1] === '' ? (op[0] === '<' ? 0 : 1) : Number(r[1]);
       while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
-      if (i >= n || '\n|&;()'.includes(src[i]) || (src[i] === '<' || src[i] === '>')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
+      if (i >= n || '\n|&;()'.includes(src[i]) || ((src[i] === '<' || src[i] === '>') && src[i + 1] !== '(')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
       const mot = lireMot(src, i, 'cmd');
       i = mot.fin;
       const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne };
@@ -21262,6 +21282,35 @@ function creerInterprete(h) {
     return sansFinDeLigne(tampon);
   }
 
+  // ------------------------------------------------------------------------------------------ substitution de processus
+  const fantomesOuverts = []; // { chemin, ast } : « <(…) » et « >(…) » créés par la commande en cours, libérés à sa fin
+  /** « <(cmd) » : cmd s'exécute tout de suite, sa sortie devient le contenu d'un fichier /dev/fd/N ; « >(cmd) » : un fichier à écrire, lu par cmd après la commande. */
+  async function procSubstitution(part, io) {
+    let octets = new Uint8Array();
+    if (part.sens === '<') {
+      let tampon = '';
+      const io2 = { entree: { texte: '', pos: 0 }, out: (s) => { tampon += s; }, err: io.err, tty: false };
+      const avant = vars.get('?');
+      await sousShell(() => exec(part.ast, io2));
+      if (avant !== undefined) vars.set('?', avant);
+      octets = new TextEncoder().encode(tampon);
+    }
+    const chemin = h.creerFantome ? h.creerFantome(octets) : null;
+    if (chemin === null) throw new ErreurExec(T.script.procTrop);
+    fantomesOuverts.push({ chemin, ast: part.sens === '>' ? part.ast : null });
+    return chemin;
+  }
+  /** La commande est finie : les fichiers fantômes qu'elle a ouverts sont libérés ; ceux de « >(cmd) » nourrissent leur commande (sa sortie va où va celle de la commande). */
+  async function fermerFantomes(marque, io) {
+    const lot = fantomesOuverts.splice(marque).map((f) => ({ ast: f.ast, octets: h.fermerFantome(f.chemin) })); // tous libérés d'abord, dans l'ordre de création
+    for (const f of lot) {
+      if (!f.ast) continue;
+      const lu = decoder(f.octets);
+      const io2 = { entree: { texte: lu.binaire ? '' : lu.texte, pos: 0 }, out: io.out, err: io.err, tty: false };
+      await sousShell(() => exec(f.ast, io2));
+    }
+  }
+
   const motif = (texte) => globVersRegex(texte);
   function retirerPrefixe(v, m, long) {
     const re = motif(m);
@@ -21403,6 +21452,9 @@ function creerInterprete(h) {
       } else if (part.t === 'var') {
         const r = await valeurVar(part, io);
         if (r.at) segs.push({ at: r.at }); else if (r.segs) segs.push(...r.segs); else segs.push({ s: r.s, prot: part.q === 'd', div: part.q === 'n' });
+      } else if (part.t === 'proc') {
+        const chemin = await procSubstitution(part, io);
+        segs.push({ s: chemin, prot: true, div: false });
       } else if (part.t === 'sub') segs.push({ s: await substitution(part.ast, io), prot: part.q === 'd', div: part.q === 'n' });
       else segs.push({ s: String(await calculerDev(part.expr, io)), prot: part.q === 'd', div: part.q === 'n' });
     }
@@ -21564,6 +21616,10 @@ function creerInterprete(h) {
   }
   async function avecRedirs(redirs, io, f) {
     if (!redirs || redirs.length === 0) return f(io);
+    const marque = fantomesOuverts.length;
+    try { return await avecRedirsInterne(redirs, io, f); } finally { await fermerFantomes(marque, io); }
+  }
+  async function avecRedirsInterne(redirs, io, f) {
     let R;
     try { R = await redirections(redirs, io); } catch (e) { if (e instanceof ErreurExec) { io.err(`${e.message}\n`); return 1; } throw e; }
     let code;
@@ -22016,6 +22072,10 @@ function creerInterprete(h) {
 
   // -------------------------------------------------------------------------------------- commandes simples
   async function simple(n, io) {
+    const marque = fantomesOuverts.length;
+    try { return await simpleInterne(n, io); } finally { if (fantomesOuverts.length > marque) await fermerFantomes(marque, io); }
+  }
+  async function simpleInterne(n, io) {
     await verifier();
     ligneCourante = n.ligne;
     echecTolere = false;
@@ -23703,7 +23763,25 @@ function jokerVersRegex(motif) {
  *                    executerNode(ent, options) : lance `node` dans un cadre isolé (voir node-isole.js) ; null : la commande `node` n'existe pas }
  */
 function creerShell(optionsShell) {
-  const { disque, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs, surSortieFond = null } = optionsShell;
+  const { disque: disqueReel, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs, surSortieFond = null } = optionsShell;
+  // Fichiers « fantômes » : « <(cmd) » et « >(cmd) » donnent un chemin /dev/fd/N que les commandes lisent ou écrivent comme un fichier.
+  // Ils vivent en mémoire (jamais sur le disque ni dans l'arbre des projets) et sont libérés à la fin de la commande qui les utilise.
+  const fantomes = new Map(); // chemin → { octets }
+  let prochainFd = 63;
+  const MAX_FANTOMES = 50;
+  const encodeur = new TextEncoder();
+  const disque = new Proxy(disqueReel, {
+    get(cible, cle) {
+      const v = Reflect.get(cible, cle);
+      if (typeof v !== 'function') return v;
+      if (fantomes.size === 0) return v.bind(cible);
+      if (cle === 'existe') return (c) => fantomes.has(c) || v.call(cible, c);
+      if (cle === 'type') return (c) => (fantomes.has(c) ? 'fichier' : v.call(cible, c));
+      if (cle === 'lire') return (c) => (fantomes.has(c) ? fantomes.get(c).octets : v.call(cible, c));
+      if (cle === 'ecrire') return async (c, contenu) => { const f = fantomes.get(c); if (f) { f.octets = typeof contenu === 'string' ? encodeur.encode(contenu) : contenu; return undefined; } return v.call(cible, c, contenu); };
+      return v.bind(cible);
+    },
+  });
   const partage = optionsShell.partageTaches ?? { vivants: 0, pid: 5000 }; // les tâches de fond de tout le terminal (ce shell et ses copies) : plafond et numéros de processus
   const profondeur = optionsShell.profondeurTaches ?? 0;
   const T = textes;
@@ -23815,7 +23893,7 @@ function creerShell(optionsShell) {
         const fin = e.texte.endsWith('\n');
         if (o.opts.has('n')) {
           const utiles = fin ? lignes.slice(0, -1) : lignes;
-          ctx.out(`${utiles.map((l) => `${String(numero++).padStart(6)}  ${l}`).join('\n')}${fin ? '\n' : ''}`);
+          ctx.out(`${utiles.map((l) => `${String(numero++).padStart(6)}\t${l}`).join('\n')}${fin ? '\n' : ''}`);
         } else ctx.out(e.texte);
       }
     },
@@ -24008,6 +24086,17 @@ function creerShell(optionsShell) {
     fixerDossier: ([c, p]) => { cwd = c; precedent = p; env.set('PWD', c); },
     lireLigne: lireLigne ? (invite) => lireLigne(invite) : null,
     partage, profondeur, surSortieFond,
+    /** Crée un fichier fantôme (entrée d'un « <(cmd) » : ses octets ; sortie d'un « >(cmd) » : vide) ; rend son chemin, ou null s'il y en a trop. */
+    creerFantome: (octets) => {
+      if (fantomes.size >= MAX_FANTOMES) return null;
+      while (fantomes.has(`/dev/fd/${prochainFd}`)) prochainFd = prochainFd <= 3 ? 63 : prochainFd - 1;
+      const chemin = `/dev/fd/${prochainFd}`;
+      prochainFd = prochainFd <= 3 ? 63 : prochainFd - 1;
+      fantomes.set(chemin, { octets });
+      return chemin;
+    },
+    /** Le contenu écrit dans un fichier fantôme, puis sa libération. */
+    fermerFantome: (chemin) => { const f = fantomes.get(chemin); fantomes.delete(chemin); return f?.octets ?? new Uint8Array(); },
     /** « cmd & » : une copie du shell (variables, fonctions, dossier courant copiés ; disque partagé ; pas de lecture au clavier) qui exécute la commande en parallèle. */
     fork: (etat, sortieFond) => {
       const enfant = creerShell({ ...optionsShell, lireLigne: null, surSortieFond: sortieFond, partageTaches: partage, profondeurTaches: profondeur + 1 });

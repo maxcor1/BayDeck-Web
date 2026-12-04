@@ -304,6 +304,35 @@ export function creerInterprete(h) {
     return sansFinDeLigne(tampon);
   }
 
+  // ------------------------------------------------------------------------------------------ substitution de processus
+  const fantomesOuverts = []; // { chemin, ast } : « <(…) » et « >(…) » créés par la commande en cours, libérés à sa fin
+  /** « <(cmd) » : cmd s'exécute tout de suite, sa sortie devient le contenu d'un fichier /dev/fd/N ; « >(cmd) » : un fichier à écrire, lu par cmd après la commande. */
+  async function procSubstitution(part, io) {
+    let octets = new Uint8Array();
+    if (part.sens === '<') {
+      let tampon = '';
+      const io2 = { entree: { texte: '', pos: 0 }, out: (s) => { tampon += s; }, err: io.err, tty: false };
+      const avant = vars.get('?');
+      await sousShell(() => exec(part.ast, io2));
+      if (avant !== undefined) vars.set('?', avant);
+      octets = new TextEncoder().encode(tampon);
+    }
+    const chemin = h.creerFantome ? h.creerFantome(octets) : null;
+    if (chemin === null) throw new ErreurExec(T.script.procTrop);
+    fantomesOuverts.push({ chemin, ast: part.sens === '>' ? part.ast : null });
+    return chemin;
+  }
+  /** La commande est finie : les fichiers fantômes qu'elle a ouverts sont libérés ; ceux de « >(cmd) » nourrissent leur commande (sa sortie va où va celle de la commande). */
+  async function fermerFantomes(marque, io) {
+    const lot = fantomesOuverts.splice(marque).map((f) => ({ ast: f.ast, octets: h.fermerFantome(f.chemin) })); // tous libérés d'abord, dans l'ordre de création
+    for (const f of lot) {
+      if (!f.ast) continue;
+      const lu = decoder(f.octets);
+      const io2 = { entree: { texte: lu.binaire ? '' : lu.texte, pos: 0 }, out: io.out, err: io.err, tty: false };
+      await sousShell(() => exec(f.ast, io2));
+    }
+  }
+
   const motif = (texte) => globVersRegex(texte);
   function retirerPrefixe(v, m, long) {
     const re = motif(m);
@@ -445,6 +474,9 @@ export function creerInterprete(h) {
       } else if (part.t === 'var') {
         const r = await valeurVar(part, io);
         if (r.at) segs.push({ at: r.at }); else if (r.segs) segs.push(...r.segs); else segs.push({ s: r.s, prot: part.q === 'd', div: part.q === 'n' });
+      } else if (part.t === 'proc') {
+        const chemin = await procSubstitution(part, io);
+        segs.push({ s: chemin, prot: true, div: false });
       } else if (part.t === 'sub') segs.push({ s: await substitution(part.ast, io), prot: part.q === 'd', div: part.q === 'n' });
       else segs.push({ s: String(await calculerDev(part.expr, io)), prot: part.q === 'd', div: part.q === 'n' });
     }
@@ -606,6 +638,10 @@ export function creerInterprete(h) {
   }
   async function avecRedirs(redirs, io, f) {
     if (!redirs || redirs.length === 0) return f(io);
+    const marque = fantomesOuverts.length;
+    try { return await avecRedirsInterne(redirs, io, f); } finally { await fermerFantomes(marque, io); }
+  }
+  async function avecRedirsInterne(redirs, io, f) {
     let R;
     try { R = await redirections(redirs, io); } catch (e) { if (e instanceof ErreurExec) { io.err(`${e.message}\n`); return 1; } throw e; }
     let code;
@@ -1058,6 +1094,10 @@ export function creerInterprete(h) {
 
   // -------------------------------------------------------------------------------------- commandes simples
   async function simple(n, io) {
+    const marque = fantomesOuverts.length;
+    try { return await simpleInterne(n, io); } finally { if (fantomesOuverts.length > marque) await fermerFantomes(marque, io); }
+  }
+  async function simpleInterne(n, io) {
     await verifier();
     ligneCourante = n.ligne;
     echecTolere = false;
