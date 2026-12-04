@@ -56,7 +56,7 @@ test('variables : $x, ${x}, ${x:-d}, ${#x}, ${x#p}, ${x/a/b}, $1, $@, $?, $(( ))
   assert.equal(A("echo '$x'").cmds[0].mots[1][0].t, 'lit', 'entre apostrophes : littéral');
   assert.equal(A('echo \\$x').cmds[0].mots[1][0].t, 'lit');
   assert.deepEqual(analyserMotBrut('a $x', true).map((p) => p.q), ['d', 'd']);
-  assert.equal(E('echo ${x@Q}').type, 'subst');
+  assert.equal(E('echo ${x@X}').type, 'subst');
   assert.equal(E('echo ${a[}').type, 'subst', 'indice jamais fermé');
   assert.equal(E('a=(1 | 2)').type, 'tableau', 'un tube dans un littéral de tableau');
   assert.equal(E('a=(1 2').incomplet, true, 'littéral de tableau jamais fermé : on attend la suite');

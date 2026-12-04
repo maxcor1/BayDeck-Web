@@ -2879,6 +2879,8 @@ try {
     assert.match(await sortieTerm(), /ext-ok[\s\S]*plus-ok[\s\S]*q-ok/, 'shopt -s extglob dans le vrai terminal : la ligne suivante accepte @( )');
     await termCmd('false | true | false; echo "pipe=${PIPESTATUS[@]}"; f() { echo "fn=$FUNCNAME"; }; f; trap "echo piege-ok" USR1; kill -USR1 $$; trap "echo err-ok" ERR; false; trap - ERR');
     assert.match(await sortieTerm(), /pipe=1 0 1[\s\S]*fn=f[\s\S]*piege-ok[\s\S]*err-ok/, 'PIPESTATUS, FUNCNAME et trap dans le vrai terminal');
+    await termCmd('x="it\'s"; echo "q=${x@Q} u=${x@U}"; foo=1; fox=2; echo "n=${!fo*}"; y=abc; echo "r=${y/b/[&]}"; case a in a) echo uno;& b) echo deux;; esac; printf "%q|%(%Y)T\\n" "a b" 0');
+    assert.match(await sortieTerm(), /q='it'\\''s' u=IT'S\nn=foo fox\nr=a\[b\]c\nuno\ndeux\na\\ b\|1970\n/, '${x@Q}, ${!pre*}, ${v/p/&}, ;&, printf %q et %(…)T dans le vrai terminal');
     await termCmd('echo "cols=$COLUMNS"; type if');
     const info = await sortieTerm();
     assert.match(info, /cols=([2-9]\d|\d{3})\n/, 'COLUMNS suit la largeur du terminal');

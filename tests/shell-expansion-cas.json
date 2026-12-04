@@ -1,0 +1,262 @@
+[
+ {
+  "src": "x=hello; echo \"${x@Q}\"; echo ${x@U} ${x@u} ${x@L}",
+  "sortie": "'hello'\nHELLO Hello hello\n",
+  "code": 0
+ },
+ {
+  "src": "x=\"it's\"; echo ${x@Q}",
+  "sortie": "'it'\\''s'\n",
+  "code": 0
+ },
+ {
+  "src": "a=(a b c); echo \"${a[@]@Q}\"; echo ${a@Q}",
+  "sortie": "'a' 'b' 'c'\n'a'\n",
+  "code": 0
+ },
+ {
+  "src": "foo=1; foobar=2; fox=3; echo ${!fo*}; echo \"${!foo@}\"; for n in ${!fo*}; do echo $n; done",
+  "sortie": "foo foobar fox\nfoo foobar\nfoo\nfoobar\nfox\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; echo \"${x/b/[&]}\"; echo \"${x/b/\\&}\"; echo \"${x//[ac]/<&&>}\"; echo \"${x/b/'&'}\"",
+  "sortie": "a[b]c\na&c\n<aa>b<cc>\na&c\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; y='&&'; echo \"${x/b/$y}\"",
+  "sortie": "abbc\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -u patsub_replacement; x=abc; echo \"${x/b/[&]}\"",
+  "sortie": "a[&]c\n",
+  "code": 0
+ },
+ {
+  "src": "case a in a) echo 1;& b) echo 2;;& *) echo 3;; esac",
+  "sortie": "1\n2\n3\n",
+  "code": 0
+ },
+ {
+  "src": "case abc in a*) echo 1;;& *c) echo 2;& x) echo 3;; y) echo 4;; esac",
+  "sortie": "1\n2\n3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%q\\n' \"a b\" \"it's\" '' 'a\"b' 'x$y' $'a\\nb' plain 'a;b' '~x'",
+  "sortie": "a\\ b\nit\\'s\n''\na\\\"b\nx\\$y\n$'a\\nb'\nplain\na\\;b\n\\~x\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%(%Y)T\\n' 0; printf '%(%Y-%m-%d %H:%M:%S)T\\n' 86400",
+  "sortie": "1970\n1970-01-02 00:00:00\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v v '%(%H:%M)T' 3600; echo $v",
+  "sortie": "01:00\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' 'a\\tb\\\\n'; printf '%10.3s|\\n' abcdef; printf '%-5d|%+d|% d\\n' 3 4 5",
+  "sortie": "a\tb\\n\n       abc|\n3    |+4| 5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%q %q\\n' a\\ b 'c d'",
+  "sortie": "a\\ b c\\ d\n",
+  "code": 0
+ },
+ {
+  "src": "x=5; echo ${x@A}; declare -i n=3; echo ${n@A}; a=(1 2); echo ${a@A}",
+  "sortie": "x='5'\ndeclare -i n='3'\ndeclare -a a='1'\n",
+  "code": 0
+ },
+ {
+  "src": "x='a b'; echo ${x@K}; a=(p q); echo ${a[@]@K}",
+  "sortie": "'a b'\n0 \"p\" 1 \"q\"\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; echo ${x@a}; declare -i n=1; echo ${n@a}; readonly r=1; echo ${r@a}",
+  "sortie": "\ni\nr\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; y='&'; z='\\&'; q=\"\\\\\"; echo 1 ${x/b/&}; echo 2 ${x/b/\\&}; echo 3 ${x/b/\\\\&}",
+  "sortie": "1 abc\n2 a&c\n3 a\\bc\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; echo 4 \"${x/b/\\&}\"; echo 5 \"${x/b/\\\\&}\"; echo 6 ${x/b/'&'}; echo 7 \"${x/b/\"&\"}\"; echo 8 ${x/b/\"&\"}; echo 9 \"${x/b/'&'}\"",
+  "sortie": "4 a&c\n5 a\\bc\n6 a&c\n7 a&c\n8 a&c\n9 a&c\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; echo 10 \"${x/b/'Z'}\" ${x/b/'Z'} \"${x/b/\\Z}\" \"${x/b/\\\\Z}\"",
+  "sortie": "10 aZc aZc aZc a\\Zc\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; y='&'; echo 11 \"${x/b/$y}\" ${x/b/$y} \"${x/b/\"$y\"}\" ${x/b/\"$y\"}",
+  "sortie": "11 abc abc a&c a&c\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; z='\\&'; q=\"\\\\\"; echo 12 \"${x/b/$z}\" ${x/b/$z}  \"${x/b/$q&}\" ${x/b/$q&}",
+  "sortie": "12 a&c a&c a&c a&c\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; echo 13 \"${x/b/[&&]}\" \"${x/b/&\\&}\" \"${x//b/\\\\\\&}\"",
+  "sortie": "13 a[bb]c ab&c a\\&c\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; echo 14 \"${x//?/&-}\" \"${x/#a/&&}\" \"${x/%c/&&}\"",
+  "sortie": "14 a-b-c- aabc abcc\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; a=(a b); echo 15 \"${a[@]/b/<&>}\"; set -- a b; echo 16 \"${@/b/<&>}\"",
+  "sortie": "15 a <b>\n16 a <b>\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; echo 17 ${x/b/}  ${x/b} ${x/b/&&&}",
+  "sortie": "17 ac ac abbbc\n",
+  "code": 0
+ },
+ {
+  "src": "shopt patsub_replacement; shopt -u patsub_replacement; shopt patsub_replacement; x=abc; echo \"${x/b/&&}\"; shopt -s patsub_replacement; echo \"${x/b/&&}\"",
+  "sortie": "patsub_replacement  \ton\npatsub_replacement  \toff\na&&c\nabbc\n",
+  "code": 0
+ },
+ {
+  "src": "x='a b'; echo \"${x@Q}\" ${x@Q} \"${x@E}\" \"${x@U}\" \"${x@u}\"; e=; echo \"[${e@Q}]\" \"[${unset@Q}]\" \"[${unset@A}]\" \"[${unset@a}]\" \"[${unset@U}]\"",
+  "sortie": "'a b' 'a b' a b A B A b\n[''] [] [] [] []\n",
+  "code": 0
+ },
+ {
+  "src": "y=\"it's \\\"q\\\" \\$z \\\\ \"; echo \"${y@Q}\"; w=$'a\\nb\\tc\\x01'; echo \"${w@Q}\"; w2=$'\\e\\a\\b\\f\\r\\v\\\\'\"'\"; echo \"${w2@Q}\"",
+  "sortie": "'it'\\''s \"q\" $z \\ '\n$'a\\nb\\tc\\001'\n$'\\E\\a\\b\\f\\r\\v\\\\\\''\n",
+  "code": 0
+ },
+ {
+  "src": "declare -A m=([k]=v [k2]=\"a b\"); echo \"${m[@]@A}\"; echo \"${m[@]@K}\"; echo \"${m[@]@k}\"; echo \"${m@A}\"; echo \"${m[k]@A}\"",
+  "sortie": "declare -A m=([k]=\"v\" [k2]=\"a b\" )\nk \"v\" k2 \"a b\" \nk v k2 a b\ndeclare -A m\ndeclare -A m='v'\n",
+  "code": 0
+ },
+ {
+  "src": "declare -a a=(1 \"x y\"); echo \"${a[@]@A}\"; echo \"${a[@]@Q}\"; echo \"${a[@]@a}\"; echo \"${a@a}\"; echo \"${a@A}\"; echo \"${a[1]@A}\" \"${a[5]@A}\"",
+  "sortie": "declare -a a=([0]=\"1\" [1]=\"x y\")\n'1' 'x y'\na a\na\ndeclare -a a='1'\ndeclare -a a='x y' declare -a a\n",
+  "code": 0
+ },
+ {
+  "src": "declare -x ex=1; echo \"${ex@a}\" \"${ex@A}\"; declare -r ro=1; echo \"${ro@A}\" \"${ro@a}\"; declare -ix ie=5; echo \"${ie@A}${ie@a}\"",
+  "sortie": "x declare -x ex='1'\ndeclare -r ro='1' r\ndeclare -ix ie='5'ix\n",
+  "code": 0
+ },
+ {
+  "src": "declare -airx z=(1); echo \"${z@a}\"; x=1; echo \"${x@A}\"; declare -a arr; echo \"[${arr@A}]\" \"[${arr[@]@A}]\"; declare -i u2; echo \"[${u2@A}]\" \"[${u2@a}]\"",
+  "sortie": "airx\nx='1'\n[declare -a arr] [declare -a arr]\n[declare -i u2] [i]\n",
+  "code": 0
+ },
+ {
+  "src": "set -- a \"b c\"; echo \"${@@Q}\"; echo \"${*@Q}\"; echo \"${@@U}\"; for z in \"${@@Q}\"; do echo \"<$z>\"; done",
+  "sortie": "'a' 'b c'\n'a' 'b c'\nA B C\n<'a'>\n<'b c'>\n",
+  "code": 0
+ },
+ {
+  "src": "a=(1 \"x y\"); for z in \"${a[@]@K}\"; do echo \"<$z>\"; done; for z in \"${a[@]@k}\"; do echo \"<$z>\"; done; for z in ${a[@]@k}; do echo \"<$z>\"; done",
+  "sortie": "<0 \"1\" 1 \"x y\">\n<0>\n<1>\n<1>\n<x y>\n<0>\n<1>\n<1>\n<x>\n<y>\n",
+  "code": 0
+ },
+ {
+  "src": "q=hello; echo \"${q@u}${q@U}\" \"${q@L}\" \"${q@u}\"; q=HELLO; echo \"${q@L}\" \"${q@u}\"",
+  "sortie": "HelloHELLO hello Hello\nhello HELLO\n",
+  "code": 0
+ },
+ {
+  "src": "foo=1; foobar=2; fox=3; arr=(1); echo ${!fo*}; echo \"${!foo@}\"; for n in ${!fo*}; do echo $n; done; echo \"${!fo*}\" \"${!ar@}\"; echo \"[${!nothing*}]\"",
+  "sortie": "foo foobar fox\nfoo foobar\nfoo\nfoobar\nfox\nfoo foobar fox arr\n[]\n",
+  "code": 0
+ },
+ {
+  "src": "f(){ local loc1=1 loc2=2; echo ${!loc*}; }; f; echo \"[${!loc*}]\"",
+  "sortie": "loc1 loc2\n[]\n",
+  "code": 0
+ },
+ {
+  "src": "IFS=:; foo=1; foobar=2; echo \"${!foo*}\"; echo \"${!foo@}\"",
+  "sortie": "foo:foobar\nfoo foobar\n",
+  "code": 0
+ },
+ {
+  "src": "x=$'a\\nb'; printf '%q\\n' \"$x\" \"a b\" \"it's\" '' 'a\"b' 'x$y' plain 'a;b' '~x' 'a~' '#a' 'a#' '{a,b}' 'a=b' 'é' 'ñ x' '!' '*?[' '<>' $'\\x60' '$((1))' 'a\\b'",
+  "sortie": "$'a\\nb'\na\\ b\nit\\'s\n''\na\\\"b\nx\\$y\nplain\na\\;b\n\\~x\na~\n\\#a\na#\n\\{a\\,b\\}\na=b\né\nñ\\ x\n\\!\n\\*\\?\\[\n\\<\\>\n\\`\n\\$\\(\\(1\\)\\)\na\\\\b\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%q %q\\n' a\\ b 'c d'; printf '%q\\n'; printf '%s\\n' \"$(printf '%q' $'\\t')\"",
+  "sortie": "a\\ b c\\ d\n''\n$'\\t'\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%(%Y)T\\n' 0; printf '%(%Y-%m-%d %H:%M:%S)T\\n' 86400; printf '%(%H:%M)T|%(%a %b %e)T\\n' 3600 172800",
+  "sortie": "1970\n1970-01-02 00:00:00\n01:00|Sat Jan  3\n",
+  "code": 0
+ },
+ {
+  "src": "printf -v v '%(%H:%M)T' 3600; echo $v; printf '[%10(%Y)T|%-8(%Y)T]\\n' 0 0; printf '%(%s)T\\n' 12345; printf '%(%F)T %s\\n' 0 x",
+  "sortie": "01:00\n[      1970|1970    ]\n12345\n1970-01-01 x\n",
+  "code": 0
+ },
+ {
+  "src": "n=$(printf '%(%s)T' -1); [ \"$n\" -gt 1700000000 ] && echo recent; n=$(printf '%(%s)T'); [ \"$n\" -gt 1700000000 ] && echo recent2",
+  "sortie": "recent\nrecent2\n",
+  "code": 0
+ },
+ {
+  "src": "case abc in a*) echo 1;;& *c) echo 2;& x) echo 3;; y) echo 4;; esac; echo rc=$?",
+  "sortie": "1\n2\n3\nrc=0\n",
+  "code": 0
+ },
+ {
+  "src": "case x in a) echo 1;& *) echo 2;; esac; case x in x) false;& y) echo y;; esac; echo rc=$?",
+  "sortie": "2\ny\nrc=0\n",
+  "code": 0
+ },
+ {
+  "src": "case a in a) true;;& a) false;;& b) echo no;; esac; echo rc=$?",
+  "sortie": "rc=1\n",
+  "code": 0
+ },
+ {
+  "src": "case a in\n  a) echo A\n     ;&\n  b) echo B\n     ;;&\n  *) echo star\n     ;;\nesac",
+  "sortie": "A\nB\nstar\n",
+  "code": 0
+ },
+ {
+  "src": "f(){ case $1 in a) echo a;& b) echo b; return 3;;& *) echo any;; esac; }; f a; echo rc=$?; f b; f z",
+  "sortie": "a\nb\nrc=3\nb\nany\n",
+  "code": 0
+ },
+ {
+  "src": "declare -a a=(x); echo \"${a@Q}\" \"${a[@]@Q}\" \"${a[0]@Q}\"; declare -A h; echo \"[${h@A}]\" \"[${h[@]@A}]\"",
+  "sortie": "'x' 'x' 'x'\n[declare -A h] [declare -A h]\n",
+  "code": 0
+ },
+ {
+  "src": "declare -a a=(1 2 3); declare -p a; declare -ar b=(1); declare -p b; declare -ia c=(1); declare -p c; declare -xa d=(1); declare -p d",
+  "sortie": "declare -a a=([0]=\"1\" [1]=\"2\" [2]=\"3\")\ndeclare -ar b=([0]=\"1\")\ndeclare -ai c=([0]=\"1\")\ndeclare -ax d=([0]=\"1\")\n",
+  "code": 0
+ },
+ {
+  "src": "p='\\s \\v \\V \\! \\# \\j \\\\ \\x \\101'; echo \"${p@P}\"; p2='\\t:\\d'; [ \"$(echo ${p2@P})\" != \"$p2\" ] && echo expanded",
+  "sortie": "bash 5.3 5.3.20 1 1 0 \\ \\x A\nexpanded\n",
+  "code": 0
+ }
+]

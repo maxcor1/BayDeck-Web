@@ -9,7 +9,7 @@ import { analyserScript, analyserMotBrut } from './shell-analyse.js';
 import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { evaluerArith, ErreurArith } from './shell-arith.js';
 import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
-import { regexPosix, formaterPrintf, ErreurTexte } from './shell-texte.js';
+import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, ErreurTexte } from './shell-texte.js';
 import { decoder } from './texte.js';
 import { ErreurDisque } from './disque.js';
 
@@ -163,6 +163,7 @@ export function creerInterprete(h) {
   let piegeRetourAppel = null; let dansPiegeRetour = false; // l'appel où le piège RETURN a été posé : il ne vaut que pour lui (sauf set -T)
   let dansPiegeErr = false;
   const PID_SHELL = '1000';
+  let pidBash = PID_SHELL; let compteurPid = 1000; // BASHPID : le numéro du shell en cours (un sous-shell en reçoit un nouveau) ; « $$ » reste celui du shell principal
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
   const etat = { effacer: false, quitter: false };
@@ -181,6 +182,7 @@ export function creerInterprete(h) {
       case '@': case '*': return params.args.join(' ');
       case '0': return params.nom;
       case '$': return PID_SHELL;
+      case 'BASHPID': return pidBash;
       case 'PIPESTATUS': return String(dernierPipe[0] ?? '');
       case 'BASH_VERSION': return '5.3.20(1)-release';
       case '!': return dernierPid === null ? '' : String(dernierPid);
@@ -328,7 +330,8 @@ export function creerInterprete(h) {
   /** Exécute `f` dans un sous-shell : ce qu'elle change (variables, dossier…) disparaît ensuite. `exit` ne ferme que ce sous-shell. */
   async function sousShell(f, io = null, racine = false) {
     if (++profSousShells > MAX_SOUS_SHELLS) { profSousShells--; throw new ErreurExec(T.script.recursion); }
-    const p = photo(); const exitAvant = pieges.get('EXIT'); const nivAvant = niveauErr; const subAvant = niveauSub;
+    const p = photo(); const exitAvant = pieges.get('EXIT'); const nivAvant = niveauErr; const subAvant = niveauSub; const pidAvant = pidBash;
+    if (!racine) pidBash = String(++compteurPid);
     niveauErr = racine ? 0 : nivAvant + 1; niveauSub = racine ? 0 : subAvant + 1; // ERR : un sous-shell est un niveau de plus, un script lancé par « sh » repart de zéro
     try {
       let code = 0;
@@ -345,7 +348,7 @@ export function creerInterprete(h) {
       }
       return code;
     } finally {
-      profSousShells--; niveauErr = nivAvant; niveauSub = subAvant; restaurer(p);
+      profSousShells--; niveauErr = nivAvant; niveauSub = subAvant; pidBash = pidAvant; restaurer(p);
       if (niveauSub === 0 && signauxEnAttente.length > 0) for (const q of signauxEnAttente.splice(0)) await livrerSignal(q.sig, { io: q.io });
     }
   }
@@ -409,6 +412,16 @@ export function creerInterprete(h) {
     if (long) { for (let k = 0; k <= v.length; k++) if (re.test(v.slice(k))) return v.slice(0, k); } else { for (let k = v.length; k >= 0; k--) if (re.test(v.slice(k))) return v.slice(0, k); }
     return v;
   }
+  /** Le texte qui remplace une occurrence : « & » est le texte reconnu (patsub_replacement), « \\& » et « \\\\ » sont littéraux. */
+  function remplacementPour(rempl, trouve) {
+    if (!shoptOn('patsub_replacement') || !/[&\\]/.test(rempl)) return rempl;
+    let t = '';
+    for (let k = 0; k < rempl.length; k++) {
+      const c = rempl[k];
+      if (c === '\\' && (rempl[k + 1] === '&' || rempl[k + 1] === '\\')) t += rempl[++k]; else if (c === '&') t += trouve; else t += c;
+    }
+    return t;
+  }
   function remplacerMotif(v, m, rempl, tout, ancre) {
     if (m === '') return v;
     const re = motif(m, true);
@@ -418,7 +431,7 @@ export function creerInterprete(h) {
       if (ancre === '#' && i > 0) break;
       let trouve = -1;
       for (let k = n; k > i; k--) { if ((ancre !== '%' || k === n) && re.test(v.slice(i, k))) { trouve = k; break; } }
-      if (trouve > i) { sortie += rempl; i = trouve; fait = true; if (ancre) break; } else { if (i < n) sortie += v[i]; i++; }
+      if (trouve > i) { sortie += remplacementPour(rempl, v.slice(i, trouve)); i = trouve; fait = true; if (ancre) break; } else { if (i < n) sortie += v[i]; i++; }
     }
     return fait ? sortie + (i < n ? v.slice(i) : '') : v;
   }
@@ -428,7 +441,8 @@ export function creerInterprete(h) {
     switch (mod.op) {
       case 'prefixe': return retirerPrefixe(v, await patternDe(mod.arg, io), mod.long);
       case 'suffixe': return retirerSuffixe(v, await patternDe(mod.arg, io), mod.long);
-      case 'remplace': return remplacerMotif(v, await patternDe(mod.motif, io), await developperTexteDe(analyserMotBrut(mod.rempl, dq), io), mod.tout, mod.ancre);
+      case 'remplace': return remplacerMotif(v, await patternDe(mod.motif, io), await texteRemplacement(mod.rempl, io), mod.tout, mod.ancre);
+      case 'transfo': return transfoSimple(mod.c, v);
       case 'casse': {
         const t = [...v];
         const f = (c) => (mod.haut ? c.toUpperCase() : c.toLowerCase());
@@ -436,6 +450,56 @@ export function creerInterprete(h) {
       }
       default: return v;
     }
+  }
+
+  /** ${v@P} : le texte développé comme une invite (\u utilisateur, \h machine, \w dossier, \t heure…). */
+  function inviteDe(texte) {
+    const maintenant = h.maintenant ? new Date(h.maintenant()) : new Date();
+    const cwd = h.dossier()[0]; const home = vars.get('HOME');
+    const court = !home || home.length < 2 ? cwd : cwd === home ? '~' : cwd.startsWith(`${home}/`) ? `~${cwd.slice(home.length)}` : cwd; // comme bash : un HOME d'un seul caractère (« / ») n'est pas abrégé
+    const date = (f) => formaterDate(maintenant, f, { langue: 'en' });
+    return texte.replace(/\\(?:([0-7]{3})|(.))/gs, (tout, oct, c) => {
+      if (oct) return String.fromCharCode(parseInt(oct, 8));
+      switch (c) {
+        case 'a': return '\u0007'; case 'e': return '\u001b'; case 'n': return '\n'; case 'r': return '\r'; case '\\': return '\\';
+        case 'u': return vars.get('USER') ?? 'user'; case 'h': return (vars.get('HOSTNAME') ?? 'devstation').split('.')[0]; case 'H': return vars.get('HOSTNAME') ?? 'devstation';
+        case 'w': return court; case 'W': return court === '/' || court === '~' ? court : court.slice(court.lastIndexOf('/') + 1);
+        case '$': return '$'; case 's': return 'bash'; case 'v': return '5.3'; case 'V': return '5.3.20';
+        case 't': return date('%H:%M:%S'); case 'T': return date('%I:%M:%S'); case '@': return date('%I:%M %p'); case 'A': return date('%H:%M'); case 'd': return date('%a %b %d');
+        case '!': case '#': return '1'; case 'j': return String(jobs.size); case 'l': return 'tty'; case '[': case ']': return '';
+        default: return tout;
+      }
+    });
+  }
+  /** Les transformations ${v@U} ${v@u} ${v@L} ${v@Q} ${v@E} ${v@P} d'un texte (K et k : comme Q pour une variable simple). */
+  function transfoSimple(c, v) {
+    switch (c) {
+      case 'Q': case 'K': case 'k': return citerSimple(v);
+      case 'E': return echappements(v, { arret: false }).texte;
+      case 'P': return inviteDe(v);
+      case 'U': return v.toUpperCase();
+      case 'L': return v.toLowerCase();
+      case 'u': { const t = [...v]; return t.length ? t[0].toUpperCase() + t.slice(1).join('') : ''; }
+      default: return v;
+    }
+  }
+  /** Les attributs d'une variable, dans l'ordre de bash (a A i n r x) : ce que montre ${v@a}. */
+  function drapeauxDe(nom) {
+    const t = trouverTab(nom);
+    return `${t ? (t.assoc ? 'A' : 'a') : ''}${entiers.has(nom) ? 'i' : ''}${refsActives && refDe(nom) ? 'n' : ''}${lectureSeule.has(nom) ? 'r' : ''}${exportes.has(nom) ? 'x' : ''}`;
+  }
+  /** ${v@A} : la commande qui recrée la variable (« x='5' », « declare -i n='3' », « declare -a a=([0]="1") »). `tout` : le tableau entier. */
+  function affectationDe(nom, valeur, tout) {
+    const t = trouverTab(nom); const f = drapeauxDe(nom);
+    if (tout && t) return decrireTab(nom, t).slice(0, -1);
+    if (valeur === undefined || (valeur === '' && entiers.has(nom))) return f ? `declare -${f} ${nom}` : ''; // « declare -i n » sans valeur : rien à recréer
+    return `${f ? `declare -${f} ` : ''}${nom}=${citerSimple(valeur)}`;
+  }
+  /** Les noms de toutes les variables que voit le shell (globales, locales, tableaux, références). */
+  function nomsVisibles() {
+    const n = new Set([...vars.keys(), ...tabs.keys(), ...refs.keys()]);
+    for (const p of portees) for (const k of p.keys()) n.add(k);
+    return [...n].filter((k) => /^[A-Za-z_]\w*$/.test(k)).sort();
   }
 
   /** « ${a[@]} », « ${a[*]} », « ${#a[@]} », « ${!a[@]} », « ${a[@]:1:2} », « ${a[@]/x/y} » : tous les éléments. */
@@ -461,6 +525,14 @@ export function creerInterprete(h) {
         if (len !== null && len < 0) throw new ErreurExec(T.script.sousNegative(len));
         if (len !== null) paires = paires.slice(0, len);
         return rendre(paires.map((x) => x[1]));
+      }
+      case 'transfo': {
+        const c = mod.c;
+        if (c === 'A') return { s: tab || vals.length ? affectationDe(nom, tab ? undefined : vals[0], true) : '' };
+        if (c === 'a') return rendre(vals.map(() => drapeauxDe(nom)));
+        if (c === 'K') { const g = (k, x) => `${k} "${echapperDq(x)}"`; return { s: cles.map((k, n) => g(k, vals[n])).join(' ') + (tab?.assoc ? ' ' : '') }; }
+        if (c === 'k') { const mots = cles.flatMap((k, n) => [String(k), vals[n]]); return dq && part.idx === '@' ? { at: mots } : { s: mots.join(' ') }; }
+        return rendre(vals.map((v) => transfoSimple(c, v)));
       }
       default: { const sortie = []; for (const v of vals) sortie.push(await opChaine(mod, v, io, dq)); return rendre(sortie); }
     }
@@ -506,6 +578,13 @@ export function creerInterprete(h) {
         return { s: v };
       }
       case 'prefixe': case 'suffixe': case 'remplace': case 'casse': return { s: await opChaine(mod, v ?? '', io, dq) };
+      case 'nomsPrefixe': { const noms = nomsVisibles().filter((k) => k.startsWith(nom)); return dq && mod.at ? { at: noms } : { s: noms.join(dq ? (lire('IFS') ?? ' ')[0] ?? '' : ' ') }; }
+      case 'transfo': {
+        if (nom === '@' || nom === '*') { const l = params.args.map((x) => transfoSimple(mod.c, x)); return dq && nom === '@' ? { at: l } : { s: l.join(dq ? (lire('IFS') ?? ' ')[0] ?? '' : ' ') }; }
+        if (mod.c === 'A') return { s: affectationDe(nom, v, false) };
+        if (mod.c === 'a') return { s: drapeauxDe(nom) };
+        return { s: v === undefined ? '' : transfoSimple(mod.c, v) };
+      }
       case 'sous': {
         const off = calculer(await arg(mod.off)); const len = mod.len === null ? null : calculer(await arg(mod.len));
         if (nom === '@' || nom === '*') {
@@ -550,6 +629,12 @@ export function creerInterprete(h) {
 
   async function developperTexteDe(mot, io) {
     return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : x.s)).join('');
+  }
+  /** Le remplacement de « ${v/motif/…} » développé comme un mot sans guillemets (les guillemets s'enlèvent) ; avec patsub_replacement, les « & » et « \\ » protégés sont mis à l'abri. */
+  async function texteRemplacement(brut, io) {
+    const segs = await segments(analyserMotBrut(brut, false), io);
+    const abri = shoptOn('patsub_replacement');
+    return segs.map((x) => (x.at ? x.at.join(' ') : (abri && x.prot ? x.s.replace(/[\\&]/g, '\\$&') : x.s))).join('');
   }
   async function texteMotif(mot, io) {
     return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : (x.prot ? x.s.replace(/[\\*?[\]()|@+!]/g, '\\$&') : x.s))).join('');
@@ -1109,12 +1194,16 @@ export function creerInterprete(h) {
 
   async function cas(n, io) {
     const valeur = await developperTexteDe(n.mot, io);
+    let code = 0; let suite = false; // suite : « ;& » a demandé d'exécuter la branche suivante sans tester son motif
     for (const b of n.branches) {
-      for (const m of b.motifs) {
-        if (globVersRegex(await texteMotif(m, io), shoptOn('extglob'), shoptOn('nocasematch')).test(valeur)) return exec(b.corps, io);
-      }
+      let ok = suite;
+      if (!ok) for (const m of b.motifs) { if (globVersRegex(await texteMotif(m, io), shoptOn('extglob'), shoptOn('nocasematch')).test(valeur)) { ok = true; break; } }
+      if (!ok) continue;
+      code = await exec(b.corps, io);
+      if (b.fin === ';;') return code;
+      suite = b.fin === ';&'; // « ;;& » : on teste les motifs des branches suivantes
     }
-    return 0;
+    return code;
   }
 
   const hooksTest = () => ({
@@ -1571,7 +1660,7 @@ export function creerInterprete(h) {
   }
 
   /** « declare -a a=([0]="x") » : la ligne qui décrit un tableau (format de bash). */
-  const decrireTab = (nom, tab) => (tab.nu && tab.m.size === 0 ? `declare -${tab.assoc ? 'A' : 'a'} ${nom}\n` : `declare -${tab.assoc ? 'A' : 'a'}${exportes.has(nom) ? 'x' : ''} ${nom}=(${tab.cles().map((k) => `[${k}]="${echapperDq(tab.m.get(k))}"`).join(' ')}${tab.assoc ? ' ' : ''})\n`);
+  const decrireTab = (nom, tab) => (tab.nu && tab.m.size === 0 ? `declare -${drapeauxDe(nom) || (tab.assoc ? 'A' : 'a')} ${nom}\n` : `declare -${drapeauxDe(nom) || (tab.assoc ? 'A' : 'a')} ${nom}=(${tab.cles().map((k) => `[${k}]="${echapperDq(tab.m.get(k))}"`).join(' ')}${tab.assoc ? ' ' : ''})\n`);
   const decrireTabSet = (nom, tab) => `${nom}=(${tab.cles().map((k) => `[${k}]="${echapperDq(tab.m.get(k))}"`).join(' ')}${tab.assoc ? ' ' : ''})\n`;
   /** Tous les tableaux visibles (les locaux masquent les globaux). */
   function tousLesTabs() {

@@ -119,11 +119,13 @@ function analyserParam(contenu, q) {
   }
   if (prefixe === '#') { if (reste !== '') echec('subst', `\${#${nom}${reste}}`); base.mod = { op: 'longueur' }; return base; }
   if (prefixe === '!') {
+    if ((reste === '*' || reste === '@') && base.idx === undefined) { base.mod = { op: 'nomsPrefixe', at: reste === '@' }; return base; } // ${!pre*} : les noms de variables qui commencent par « pre »
     if (reste !== '') echec('subst', `\${!${nom}${reste}}`);
     base.mod = base.idx === '@' || base.idx === '*' ? { op: 'cles' } : { op: 'indirect' };
     return base;
   }
   if (reste === '') return base;
+  if (reste.length === 2 && reste[0] === '@' && 'QEPAKkaUuL'.includes(reste[1])) { base.mod = { op: 'transfo', c: reste[1] }; return base; } // ${v@Q} et compagnie
   const deux = reste[0] === ':';
   const r1 = deux ? reste.slice(1) : reste;
   const defauts = { '-': 'defaut', '=': 'affecte', '+': 'alt', '?': 'erreur' };
@@ -350,7 +352,7 @@ function lexer(src) {
     if (!apresRegex && '|&;()'.includes(c)) {
       const deux = src.slice(i, i + 2);
       let v;
-      if (deux === '||' || deux === '&&' || deux === ';;') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
+      if (src.startsWith(';;&', i)) v = ';;&'; else if (deux === '||' || deux === '&&' || deux === ';;' || deux === ';&') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
       if (v !== null) { jetons.push({ k: 'op', v, ligne }); i += v.length; continue; }
     }
     // redirections : n> n>> n< n>&m &> &>> << <<- <<<  (« <( » et « >( » sont des substitutions de processus : des mots)
@@ -560,9 +562,10 @@ function analyserJetons(jetons, src) {
       }
       if (!estOp(pk(), ')')) inattendu();
       p++;
-      const corps = liste(new Set([';;', 'esac']));
-      branches.push({ motifs, corps });
-      if (estOp(pk(), ';;')) { p++; sauterLignes(); } else if (!estMot(pk(), 'esac')) { if (pk() === undefined) echec('syntaxe', '', true); inattendu(); }
+      const corps = liste(new Set([';;', ';&', ';;&', 'esac']));
+      const fin = [';;', ';&', ';;&'].find((o) => estOp(pk(), o)) ?? ';;';
+      branches.push({ motifs, corps, fin });
+      if (estOp(pk(), fin) && pk()) { p++; sauterLignes(); } else if (!estMot(pk(), 'esac')) { if (pk() === undefined) echec('syntaxe', '', true); inattendu(); }
     }
     p++;
     return { t: 'cas', mot: m.parts, branches, redirs: redirections() };

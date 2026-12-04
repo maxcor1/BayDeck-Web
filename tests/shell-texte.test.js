@@ -41,7 +41,7 @@ test('echo -e et printf : échappements, formats, largeur, répétition du forma
   assert.equal(formaterPrintf('%d%%\n', ['50']), '50%\n');
   assert.equal(formaterPrintf('%*d|%-*s|\n', ['4', '7', '3', 'x']), '   7|x  |\n');
   assert.equal(formaterPrintf('%b\n', ['a\\tb']), 'a\tb\n');
-  assert.equal(formaterPrintf('%q\n', ['a b']), "'a b'\n");
+  assert.equal(formaterPrintf('%q\n', ['a b']), 'a\\ b\n');
   assert.equal(formaterPrintf('\\033[31mrouge\\033[0m\n', []), '\u001b[31mrouge\u001b[0m\n');
   assert.equal(formaterPrintf('%d\n', ['abc']), '0\n');
 });

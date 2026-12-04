@@ -101,12 +101,38 @@ export function echappements(texte, { arret = true } = {}) {
   return { texte: sortie, fin };
 }
 
+/** Vrai si le texte contient un caractère de contrôle (ou DEL) : bash le cite alors en « $'…' ». */
+const aControle = (v) => /[\u0000-\u001f\u007f]/.test(v);
+
+/** « $'…' » : la forme que bash utilise pour %q et ${v@Q} quand le texte contient des caractères de contrôle. */
+function citerAnsiC(v) {
+  const noms = { 7: '\\a', 8: '\\b', 9: '\\t', 10: '\\n', 11: '\\v', 12: '\\f', 13: '\\r', 27: '\\E' };
+  let t = '';
+  for (const c of v) {
+    const k = c.codePointAt(0);
+    if (c === "'") t += "\\'"; else if (c === '\\') t += '\\\\';
+    else if (noms[k]) t += noms[k]; else if (k < 32 || k === 127) t += `\\${k.toString(8).padStart(3, '0')}`;
+    else t += c;
+  }
+  return `$'${t}'`;
+}
+
+/** ${v@Q} : entre apostrophes (une apostrophe devient '\''), ou en « $'…' » avec des caractères de contrôle ; vide : ''. */
+export function citerSimple(v) { return aControle(v) ? citerAnsiC(v) : `'${v.replace(/'/g, "'\\''")}'`; }
+
+/** printf %q : chaque caractère spécial précédé d'une barre oblique inverse ; « $'…' » avec des caractères de contrôle ; vide : ''. */
+export function citerBarre(v) {
+  if (v === '') return "''";
+  if (aControle(v)) return citerAnsiC(v);
+  return v.replace(/[ !"$&'()*,;<>?[\\\]^`{|}]/g, '\\$&').replace(/^[#~]/, '\\$&');
+}
+
 /** `printf format arg…` : %s %d %i %u %x %X %o %c %f %e %g %b %q %%, largeur, précision, drapeaux ; le format se répète tant qu'il reste des arguments. */
-export function formaterPrintf(format, valeurs) {
+export function formaterPrintf(format, valeurs, { maintenant = () => new Date() } = {}) {
   let sortie = ''; let k = 0; let arret = false;
   const numero = (v) => { if (v === undefined || v === '') return 0; if (/^['"]./.test(v)) return v.codePointAt(1); const x = Number(/^0[xX]/.test(v) ? v : v.replace(/^\+/, '')); return Number.isNaN(x) ? 0 : x; };
   const tour = () => {
-    const re = /%(?:([-+ #0]*)(\*|\d+)?(?:\.(\*|\d+)?)?([sdiuxXofeEgGcbq%])|(.?))|\\(?:[0-7]{1,3}|x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|c|.)/gs;
+    const re = /%(?:([-+ #0]*)(\*|\d+)?(?:\.(\*|\d+)?)?([sdiuxXofeEgGcbq%]|\([^)]*\)T)|(.?))|\\(?:[0-7]{1,3}|x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|c|.)/gs;
     let dernier = 0; let consomme = 0; let m;
     while ((m = re.exec(format)) !== null) {
       sortie += echappements(format.slice(dernier, m.index), { arret: false }).texte;
@@ -123,7 +149,11 @@ export function formaterPrintf(format, valeurs) {
       let t;
       if (spec === 's') { t = v ?? ''; if (precision !== null) t = t.slice(0, precision); }
       else if (spec === 'b') { const e = echappements(v ?? ''); t = e.texte; if (e.fin) arret = true; }
-      else if (spec === 'q') t = /^[\w@%+=:,./-]*$/.test(v ?? '') ? (v ?? '') : `'${(v ?? '').replace(/'/g, "'\\''")}'`;
+      else if (spec === 'q') t = citerBarre(v ?? '');
+      else if (spec.length > 1) { // %(format)T : une date (secondes depuis 1970 ; -1 ou rien : maintenant)
+        const sec = v === undefined ? -1 : numero(v);
+        t = formaterDate(sec < 0 ? maintenant() : new Date(sec * 1000), spec.slice(1, -2), { langue: 'en' });
+      }
       else if (spec === 'c') t = (v ?? '').slice(0, 1);
       else {
         let x = numero(v);
