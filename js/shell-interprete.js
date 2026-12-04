@@ -673,9 +673,9 @@ export function creerInterprete(h) {
   }
   async function lancerFond(n, io) {
     if (!h.fork || partage.vivants >= MAX_TACHES || (h.profondeur ?? 0) >= MAX_PROFONDEUR_FORK) { io.err(`${T.script.jobs.trop}\n`); return 1; }
-    const enfant = h.fork(photo());
+    const enfant = h.fork(photo(), sortirFond); // ses propres tâches de fond écrivent aussi chez nous, même quand la copie a fini
     let num = 1; while (jobs.has(num)) num++;
-    const job = { num, pid: ++partage.pid, texte: n.texte, enfant, promesse: null, fini: false, code: null, signal: null, vu: false, abandonne: false };
+    const job = { num, pid: ++partage.pid, texte: n.texte, enfant, promesse: null, fini: false, code: null, signal: null, vu: false, abandonne: false, ignoreInt: !(interactif && !enScript) };
     jobs.set(num, job); ordreJobs.push(job); partage.vivants++;
     dernierPid = job.pid;
     job.promesse = enfant.lancer(n.cmd, sortirFond).then((r) => r, () => ({ code: 1 })).then((r) => {
@@ -692,7 +692,8 @@ export function creerInterprete(h) {
   };
   function ligneJob(job, { pid = false } = {}) {
     const marque = job === courant() ? '+' : job === precedent() ? '-' : ' ';
-    return `[${job.num}]${marque}  ${pid ? `${job.pid} ` : ''}${texteEtatJob(job).padEnd(27)}${job.texte}${job.fini ? '' : ' &'}`;
+    const texte = job.texte.replace(/^\((?![ (])/, '( ').replace(/(?<![ )])\)$/, ' )'); // bash écrit « ( exit 7 ) »
+    return `[${job.num}]${marque}  ${pid ? `${job.pid} ` : ''}${texteEtatJob(job).padEnd(27)}${texte}${job.fini ? '' : ' &'}`;
   }
   /** Les tâches terminées qu'on n'a pas encore signalées : leurs lignes (« [1]+  Fini … »), et elles quittent la table. */
   function avisJobs() {
@@ -704,7 +705,7 @@ export function creerInterprete(h) {
   /** « %n », « %% », « %+ », « %- », « %texte », « %?texte » ou un numéro de processus. */
   function trouverJob(spec) {
     if (spec === undefined || spec === '%' || spec === '%%' || spec === '%+') return courant();
-    if (spec === '%-') return precedent();
+    if (spec === '%-') return precedent() ?? courant();
     if (/^%\d+$/.test(spec)) return jobs.get(Number(spec.slice(1))) ?? null;
     if (/^%\?/.test(spec)) return [...ordreJobs].reverse().find((j) => j.texte.includes(spec.slice(2))) ?? null;
     if (spec.startsWith('%')) return [...ordreJobs].reverse().find((j) => j.texte.startsWith(spec.slice(1))) ?? null;
@@ -794,6 +795,7 @@ export function creerInterprete(h) {
       const j = trouverJob(a);
       if (!j) { ctx.err(T.erreurs.autre('kill', a.startsWith('%') ? T.script.jobs.inexistante(a) : T.script.jobs.pasProcessus(a))); ctx.code = 1; continue; }
       if (j.fini || sig === 0 || SIGNAUX_IGNORES.has(sig)) continue;
+      if ((sig === 2 || sig === 3) && j.ignoreInt) continue; // lancée par un script : comme dans bash, une tâche de fond ignore Ctrl+C (INT) et QUIT
       j.signal = sig; j.enfant.interrompre();
     }
   }
@@ -802,7 +804,7 @@ export function creerInterprete(h) {
     const spec = ctx.args[0];
     const job = trouverJob(spec);
     if (!job) { ctx.err(T.erreurs.autre('fg', spec === undefined ? T.script.jobs.aucuneCourante : T.script.jobs.inexistante(spec))); ctx.code = 1; return; }
-    ctx.out(`${job.texte}\n`);
+    ctx.io.out(`${job.texte}\n`); // tout de suite : la sortie de la tâche arrive pendant l'attente
     const r = await attendreOuInterrompre(ctx, job.promesse);
     if (r === null) { job.signal = 2; job.enfant.interrompre(); const code = await job.promesse; oublier(job, code); ctx.code = 130; return; } // Ctrl + C va à la tâche au premier plan
     if (jobs.has(job.num)) oublier(job, r);
@@ -1700,7 +1702,7 @@ export function creerInterprete(h) {
   async function executerArbre(ast, opts, erreurAnalyse = null) {
     try { return await executerArbreInterne(ast, opts, erreurAnalyse); } finally { executionActive = null; interactif = false; }
   }
-  async function executerArbreInterne(ast, { surSegment = null, interactif: inter = false, entree = null } = {}, erreurAnalyse = null) {
+  async function executerArbreInterne(ast, { surSegment = null, interactif: inter = false, entree = null, enfant = false } = {}, erreurAnalyse = null) {
     const segmentsSortie = [];
     etat.effacer = false; etat.quitter = false;
     interrompu = false; pas = 0; sortieTotale = 0; enCondition = 0; echecTolere = false;
@@ -1730,7 +1732,7 @@ export function creerInterprete(h) {
         if (e instanceof Sortie) { code = e.code; etat.quitter = true; try { await finDeScript(code, io); } catch { /* ignoré */ } }
         else if (e instanceof Retour) code = e.code;
         else if (e instanceof Rupture) code = 0;
-        else if (e instanceof Interruption) { if (e.trop) erreur(T.erreurs.trop); else erreur(T.interrompu); code = e.trop ? 1 : 130; }
+        else if (e instanceof Interruption) { if (e.trop) erreur(T.erreurs.trop); else if (!enfant) erreur(T.interrompu); code = e.trop ? 1 : 130; }
         else if (e instanceof ErreurExec) { erreur(e.message); code = 1; }
         else throw e;
       }

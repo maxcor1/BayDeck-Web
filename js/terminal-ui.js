@@ -137,6 +137,8 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     });
     const shell = creerShell({
       disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git, lireLigne, executerNode: lancerNodeIsole,
+      // « commande & » : ce qu'une tâche de fond écrit quand aucune commande ne tourne arrive ici, dans la même zone de sortie
+      surSortieFond: (seg) => ecrire(s, seg.texte, seg.flux === 'erreur' ? 'terminal-erreur' : ''),
     });
     const s = { nom, element, sortie, invite, champ, shell, pos: -1, brouillon: '', occupe: false, attente: null, lecture: null, bouton: null, dossier, style: STYLE_VIDE, rech, ranges: [], courant: -1 };
     rech.brancher(s);
@@ -190,7 +192,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
       if (minuterie === null) minuterie = setTimeout(vider, 30);
     };
     let resultat;
-    try { resultat = await s.shell.executer(texte, { surSegment }); } catch (e) { tampon.push({ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }); resultat = { quitter: false }; }
+    try { resultat = await s.shell.executer(texte, { surSegment, interactif: true }); } catch (e) { tampon.push({ flux: 'erreur', texte: `${String(e?.message ?? e)}\n` }); resultat = { quitter: false }; }
     if (minuterie !== null) clearTimeout(minuterie);
     vider();
     s.lecture = null;
@@ -450,6 +452,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     const i = p.sessions.indexOf(s);
     if (i < 0) return;
     p.sessions.splice(i, 1);
+    s.shell.fermer(); // les tâches de fond s'arrêtent avec leur terminal
     s.element.remove();
     if (p.actif === s) p.actif = p.sessions[Math.min(i, p.sessions.length - 1)] ?? null;
     if (racine === s.dossier) {
@@ -487,7 +490,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     oublier(dossier) {
       const p = projets.get(dossier);
       if (!p) return;
-      for (const s of p.sessions) s.element.remove();
+      for (const s of p.sessions) { s.shell.fermer(); s.element.remove(); }
       projets.delete(dossier);
       if (racine === dossier) { racine = null; montrer(); }
     },

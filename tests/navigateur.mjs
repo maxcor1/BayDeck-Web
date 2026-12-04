@@ -2856,6 +2856,22 @@ try {
     assert.match(await sortieTerm(), /\ndeclare -a fruits=\(\[0\]="pomme" \[1\]="poire verte" \[2\]="prune" \[3\]="kiwi"\)\n/);
   });
 
+  await essai('terminal : tâches de fond (&, jobs, sortie quand rien ne tourne, Done, wait, kill, select)', async () => {
+    await termCmd('(sleep 0.15; echo depuis-le-fond) &');
+    assert.match(await sortieTerm(), /\[1\] \d+/, 'le numéro de tâche et le pid sont annoncés');
+    await pause(600); // le terminal est au repos : la sortie de la tâche arrive d'elle-même
+    assert.match(await sortieTerm(), /depuis-le-fond/);
+    await termCmd(' ');
+    const apresVide = await sortieTerm();
+    assert.match(apresVide, /\[1\]\+ +(Done|Fini) +\( sleep 0\.15; echo depuis-le-fond \)/, `bash signale les tâches finies avant l'invite suivante. Sortie : ${JSON.stringify(apresVide.slice(-300))}`);
+    await termCmd('sleep 3 & jobs; kill %1; wait; echo "jobs=$(jobs | wc -l)"');
+    const t = await sortieTerm();
+    assert.match(t, /\[\d\][+-]? +(Running|En cours d’exécution) +sleep 3 &/);
+    assert.match(t, /jobs=0/);
+    await termCmd('printf "2\\n" | { select x in a b; do echo "choisi=$x"; break; done; } 2>&1');
+    assert.match(await sortieTerm(), /1\) a\n2\) b\n#\? choisi=b/);
+  });
+
   await essai('terminal : $\'…\', find -exec et getopts', async () => {
     await termCmd("printf '<%s>' $'a\\tb' $'c\\x41'; echo");
     assert.match(await sortieTerm(), /\n<a\tb><cA>\n/);

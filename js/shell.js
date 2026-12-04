@@ -357,8 +357,8 @@ export function creerShell(optionsShell) {
     lireLigne: lireLigne ? (invite) => lireLigne(invite) : null,
     partage, profondeur, surSortieFond,
     /** « cmd & » : une copie du shell (variables, fonctions, dossier courant copiés ; disque partagé ; pas de lecture au clavier) qui exécute la commande en parallèle. */
-    fork: (etat) => {
-      const enfant = creerShell({ ...optionsShell, lireLigne: null, surSortieFond: null, partageTaches: partage, profondeurTaches: profondeur + 1 });
+    fork: (etat, sortieFond) => {
+      const enfant = creerShell({ ...optionsShell, lireLigne: null, surSortieFond: sortieFond, partageTaches: partage, profondeurTaches: profondeur + 1 });
       enfant.interne.restaurer(etat);
       return { lancer: (ast, sur) => enfant.interne.lancer(ast, sur), interrompre: () => enfant.interrompre(), fermer: () => enfant.fermer() };
     },
@@ -367,7 +367,7 @@ export function creerShell(optionsShell) {
 
   return {
     /** Pour fork() : restaurer l'état copié du père, exécuter un arbre (entrée vide). */
-    interne: { restaurer: (p) => interprete.restaurerEnfant(p), lancer: (ast, sur) => interprete.executerArbre(ast, { surSegment: sur, entree: { texte: '', pos: 0 } }) },
+    interne: { restaurer: (p) => interprete.restaurerEnfant(p), lancer: (ast, sur) => interprete.executerArbre(ast, { surSegment: sur, entree: { texte: '', pos: 0 }, enfant: true }) },
     /** Le terminal se ferme : arrête aussi les tâches de fond. */
     fermer: () => interprete.fermer(),
     /** Le dossier courant. */
