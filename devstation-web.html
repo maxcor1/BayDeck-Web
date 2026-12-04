@@ -4395,7 +4395,7 @@ const terminalFr = {
       pwd: 'affiche le dossier courant',
       cd: 'cd [dossier] : change de dossier (« cd » seul : retour au projet, « cd - » : le précédent)',
       ls: 'ls [-alAhrtSFdR1] [chemin…] : liste les fichiers (-l : détails, -a : cachés, -t : par date, -S : par taille)',
-      cat: 'cat [-n] [fichier…] : affiche des fichiers (ou l’entrée)',
+      cat: 'cat [-AbeEnstTv] [fichier…] : affiche des fichiers (ou l’entrée) ; -n numérote, -s réduit les lignes vides, -A montre fins de ligne et tabulations',
       echo: 'echo [-n] [-e] [texte…] : affiche du texte (-e : comprend \\n, \\t, \\e…)',
       printf: 'printf [-v variable] format [valeur…] : affiche avec %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (le format se répète)',
       mkdir: 'mkdir [-p] dossier… : crée des dossiers',
@@ -5978,7 +5978,7 @@ const terminalEn = {
       pwd: 'shows the current folder',
       cd: 'cd [folder]: changes folder (plain “cd”: back to the project, “cd -”: the previous one)',
       ls: 'ls [-alAhrtSFdR1] [path…]: lists files (-l: details, -a: hidden, -t: by date, -S: by size)',
-      cat: 'cat [-n] [file…]: shows files (or the input)',
+      cat: 'cat [-AbeEnstTv] [file…]: shows files (or the input); -n numbers, -s squeezes blank lines, -A shows line ends and tabs',
       echo: 'echo [-n] [-e] [text…]: prints text (-e: understands \\n, \\t, \\e…)',
       printf: 'printf [-v variable] format [value…]: prints with %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (the format repeats)',
       mkdir: 'mkdir [-p] folder…: creates folders',
@@ -18812,7 +18812,93 @@ function calendrier(annee, mois, { langue = 'fr', aujourdhui = null } = {}) {
   if (ligne.trim() !== '') sortie += `${ligne.replace(/ $/, '')}\n`;
   return sortie;
 }
-return { ErreurTexte, regexPosix, echappements, citerSimple, citerBarre, formaterPrintf, ensembleTr, tr, analyserSed, executerSed, operationsDiff, diffNormal, diffUnifie, nomsJours, nomsMois, formaterDate, lireDate, calendrier };
+
+// ------------------------------------------------------------------------------------------------------------ cat
+const CAT_LONGUES = { 'show-all': 'A', 'number-nonblank': 'b', 'show-ends': 'E', 'number': 'n', 'squeeze-blank': 's', 'show-tabs': 'T', 'show-nonprinting': 'v' };
+
+/**
+ * Les options de `cat` comme GNU cat : -A -b -e -E -n -s -t -T -u -v, leurs noms longs (une abréviation sans ambiguïté suffit, `--number` gagne
+ * sur `--number-nonblank`), `--` et `-` (l'entrée standard). Rend { n, b, E, T, v, s, fichiers } ou { erreur: l'option refusée }.
+ * `-b` l'emporte sur `-n`. Un nombre (`-5`) n'est pas une option de cat : c'est une option invalide, comme dans GNU cat.
+ */
+function analyserOptionsCat(args) {
+  const o = { n: false, b: false, E: false, T: false, v: false, s: false, fichiers: [] };
+  const poser = (lettre) => {
+    switch (lettre) {
+      case 'A': o.v = o.E = o.T = true; return true;
+      case 'e': o.v = o.E = true; return true;
+      case 't': o.v = o.T = true; return true;
+      case 'b': case 'n': case 's': case 'E': case 'T': case 'v': o[lettre] = true; return true;
+      case 'u': return true; // sans effet (comme dans GNU cat)
+      default: return false;
+    }
+  };
+  let fin = false;
+  for (const a of args) {
+    if (fin || a === '-' || a[0] !== '-') { o.fichiers.push(a); continue; }
+    if (a === '--') { fin = true; continue; }
+    if (a.startsWith('--')) {
+      const nom = a.slice(2);
+      const noms = Object.keys(CAT_LONGUES);
+      const exact = noms.includes(nom) ? [nom] : noms.filter((x) => x.startsWith(nom));
+      if (exact.length !== 1 || nom === '') return { erreur: a };
+      poser(CAT_LONGUES[exact[0]]);
+      continue;
+    }
+    for (const lettre of a.slice(1)) if (!poser(lettre)) return { erreur: `-${lettre}` };
+  }
+  if (o.b) o.n = false;
+  return o;
+}
+
+/** Un caractère de ligne montré comme `cat -v` (octets UTF-8 un par un : ^A pour 1, ^? pour 127, M-… au-dessus de 127). */
+function catVisible(ligne, tabulations) {
+  let r = '';
+  for (const c of new TextEncoder().encode(ligne)) {
+    if (c === 9) r += tabulations ? '^I' : '\t';
+    else if (c < 32) r += `^${String.fromCharCode(c + 64)}`;
+    else if (c < 127) r += String.fromCharCode(c);
+    else if (c === 127) r += '^?';
+    else {
+      const b = c - 128;
+      r += 'M-';
+      if (b < 32) r += `^${String.fromCharCode(b + 64)}`;
+      else if (b < 127) r += String.fromCharCode(b);
+      else r += '^?';
+    }
+  }
+  return r;
+}
+
+/**
+ * Le texte de tous les fichiers mis bout à bout, mis en forme comme `cat` avec les options de `analyserOptionsCat` : numéros (6 chiffres puis
+ * tabulation, la suite d'un fichier à l'autre), lignes vides consécutives réduites à une (`-s`), fin de ligne `$` (`-E`), tabulations `^I` (`-T`),
+ * caractères non imprimables (`-v`). La dernière ligne sans saut de ligne n'en reçoit pas, et ne reçoit pas de `$`.
+ */
+function catTexte(texte, o) {
+  if (texte === '') return '';
+  const fin = texte.endsWith('\n');
+  const lignes = texte.split('\n');
+  if (fin) lignes.pop();
+  const sortie = [];
+  let numero = 1;
+  let precedenteVide = false;
+  lignes.forEach((l, i) => {
+    const termine = i < lignes.length - 1 || fin;
+    const vide = l === '' && termine;
+    if (o.s && vide && precedenteVide) return;
+    precedenteVide = vide;
+    let t = (o.b && !vide) || o.n ? `${String(numero++).padStart(6)}\t` : '';
+    let corps = o.v ? catVisible(l, o.T) : o.T ? l.replaceAll('\t', '^I') : l;
+    // GNU cat -E : un retour chariot juste avant le saut de ligne se montre ^M (les autres restent bruts, sauf avec -v)
+    if (o.E && termine && !o.v && corps.endsWith('\r')) corps = `${corps.slice(0, -1)}^M`;
+    t += corps;
+    if (o.E && termine) t += '$';
+    sortie.push(termine ? `${t}\n` : t);
+  });
+  return sortie.join('');
+}
+return { ErreurTexte, regexPosix, echappements, citerSimple, citerBarre, formaterPrintf, ensembleTr, tr, analyserSed, executerSed, operationsDiff, diffNormal, diffUnifie, nomsJours, nomsMois, formaterDate, lireDate, calendrier, analyserOptionsCat, catTexte };
 };
 __defs['js/shell-aides.js'] = () => {
 // Outils communs aux commandes du shell simulé : couleurs ANSI, lecture des options longues (« --ignore-case »),
@@ -25478,6 +25564,7 @@ __defs['js/shell.js'] = () => {
 const { normaliser, parent, nomDe, joindre, ErreurDisque } = __m('js/disque.js');
 const { decoder } = __m('js/texte.js');
 const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
+const { analyserOptionsCat, catTexte } = __m('js/shell-texte.js');
 const { creerCommandesFichiers } = __m('js/shell-commandes-fichiers.js');
 const { creerCommandesArchives } = __m('js/shell-commandes-archives.js');
 const { creerCommandeNode } = __m('js/shell-commande-node.js');
@@ -25652,17 +25739,11 @@ function creerShell(optionsShell) {
       precedent = cwd; cwd = c; env.set('PWD', c);
     },
     cat(ctx) {
-      const o = options('cat', ctx.args, ['n'], [], ctx);
-      if (!o) return;
-      let numero = 1;
-      for (const e of entrees('cat', o.reste, ctx)) {
-        const lignes = e.texte.split('\n');
-        const fin = e.texte.endsWith('\n');
-        if (o.opts.has('n')) {
-          const utiles = fin ? lignes.slice(0, -1) : lignes;
-          ctx.out(`${utiles.map((l) => `${String(numero++).padStart(6)}\t${l}`).join('\n')}${fin ? '\n' : ''}`);
-        } else ctx.out(e.texte);
-      }
+      const o = analyserOptionsCat(ctx.args);
+      if (o.erreur) { ctx.err(T.erreurs.option('cat', o.erreur)); ctx.code = 1; return; } // GNU cat : code 1
+      // Les fichiers sont lus bout à bout : numéros, lignes vides réduites et ligne commencée continuent d'un fichier au suivant, comme GNU cat.
+      const texte = entrees('cat', o.fichiers, ctx).map((e) => e.texte).join('');
+      ctx.out(o.n || o.b || o.E || o.T || o.v || o.s ? catTexte(texte, o) : texte);
     },
     async mkdir(ctx) {
       const o = options('mkdir', ctx.args, ['p'], [], ctx);

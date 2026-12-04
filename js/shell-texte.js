@@ -596,3 +596,89 @@ export function calendrier(annee, mois, { langue = 'fr', aujourdhui = null } = {
   if (ligne.trim() !== '') sortie += `${ligne.replace(/ $/, '')}\n`;
   return sortie;
 }
+
+// ------------------------------------------------------------------------------------------------------------ cat
+const CAT_LONGUES = { 'show-all': 'A', 'number-nonblank': 'b', 'show-ends': 'E', 'number': 'n', 'squeeze-blank': 's', 'show-tabs': 'T', 'show-nonprinting': 'v' };
+
+/**
+ * Les options de `cat` comme GNU cat : -A -b -e -E -n -s -t -T -u -v, leurs noms longs (une abréviation sans ambiguïté suffit, `--number` gagne
+ * sur `--number-nonblank`), `--` et `-` (l'entrée standard). Rend { n, b, E, T, v, s, fichiers } ou { erreur: l'option refusée }.
+ * `-b` l'emporte sur `-n`. Un nombre (`-5`) n'est pas une option de cat : c'est une option invalide, comme dans GNU cat.
+ */
+export function analyserOptionsCat(args) {
+  const o = { n: false, b: false, E: false, T: false, v: false, s: false, fichiers: [] };
+  const poser = (lettre) => {
+    switch (lettre) {
+      case 'A': o.v = o.E = o.T = true; return true;
+      case 'e': o.v = o.E = true; return true;
+      case 't': o.v = o.T = true; return true;
+      case 'b': case 'n': case 's': case 'E': case 'T': case 'v': o[lettre] = true; return true;
+      case 'u': return true; // sans effet (comme dans GNU cat)
+      default: return false;
+    }
+  };
+  let fin = false;
+  for (const a of args) {
+    if (fin || a === '-' || a[0] !== '-') { o.fichiers.push(a); continue; }
+    if (a === '--') { fin = true; continue; }
+    if (a.startsWith('--')) {
+      const nom = a.slice(2);
+      const noms = Object.keys(CAT_LONGUES);
+      const exact = noms.includes(nom) ? [nom] : noms.filter((x) => x.startsWith(nom));
+      if (exact.length !== 1 || nom === '') return { erreur: a };
+      poser(CAT_LONGUES[exact[0]]);
+      continue;
+    }
+    for (const lettre of a.slice(1)) if (!poser(lettre)) return { erreur: `-${lettre}` };
+  }
+  if (o.b) o.n = false;
+  return o;
+}
+
+/** Un caractère de ligne montré comme `cat -v` (octets UTF-8 un par un : ^A pour 1, ^? pour 127, M-… au-dessus de 127). */
+function catVisible(ligne, tabulations) {
+  let r = '';
+  for (const c of new TextEncoder().encode(ligne)) {
+    if (c === 9) r += tabulations ? '^I' : '\t';
+    else if (c < 32) r += `^${String.fromCharCode(c + 64)}`;
+    else if (c < 127) r += String.fromCharCode(c);
+    else if (c === 127) r += '^?';
+    else {
+      const b = c - 128;
+      r += 'M-';
+      if (b < 32) r += `^${String.fromCharCode(b + 64)}`;
+      else if (b < 127) r += String.fromCharCode(b);
+      else r += '^?';
+    }
+  }
+  return r;
+}
+
+/**
+ * Le texte de tous les fichiers mis bout à bout, mis en forme comme `cat` avec les options de `analyserOptionsCat` : numéros (6 chiffres puis
+ * tabulation, la suite d'un fichier à l'autre), lignes vides consécutives réduites à une (`-s`), fin de ligne `$` (`-E`), tabulations `^I` (`-T`),
+ * caractères non imprimables (`-v`). La dernière ligne sans saut de ligne n'en reçoit pas, et ne reçoit pas de `$`.
+ */
+export function catTexte(texte, o) {
+  if (texte === '') return '';
+  const fin = texte.endsWith('\n');
+  const lignes = texte.split('\n');
+  if (fin) lignes.pop();
+  const sortie = [];
+  let numero = 1;
+  let precedenteVide = false;
+  lignes.forEach((l, i) => {
+    const termine = i < lignes.length - 1 || fin;
+    const vide = l === '' && termine;
+    if (o.s && vide && precedenteVide) return;
+    precedenteVide = vide;
+    let t = (o.b && !vide) || o.n ? `${String(numero++).padStart(6)}\t` : '';
+    let corps = o.v ? catVisible(l, o.T) : o.T ? l.replaceAll('\t', '^I') : l;
+    // GNU cat -E : un retour chariot juste avant le saut de ligne se montre ^M (les autres restent bruts, sauf avec -v)
+    if (o.E && termine && !o.v && corps.endsWith('\r')) corps = `${corps.slice(0, -1)}^M`;
+    t += corps;
+    if (o.E && termine) t += '$';
+    sortie.push(termine ? `${t}\n` : t);
+  });
+  return sortie.join('');
+}

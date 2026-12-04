@@ -235,7 +235,7 @@ export const terminalFr = {
       pwd: 'affiche le dossier courant',
       cd: 'cd [dossier] : change de dossier (« cd » seul : retour au projet, « cd - » : le précédent)',
       ls: 'ls [-alAhrtSFdR1] [chemin…] : liste les fichiers (-l : détails, -a : cachés, -t : par date, -S : par taille)',
-      cat: 'cat [-n] [fichier…] : affiche des fichiers (ou l’entrée)',
+      cat: 'cat [-AbeEnstTv] [fichier…] : affiche des fichiers (ou l’entrée) ; -n numérote, -s réduit les lignes vides, -A montre fins de ligne et tabulations',
       echo: 'echo [-n] [-e] [texte…] : affiche du texte (-e : comprend \\n, \\t, \\e…)',
       printf: 'printf [-v variable] format [valeur…] : affiche avec %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (le format se répète)',
       mkdir: 'mkdir [-p] dossier… : crée des dossiers',

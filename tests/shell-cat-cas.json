@@ -1,0 +1,537 @@
+[
+ {
+  "src": "printf 'a\\nb\\n' | cat -E",
+  "sortie": "a$\nb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -T",
+  "sortie": "a^Ib\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -A",
+  "sortie": "a^Ib$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -v",
+  "sortie": "a\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -e",
+  "sortie": "a\tb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -t",
+  "sortie": "a^Ib\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\nb\\n\\n\\n\\nc\\n' | cat -s",
+  "sortie": "a\n\nb\n\nc\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n\\n\\na\\n' | cat -s",
+  "sortie": "\na\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n' | cat -s",
+  "sortie": "\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n\\n' | cat -s",
+  "sortie": "\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n\\n\\nc\\n' | cat -b",
+  "sortie": "     1\ta\n\n     2\tb\n\n\n     3\tc\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat -n",
+  "sortie": "     1\ta\n     2\t\n     3\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat -bn",
+  "sortie": "     1\ta\n\n     2\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat -nb",
+  "sortie": "     1\ta\n\n     2\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat -n -b",
+  "sortie": "     1\ta\n\n     2\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\n\\nb\\n' | cat -sn",
+  "sortie": "     1\ta\n     2\t\n     3\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\n\\nb\\n' | cat -sb",
+  "sortie": "     1\ta\n\n     2\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat -bE",
+  "sortie": "     1\ta$\n$\n     2\tb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat -nE",
+  "sortie": "     1\ta$\n     2\t$\n     3\tb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb' | cat -E",
+  "sortie": "a$\nb",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb' | cat -n",
+  "sortie": "     1\ta\n     2\tb",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb' | cat -b",
+  "sortie": "     1\ta\n     2\tb",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n\\n' | cat -E",
+  "sortie": "$\n$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n\\n' | cat -n",
+  "sortie": "     1\t\n     2\t\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n\\n' | cat -b",
+  "sortie": "\n\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\ry\\r\\n' | cat -E",
+  "sortie": "x\ry^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\ry\\r\\n' | cat -A",
+  "sortie": "x^My^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\ry\\r\\n' | cat -v",
+  "sortie": "x^My^M\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\001\\002\\037\\177\\n' | cat -v",
+  "sortie": "^A^B^_^?\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\001\\002\\037\\177\\n' | cat -e",
+  "sortie": "^A^B^_^?$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\001\\002\\037\\177\\n' | cat -t",
+  "sortie": "^A^B^_^?\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\001\\002\\037\\177\\n' | cat -T | cat -v",
+  "sortie": "^A^B^_^?\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\001\\002\\037\\177\\n' | cat -E | cat -v",
+  "sortie": "^A^B^_^?$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xc3\\xa9' | cat -v",
+  "sortie": "M-CM-)\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xc3\\xa9' | cat -A",
+  "sortie": "M-CM-)$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'caf\\xc3\\xa9 \\xe2\\x82\\xac' | cat -v",
+  "sortie": "cafM-CM-) M-bM-^BM-,\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xe6\\x97\\xa5\\xe6\\x9c\\xac' | cat -vE",
+  "sortie": "M-fM-^WM-%M-fM-^\\M-,$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'caf\\xc3\\xa9' | cat -E",
+  "sortie": "café$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'caf\\xc3\\xa9' | cat -n",
+  "sortie": "     1\tcafé\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a' > f1; printf 'b\\n' > f2; cat -n f1 f2",
+  "sortie": "     1\tab\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a' > f1; printf 'b\\n' > f2; cat -E f1 f2",
+  "sortie": "ab$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a' > f1; printf 'b\\n' > f2; cat f1 f2",
+  "sortie": "ab\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n' > f1; printf '\\n\\nb\\n' > f2; cat -s f1 f2",
+  "sortie": "a\n\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n' > f1; printf '\\n' > f2; cat -s f1 f2",
+  "sortie": "\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' > f1; cat -b f1 f1",
+  "sortie": "     1\ta\n\n     2\tb\n     3\ta\n\n     4\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' > f1; cat -n f1 f1",
+  "sortie": "     1\ta\n     2\t\n     3\tb\n     4\ta\n     5\t\n     6\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; printf 'q\\n' | cat -n f1 - f1",
+  "sortie": "     1\ta\n     2\tq\n     3\ta\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; printf 'q\\n' | cat -n - f1",
+  "sortie": "     1\tq\n     2\ta\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; cat -n f1 missing.txt f1; echo code=$?",
+  "sortie": "     1\ta\n     2\ta\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; cat missing.txt f1; echo code=$?",
+  "sortie": "a\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat --number",
+  "sortie": "     1\ta\n     2\t\n     3\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\nb\\n' | cat --number-nonblank",
+  "sortie": "     1\ta\n\n     2\tb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat --show-ends",
+  "sortie": "a\tb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat --show-tabs",
+  "sortie": "a^Ib\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\001\\n' | cat --show-nonprinting",
+  "sortie": "a\tb^A\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\001\\n' | cat --show-all",
+  "sortie": "a^Ib^A$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\nb\\n' | cat --squeeze-blank",
+  "sortie": "a\n\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\nb\\n' | cat --squeeze",
+  "sortie": "a\n\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat --show-e",
+  "sortie": "a$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat --show-t",
+  "sortie": "a^Ib\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat --show-a",
+  "sortie": "a^Ib$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat --number-n",
+  "sortie": "     1\ta\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat --sh; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat --nu; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat --foo; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat -z; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat -nz; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat -5; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | cat --; echo code=$?",
+  "sortie": "a\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' > ./-n; cat -- -n",
+  "sortie": "x\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' > ./-n; cat -n -- -n",
+  "sortie": "     1\tx\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; cat f1 -n",
+  "sortie": "     1\ta\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb\\n' | cat -u",
+  "sortie": "a\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -vE",
+  "sortie": "a\tb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -vET",
+  "sortie": "a^Ib$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -ET",
+  "sortie": "a^Ib$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | cat -vT",
+  "sortie": "a^Ib\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\nb\\n' | cat -sA",
+  "sortie": "a$\n$\nb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\nb\\n' | cat -Asn",
+  "sortie": "     1\ta$\n     2\t$\n     3\tb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\nb\\n' | cat -sbE",
+  "sortie": "     1\ta$\n$\n     2\tb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '' | cat -n; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf '' | cat -E; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": ": > vide.txt; cat -n vide.txt; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; cat -n d; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\\n10\\n11\\n' | cat -n",
+  "sortie": "     1\t1\n     2\t2\n     3\t3\n     4\t4\n     5\t5\n     6\t6\n     7\t7\n     8\t8\n     9\t9\n    10\t10\n    11\t11\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; cat -n < f1",
+  "sortie": "     1\ta\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; cat -n < f1 f1",
+  "sortie": "     1\ta\n",
+  "code": 0
+ },
+ {
+  "src": "echo hi | cat -n | cat -E",
+  "sortie": "     1\thi$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a  \\n  b\\n' | cat -E",
+  "sortie": "a  $\n  b$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\t\\t\\n' | cat -T",
+  "sortie": "^I^I\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\t\\t\\n' | cat -A",
+  "sortie": "^I^I$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\033[31mrouge\\033[0m\\n' | cat -v",
+  "sortie": "^[[31mrouge^[[0m\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\033[31mrouge\\033[0m\\n' | cat -A",
+  "sortie": "^[[31mrouge^[[0m$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r' | cat -E",
+  "sortie": "x\r",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\r\\n' | cat -E",
+  "sortie": "x\r^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\r\\n' | cat -vE",
+  "sortie": "x^M^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\r\\n' | cat -E",
+  "sortie": "^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\ny\\r\\n' | cat -E",
+  "sortie": "x^M$\ny^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\ny\\r\\n' | cat -n",
+  "sortie": "     1\tx\r\n     2\ty\r\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\ny\\r\\n' | cat -ET",
+  "sortie": "x^M$\ny^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\rb' | cat -E",
+  "sortie": "a\rb",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\rb' | cat -vE",
+  "sortie": "a^Mb",
+  "code": 0
+ },
+ {
+  "src": "printf '\\r' | cat -vE",
+  "sortie": "^M",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\n' | cat -s -E",
+  "sortie": "a$\n$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n\\n\\n' | cat -b -s",
+  "sortie": "     1\ta\n\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n  \\n\\n' | cat -s",
+  "sortie": "a\n  \n\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n  \\n  \\n' | cat -sE",
+  "sortie": "a$\n  $\n  $\n",
+  "code": 0
+ }
+]

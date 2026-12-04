@@ -235,7 +235,7 @@ export const terminalEn = {
       pwd: 'shows the current folder',
       cd: 'cd [folder]: changes folder (plain “cd”: back to the project, “cd -”: the previous one)',
       ls: 'ls [-alAhrtSFdR1] [path…]: lists files (-l: details, -a: hidden, -t: by date, -S: by size)',
-      cat: 'cat [-n] [file…]: shows files (or the input)',
+      cat: 'cat [-AbeEnstTv] [file…]: shows files (or the input); -n numbers, -s squeezes blank lines, -A shows line ends and tabs',
       echo: 'echo [-n] [-e] [text…]: prints text (-e: understands \\n, \\t, \\e…)',
       printf: 'printf [-v variable] format [value…]: prints with %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (the format repeats)',
       mkdir: 'mkdir [-p] folder…: creates folders',

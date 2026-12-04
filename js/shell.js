@@ -5,6 +5,7 @@
 import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
 import { decoder } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
+import { analyserOptionsCat, catTexte } from './shell-texte.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerCommandeNode } from './shell-commande-node.js';
@@ -179,17 +180,11 @@ export function creerShell(optionsShell) {
       precedent = cwd; cwd = c; env.set('PWD', c);
     },
     cat(ctx) {
-      const o = options('cat', ctx.args, ['n'], [], ctx);
-      if (!o) return;
-      let numero = 1;
-      for (const e of entrees('cat', o.reste, ctx)) {
-        const lignes = e.texte.split('\n');
-        const fin = e.texte.endsWith('\n');
-        if (o.opts.has('n')) {
-          const utiles = fin ? lignes.slice(0, -1) : lignes;
-          ctx.out(`${utiles.map((l) => `${String(numero++).padStart(6)}\t${l}`).join('\n')}${fin ? '\n' : ''}`);
-        } else ctx.out(e.texte);
-      }
+      const o = analyserOptionsCat(ctx.args);
+      if (o.erreur) { ctx.err(T.erreurs.option('cat', o.erreur)); ctx.code = 1; return; } // GNU cat : code 1
+      // Les fichiers sont lus bout à bout : numéros, lignes vides réduites et ligne commencée continuent d'un fichier au suivant, comme GNU cat.
+      const texte = entrees('cat', o.fichiers, ctx).map((e) => e.texte).join('');
+      ctx.out(o.n || o.b || o.E || o.T || o.v || o.s ? catTexte(texte, o) : texte);
     },
     async mkdir(ctx) {
       const o = options('mkdir', ctx.args, ['p'], [], ctx);
