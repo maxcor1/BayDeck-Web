@@ -97,6 +97,7 @@ export const terminalFr = {
       entier: (v) => `« ${v} » : nombre entier attendu`,
       attendu: (v) => (v === 'expression' ? 'expression attendue' : `« ${v} » inattendu`),
       fermeture: '« ] » manquant',
+      regex: (v) => `« ${v} » : expression régulière invalide`,
     },
     arith: {
       nombre: (v) => `« ${v} » : nombre invalide`,

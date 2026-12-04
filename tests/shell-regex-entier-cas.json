@@ -1,0 +1,97 @@
+[
+ {
+  "src": "[[ abc123 =~ ([a-z]+)([0-9]+) ]]; echo \"$? ${BASH_REMATCH[0]} ${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${#BASH_REMATCH[@]}\"",
+  "sortie": "0 abc123 abc 123 3\n",
+  "code": 0
+ },
+ {
+  "src": "[[ abc =~ ^(a|x)(b)?(z)? ]]; echo \"${#BASH_REMATCH[@]} [${BASH_REMATCH[3]}]\"",
+  "sortie": "4 []\n",
+  "code": 0
+ },
+ {
+  "src": "[[ abc =~ zzz ]]; echo \"$? ${#BASH_REMATCH[@]}\"",
+  "sortie": "1 0\n",
+  "code": 0
+ },
+ {
+  "src": "[[ abc =~ b ]]; [[ abc =~ zzz ]]; echo \"${#BASH_REMATCH[@]}\"",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "[[ \"a b\" =~ ^a\\ b$ ]]; echo $?",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "[[ \"a b\" =~ (a) ]] && echo \"m:${BASH_REMATCH[1]}\"",
+  "sortie": "m:a\n",
+  "code": 0
+ },
+ {
+  "src": "re='^([0-9]+)-([0-9]+)$'; [[ 12-34 =~ $re ]] && echo \"${BASH_REMATCH[1]}+${BASH_REMATCH[2]}\"",
+  "sortie": "12+34\n",
+  "code": 0
+ },
+ {
+  "src": "[[ x =~ ( ]]; echo \"c=$?\"",
+  "sortie": "",
+  "code": 2
+ },
+ {
+  "src": "[[ foo.txt =~ \\.txt$ ]] && echo txt",
+  "sortie": "txt\n",
+  "code": 0
+ },
+ {
+  "src": "[[ abc =~ (a|b)+ ]] && echo yes; [[ abc =~ ((a)(b)) ]] && echo \"${BASH_REMATCH[@]}\"",
+  "sortie": "yes\nab ab a b\n",
+  "code": 0
+ },
+ {
+  "src": "if [[ \"v1.2.3\" =~ v([0-9]+)\\.([0-9]+) ]]; then echo \"${BASH_REMATCH[1]}/${BASH_REMATCH[2]}\"; fi",
+  "sortie": "1/2\n",
+  "code": 0
+ },
+ {
+  "src": "[[ ab =~ (a)(b) && 1 -eq 1 ]]; echo \"$? ${BASH_REMATCH[2]}\"",
+  "sortie": "0 b\n",
+  "code": 0
+ },
+ {
+  "src": "declare -i n=3; n+=2; echo $n; n=n*2; echo $n; n=abc; echo $n",
+  "sortie": "5\n10\n0\n",
+  "code": 0
+ },
+ {
+  "src": "declare -i n; n=2+3; echo $n; n+=n; echo $n",
+  "sortie": "5\n10\n",
+  "code": 0
+ },
+ {
+  "src": "declare -i a=1 b=2; a+=b; echo $a; declare -p a | sed 's/=.*//'",
+  "sortie": "3\ndeclare -i a\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -i x=5; x+=1; echo $x; }; f",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "declare -i n=5; declare +i n; n+=2; echo $n",
+  "sortie": "52\n",
+  "code": 0
+ },
+ {
+  "src": "declare -i n=010; echo $n",
+  "sortie": "8\n",
+  "code": 0
+ },
+ {
+  "src": "declare -i n=2; (( n++ )); n=$n+1; echo $n",
+  "sortie": "4\n",
+  "code": 0
+ }
+]

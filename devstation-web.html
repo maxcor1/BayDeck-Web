@@ -4257,6 +4257,7 @@ const terminalFr = {
       entier: (v) => `« ${v} » : nombre entier attendu`,
       attendu: (v) => (v === 'expression' ? 'expression attendue' : `« ${v} » inattendu`),
       fermeture: '« ] » manquant',
+      regex: (v) => `« ${v} » : expression régulière invalide`,
     },
     arith: {
       nombre: (v) => `« ${v} » : nombre invalide`,
@@ -5815,6 +5816,7 @@ const terminalEn = {
       entier: (v) => `“${v}”: integer expression expected`,
       attendu: (v) => (v === 'expression' ? 'expression expected' : `unexpected “${v}”`),
       fermeture: 'missing “]”',
+      regex: (v) => `“${v}”: invalid regular expression`,
     },
     arith: {
       nombre: (v) => `“${v}”: invalid number`,
@@ -20217,14 +20219,18 @@ function lireAccentGrave(src, i, q) {
  * 'dq' : le contenu d'une chaîne entre guillemets (ou d'un here-document) : seuls $, ` et \ ont un sens.
  * @returns {{ parts: object[], fin: number }}
  */
-function lireMot(src, depart, mode, { heredoc = false, condition = false } = {}) {
-  const parts = []; let i = depart; const n = src.length;
+function lireMot(src, depart, mode, { heredoc = false, condition = false, regex = false } = {}) {
+  const parts = []; let i = depart; const n = src.length; let prof = 0; // regex : profondeur des parenthèses du motif « [[ x =~ (a|b)+ ]] »
   const lit = (s, q) => { if (s === '') return; const d = parts.at(-1); if (d && d.t === 'lit' && d.q === q) d.s += s; else parts.push({ t: 'lit', s, q }); };
   while (i < n) {
     const c = src[i];
     if (mode === 'cmd') {
-      if (' \t\r\n'.includes(c)) break;
-      if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
+      if (regex) { // l'opérande de « =~ » : les parenthèses font partie du motif, seuls un blanc ou « ; » hors parenthèses le terminent
+        if (c === '(') prof++; else if (c === ')') { if (prof === 0) break; prof--; }
+        else if (prof === 0 && ' \t\r\n;'.includes(c)) break;
+        if (' \t\r\n'.includes(c) && prof > 0) { lit(c, 'n'); i++; continue; }
+      } else if (' \t\r\n'.includes(c)) break;
+      if (regex) { /* pas d'autre séparateur */ } else if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
         const f = fermerProc(src, i + 2);
         parts.push({ t: 'proc', sens: c, ast: analyserInterne(src.slice(i + 2, f)), q: 'n' });
         i = f + 1; continue;
@@ -20343,7 +20349,8 @@ function lexer(src) {
     if (c === '\\' && src[i + 1] === '\n') { i += 2; ligne++; continue; }
     if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
     if (c === '\n') { jetons.push({ k: 'op', v: '\n', ligne }); i++; ligne++; if (heredocs.length > 0) lireHeredocs(); continue; }
-    if (condition && (c === '&' || c === '|' || c === '(' || c === ')' || c === '<' || c === '>')) {
+    const apresRegex = condition && derniere()?.brut === '=~';
+    if (condition && !apresRegex && (c === '&' || c === '|' || c === '(' || c === ')' || c === '<' || c === '>')) {
       const deux = src.slice(i, i + 2);
       const t = (deux === '&&' || deux === '||') ? deux : c;
       jetons.push({ k: 'mot', parts: [{ t: 'lit', s: t, q: 'n' }], brut: t, ligne }); i += t.length; continue;
@@ -20352,7 +20359,7 @@ function lexer(src) {
       const f = fermerArith(src, i + 2);
       if (f >= 0) { jetons.push({ k: 'arith', expr: src.slice(i + 2, f), ligne }); i = f + 2; continue; }
     }
-    if ('|&;()'.includes(c)) {
+    if (!apresRegex && '|&;()'.includes(c)) {
       const deux = src.slice(i, i + 2);
       let v;
       if (deux === '||' || deux === '&&' || deux === ';;') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
@@ -20376,7 +20383,7 @@ function lexer(src) {
       jetons.push(jeton); continue;
     }
     const debut = i;
-    const m = lireMot(src, i, 'cmd', { condition });
+    const m = lireMot(src, i, 'cmd', { condition, regex: apresRegex });
     i = m.fin;
     if (i === debut) { i++; continue; }
     const brut = m.parts.length === 1 && m.parts[0].t === 'lit' && m.parts[0].q === 'n' ? m.parts[0].s : null;
@@ -20986,7 +20993,7 @@ __defs['js/shell-interprete.js'] = () => {
 const { analyserScript, analyserMotBrut } = __m('js/shell-analyse.js');
 const { evaluerArith, ErreurArith } = __m('js/shell-arith.js');
 const { evaluerTest, evaluerCondition, ErreurTest } = __m('js/shell-test.js');
-const { regexPosix, formaterPrintf } = __m('js/shell-texte.js');
+const { regexPosix, formaterPrintf, ErreurTexte } = __m('js/shell-texte.js');
 const { decoder } = __m('js/texte.js');
 const { ErreurDisque } = __m('js/disque.js');
 
@@ -21087,6 +21094,7 @@ function creerInterprete(h) {
   const { T, env: vars, exportes, commandes } = h;
   const lectureSeule = new Set();
   const fonctions = new Map();
+  const entiers = new Set(); // variables « declare -i » : chaque valeur affectée est calculée comme une expression arithmétique
   const refs = new Map(); // les références de nom globales (celles d'une fonction sont dans `portees`)
   let refsActives = false; // devient vrai au premier « declare -n » : tant qu'il est faux, aucune résolution à payer
   const tabs = new Map(); // les tableaux globaux (ceux d'une fonction sont dans `portees`, avec les variables locales)
@@ -21157,6 +21165,7 @@ function creerInterprete(h) {
       if (n !== nom) { const e = ELEM.exec(n); if (e) ecrireElem(e[1], cleDeTexte(trouverTab(e[1]), e[2]), valeur); else affecter(n, valeur); return; }
     }
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    if (entiers.size > 0 && entiers.has(nom)) valeur = String(calculer(valeur));
     if (nom === 'OPTIND') getoptsSp = 0; // une nouvelle valeur d'OPTIND recommence l'analyse, comme dans bash
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); if (v instanceof Tab) v.m.set(v.assoc ? '0' : 0, valeur); else portees[i].set(nom, valeur); return; }
     const t = tabs.get(nom);
@@ -21237,11 +21246,12 @@ function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
     refs.clear(); for (const [k, v] of p.refs) refs.set(k, v);
+    entiers.clear(); for (const k of p.entiers) entiers.add(k);
     tabs.clear(); for (const [k, v] of p.tabs) tabs.set(k, v);
     exportes.clear(); for (const k of p.exportes) exportes.add(k);
     fonctions.clear(); for (const [k, v] of p.fonctions) fonctions.set(k, v);
@@ -21986,7 +21996,15 @@ function creerInterprete(h) {
     type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
     taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
     glob: (t, m) => globVersRegex(m).test(t),
-    regex: (t, m) => regexPosix(m, { etendu: true }).test(t),
+    regex: (t, m) => {
+      let r;
+      try { r = regexPosix(m, { etendu: true }).exec(t); } catch (e) { if (e instanceof ErreurTexte) throw new ErreurTest('regex', m); throw e; }
+      // BASH_REMATCH : [0] = le texte reconnu, puis un élément par groupe « ( ) » ; vide quand rien ne correspond
+      const tab = new Tab(false);
+      if (r) r.forEach((x, k) => tab.m.set(k, x ?? ''));
+      vars.delete('BASH_REMATCH'); tabs.set('BASH_REMATCH', tab);
+      return r !== null;
+    },
     variable: (nom) => {
       const el = /^([A-Za-z_]\w*)\[(.*)\]$/s.exec(nom);
       if (!el) return lire(nom) !== undefined;
@@ -22066,7 +22084,7 @@ function creerInterprete(h) {
       ecrireElem(a.nom, cle, v);
       return;
     }
-    if (a.ajout) v = (lire(a.nom) ?? '') + v;
+    if (a.ajout) v = entiers.has(a.nom) ? String(calculer(`${lire(a.nom) || 0}+(${v})`)) : (lire(a.nom) ?? '') + v; // « n+=2 » : une somme si n est entier
     affecter(a.nom, v);
   }
 
@@ -22419,11 +22437,12 @@ function creerInterprete(h) {
 
   /** declare / typeset / local / readonly. opts : { local (forcé), herite (une variable locale reprend la valeur existante), ro }. */
   function declarer(ctx, nomCmd, opts = {}) {
-    let entier = false; let ro = opts.ro === true; let ex = false; let afficher = false; let local = opts.local ?? portees.length > 0; let typeTab = null; let nameref = false; let sansRef = false;
+    let entier = false; let ro = opts.ro === true; let ex = false; let afficher = false; let local = opts.local ?? portees.length > 0; let typeTab = null; let nameref = false; let sansRef = false; let sansEntier = false;
     const lits = litterauxCourants ?? new Map(); litterauxCourants = null;
     const noms = [];
     for (const a of ctx.args) {
       if (a === '+n') { sansRef = true; continue; }
+      if (a === '+i') { sansEntier = true; continue; }
       if (/^-[a-zA-Z]+$/.test(a)) {
         for (const f of a.slice(1)) {
           if (f === 'n') nameref = true; else if (f === 'i') entier = true; else if (f === 'r') ro = true; else if (f === 'x') ex = true; else if (f === 'p') afficher = true; else if (f === 'g') local = false;
@@ -22442,7 +22461,7 @@ function creerInterprete(h) {
         if (rf) { ctx.out(`declare -n ${k}="${echapperDq(rf.cible)}"\n`); continue; }
         if (tous.has(k)) { ctx.out(decrireTab(k, tous.get(k))); continue; }
         const v = lire(k);
-        if (v !== undefined) ctx.out(`declare ${exportes.has(k) ? '-x ' : '-- '}${k}="${echapperDq(v)}"\n`);
+        if (v !== undefined) ctx.out(`declare -${entiers.has(k) ? 'i' : ''}${exportes.has(k) ? 'x' : ''}${entiers.has(k) || exportes.has(k) ? ' ' : '- '}${k}="${echapperDq(v)}"\n`);
         else if (noms.length) { ctx.err(T.erreurs.autre(nomCmd, T.script.pasTrouve(k))); ctx.code = 1; }
       }
       return;
@@ -22489,6 +22508,8 @@ function creerInterprete(h) {
       } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre(nomCmd, e.message)); ctx.code = 1; continue; } throw e; }
       if (ex) exportes.add(nom);
       if (ro) lectureSeule.add(nom);
+      if (entier) entiers.add(nom);
+      if (sansEntier) entiers.delete(nom);
     }
   }
 

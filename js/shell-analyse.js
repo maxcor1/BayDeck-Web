@@ -199,14 +199,18 @@ function lireAccentGrave(src, i, q) {
  * 'dq' : le contenu d'une chaîne entre guillemets (ou d'un here-document) : seuls $, ` et \ ont un sens.
  * @returns {{ parts: object[], fin: number }}
  */
-function lireMot(src, depart, mode, { heredoc = false, condition = false } = {}) {
-  const parts = []; let i = depart; const n = src.length;
+function lireMot(src, depart, mode, { heredoc = false, condition = false, regex = false } = {}) {
+  const parts = []; let i = depart; const n = src.length; let prof = 0; // regex : profondeur des parenthèses du motif « [[ x =~ (a|b)+ ]] »
   const lit = (s, q) => { if (s === '') return; const d = parts.at(-1); if (d && d.t === 'lit' && d.q === q) d.s += s; else parts.push({ t: 'lit', s, q }); };
   while (i < n) {
     const c = src[i];
     if (mode === 'cmd') {
-      if (' \t\r\n'.includes(c)) break;
-      if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
+      if (regex) { // l'opérande de « =~ » : les parenthèses font partie du motif, seuls un blanc ou « ; » hors parenthèses le terminent
+        if (c === '(') prof++; else if (c === ')') { if (prof === 0) break; prof--; }
+        else if (prof === 0 && ' \t\r\n;'.includes(c)) break;
+        if (' \t\r\n'.includes(c) && prof > 0) { lit(c, 'n'); i++; continue; }
+      } else if (' \t\r\n'.includes(c)) break;
+      if (regex) { /* pas d'autre séparateur */ } else if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
         const f = fermerProc(src, i + 2);
         parts.push({ t: 'proc', sens: c, ast: analyserInterne(src.slice(i + 2, f)), q: 'n' });
         i = f + 1; continue;
@@ -325,7 +329,8 @@ function lexer(src) {
     if (c === '\\' && src[i + 1] === '\n') { i += 2; ligne++; continue; }
     if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
     if (c === '\n') { jetons.push({ k: 'op', v: '\n', ligne }); i++; ligne++; if (heredocs.length > 0) lireHeredocs(); continue; }
-    if (condition && (c === '&' || c === '|' || c === '(' || c === ')' || c === '<' || c === '>')) {
+    const apresRegex = condition && derniere()?.brut === '=~';
+    if (condition && !apresRegex && (c === '&' || c === '|' || c === '(' || c === ')' || c === '<' || c === '>')) {
       const deux = src.slice(i, i + 2);
       const t = (deux === '&&' || deux === '||') ? deux : c;
       jetons.push({ k: 'mot', parts: [{ t: 'lit', s: t, q: 'n' }], brut: t, ligne }); i += t.length; continue;
@@ -334,7 +339,7 @@ function lexer(src) {
       const f = fermerArith(src, i + 2);
       if (f >= 0) { jetons.push({ k: 'arith', expr: src.slice(i + 2, f), ligne }); i = f + 2; continue; }
     }
-    if ('|&;()'.includes(c)) {
+    if (!apresRegex && '|&;()'.includes(c)) {
       const deux = src.slice(i, i + 2);
       let v;
       if (deux === '||' || deux === '&&' || deux === ';;') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
@@ -358,7 +363,7 @@ function lexer(src) {
       jetons.push(jeton); continue;
     }
     const debut = i;
-    const m = lireMot(src, i, 'cmd', { condition });
+    const m = lireMot(src, i, 'cmd', { condition, regex: apresRegex });
     i = m.fin;
     if (i === debut) { i++; continue; }
     const brut = m.parts.length === 1 && m.parts[0].t === 'lit' && m.parts[0].q === 'n' ? m.parts[0].s : null;

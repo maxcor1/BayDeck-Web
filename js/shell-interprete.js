@@ -8,7 +8,7 @@
 import { analyserScript, analyserMotBrut } from './shell-analyse.js';
 import { evaluerArith, ErreurArith } from './shell-arith.js';
 import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
-import { regexPosix, formaterPrintf } from './shell-texte.js';
+import { regexPosix, formaterPrintf, ErreurTexte } from './shell-texte.js';
 import { decoder } from './texte.js';
 import { ErreurDisque } from './disque.js';
 
@@ -109,6 +109,7 @@ export function creerInterprete(h) {
   const { T, env: vars, exportes, commandes } = h;
   const lectureSeule = new Set();
   const fonctions = new Map();
+  const entiers = new Set(); // variables « declare -i » : chaque valeur affectée est calculée comme une expression arithmétique
   const refs = new Map(); // les références de nom globales (celles d'une fonction sont dans `portees`)
   let refsActives = false; // devient vrai au premier « declare -n » : tant qu'il est faux, aucune résolution à payer
   const tabs = new Map(); // les tableaux globaux (ceux d'une fonction sont dans `portees`, avec les variables locales)
@@ -179,6 +180,7 @@ export function creerInterprete(h) {
       if (n !== nom) { const e = ELEM.exec(n); if (e) ecrireElem(e[1], cleDeTexte(trouverTab(e[1]), e[2]), valeur); else affecter(n, valeur); return; }
     }
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    if (entiers.size > 0 && entiers.has(nom)) valeur = String(calculer(valeur));
     if (nom === 'OPTIND') getoptsSp = 0; // une nouvelle valeur d'OPTIND recommence l'analyse, comme dans bash
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); if (v instanceof Tab) v.m.set(v.assoc ? '0' : 0, valeur); else portees[i].set(nom, valeur); return; }
     const t = tabs.get(nom);
@@ -259,11 +261,12 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
     refs.clear(); for (const [k, v] of p.refs) refs.set(k, v);
+    entiers.clear(); for (const k of p.entiers) entiers.add(k);
     tabs.clear(); for (const [k, v] of p.tabs) tabs.set(k, v);
     exportes.clear(); for (const k of p.exportes) exportes.add(k);
     fonctions.clear(); for (const [k, v] of p.fonctions) fonctions.set(k, v);
@@ -1008,7 +1011,15 @@ export function creerInterprete(h) {
     type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
     taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
     glob: (t, m) => globVersRegex(m).test(t),
-    regex: (t, m) => regexPosix(m, { etendu: true }).test(t),
+    regex: (t, m) => {
+      let r;
+      try { r = regexPosix(m, { etendu: true }).exec(t); } catch (e) { if (e instanceof ErreurTexte) throw new ErreurTest('regex', m); throw e; }
+      // BASH_REMATCH : [0] = le texte reconnu, puis un élément par groupe « ( ) » ; vide quand rien ne correspond
+      const tab = new Tab(false);
+      if (r) r.forEach((x, k) => tab.m.set(k, x ?? ''));
+      vars.delete('BASH_REMATCH'); tabs.set('BASH_REMATCH', tab);
+      return r !== null;
+    },
     variable: (nom) => {
       const el = /^([A-Za-z_]\w*)\[(.*)\]$/s.exec(nom);
       if (!el) return lire(nom) !== undefined;
@@ -1088,7 +1099,7 @@ export function creerInterprete(h) {
       ecrireElem(a.nom, cle, v);
       return;
     }
-    if (a.ajout) v = (lire(a.nom) ?? '') + v;
+    if (a.ajout) v = entiers.has(a.nom) ? String(calculer(`${lire(a.nom) || 0}+(${v})`)) : (lire(a.nom) ?? '') + v; // « n+=2 » : une somme si n est entier
     affecter(a.nom, v);
   }
 
@@ -1441,11 +1452,12 @@ export function creerInterprete(h) {
 
   /** declare / typeset / local / readonly. opts : { local (forcé), herite (une variable locale reprend la valeur existante), ro }. */
   function declarer(ctx, nomCmd, opts = {}) {
-    let entier = false; let ro = opts.ro === true; let ex = false; let afficher = false; let local = opts.local ?? portees.length > 0; let typeTab = null; let nameref = false; let sansRef = false;
+    let entier = false; let ro = opts.ro === true; let ex = false; let afficher = false; let local = opts.local ?? portees.length > 0; let typeTab = null; let nameref = false; let sansRef = false; let sansEntier = false;
     const lits = litterauxCourants ?? new Map(); litterauxCourants = null;
     const noms = [];
     for (const a of ctx.args) {
       if (a === '+n') { sansRef = true; continue; }
+      if (a === '+i') { sansEntier = true; continue; }
       if (/^-[a-zA-Z]+$/.test(a)) {
         for (const f of a.slice(1)) {
           if (f === 'n') nameref = true; else if (f === 'i') entier = true; else if (f === 'r') ro = true; else if (f === 'x') ex = true; else if (f === 'p') afficher = true; else if (f === 'g') local = false;
@@ -1464,7 +1476,7 @@ export function creerInterprete(h) {
         if (rf) { ctx.out(`declare -n ${k}="${echapperDq(rf.cible)}"\n`); continue; }
         if (tous.has(k)) { ctx.out(decrireTab(k, tous.get(k))); continue; }
         const v = lire(k);
-        if (v !== undefined) ctx.out(`declare ${exportes.has(k) ? '-x ' : '-- '}${k}="${echapperDq(v)}"\n`);
+        if (v !== undefined) ctx.out(`declare -${entiers.has(k) ? 'i' : ''}${exportes.has(k) ? 'x' : ''}${entiers.has(k) || exportes.has(k) ? ' ' : '- '}${k}="${echapperDq(v)}"\n`);
         else if (noms.length) { ctx.err(T.erreurs.autre(nomCmd, T.script.pasTrouve(k))); ctx.code = 1; }
       }
       return;
@@ -1511,6 +1523,8 @@ export function creerInterprete(h) {
       } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre(nomCmd, e.message)); ctx.code = 1; continue; } throw e; }
       if (ex) exportes.add(nom);
       if (ro) lectureSeule.add(nom);
+      if (entier) entiers.add(nom);
+      if (sansEntier) entiers.delete(nom);
     }
   }
 
