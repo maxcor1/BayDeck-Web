@@ -194,6 +194,7 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false } = {})
     if (mode === 'cmd') {
       if (' \t\r\n'.includes(c)) break;
       if (!condition && '|&;()<>'.includes(c)) break;
+      if (condition && (c === ';' || ((c === '&' || c === '|') && src.slice(depart, i) === ']]'))) break; // « [[ … ]]; cmd » et « [[ … ]]&& cmd » : l'opérateur collé à « ]] » termine le mot
     }
     if (c === '\\') {
       const d = src[i + 1];

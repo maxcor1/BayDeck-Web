@@ -78,7 +78,7 @@ test('tableaux : read -a, mapfile / readarray et leurs options', async () => {
 
 test('tableaux : le message d\'ancien refus a disparu, l\'aide parle des tableaux', async () => {
   const m = await monde();
-  assert.match(await sortie(m, 'help'), /declare \[-aAirxgp\].*-A tableau associatif/);
+  assert.match(await sortie(m, 'help'), /declare \[-aAinrxgp\].*-A tableau associatif.*-n référence/);
   assert.match(await sortie(m, 'help'), /\n  mapfile \[-t\]/);
   const en = await monde(terminalEn);
   assert.match(await sortie(en, 'help'), /-A associative array/);

@@ -1,0 +1,202 @@
+[
+ {
+  "src": "declare -n r=v; v=5; echo $r; r=7; echo $v",
+  "sortie": "5\n7\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; r=9; echo \"$v\"; unset -n r; echo \"$v ${r-vide}\"",
+  "sortie": "9\n9 vide\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; v=3; unset r; echo \"[${v-gone}] [${r-gone}]\"",
+  "sortie": "[gone] [gone]\n",
+  "code": 0
+ },
+ {
+  "src": "a=1; b=2; declare -n p=a; echo $p; p=$b; echo $a",
+  "sortie": "1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n ref=$1; ref=changed; }; x=orig; f x; echo $x",
+  "sortie": "changed\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n ref=$1; ref+=(z); }; t=(a b); f t; echo \"${t[@]}\"",
+  "sortie": "a b z\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n ref=$1; for i in \"${!ref[@]}\"; do echo \"$i=${ref[$i]}\"; done; echo \"n=${#ref[@]}\"; }; t=(a b c); f t",
+  "sortie": "0=a\n1=b\n2=c\nn=3\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n ref=$1; ref[1]=ZZ; }; t=(a b c); f t; echo \"${t[@]}\"",
+  "sortie": "a ZZ c\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n ref=$1; ref[k]=val; }; declare -A m; f m; echo \"${m[k]}\"",
+  "sortie": "val\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=arr[1]; arr=(a b c); echo $r; r=Z; echo \"${arr[@]}\"",
+  "sortie": "b\na Z c\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; echo ${!r}; echo ${r}",
+  "sortie": "v\n\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; declare -p r",
+  "sortie": "declare -n r=\"v\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; v=1; declare -p v r",
+  "sortie": "declare -- v=\"1\"\ndeclare -n r=\"v\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n a=b; declare -n b=c; c=deep; echo $a; a=top; echo $c",
+  "sortie": "deep\ntop\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; v=(x y z); echo ${r[1]} ${#r[@]}",
+  "sortie": "y 3\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; v=1; r=$((r+4)); echo $v; ((r++)); echo $v",
+  "sortie": "5\n6\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; echo \"[${r:-dflt}]\"; echo \"[${r:=set}]\"; echo \"$v\"",
+  "sortie": "[dflt]\n[set]\nset\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r; r=target; target=hello; echo $r",
+  "sortie": "hello\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; v=text; declare +n r; echo \"[$r]\"; r=other; echo \"$v\"",
+  "sortie": "[v]\ntext\n",
+  "code": 0
+ },
+ {
+  "src": "v=1; declare -n r=v; read r <<< 'input'; echo $v",
+  "sortie": "input\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n a=$1 b=$2; local t=$a; a=$b; b=$t; }; x=1; y=2; f x y; echo \"$x $y\"",
+  "sortie": "2 1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n r=$1; r=inner; g r2; }; g() { echo \"g:$1\"; }; f q; echo $q",
+  "sortie": "g:r2\ninner\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n r=$1; r=$((r*2)); }; n=21; f n; echo $n",
+  "sortie": "42\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n out=$1; out=( \"${@:2}\" ); }; f res a b c; echo \"${res[@]}:${#res[@]}\"",
+  "sortie": "a b c:3\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n r=$1; echo \"${r[*]}\"; }; list=(1 2 3); f list",
+  "sortie": "1 2 3\n",
+  "code": 0
+ },
+ {
+  "src": "typeset -n r=v; v=ok; echo $r",
+  "sortie": "ok\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; [[ -v v ]]; echo $?; v=1; [[ -v v ]]; echo $?; [[ $r == 1 ]] && echo same",
+  "sortie": "1\n0\nsame\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; v=hi; echo \"${#r} ${r^^}\"",
+  "sortie": "2 HI\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; r=x; r+=y; echo $v",
+  "sortie": "xy\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -n r=$1; unset r; }; v=1; f v; echo \"[${v-unset}]\"",
+  "sortie": "[unset]\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; declare -n r=w; w=W; v=V; echo $r",
+  "sortie": "W\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=1x; echo \"c=$?\"",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=r; echo \"c=$?\"",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; echo \"c=$?\"; v=1; echo \"$r\"",
+  "sortie": "c=0\n1\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; env_test=${r-none}; echo \"[$env_test]\"",
+  "sortie": "[none]\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; (v=sub; echo $r); echo \"[${v-unset}]\"",
+  "sortie": "sub\n[unset]\n",
+  "code": 0
+ },
+ {
+  "src": "declare -n r=v; v=1; ( r=2 ); echo $v; { r=3; }; echo $v",
+  "sortie": "1\n3\n",
+  "code": 0
+ },
+ {
+  "src": "n=0; declare -n c=n; while ((c<3)); do ((c++)); done; echo $n",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "[[ -z v ]]; echo $?; [[ a == a ]]&& echo y; [[ a == b ]]|| echo n; [[ -n x ]];echo $?",
+  "sortie": "1\ny\nn\n0\n",
+  "code": 0
+ },
+ {
+  "src": "if [[ 1 -eq 1 ]]; then echo ok; fi; [[ x ]]; echo $?",
+  "sortie": "ok\n0\n",
+  "code": 0
+ }
+]
