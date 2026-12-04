@@ -18,6 +18,21 @@ const MAX_PAS = 5_000_000;
 const MAX_TACHES = 32; // tâches de fond vivantes en même temps (tout le terminal, enfants compris)
 const MAX_PROFONDEUR_FORK = 4; // une tâche de fond qui lance une tâche de fond qui…
 const SIGNAUX = { HUP: 1, INT: 2, QUIT: 3, ILL: 4, TRAP: 5, ABRT: 6, BUS: 7, FPE: 8, KILL: 9, USR1: 10, SEGV: 11, USR2: 12, PIPE: 13, ALRM: 14, TERM: 15, STKFLT: 16, CHLD: 17, CONT: 18, STOP: 19, TSTP: 20, TTIN: 21, TTOU: 22, URG: 23, XCPU: 24, XFSZ: 25, VTALRM: 26, PROF: 27, WINCH: 28, IO: 29, PWR: 30, SYS: 31 };
+/** Numéro → nom pour les 64 signaux de Linux (les temps réels : RTMIN, RTMIN+1 … RTMAX-1, RTMAX), et l'inverse. */
+const NOMS_SIGNAUX = (() => {
+  const m = new Map(Object.entries(SIGNAUX).map(([k, v]) => [v, k]));
+  m.set(34, 'RTMIN'); for (let i = 1; i <= 15; i++) m.set(34 + i, `RTMIN+${i}`);
+  for (let i = 14; i >= 1; i--) m.set(64 - i, `RTMAX-${i}`);
+  m.set(64, 'RTMAX');
+  return m;
+})();
+const NUM_PAR_NOM = new Map([...NOMS_SIGNAUX].map(([n, k]) => [k, n]));
+/** « kill -l » et « trap -l » : cinq signaux par ligne, séparés par des tabulations, comme bash. */
+function listeDesSignaux() {
+  let t = ''; let k = 0;
+  for (const [n, nom] of [...NOMS_SIGNAUX].sort((a, b) => a[0] - b[0])) { t += `${String(n).padStart(2)}) SIG${nom}${++k % 5 === 0 ? '\n' : '\t'}`; }
+  return k % 5 === 0 ? t : `${t}\n`;
+}
 const SIGNAUX_IGNORES = new Set([0, 17, 18, 19, 20, 21, 22, 23, 28]); // sans effet ici (pas d'arrêt ni de reprise de tâche)
 const MAX_FONCTIONS_IMBRIQUEES = 100;
 const MAX_SOUS_SHELLS = 200;
@@ -139,6 +154,15 @@ export function creerInterprete(h) {
     if (nom === 'errexit') options.e = v; else if (nom === 'nounset') options.u = v; else if (nom === 'xtrace') options.x = v; else if (nom === 'pipefail') options.pipefail = v; else if (nom === 'noglob') options.f = v; else options.autres[nom] = v;
   };
   let profFonctions = 0; let profSousShells = 0;
+  let dernierPipe = [0]; // PIPESTATUS : les codes du dernier tube (ou d'une commande seule)
+  const pileAppels = []; // les appels en cours (fonctions et « source »), du plus ancien au plus récent : { nom, ligne }
+  let niveauErr = 0; // profondeur « fonction ou sous-shell » pour le piège ERR (remis à 0 à la racine d'un script) ; set -E le lève
+  let fichierCourant = null; let racineFichier = null; const fichiersFonctions = new Map(); // BASH_SOURCE : le fichier en cours d'exécution, celui du script principal, et où chaque fonction a été définie
+  let niveauSub = 0; const signauxEnAttente = []; // « kill -SIG $$ » lancé depuis un sous-shell : le shell père le reçoit quand le sous-shell est fini
+  let enFichier = false; // un script lu dans un fichier : sa pile d'appels se termine par « main » (pas avec « bash -c » ni au clavier)
+  let piegeRetourAppel = null; let dansPiegeRetour = false; // l'appel où le piège RETURN a été posé : il ne vaut que pour lui (sauf set -T)
+  let dansPiegeErr = false;
+  const PID_SHELL = '1000';
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
   const etat = { effacer: false, quitter: false };
@@ -156,7 +180,9 @@ export function creerInterprete(h) {
       case '#': return String(params.args.length);
       case '@': case '*': return params.args.join(' ');
       case '0': return params.nom;
-      case '$': return '1000';
+      case '$': return PID_SHELL;
+      case 'PIPESTATUS': return String(dernierPipe[0] ?? '');
+      case 'BASH_VERSION': return '5.3.20(1)-release';
       case '!': return dernierPid === null ? '' : String(dernierPid);
       case '-': return [...'abefhkmnptuvxBCHP'].filter((l) => setoOn(LETTRES_SET[l])).join('');
       case 'RANDOM': return String(Math.floor(Math.random() * 32768));
@@ -220,6 +246,11 @@ export function creerInterprete(h) {
   // ------------------------------------------------------------------------------------------ tableaux
   /** Le tableau visible sous ce nom, ou null (variable simple ou inconnue). */
   function trouverTab(nom) {
+    if (nom === 'PIPESTATUS' || nom === 'BASH_VERSINFO') { // calculés à la demande
+      const t = new Tab(false);
+      (nom === 'PIPESTATUS' ? dernierPipe.map(String) : ['5', '3', '20', '1', 'release', 'x86_64-pc-linux-gnu']).forEach((x, i) => t.m.set(i, x));
+      return t;
+    }
     if (refsActives) nom = nomDeBase(nom);
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); return v instanceof Tab ? v : null; }
     return tabs.get(nom) ?? null;
@@ -278,7 +309,7 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -290,20 +321,33 @@ export function creerInterprete(h) {
     alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
     lectureSeule.clear(); for (const k of p.lectureSeule) lectureSeule.add(k);
     pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v);
+    pileAppels.length = 0; for (const x of p.pile) pileAppels.push(x);
     portees = p.portees; params = p.params; options = p.options; getoptsSp = p.getoptsSp;
     h.fixerDossier(p.dossier);
   }
   /** Exécute `f` dans un sous-shell : ce qu'elle change (variables, dossier…) disparaît ensuite. `exit` ne ferme que ce sous-shell. */
-  async function sousShell(f) {
+  async function sousShell(f, io = null, racine = false) {
     if (++profSousShells > MAX_SOUS_SHELLS) { profSousShells--; throw new ErreurExec(T.script.recursion); }
-    const p = photo();
-    try { return await f(); } catch (e) {
-      if (e instanceof Sortie) return e.code;
-      if (e instanceof Retour) return e.code;
-      if (e instanceof Rupture) return 0;
-      if (e instanceof ErreurGlob) return 1; // failglob : la ligne du sous-shell est abandonnée, pas celle du shell qui l'a lancé
-      throw e;
-    } finally { profSousShells--; restaurer(p); }
+    const p = photo(); const exitAvant = pieges.get('EXIT'); const nivAvant = niveauErr; const subAvant = niveauSub;
+    niveauErr = racine ? 0 : nivAvant + 1; niveauSub = racine ? 0 : subAvant + 1; // ERR : un sous-shell est un niveau de plus, un script lancé par « sh » repart de zéro
+    try {
+      let code = 0;
+      try { code = await f(); } catch (e) {
+        if (e instanceof Sortie || e instanceof Retour) code = e.code;
+        else if (e instanceof Rupture) code = 0;
+        else if (e instanceof ErreurGlob) code = 1; // failglob : la ligne du sous-shell est abandonnée, pas celle du shell qui l'a lancé
+        else throw e;
+      }
+      const sortie = pieges.get('EXIT'); // un piège EXIT posé DANS le sous-shell s'exécute quand il se termine
+      if (io && !racine && sortie && sortie !== exitAvant) {
+        pieges.delete('EXIT'); vars.set('?', String(code));
+        try { await executerTexte(sortie, io); } catch (e) { if (e instanceof Sortie) code = e.code; else throw e; }
+      }
+      return code;
+    } finally {
+      profSousShells--; niveauErr = nivAvant; niveauSub = subAvant; restaurer(p);
+      if (niveauSub === 0 && signauxEnAttente.length > 0) for (const q of signauxEnAttente.splice(0)) await livrerSignal(q.sig, { io: q.io });
+    }
   }
 
   // ------------------------------------------------------------------------------------------ contrôle
@@ -688,12 +732,15 @@ export function creerInterprete(h) {
   }
 
   // --------------------------------------------------------------------------------------------- exécution
+  /** PIPESTATUS : une commande simple, un sous-shell, « (( )) » ou « [[ ]] » seuls donnent un seul code ; les commandes composées (if, for…) laissent celui de leur dernier tube. */
+  const fixerPipe = (code) => { dernierPipe = [code]; return code; };
+  const COMPOSEES = new Set(['si', 'pour', 'select', 'pourArith', 'tantque', 'cas', 'groupe', 'fonction']);
   async function exec(n, io) {
     switch (n.t) {
       case 'seq': return seq(n, io);
       case 'et': case 'ou': return etOu(n, io);
       case 'pipe': return tube(n, io);
-      case 'simple': return simple(n, io);
+      case 'simple': return fixerPipe(await simple(n, io));
       case 'fond': return lancerFond(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
       case 'pour': return avecRedirs(n.redirs, io, (i) => pour(n, i));
@@ -702,10 +749,10 @@ export function creerInterprete(h) {
       case 'tantque': return avecRedirs(n.redirs, io, (i) => tantque(n, i));
       case 'cas': return avecRedirs(n.redirs, io, (i) => cas(n, i));
       case 'groupe': return avecRedirs(n.redirs, io, (i) => exec(n.corps, i));
-      case 'sous': return avecRedirs(n.redirs, io, (i) => sousShell(() => exec(n.corps, i)));
-      case 'fonction': fonctions.set(n.nom, n.corps); return 0;
-      case 'arith': return avecRedirs(n.redirs, io, async (i) => { ligneCourante = n.ligne; return (await calculerDev(n.expr, i)) !== 0 ? 0 : 1; });
-      case 'cond': return avecRedirs(n.redirs, io, (i) => condition(n, i));
+      case 'sous': return fixerPipe(await avecRedirs(n.redirs, io, (i) => sousShell(() => exec(n.corps, i), i)));
+      case 'fonction': fonctions.set(n.nom, n.corps); fichiersFonctions.set(n.nom, fichierCourant ?? params.nom); return 0;
+      case 'arith': return fixerPipe(await avecRedirs(n.redirs, io, async (i) => { ligneCourante = n.ligne; return (await calculerDev(n.expr, i)) !== 0 ? 0 : 1; }));
+      case 'cond': return fixerPipe(await avecRedirs(n.redirs, io, (i) => condition(n, i)));
       default: throw new ErreurExec(`nœud inconnu : ${n.t}`);
     }
   }
@@ -722,9 +769,18 @@ export function creerInterprete(h) {
         code = 1; saut = true;
       }
       vars.set('?', String(code));
-      if (options.e && code !== 0 && enCondition === 0 && !echecTolere) throw new Sortie(code);
+      if (code !== 0 && enCondition === 0 && !echecTolere) {
+        if (pieges.get('ERR') && !COMPOSEES.has(n.cmds[k].t) && n.cmds[k].t !== 'fond') await piegeErr(code, io);
+        if (options.e) throw new Sortie(code);
+      }
     }
     return code;
+  }
+  /** Le piège ERR : une commande a échoué hors condition ; seulement au niveau du script (ni fonction ni sous-shell) sauf « set -E ». */
+  async function piegeErr(code, io) {
+    if (dansPiegeErr || (niveauErr > 0 && !setoOn('errtrace'))) return;
+    dansPiegeErr = true; const ligne = ligneCourante;
+    try { vars.set('?', String(code)); await executerTexte(pieges.get('ERR'), io); } finally { dansPiegeErr = false; vars.set('?', String(code)); ligneCourante = ligne; }
   }
   const execHaut = (ast, io) => (ast.t === 'seq' ? seq(ast, io, true) : exec(ast, io));
   async function enCond(f) { enCondition++; try { return await f(); } finally { enCondition--; } }
@@ -743,9 +799,10 @@ export function creerInterprete(h) {
       const dernier = k === n.cmds.length - 1;
       let tampon = '';
       const ioK = { entree, tty: dernier ? io.tty : false, out: dernier ? io.out : (s) => { tampon += s; }, err: io.err };
-      codes.push(n.cmds.length === 1 ? await exec(n.cmds[k], ioK) : await sousShell(() => exec(n.cmds[k], ioK)));
+      codes.push(n.cmds.length === 1 ? await exec(n.cmds[k], ioK) : await sousShell(() => exec(n.cmds[k], ioK), ioK));
       if (!dernier) entree = { texte: tampon, pos: 0 };
     }
+    if (n.cmds.length > 1 || !COMPOSEES.has(n.cmds[0].t)) dernierPipe = [...codes];
     let code = options.pipefail ? (codes.findLast((c) => c !== 0) ?? 0) : codes.at(-1);
     if (n.nie) { code = code === 0 ? 1 : 0; echecTolere = true; }
     return code;
@@ -901,14 +958,24 @@ export function creerInterprete(h) {
   }
   function numeroSignal(nom) {
     if (/^\d+$/.test(nom)) return Number(nom) >= 0 && Number(nom) <= 64 ? Number(nom) : null;
-    const k = nom.toUpperCase().replace(/^SIG/, '');
-    return k in SIGNAUX ? SIGNAUX[k] : null;
+    return NUM_PAR_NOM.get(nom.toUpperCase().replace(/^SIG/, '')) ?? null;
   }
-  function killCmd(ctx) {
+  /** « kill -SIG $$ » : le signal arrive au shell lui-même (piège, ou action par défaut). */
+  async function livrerSignal(sig, ctx) {
+    if (niveauSub > 0) { signauxEnAttente.push({ sig, io: ctx.io }); return; } // envoyé depuis un sous-shell : le père le reçoit après lui
+    if (sig === 9) { pieges.delete('EXIT'); throw new Sortie(137); } // KILL ne se piège pas et n'exécute pas EXIT
+    const action = pieges.get(NOMS_SIGNAUX.get(sig));
+    if (action === '') return; // « trap '' SIG » : ignoré
+    if (action !== undefined) { vars.set('?', '0'); await executerTexte(action, ctx.io); vars.set('?', '0'); return; }
+    if (SIGNAUX_IGNORES.has(sig)) return;
+    if (interactif && !enScript && (sig === 2 || sig === 3 || sig === 15)) return; // un shell interactif ignore INT, QUIT et TERM
+    throw new Sortie(128 + sig); // mort par le signal : code 128 + numéro, EXIT s'exécute
+  }
+  async function killCmd(ctx) {
     const args = [...ctx.args]; let sig = 15;
     if (args[0] === '-l' || args[0] === '-L') {
-      const nomDe = (k) => Object.keys(SIGNAUX).find((x) => SIGNAUX[x] === k);
-      if (args.length === 1) { ctx.out(`${Object.entries(SIGNAUX).map(([k, v]) => `${String(v).padStart(2)}) SIG${k}`).join('\n')}\n`); return; }
+      const nomDe = (k) => NOMS_SIGNAUX.get(k);
+      if (args.length === 1) { ctx.out(listeDesSignaux()); return; }
       for (const a of args.slice(1)) {
         if (/^\d+$/.test(a)) { const nom = nomDe(Number(a) > 128 ? Number(a) - 128 : Number(a)); if (nom) ctx.out(`${nom}\n`); else { ctx.err(T.erreurs.autre('kill', T.script.jobs.signalInvalide(a))); ctx.code = 1; } }
         else { const k = numeroSignal(a); if (k !== null) ctx.out(`${k}\n`); else { ctx.err(T.erreurs.autre('kill', T.script.jobs.signalInvalide(a))); ctx.code = 1; } }
@@ -920,6 +987,7 @@ export function creerInterprete(h) {
     if (args[0] === '--') args.shift();
     if (args.length === 0) { ctx.err(T.erreurs.manque('kill', 'pid')); ctx.code = 2; return; }
     for (const a of args) {
+      if (a === PID_SHELL) { if (sig !== 0) await livrerSignal(sig, ctx); continue; }
       const j = trouverJob(a);
       if (!j) { ctx.err(T.erreurs.autre('kill', a.startsWith('%') ? T.script.jobs.inexistante(a) : T.script.jobs.pasProcessus(a))); ctx.code = 1; continue; }
       if (j.fini || sig === 0 || SIGNAUX_IGNORES.has(sig)) continue;
@@ -1206,7 +1274,7 @@ export function creerInterprete(h) {
       if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
       if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
       const lu = decoder(h.lireOctets(c));
-      if (!lu.binaire && (/^#!\s*\S*\/?(env\s+)?(ba)?sh\b/.test(lu.texte) || /\.sh$/.test(nom))) return lancerScript(lu.texte, nom, argv.slice(1), io);
+      if (!lu.binaire && (/^#!\s*\S*\/?(env\s+)?(ba)?sh\b/.test(lu.texte) || /\.sh$/.test(nom))) return lancerScript(lu.texte, nom, argv.slice(1), io, true);
       io.err(`${T.erreurs.autre(nom, T.script.nonExecutable)}\n`); return 126;
     }
     io.err(`${T.erreurs.inconnue(nom)}\n`);
@@ -1219,7 +1287,34 @@ export function creerInterprete(h) {
     const ancien = params;
     params = { args, nom: ancien.nom };
     portees.push(new Map());
-    try { return await exec(corps, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { portees.pop(); params = ancien; profFonctions--; }
+    pileAppels.push({ nom, ligne: ligneCourante, fichier: fichiersFonctions.get(nom) ?? fichierCourant ?? params.nom }); majPile(); niveauErr++;
+    try {
+      let code;
+      try { code = await exec(corps, io); } catch (e) { if (e instanceof Retour) code = e.code; else throw e; }
+      return await piegeRetour(code, io);
+    } finally { portees.pop(); params = ancien; profFonctions--; niveauErr--; pileAppels.pop(); majPile(); }
+  }
+  /** FUNCNAME et BASH_LINENO : la pile des appels, le plus récent en premier, terminée par « main » (et 0). Absents hors d'un appel. */
+  function majPile() {
+    if (pileAppels.length === 0) { tabs.delete('FUNCNAME'); tabs.delete('BASH_LINENO'); } else {
+      const noms = new Tab(false); const lignes = new Tab(false);
+      [...pileAppels].reverse().forEach((x, i) => { noms.m.set(i, x.nom); lignes.m.set(i, String(x.ligne)); });
+      if (enFichier) { noms.m.set(pileAppels.length, 'main'); lignes.m.set(pileAppels.length, '0'); }
+      tabs.set('FUNCNAME', noms); tabs.set('BASH_LINENO', lignes);
+    }
+    if (pileAppels.length === 0 && !enFichier) { tabs.delete('BASH_SOURCE'); return; }
+    const src = new Tab(false);
+    const fichiers = [...pileAppels].reverse().map((x) => x.fichier); if (enFichier) fichiers.push(racineFichier);
+    fichiers.forEach((x, i) => src.m.set(i, x));
+    tabs.set('BASH_SOURCE', src);
+  }
+  /** Le piège RETURN : il s'exécute quand finit l'appel (fonction ou « source ») où il a été posé, ou tous avec « set -T » ; `$?` est conservé. */
+  async function piegeRetour(code, io, source = false) {
+    const a = pieges.get('RETURN');
+    if (!a || dansPiegeRetour || !(source || setoOn('functrace') || (piegeRetourAppel !== null && pileAppels.at(-1) === piegeRetourAppel))) return code;
+    dansPiegeRetour = true;
+    try { await executerTexte(a, io); } finally { dansPiegeRetour = false; vars.set('?', String(code)); } // dans le piège, `$?` est celui d'avant « return »
+    return code;
   }
 
   async function appelerCommande(f, nom, args, io) {
@@ -1257,14 +1352,14 @@ export function creerInterprete(h) {
     try { return await execHaut(r.ast, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { if (args !== null) params = ancien; }
   }
   /** Un script lancé dans son propre sous-shell : `exit` ne le quitte que lui, et son piège EXIT s'exécute à la fin. */
-  async function lancerScript(texte, nom, args, io) {
+  async function lancerScript(texte, nom, args, io, fichier = false) {
     return sousShell(async () => {
       pieges.delete('EXIT');
-      const avant = enScript; enScript = true;
+      const avant = enScript; enScript = true; const avantFichier = enFichier; const avantRacine = racineFichier; const avantCourant = fichierCourant; enFichier = fichier; if (fichier) { racineFichier = nom; fichierCourant = null; } majPile();
       let code;
-      try { code = await executerTexte(texte, io, { nom, args }); } catch (e) { if (e instanceof Sortie) code = e.code; else throw e; } finally { enScript = avant; }
+      try { code = await executerTexte(texte, io, { nom, args }); } catch (e) { if (e instanceof Sortie) code = e.code; else throw e; } finally { enScript = avant; enFichier = avantFichier; racineFichier = avantRacine; fichierCourant = avantCourant; majPile(); }
       return finDeScript(code, io);
-    });
+    }, null, true);
   }
   async function finDeScript(code, io) {
     const p = pieges.get('EXIT');
@@ -1443,18 +1538,10 @@ export function creerInterprete(h) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('printf', 'format')); ctx.code = 2; return; }
       ctx.out(formaterPrintf(ctx.args[0], ctx.args.slice(1)));
     },
-    trap(ctx) {
-      if (ctx.args.length === 0) { for (const [k, v] of pieges) ctx.out(`trap -- ${guillemeter(v)} ${k}\n`); return; }
-      const [action, ...signaux] = ctx.args;
-      for (const s of signaux.length === 0 ? [] : signaux) {
-        const nom = String(s).replace(/^SIG/, '').toUpperCase();
-        if (nom !== 'EXIT' && nom !== '0') { ctx.err(T.erreurs.autre('trap', T.script.signalNonPris(s))); ctx.code = 1; continue; }
-        if (action === '-' || action === '') pieges.delete('EXIT'); else pieges.set('EXIT', action);
-      }
-    },
+    trap(ctx) { return trapCmd(ctx); },
     wait(ctx) { return waitCmd(ctx); },
     jobs(ctx) { jobsCmd(ctx); },
-    kill(ctx) { killCmd(ctx); },
+    kill(ctx) { return killCmd(ctx); },
     fg(ctx) { return fgCmd(ctx); },
     bg(ctx) { bgCmd(ctx); },
     disown(ctx) { disownCmd(ctx); },
@@ -1571,6 +1658,46 @@ export function creerInterprete(h) {
     }
   }
 
+  /** Un nom de signal ou de piège (« INT », « SIGINT », « 2 », « EXIT », « 0 », « ERR », « RETURN »…) → la clé de `pieges`, ou null. */
+  function clePiege(spec) {
+    const t = String(spec).toUpperCase().replace(/^SIG(?=.)/, '');
+    if (t === 'EXIT' || t === '0') return 'EXIT';
+    if (t === 'ERR' || t === 'RETURN' || t === 'DEBUG') return t;
+    if (/^\d+$/.test(t)) return NOMS_SIGNAUX.get(Number(t)) ?? null;
+    return NUM_PAR_NOM.has(t) ? t : null;
+  }
+  /** trap [-lp] [[action] signal …] : poser, retirer (« - »), ignorer (« '' ») ou lister les pièges (EXIT, ERR, RETURN et les signaux). */
+  async function trapCmd(ctx) {
+    const args = [...ctx.args]; let liste = false; let lSignaux = false;
+    while (args[0] !== undefined && /^-./.test(args[0]) && args[0] !== '--') {
+      for (const l of args.shift().slice(1)) {
+        if (l === 'p' || l === 'P') liste = true; else if (l === 'l') lSignaux = true;
+        else { ctx.err(T.erreurs.option('trap', `-${l}`)); ctx.err(T.erreurs.trapUsage); ctx.code = 2; return; }
+      }
+    }
+    if (args[0] === '--') args.shift();
+    if (lSignaux) { ctx.out(listeDesSignaux()); return; }
+    const ordre = ['EXIT', ...[...NOMS_SIGNAUX.keys()].sort((a, b) => a - b).map((n) => NOMS_SIGNAUX.get(n)), 'DEBUG', 'ERR', 'RETURN'];
+    const montrer = (cle) => ctx.out(`trap -- '${pieges.get(cle).replace(/'/g, "'\\''")}' ${cle === 'EXIT' || cle === 'ERR' || cle === 'RETURN' || cle === 'DEBUG' ? cle : `SIG${cle}`}\n`);
+    if (args.length === 0 || liste) {
+      if (args.length === 0) { for (const cle of ordre) if (pieges.has(cle)) montrer(cle); return; }
+      for (const spec of args) { const cle = clePiege(spec); if (cle === null) { ctx.err(T.erreurs.signalSpec('trap', spec)); ctx.code = 1; } else if (pieges.has(cle)) montrer(cle); }
+      return;
+    }
+    let action = args.shift(); let specs = args;
+    if (specs.length === 0 || /^\d+$/.test(action)) { // « trap INT » ou « trap 2 3 » : on retire les pièges
+      specs = [action, ...specs]; action = '-';
+      if (specs.length === 1 && clePiege(specs[0]) === null) { ctx.err(T.erreurs.trapUsage); ctx.code = 2; return; }
+    }
+    for (const spec of specs) {
+      const cle = clePiege(spec);
+      if (cle === null) { ctx.err(T.erreurs.signalSpec('trap', spec)); ctx.code = 1; continue; }
+      if (cle === 'DEBUG') { ctx.err(T.erreurs.autre('trap', T.script.signalNonPris(spec))); ctx.code = 1; continue; }
+      if (action === '-') pieges.delete(cle); else pieges.set(cle, action);
+      if (cle === 'RETURN') piegeRetourAppel = pileAppels.at(-1) ?? null;
+    }
+  }
+
   /** shopt [-pqsu] [-o] [option…] : les options du shell (extglob, globstar, nullglob…) ; avec -o, celles de « set -o ». */
   function shoptCmd(ctx) {
     const args = [...ctx.args]; const f = { s: false, u: false, q: false, p: false, o: false };
@@ -1641,12 +1768,13 @@ export function creerInterprete(h) {
     const lu = decoder(h.lireOctets(c));
     if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, ctx.args[0])); ctx.code = 1; return; }
     const avant = enScript; enScript = true;
-    try { ctx.code = await executerTexte(lu.texte, ctx.io, ctx.args.length > 1 ? { args: ctx.args.slice(1), nom: params.nom } : {}); } finally { enScript = avant; }
+    pileAppels.push({ nom: 'source', ligne: ligneCourante, fichier: ctx.args[0] }); const avantFichier = fichierCourant; fichierCourant = ctx.args[0]; majPile();
+    try { ctx.code = await piegeRetour(await executerTexte(lu.texte, ctx.io, ctx.args.length > 1 ? { args: ctx.args.slice(1), nom: params.nom } : {}), ctx.io, true); } finally { enScript = avant; fichierCourant = avantFichier; pileAppels.pop(); majPile(); }
   }
 
   async function shCmd(ctx, nom) {
     const args = [...ctx.args];
-    let texte = null; let nomScript = nom; let reste = [];
+    let texte = null; let nomScript = nom; let reste = []; let deFichier = false;
     while (args.length > 0 && /^-[a-zA-Z]+$/.test(args[0]) ) {
       const a = args.shift();
       if (a.includes('c')) { texte = args.shift(); if (texte === undefined) { ctx.err(T.erreurs.manque(nom, 'commande')); ctx.code = 2; return; } if (args.length > 0) { nomScript = args.shift(); } reste = args.splice(0); break; }
@@ -1665,11 +1793,11 @@ export function creerInterprete(h) {
         if (h.type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(nom, f)); ctx.code = 126; return; }
         const lu = decoder(h.lireOctets(c));
         if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, f)); ctx.code = 126; return; }
-        texte = lu.texte;
+        texte = lu.texte; deFichier = true;
       }
     }
     const t = texte;
-    ctx.code = await lancerScript(t, nomScript, reste, ctx.io);
+    ctx.code = await lancerScript(t, nomScript, reste, ctx.io, deFichier);
   }
 
   async function readCmd(ctx) {
@@ -1958,7 +2086,7 @@ export function creerInterprete(h) {
     noms: () => [...fonctions.keys(), ...alias.keys()],
     lancerArgv: (argv, io) => lancerArgv(argv, io),
     /** Une ligne de commande complète (tubes, redirections…) dans un sous-shell : pour « print | "cmd" » d'awk. */
-    executerLigne: (texte, io) => sousShell(() => executerTexte(texte, io)),
+    executerLigne: (texte, io) => sousShell(() => executerTexte(texte, io), null, true),
     developper: (mot, io) => developperMot(mot, io),
   };
 }

@@ -134,8 +134,9 @@ test('kill : signaux, numéros, erreurs en français et en anglais ; les tâches
   assert.match((await e.lancer('kill 424242')).erreur, /kill: \(424242\) - No such process/);
   assert.match((await e.lancer('kill %2')).erreur, /kill: %2: no such job/);
   assert.match((await e.lancer('kill -l 9')).sortie, /^KILL\n$/);
-  const l = (await e.lancer('kill -l')).sortie.split('\n');
-  assert.equal(l[8].trim(), '9) SIGKILL');
+  const l = (await e.lancer('kill -l')).sortie.split('\n'); // comme bash : cinq signaux par ligne, séparés par des tabulations
+  assert.equal(l[1].split('\t')[3], ' 9) SIGKILL');
+  assert.equal(l[12], '63) SIGRTMAX-1\t64) SIGRTMAX\t');
   // INT ignoré dans un script, pris en compte dans le terminal
   assert.equal((await e.lancer('sleep 0.2 & kill -INT %1; wait %1; echo $?')).sortie, '0\n');
   const t = await e.lancer('sleep 2 & kill -INT %1; wait %1; echo $?', { interactif: true });

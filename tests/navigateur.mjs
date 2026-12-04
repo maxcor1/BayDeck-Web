@@ -2877,6 +2877,8 @@ try {
     await termCmd('shopt -s extglob');
     await termCmd('case abc in @(abc|x)) echo ext-ok;; esac; [[ ab == +(a|b) ]] && echo plus-ok; shopt -q extglob && echo q-ok');
     assert.match(await sortieTerm(), /ext-ok[\s\S]*plus-ok[\s\S]*q-ok/, 'shopt -s extglob dans le vrai terminal : la ligne suivante accepte @( )');
+    await termCmd('false | true | false; echo "pipe=${PIPESTATUS[@]}"; f() { echo "fn=$FUNCNAME"; }; f; trap "echo piege-ok" USR1; kill -USR1 $$; trap "echo err-ok" ERR; false; trap - ERR');
+    assert.match(await sortieTerm(), /pipe=1 0 1[\s\S]*fn=f[\s\S]*piege-ok[\s\S]*err-ok/, 'PIPESTATUS, FUNCNAME et trap dans le vrai terminal');
     await termCmd('echo "cols=$COLUMNS"; type if');
     const info = await sortieTerm();
     assert.match(info, /cols=([2-9]\d|\d{3})\n/, 'COLUMNS suit la largeur du terminal');

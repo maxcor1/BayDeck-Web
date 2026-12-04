@@ -1,0 +1,332 @@
+[
+ {
+  "src": "false | true | false; echo \"${PIPESTATUS[@]} n=${#PIPESTATUS[@]}\"\ntrue; echo \"${PIPESTATUS[@]}\"\nfalse; echo \"${PIPESTATUS[@]}\"\n( exit 3 ); echo \"${PIPESTATUS[@]}\"\n! true; echo \"${PIPESTATUS[@]} rc=$?\"\nx=1; echo \"${PIPESTATUS[@]}\"\nf() { return 4; }; f; echo \"${PIPESTATUS[@]}\"\nf | cat; echo \"${PIPESTATUS[@]}\"\n{ false; true; } | { true; false; }; echo \"${PIPESTATUS[@]}\"\nif false; then :; fi; echo \"${PIPESTATUS[@]}\"\nfor i in 1; do false; done; echo \"${PIPESTATUS[@]}\"\necho a | grep -q b; echo \"${PIPESTATUS[@]}\"; echo \"${PIPESTATUS[0]}-${PIPESTATUS[1]}\"\nfalse | true; r=(\"${PIPESTATUS[@]}\"); echo \"${r[@]}\"\nset -o pipefail; false | true; echo \"${PIPESTATUS[@]} rc=$?\"; set +o pipefail\ntrue | false | true; echo $?  ${PIPESTATUS[1]}",
+  "sortie": "1 0 1 n=3\n0\n1\n3\n0 rc=1\n0\n4\n4 0\n0 1\n1\n1\n0 1\n0-\n1 0\n1 0 rc=1\n0 1\n",
+  "code": 0
+ },
+ {
+  "src": "p() { echo \"$1: ${PIPESTATUS[@]}\"; }\n[[ 1 == 2 ]]; p dbl\n((0)); p arith\n{ false; }; p group\ncase x in y) ;; esac; p case\nwhile false; do :; done; p while\nf() { false | true | false; }; f; p fn-inner\ng() { false; }; g; p fn-simple\nnonexistent_cmd 2>/dev/null; p notfound\n(false | true); p sub-pipe\necho $(false | true) >/dev/null; p comsub\nfalse && true; p andlist\nfalse || true; p orlist\nx=$(exit 5); p assign-comsub\nread -r v </dev/null; p read\nexit_in_pipe() { exit 7; }; ( exit_in_pipe ) | cat; p exitpipe\nfalse | true; false; p seq\nfalse\np lonely\necho hi | cat | cat >/dev/null; p three\ndeclare -a arr=(1 2); p decl\n: ; p colon",
+  "sortie": "dbl: 1\narith: 1\ngroup: 1\ncase: 0\nwhile: 1\nfn-inner: 1\nfn-simple: 1\nnotfound: 127\nsub-pipe: 0\ncomsub: 0\nandlist: 1\norlist: 0\nassign-comsub: 5\nread: 1\nexitpipe: 7 0\nseq: 1\nlonely: 1\nthree: 0 0 0\ndecl: 0\ncolon: 0\n",
+  "code": 0
+ },
+ {
+  "src": "echo \"[${FUNCNAME[@]}] [${FUNCNAME}] n=${#FUNCNAME[@]}\"\nf() { echo \"f: ${FUNCNAME[@]} (${#FUNCNAME[@]})\"; g; }; g() { echo \"g: ${FUNCNAME[@]} 0=${FUNCNAME[0]} 1=${FUNCNAME[1]} 2=${FUNCNAME[2]}\"; h; }; h() { echo \"h: ${FUNCNAME[*]} $FUNCNAME\"; }; f\necho \"after: [${FUNCNAME[@]}]\"\nk() { echo \"k: ${FUNCNAME[@]}\"; ( echo \"sub: ${FUNCNAME[@]}\" ); echo \"$(echo \"cs: ${FUNCNAME[@]}\")\"; }; k\necho 'k' > s.sh; source ./s.sh\necho \"echo \\\"in-src: \\${FUNCNAME[@]}\\\"\" > s2.sh; q() { source ./s2.sh; }; q\nw() { echo \"w:${FUNCNAME[0]}\"; }; w | cat\nr() { if [ \"$1\" -gt 0 ]; then r $(($1 - 1)); else echo \"${FUNCNAME[@]}\"; fi; }; r 3",
+  "sortie": "[] [] n=0\nf: f (1)\ng: g f 0=g 1=f 2=\nh: h g f h\nafter: []\nk: k\nsub: k\ncs: k\nk: k source\nsub: k source\ncs: k source\nin-src: source q\nw:w\nr r r r\n",
+  "code": 0
+ },
+ {
+  "src": "f2() { echo \"${BASH_LINENO[@]}\"; }\nf2\nf3() { f2; }\nf3\necho \"${BASH_VERSION%%.*} ${BASH_VERSINFO[0]} ${BASH_VERSINFO[1]} n=${#BASH_VERSINFO[@]}\"; [[ -v BASH_VERSION ]] && echo set",
+  "sortie": "2\n3 4\n5 5 3 n=6\nset\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo ERR rc=$?' ERR\nfalse\necho after-false\ntrue && false\necho after-and\nfalse || echo \"or-ok\"\nif false; then :; fi\n! false\nx=$(false); echo \"x-set\"\nf() { false; echo \"in-f\"; }; f\n( false ); echo after-sub\nfalse | true\nfalse | false\n{ false; }\n{ echo a; false; }\nwhile false; do :; done\nfor i in 1 2; do false; done\necho end\ntrap - ERR\nfalse; echo \"no-trap\"",
+  "sortie": "ERR rc=1\nafter-false\nERR rc=1\nafter-and\nor-ok\nERR rc=1\nx-set\nin-f\nERR rc=1\nafter-sub\nERR rc=1\nERR rc=1\na\nERR rc=1\nERR rc=1\nERR rc=1\nend\nno-trap\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo ERR rc=$?' ERR\nf() { false; echo in-f; }; f\n( false; echo sub-continues )\necho \"cs=$(false; echo x)\"\nset -E\nf\n( false )\necho \"cs=$(false)\"\nset -e\nfalse\necho not-reached",
+  "sortie": "in-f\nsub-continues\ncs=x\nERR rc=1\nin-f\nERR rc=1\nERR rc=1\ncs=ERR rc=1\nERR rc=1\n",
+  "code": 1
+ },
+ {
+  "src": "trap 'echo ERR' ERR; set -e\ntrue\nfalse || true\nf() { false; echo in-f-not; }; f\necho not-reached",
+  "sortie": "",
+  "code": 1
+ },
+ {
+  "src": "trap 'echo \"ERR1 rc=$?\"; false; echo \"inner-continues\"' ERR\nfalse\necho after",
+  "sortie": "ERR1 rc=1\ninner-continues\nafter\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo err' ERR\nif f() { false; }; f; then echo yes; else echo no; fi\nf() { false; return 3; }; f\necho \"c=$?\"; g() { return 0; }; g; echo done; ls /nonexistent-dir 2>/dev/null; echo end; [ 1 -eq 2 ]; echo after-test; (( 0 )); echo after-arith; [[ a == b ]]; echo after-cond",
+  "sortie": "no\nerr\nc=3\ndone\nerr\nend\nerr\nafter-test\nerr\nafter-arith\nerr\nafter-cond\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo got-int' INT; kill -INT $$; echo \"after-int rc=$?\"\ntrap 'echo got-usr1 $?' USR1 USR2; kill -USR1 $$; kill -USR2 $$; echo done-usr\ntrap '' TERM; kill -TERM $$; echo \"ignored-term rc=$?\"\ntrap -p",
+  "sortie": "got-int\nafter-int rc=0\ngot-usr1 0\ngot-usr1 0\ndone-usr\nignored-term rc=0\ntrap -- 'echo got-int' SIGINT\ntrap -- 'echo got-usr1 $?' SIGUSR1\ntrap -- 'echo got-usr1 $?' SIGUSR2\ntrap -- '' SIGTERM\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo bye' EXIT; trap 'echo err' ERR; trap 'echo ret' RETURN; trap 'echo hup' SIGHUP\ntrap -p ERR; trap -p EXIT INT; trap -p HUP SIGHUP 1\ntrap\necho \"--- reset\"\ntrap - HUP; trap -p HUP; echo \"[$?]\"\ntrap 'echo n1' 1; trap -p HUP; trap 'echo two' 2; trap -p INT\ntrap 'echo zero' 0; trap -p EXIT",
+  "sortie": "trap -- 'echo err' ERR\ntrap -- 'echo bye' EXIT\ntrap -- 'echo hup' SIGHUP\ntrap -- 'echo hup' SIGHUP\ntrap -- 'echo hup' SIGHUP\ntrap -- 'echo bye' EXIT\ntrap -- 'echo hup' SIGHUP\ntrap -- 'echo err' ERR\ntrap -- 'echo ret' RETURN\n--- reset\n[0]\ntrap -- 'echo n1' SIGHUP\ntrap -- 'echo two' SIGINT\ntrap -- 'echo zero' EXIT\nzero\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'x' NOPE 2>/dev/null; echo \"c=$?\"\ntrap 'x' KILL 2>&1; echo \"c=$?\"\ntrap -x 2>/dev/null; echo \"c=$?\"\ntrap -l | head -3; trap -p NOPE 2>/dev/null; echo \"c=$?\"\ntrap 'echo only-action' 2>/dev/null; echo \"c=$?\"\ntrap 'echo a' INT TERM; trap INT; trap -p; trap 2 15; trap -p; echo \"[$?]\"",
+  "sortie": "c=1\nc=0\nc=2\n 1) SIGHUP\t 2) SIGINT\t 3) SIGQUIT\t 4) SIGILL\t 5) SIGTRAP\n 6) SIGABRT\t 7) SIGBUS\t 8) SIGFPE\t 9) SIGKILL\t10) SIGUSR1\n11) SIGSEGV\t12) SIGUSR2\t13) SIGPIPE\t14) SIGALRM\t15) SIGTERM\nc=1\nc=2\ntrap -- 'x' SIGKILL\ntrap -- 'echo a' SIGTERM\ntrap -- 'x' SIGKILL\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "trap -l",
+  "sortie": " 1) SIGHUP\t 2) SIGINT\t 3) SIGQUIT\t 4) SIGILL\t 5) SIGTRAP\n 6) SIGABRT\t 7) SIGBUS\t 8) SIGFPE\t 9) SIGKILL\t10) SIGUSR1\n11) SIGSEGV\t12) SIGUSR2\t13) SIGPIPE\t14) SIGALRM\t15) SIGTERM\n16) SIGSTKFLT\t17) SIGCHLD\t18) SIGCONT\t19) SIGSTOP\t20) SIGTSTP\n21) SIGTTIN\t22) SIGTTOU\t23) SIGURG\t24) SIGXCPU\t25) SIGXFSZ\n26) SIGVTALRM\t27) SIGPROF\t28) SIGWINCH\t29) SIGIO\t30) SIGPWR\n31) SIGSYS\t34) SIGRTMIN\t35) SIGRTMIN+1\t36) SIGRTMIN+2\t37) SIGRTMIN+3\n38) SIGRTMIN+4\t39) SIGRTMIN+5\t40) SIGRTMIN+6\t41) SIGRTMIN+7\t42) SIGRTMIN+8\n43) SIGRTMIN+9\t44) SIGRTMIN+10\t45) SIGRTMIN+11\t46) SIGRTMIN+12\t47) SIGRTMIN+13\n48) SIGRTMIN+14\t49) SIGRTMIN+15\t50) SIGRTMAX-14\t51) SIGRTMAX-13\t52) SIGRTMAX-12\n53) SIGRTMAX-11\t54) SIGRTMAX-10\t55) SIGRTMAX-9\t56) SIGRTMAX-8\t57) SIGRTMAX-7\n58) SIGRTMAX-6\t59) SIGRTMAX-5\t60) SIGRTMAX-4\t61) SIGRTMAX-3\t62) SIGRTMAX-2\n63) SIGRTMAX-1\t64) SIGRTMAX\t\n",
+  "code": 0
+ },
+ {
+  "src": "kill -l | head -4; kill -l 15; kill -l TERM; kill -l 143; kill -l SIGUSR1; kill -l NOPE 2>/dev/null; echo \"c=$?\"",
+  "sortie": " 1) SIGHUP\t 2) SIGINT\t 3) SIGQUIT\t 4) SIGILL\t 5) SIGTRAP\n 6) SIGABRT\t 7) SIGBUS\t 8) SIGFPE\t 9) SIGKILL\t10) SIGUSR1\n11) SIGSEGV\t12) SIGUSR2\t13) SIGPIPE\t14) SIGALRM\t15) SIGTERM\n16) SIGSTKFLT\t17) SIGCHLD\t18) SIGCONT\t19) SIGSTOP\t20) SIGTSTP\nTERM\n15\nTERM\n10\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { echo \"in-f\"; }; f\ntrap 'echo ret-trap' RETURN; f; echo after-f; g() { trap 'echo ret-g' RETURN; echo in-g; }; g; echo after-g\ntrap - RETURN\nh() { trap 'echo ret-h rc=$?' RETURN; return 5; }; h; echo \"c=$?\"\nset -T; trap 'echo every' RETURN; f; f; set +T; trap - RETURN; f",
+  "sortie": "in-f\nin-f\nafter-f\nin-g\nret-g\nafter-g\nret-h rc=0\nc=5\nin-f\nevery\nin-f\nevery\nin-f\n",
+  "code": 0
+ },
+ {
+  "src": "echo 'trap \"echo src-ret\" RETURN; echo in-src' > s.sh; source ./s.sh; echo after-src\necho 'echo in-src2' > s2.sh; trap 'echo main-ret' RETURN; source ./s2.sh; echo after-src2",
+  "sortie": "in-src\nsrc-ret\nafter-src\nin-src2\nmain-ret\nafter-src2\n",
+  "code": 0
+ },
+ {
+  "src": "kill -INT $$; echo after",
+  "sortie": "",
+  "code": 130
+ },
+ {
+  "src": "echo a; kill -TERM $$; echo after",
+  "sortie": "a\n",
+  "code": 143
+ },
+ {
+  "src": "trap \"echo exit-trap\" EXIT; kill -TERM $$; echo after",
+  "sortie": "exit-trap\n",
+  "code": 143
+ },
+ {
+  "src": "trap \"echo exit-trap\" EXIT; exit 4",
+  "sortie": "exit-trap\n",
+  "code": 4
+ },
+ {
+  "src": "trap \"echo exit-trap rc=\\$?\" EXIT; false",
+  "sortie": "exit-trap rc=1\n",
+  "code": 1
+ },
+ {
+  "src": "trap \"exit 9\" EXIT; echo x",
+  "sortie": "x\n",
+  "code": 9
+ },
+ {
+  "src": "f(){ trap \"echo in-f-exit\" EXIT; }; f; echo end",
+  "sortie": "end\nin-f-exit\n",
+  "code": 0
+ },
+ {
+  "src": "( trap \"echo sub-exit\" EXIT; echo in-sub ); echo main",
+  "sortie": "in-sub\nsub-exit\nmain\n",
+  "code": 0
+ },
+ {
+  "src": "( trap \"echo sub-exit rc=\\$?\" EXIT; exit 3 ); echo \"main rc=$?\"",
+  "sortie": "sub-exit rc=3\nmain rc=3\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo usr\" USR1; kill -USR1 $$; echo after",
+  "sortie": "usr\nafter\n",
+  "code": 0
+ },
+ {
+  "src": "kill -USR1 $$; echo after",
+  "sortie": "",
+  "code": 138
+ },
+ {
+  "src": "kill -HUP $$; echo after",
+  "sortie": "",
+  "code": 129
+ },
+ {
+  "src": "kill -0 $$; echo \"rc=$?\"; kill -CHLD $$; kill -WINCH $$; kill -CONT $$; kill -URG $$; echo alive",
+  "sortie": "rc=0\nalive\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo A\" EXIT; trap \"echo B\" EXIT; trap -p",
+  "sortie": "trap -- 'echo B' EXIT\nB\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo X\" EXIT; trap - EXIT; echo done",
+  "sortie": "done\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo X\" EXIT; trap \"\" EXIT; echo done",
+  "sortie": "done\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo err-in-sub\" ERR; ( false ); echo end",
+  "sortie": "err-in-sub\nend\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo T\" INT; trap \"echo E\" EXIT; (kill -INT $$); echo end",
+  "sortie": "T\nend\nE\n",
+  "code": 0
+ },
+ {
+  "src": "echo $$ | grep -c \"^[0-9]*$\"",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo ign\" TERM; kill -s TERM $$; kill -n 15 $$; kill -SIGTERM $$; echo end",
+  "sortie": "ign\nign\nign\nend\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo kill-trap' KILL; kill -KILL $$; echo after",
+  "sortie": "",
+  "code": 137
+ },
+ {
+  "src": "trap 'echo E' EXIT; kill -KILL $$; echo after",
+  "sortie": "",
+  "code": 137
+ },
+ {
+  "src": "trap 'echo \"caught $?\"; exit 7' TERM; echo start; kill -TERM $$; echo not-reached",
+  "sortie": "start\ncaught 0\n",
+  "code": 7
+ },
+ {
+  "src": "trap 'echo cleanup' EXIT\nfor i in 1 2 3; do echo \"i=$i\"; [ $i -eq 2 ] && exit 3; done",
+  "sortie": "i=1\ni=2\ncleanup\n",
+  "code": 3
+ },
+ {
+  "src": "n=0; trap 'n=$((n+1)); echo \"usr1 #$n\"' USR1; kill -USR1 $$; kill -USR1 $$; echo \"n=$n\"",
+  "sortie": "usr1 #1\nusr1 #2\nn=2\n",
+  "code": 0
+ },
+ {
+  "src": "f() { trap 'echo inner' USR1; }; f; kill -USR1 $$; trap - USR1; kill -USR1 $$ 2>/dev/null; echo \"unreached?\"",
+  "sortie": "inner\n",
+  "code": 138
+ },
+ {
+  "src": "trap 'echo E' ERR; set -o errtrace; f() { false; }; f; echo \"c=$?\"; set +o errtrace; f",
+  "sortie": "E\nE\nc=1\nE\n",
+  "code": 1
+ },
+ {
+  "src": "set -E; set -o | grep errtrace; set +E; set -o | grep errtrace; set -T; set -o | grep functrace",
+  "sortie": "errtrace       \ton\nerrtrace       \toff\nfunctrace      \ton\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo E' ERR; false || false; echo a; false && true || false; echo b; true || false; echo c",
+  "sortie": "E\na\nE\nb\nc\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo E' ERR; f() { echo \"$(false)\"; echo \"[$(false; echo ok)]\"; }; f; echo \"x$(false)y\"",
+  "sortie": "\n[ok]\nxy\n",
+  "code": 0
+ },
+ {
+  "src": "set -e; false | true; echo \"ok1 ${PIPESTATUS[@]}\"; true | false; echo not-reached",
+  "sortie": "ok1 1 0\n",
+  "code": 1
+ },
+ {
+  "src": "( ( trap 'echo inner' EXIT; echo i ); echo mid ); echo out",
+  "sortie": "i\ninner\nmid\nout\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo parent-exit' EXIT; ( exit 2 ); echo \"c=$?\"; ( echo in-sub ); echo end",
+  "sortie": "c=2\nin-sub\nend\nparent-exit\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo hit-usr' USR1; f() { kill -USR1 $$; echo \"in-f\"; }; f; echo after",
+  "sortie": "hit-usr\nin-f\nafter\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"echo it's\" EXIT; trap -p; trap 'a \"b\" $c' INT; trap -p INT",
+  "sortie": "trap -- 'echo it'\\''s' EXIT\ntrap -- 'a \"b\" $c' SIGINT\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo n10' 10; kill -10 $$; kill -s 10 $$; kill -USR1 $$; trap 'echo n12' 12; kill -12 $$; echo end",
+  "sortie": "n10\nn10\nn10\nn12\nend\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo t rc=$?' EXIT; set -e; false; echo no",
+  "sortie": "t rc=1\n",
+  "code": 1
+ },
+ {
+  "src": "trap 'echo ERR' ERR; set -e; f() { false; echo cont; }; f || echo handled; echo after",
+  "sortie": "cont\nafter\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local y=$(false); echo \"${PIPESTATUS[@]}\"; }; f; for i in 1 2; do echo $i | grep -q 2; echo \"i=$i ${PIPESTATUS[@]}\"; done",
+  "sortie": "0\ni=1 0 1\ni=2 0 0\n",
+  "code": 0
+ },
+ {
+  "src": "sleep 0 & wait $!; echo \"${PIPESTATUS[@]}\"; echo x | cat; echo \"${PIPESTATUS[@]}\"",
+  "sortie": "0\nx\n0 0\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo ERR' ERR; false & wait; echo \"w=$?\"; wait 999 2>/dev/null; echo \"w2=$?\"",
+  "sortie": "w=0\nERR\nw2=127\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo cleanup; exit 1' ERR; echo start; false; echo not-reached",
+  "sortie": "start\ncleanup\n",
+  "code": 1
+ },
+ {
+  "src": "trap 'echo E1' ERR; trap 'echo E2' ERR; false; trap '' ERR; false; echo end; trap -p",
+  "sortie": "E2\nend\ntrap -- '' ERR\n",
+  "code": 0
+ },
+ {
+  "src": "f() { echo \"${FUNCNAME[0]} <- ${FUNCNAME[1]:-top}\"; }; g() { f; }; g; f",
+  "sortie": "f <- g\nf <- top\n",
+  "code": 0
+ },
+ {
+  "src": "a() { echo \"a:${#FUNCNAME[@]}\"; b; }; b() { echo \"b:${#FUNCNAME[@]}\"; c; }; c() { echo \"c:${#FUNCNAME[@]} ${FUNCNAME[@]}\"; }; a; echo \"top:${#FUNCNAME[@]}\"",
+  "sortie": "a:1\nb:2\nc:3 c b a\ntop:0\n",
+  "code": 0
+ },
+ {
+  "src": "f() { echo \"${FUNCNAME[0]}\"; unset -f f; }; f; f 2>/dev/null; echo \"c=$?\"",
+  "sortie": "f\nc=127\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo got' USR1; (kill -USR1 $$; echo sub-after); echo main-after",
+  "sortie": "sub-after\ngot\nmain-after\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo 1' EXIT; trap 'echo 2' EXIT; f() { exit 5; }; f; echo not",
+  "sortie": "2\n",
+  "code": 5
+ },
+ {
+  "src": "echo 'trap \"echo child-exit\" EXIT; echo child-body; exit 2' > c.sh; bash c.sh; echo \"rc=$?\"; sh -c 'trap \"echo inline-exit\" EXIT; echo inline'; echo \"rc=$?\"",
+  "sortie": "child-body\nchild-exit\nrc=2\ninline\ninline-exit\nrc=0\n",
+  "code": 0
+ },
+ {
+  "src": "echo 'f() { echo \"${FUNCNAME[@]}\"; }; f; echo \"${BASH_SOURCE[0]:-none}\"' > d.sh; bash d.sh; source ./d.sh",
+  "sortie": "f main\nd.sh\nf source\n./d.sh\n",
+  "code": 0
+ }
+]
