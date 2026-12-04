@@ -10,6 +10,7 @@ import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerCommandeNode } from './shell-commande-node.js';
 import { creerFind } from './shell-find.js';
 import { creerAwk } from './shell-awk.js';
+import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
 import { estIncomplet } from './shell-analyse.js';
 
@@ -27,19 +28,23 @@ export function resoudreChemin(cwd, arg) {
   return `/${morceaux.join('/')}`;
 }
 
-/** Un motif de joker (« * », « ? », « [abc] ») en expression régulière. */
-export function jokerVersRegex(motif) {
+/**
+ * Un motif de joker (« * », « ? », « [abc] ») en expression régulière. `masque[k]` (facultatif) dit si le caractère k peut être un joker :
+ * un « * » entre guillemets (masque faux) reste une simple étoile.
+ */
+export function jokerVersRegex(motif, nocase = false, masque = null) {
+  const cs = [...motif];
   let r = '^';
-  for (let i = 0; i < motif.length; i++) {
-    const c = motif[i];
-    if (c === '*') r += '[^/]*';
-    else if (c === '?') r += '[^/]';
-    else if (c === '[') {
-      const f = motif.indexOf(']', i + 2);
-      if (f > 0) { let classe = motif.slice(i + 1, f); if (classe[0] === '!') classe = `^${classe.slice(1)}`; r += `[${classe.replace(/\\/g, '\\\\')}]`; i = f; } else r += '\\[';
-    } else r += c.replace(/[.+^${}()|\\/]/g, '\\$&');
+  for (let i = 0; i < cs.length; i++) {
+    const c = cs[i]; const joker = masque === null || masque[i] === true;
+    if (c === '*' && joker) r += '[^/]*';
+    else if (c === '?' && joker) r += '[^/]';
+    else if (c === '[' && joker) {
+      const f = cs.indexOf(']', i + 2);
+      if (f > 0) { let classe = cs.slice(i + 1, f).join(''); if (classe[0] === '!') classe = `^${classe.slice(1)}`; r += `[${classe.replace(/\\/g, '\\\\')}]`; i = f; } else r += '\\[';
+    } else r += c.replace(/[.+*?[\]^${}()|\\/]/g, '\\$&');
   }
-  try { return new RegExp(`${r}$`); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`); } // classe invalide (« [z-a] ») : le motif est pris tel quel
+  try { return new RegExp(`${r}$`, nocase ? 'i' : ''); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, nocase ? 'i' : ''); } // classe invalide (« [z-a] ») : le motif est pris tel quel
 }
 
 // ---------------------------------------------------------------------------------------------------- shell
@@ -337,28 +342,59 @@ export function creerShell(optionsShell) {
   }
 
   // ------------------------------------------------------------------------------------------ jokers
-  /** Développe un mot qui contient des jokers : `masque[k]` dit si le caractère k peut jouer le rôle de joker (ni guillemets, ni « \ »). */
-  function glob(texte, masque) {
+  /** Tous les dossiers (et, si `avecFichiers`, les fichiers) sous `base`, à n'importe quelle profondeur ; sans les noms cachés sauf dotglob. */
+  function sousArbre(base, o, avecFichiers) {
+    const res = []; const file = [base];
+    while (file.length > 0 && res.length < 5000) {
+      const b = file.shift();
+      const dossier = b === null ? cwd : (b === '' ? '/' : resoudreChemin(cwd, b));
+      if (type(dossier) !== 'dossier') continue;
+      for (const e of disque.lister(dossier)) {
+        if (e.nom.startsWith('.') && !o.dotglob) continue;
+        const nom = b === null ? e.nom : `${b}/${e.nom}`.replace(/^\/\//, '/');
+        if (e.type === 'dossier') { res.push({ nom, dossier: true }); file.push(nom); } else if (avecFichiers) res.push({ nom, dossier: false });
+      }
+    }
+    return res;
+  }
+
+  /**
+   * Développe un mot qui contient des jokers : `masque[k]` dit si le caractère k peut jouer le rôle de joker (ni guillemets, ni « \ »).
+   * `o` : { ext (extglob), dotglob, globstar, nocase }. Rend la liste triée des chemins trouvés, vide s'il n'y en a aucun.
+   */
+  function glob(texte, masque, o = {}) {
     const chars = [...texte];
     const morceaux = [];
-    let courant = ''; let aJoker = false;
+    let courant = ''; let aJoker = false; let mq = [];
     chars.forEach((ch, idx) => {
-      if (ch === '/') { morceaux.push({ t: courant, joker: aJoker }); courant = ''; aJoker = false; return; }
-      courant += ch; if (masque[idx]) aJoker = true;
+      if (ch === '/') { morceaux.push({ t: courant, joker: aJoker, mq }); courant = ''; aJoker = false; mq = []; return; }
+      courant += ch; mq.push(masque[idx] === true); if (masque[idx]) aJoker = true;
     });
-    morceaux.push({ t: courant, joker: aJoker });
+    morceaux.push({ t: courant, joker: aJoker, mq });
     let bases = [texte.startsWith('/') ? '' : null];
     for (let k = 0; k < morceaux.length; k++) {
       const m = morceaux[k];
       if (k === 0 && texte.startsWith('/') && m.t === '') continue;
+      const dernier = k === morceaux.length - 1;
+      if (o.globstar && m.joker && m.t === '**' && m.mq.every(Boolean)) { // « ** » seul dans son nom : zéro dossier ou davantage, à tous les niveaux
+        const suivants = [];
+        for (const base of bases) {
+          if (dernier) { if (base !== null) suivants.push(`${base}/`.replace(/^\/\//, '/')); for (const x of sousArbre(base, o, true)) suivants.push(x.nom); } else { suivants.push(base); for (const x of sousArbre(base, o, false)) suivants.push(x.nom); }
+        }
+        bases = suivants.slice(0, 5000);
+        if (bases.length === 0) break;
+        continue;
+      }
       const suivants = [];
       for (const base of bases) {
         const dossier = base === null ? cwd : (base === '' ? '/' : resoudreChemin(cwd, base));
-        if (!m.joker) { suivants.push(base === null ? m.t : `${base}/${m.t}`.replace(/^\/\//, '/')); continue; }
+        if (!m.joker) { if (base === null && m.t === '') continue; suivants.push(base === null ? m.t : `${base}/${m.t}`.replace(/^\/\//, '/')); continue; }
         if (type(dossier) !== 'dossier') continue;
-        const re = jokerVersRegex(m.t);
+        const re = o.ext && aGroupeEtendu(m.t)
+          ? motifEtendu([...m.t].map((c, q) => (m.mq[q] || !/[\\*?[\]()|@+!]/.test(c) ? c : `\\${c}`)).join(''), { segment: true, echap: true, nocase: o.nocase })
+          : jokerVersRegex(m.t, o.nocase, m.mq);
         for (const e of disque.lister(dossier)) {
-          if (e.nom.startsWith('.') && !m.t.startsWith('.')) continue;
+          if (e.nom.startsWith('.') && !m.t.startsWith('.') && !o.dotglob) continue;
           if (re.test(e.nom)) suivants.push(base === null ? e.nom : `${base}/${e.nom}`.replace(/^\/\//, '/'));
         }
       }
@@ -366,7 +402,7 @@ export function creerShell(optionsShell) {
       if (bases.length === 0) break;
     }
     const trouves = bases.filter((b) => b !== null && existe(chemin(b)));
-    return trouves.length > 0 ? trouves.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) : [texte];
+    return [...new Set(trouves)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   }
 
   // ----------------------------------------------------------------------------------------- interpréteur

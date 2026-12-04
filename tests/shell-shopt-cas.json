@@ -1,0 +1,352 @@
+[
+ {
+  "src": "shopt -s foo; echo \"c=$?\"; shopt -q extglob; echo \"q=$?\"; shopt -p extglob nullglob",
+  "sortie": "c=1\nq=1\nshopt -u extglob\nshopt -u nullglob\n",
+  "code": 1
+ },
+ {
+  "src": "shopt -s extglob\nshopt extglob; shopt -p extglob; shopt -q extglob; echo \"q=$?\"; shopt -u extglob; shopt -q extglob; echo \"q=$?\"",
+  "sortie": "extglob             \ton\nshopt -s extglob\nq=0\nq=1\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob nullglob; shopt -s",
+  "sortie": "checkwinsize        \ton\ncmdhist             \ton\ncomplete_fullquote  \ton\nextglob             \ton\nextquote            \ton\nforce_fignore       \ton\nglobasciiranges     \ton\nglobskipdots        \ton\nhostcomplete        \ton\ninteractive_comments\ton\nnullglob            \ton\npatsub_replacement  \ton\nprogcomp            \ton\npromptvars          \ton\nsourcepath          \ton\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -u nullglob foo; echo \"c=$?\"; shopt -u",
+  "sortie": "c=1\narray_expand_once   \toff\nassoc_expand_once   \toff\nautocd              \toff\nbash_source_fullpath\toff\ncdable_vars         \toff\ncdspell             \toff\ncheckhash           \toff\ncheckjobs           \toff\ncompat31            \toff\ncompat32            \toff\ncompat40            \toff\ncompat41            \toff\ncompat42            \toff\ncompat43            \toff\ncompat44            \toff\ndirexpand           \toff\ndirspell            \toff\ndotglob             \toff\nexecfail            \toff\nexpand_aliases      \toff\nextdebug            \toff\nextglob             \toff\nfailglob            \toff\nglobstar            \toff\ngnu_errfmt          \toff\nhistappend          \toff\nhistreedit          \toff\nhistverify          \toff\nhuponexit           \toff\ninherit_errexit     \toff\nlastpipe            \toff\nlithist             \toff\nlocalvar_inherit    \toff\nlocalvar_unset      \toff\nlogin_shell         \toff\nmailwarn            \toff\nno_empty_cmd_completion\toff\nnocaseglob          \toff\nnocasematch         \toff\nnoexpand_translation\toff\nnullglob            \toff\nprogcomp_alias      \toff\nrestricted_shell    \toff\nshift_verbose       \toff\nvarredir_close      \toff\nxpg_echo            \toff\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -so noglob; shopt -o noglob; shopt -uo noglob; shopt -o noglob; shopt -p -o noglob; shopt -po noglob errexit",
+  "sortie": "noglob              \ton\nnoglob              \toff\nset +o noglob\nset +o noglob\nset +o errexit\n",
+  "code": 1
+ },
+ {
+  "src": "shopt -s -u extglob 2>/dev/null; echo \"c=$?\"; shopt -x 2>/dev/null; echo \"c=$?\"; shopt -qs extglob; echo \"c=$?\"; shopt extglob nullglob; echo \"c=$?\"",
+  "sortie": "c=1\nc=2\nc=0\nextglob             \ton\nnullglob            \toff\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "shopt",
+  "sortie": "array_expand_once   \toff\nassoc_expand_once   \toff\nautocd              \toff\nbash_source_fullpath\toff\ncdable_vars         \toff\ncdspell             \toff\ncheckhash           \toff\ncheckjobs           \toff\ncheckwinsize        \ton\ncmdhist             \ton\ncompat31            \toff\ncompat32            \toff\ncompat40            \toff\ncompat41            \toff\ncompat42            \toff\ncompat43            \toff\ncompat44            \toff\ncomplete_fullquote  \ton\ndirexpand           \toff\ndirspell            \toff\ndotglob             \toff\nexecfail            \toff\nexpand_aliases      \toff\nextdebug            \toff\nextglob             \toff\nextquote            \ton\nfailglob            \toff\nforce_fignore       \ton\nglobasciiranges     \ton\nglobskipdots        \ton\nglobstar            \toff\ngnu_errfmt          \toff\nhistappend          \toff\nhistreedit          \toff\nhistverify          \toff\nhostcomplete        \ton\nhuponexit           \toff\ninherit_errexit     \toff\ninteractive_comments\ton\nlastpipe            \toff\nlithist             \toff\nlocalvar_inherit    \toff\nlocalvar_unset      \toff\nlogin_shell         \toff\nmailwarn            \toff\nno_empty_cmd_completion\toff\nnocaseglob          \toff\nnocasematch         \toff\nnoexpand_translation\toff\nnullglob            \toff\npatsub_replacement  \ton\nprogcomp            \ton\nprogcomp_alias      \toff\npromptvars          \ton\nrestricted_shell    \toff\nshift_verbose       \toff\nsourcepath          \ton\nvarredir_close      \toff\nxpg_echo            \toff\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -o",
+  "sortie": "allexport      \toff\nbraceexpand    \ton\nemacs          \toff\nerrexit        \toff\nerrtrace       \toff\nfunctrace      \toff\nhashall        \ton\nhistexpand     \toff\nhistory        \toff\nignoreeof      \toff\ninteractive-comments\ton\nkeyword        \toff\nmonitor        \toff\nnoclobber      \toff\nnoexec         \toff\nnoglob         \toff\nnolog          \toff\nnotify         \toff\nnounset        \toff\nonecmd         \toff\nphysical       \toff\npipefail       \toff\nposix          \toff\nprivileged     \toff\nverbose        \toff\nvi             \toff\nxtrace         \toff\n",
+  "code": 0
+ },
+ {
+  "src": "set -o; set +o | head -30",
+  "sortie": "allexport      \toff\nbraceexpand    \ton\nemacs          \toff\nerrexit        \toff\nerrtrace       \toff\nfunctrace      \toff\nhashall        \ton\nhistexpand     \toff\nhistory        \toff\nignoreeof      \toff\ninteractive-comments\ton\nkeyword        \toff\nmonitor        \toff\nnoclobber      \toff\nnoexec         \toff\nnoglob         \toff\nnolog          \toff\nnotify         \toff\nnounset        \toff\nonecmd         \toff\nphysical       \toff\npipefail       \toff\nposix          \toff\nprivileged     \toff\nverbose        \toff\nvi             \toff\nxtrace         \toff\nset +o allexport\nset -o braceexpand\nset +o emacs\nset +o errexit\nset +o errtrace\nset +o functrace\nset -o hashall\nset +o histexpand\nset +o history\nset +o ignoreeof\nset -o interactive-comments\nset +o keyword\nset +o monitor\nset +o noclobber\nset +o noexec\nset +o noglob\nset +o nolog\nset +o notify\nset +o nounset\nset +o onecmd\nset +o physical\nset +o pipefail\nset +o posix\nset +o privileged\nset +o verbose\nset +o vi\nset +o xtrace\n",
+  "code": 0
+ },
+ {
+  "src": "set -o noglob; set +o | grep noglob; set -f; set +f; set -o nope 2>/dev/null; echo \"c=$?\"",
+  "sortie": "set -o noglob\nc=2\n",
+  "code": 0
+ },
+ {
+  "src": "set -o errexit; shopt -o errexit; set +e; shopt -o errexit; set -o pipefail; false | true; echo $?; set +o pipefail; false | true; echo $?",
+  "sortie": "errexit             \ton\nerrexit             \toff\n1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; cd d; touch a b .h; echo *.x; shopt -s nullglob; echo *.x; echo \"[$(echo *.x)]\"; for f in *.x; do echo \"loop $f\"; done; set -- *.x; echo $#; echo a *.y b",
+  "sortie": "*.x\n\n[]\n0\na b\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; cd d; touch a b .h; shopt -s failglob\necho *.x; echo \"after\"\necho l2\necho *.x || echo alt; echo next\necho l3\n{ echo *.x; echo inner; }; echo after-group\necho l4\nfor i in 1 2; do echo *.x; echo in-loop; done; echo after-loop\necho l5\nf() { echo *.x; echo in-f; }; f; echo after-f\necho l6\necho a *.y b; echo c\necho l7\necho *; echo \"ok=$?\"",
+  "sortie": "l2\nl3\nl4\nl5\nl6\nl7\na b\nok=0\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; cd d; touch a b .h; echo *; shopt -s dotglob; echo *; echo .*; echo .h*; shopt -u dotglob; echo *",
+  "sortie": "a b\n.h a b\n.h\n.h\na b\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; cd d; touch a b .h; set -f; echo *; echo [ab]; echo ?; set +f; echo *; set -o noglob; echo *; set +o noglob; echo *",
+  "sortie": "*\n[ab]\n?\na b\n*\na b\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir -p a/x b/y .h/z; touch b.txt a/1.txt a/x/2.txt b/y/3.txt b/4.md .h/5.txt c.txt top.md\nshopt -s globstar\necho \"1:\" **/*.txt\necho \"2:\" **\necho \"3:\" **/\necho \"4:\" a/**\necho \"5:\" a/**/*.txt\necho \"6:\" **/x\necho \"7:\" ** | wc -w\nshopt -s dotglob\necho \"8:\" **/*.txt\nshopt -u dotglob\necho \"9:\" **/y/*\necho \"10:\" a**/1.txt\necho \"11:\" *\\*/x\nshopt -u globstar\necho \"12:\" **/*.txt",
+  "sortie": "1: a/1.txt a/x/2.txt b.txt b/y/3.txt c.txt\n2: a a/1.txt a/x a/x/2.txt b b.txt b/4.md b/y b/y/3.txt c.txt top.md\n3: a/ a/x/ b/ b/y/\n4: a/ a/1.txt a/x a/x/2.txt\n5: a/1.txt a/x/2.txt\n6: a/x\n12\n8: .h/5.txt a/1.txt a/x/2.txt b.txt b/y/3.txt c.txt\n9: b/y/3.txt\n10: a/1.txt\n11: **/x\n12: a/1.txt\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir -p a/b/c; touch a/f1 a/b/f2 a/b/c/f3 top; shopt -s globstar; for f in **/f*; do echo \"$f\"; done; echo **/c/; ls **/f3; echo \"$(echo a/**/f3)\"; echo a/**/b/**/f3; shopt -s nullglob; echo **/nope*; echo \"[$(echo **/zz)]\"",
+  "sortie": "a/b/c/f3\na/b/f2\na/f1\na/b/c/\na/b/c/f3\na/b/c/f3\na/b/c/f3\n\n[]\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir -p a/x b/y .h/z; touch b.txt a/1.txt a/x/2.txt b/y/3.txt b/4.md .h/5.txt c.txt top.md\nshopt -s extglob\necho \"13:\" @(a|b)\necho \"14:\" !(a|b)\necho \"15:\" *.@(txt|md)\necho \"16:\" +(b|c).txt\necho \"17:\" ?(c|top).txt\necho \"18:\" b*(.txt)\necho \"19:\" !(*.txt)\necho \"20:\" a/!(x)\necho \"21:\" @(a|b)/*\necho \"22:\" !(b).txt\necho \"23:\" !(b|c)*.txt\necho \"24:\" @(a|b)/@(1|4).*\necho \"25:\" *.!(txt)\necho \"26:\" @(top|c).@(txt|md)\necho \"27:\" @(nope|zip)\necho \"28:\" +([a-c]).txt\necho \"29:\" !(a|b|.h|top.md|c.txt|b.txt)",
+  "sortie": "13: a b\n14: b.txt c.txt top.md\n15: b.txt c.txt top.md\n16: b.txt c.txt\n17: c.txt\n18: b b.txt\n19: a b top.md\n20: a/1.txt\n21: a/1.txt a/x b/4.md b/y\n22: c.txt\n23: b.txt c.txt\n24: a/1.txt b/4.md\n25: top.md\n26: c.txt top.md\n27: @(nope|zip)\n28: b.txt c.txt\n29: !(a|b|.h|top.md|c.txt|b.txt)\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\ncase foo.txt in *.@(txt|md)) echo yes;; esac; case foo.png in *.@(txt|md)) echo yes;; *) echo no;; esac\ncase ab in +(a|b)) echo plus;; esac; case \"\" in *(a)) echo star-empty;; esac; case x in !(x)) echo bad;; !(y)) echo not-y;; esac\ncase abc in a?(b)c) echo q1;; esac; case ac in a?(b)c) echo q2;; esac; case abbc in a?(b)c) echo q3;; *) echo q3-no;; esac",
+  "sortie": "yes\nno\nplus\nstar-empty\nnot-y\nq1\nq2\nq3-no\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\n[[ abc == a@(b|x)c ]] && echo m1; [[ abc == !(a*) ]] || echo m2; [[ abc == !(x*) ]] && echo m3; [[ aXc == a@(b|X)c ]] && echo m4; [[ \"a b\" == a\\ @(b|c) ]] && echo m5; [[ ab == @(a)@(b) ]] && echo m6; [[ abab == +(ab) ]] && echo m7; [[ aba == +(ab) ]] || echo m8; [[ \"\" == ?(a) ]] && echo m9",
+  "sortie": "m1\nm2\nm3\nm4\nm5\nm6\nm7\nm8\nm9\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nx=foobar; echo \"${x#@(foo|bar)}\" \"${x%@(bar|baz)}\" \"${x//@(o|a)/_}\" \"${x/@(o|a)/_}\" \"${x##+(f|o)}\" \"${x%%+(a|r)}\" \"${x#!(f)}\"; y=aaa; echo \"${y//+(a)/X}\"; echo \"${x/!(f)/Z}\"",
+  "sortie": "bar foo f__b_r f_obar bar foob foobar\nX\nZ\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nx=file.tar.gz; echo ${x%.@(gz|bz2)} ${x%%.*(tar|gz|.)}",
+  "sortie": "file.tar file\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir t; cd t; touch a.c b.c a.h b.h c.o; echo !(*.c); echo !(*.c|*.h); echo *.@(c|h); echo @(a|b).*; rm -f -- !(*.h) ; echo *",
+  "sortie": "a.h b.h c.o\nc.o\na.c a.h b.c b.h\na.c a.h b.c b.h\na.h b.h\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir t; cd t; touch ab abab ababab a; echo +(ab) ; echo *(ab); echo ?(ab); echo @(ab); echo @(ab)*; echo !(ab)",
+  "sortie": "ab abab ababab\nab abab ababab\nab\nab\nab abab ababab\na abab ababab\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir -p t/sub; cd t; touch f1 f2 sub/g1; echo @(f|sub)*; echo @(sub)/*; echo */@(g1|g2); echo @(f1|f2|f3); echo @(f1|zz)",
+  "sortie": "f1 f2 sub\nsub/g1\nsub/g1\nf1 f2\nf1\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir t; cd t; touch 'a b' 'a)b' 'a|b' ab; echo @(a b|ab); echo a@(\\)|\\|)b; echo \"a b\"",
+  "sortie": "a b ab\na)b a|b\na b\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir t; cd t; touch A.TXT b.txt; shopt -s nocaseglob; echo *.txt; echo *.@(txt|md); echo [a]*; shopt -u nocaseglob; echo *.txt; echo *.TXT",
+  "sortie": "A.TXT b.txt\nA.TXT b.txt\nA.TXT\nb.txt\nA.TXT\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s nocasematch; case ABC in abc) echo ci;; esac; [[ ABC == abc ]] && echo ci2; [[ abc == A* ]] && echo ci3; [[ ABC =~ abc ]] && echo ci4; x=HELLO; echo \"${x/hello/bye}\"; shopt -u nocasematch; case ABC in abc) echo no;; *) echo cs;; esac; [[ ABC == abc ]] || echo cs2",
+  "sortie": "ci\nci2\nci3\nci4\nbye\ncs\ncs2\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s nocasematch extglob\ncase FOO.TXT in *.@(txt|md)) echo ci-ext;; esac; [[ ABC == @(abc|x) ]] && echo ci-ext2; [[ ABC == !(abc) ]] || echo ci-not",
+  "sortie": "ci-ext\nci-ext2\nci-not\n",
+  "code": 0
+ },
+ {
+  "src": "f() { shopt -s extglob\n}; f; shopt extglob; (shopt -s nullglob; shopt nullglob); shopt nullglob; ( set -f; echo *; ); echo *",
+  "sortie": "extglob             \ton\nnullglob            \ton\nnullglob            \toff\n*\n*\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\necho @(a|b)* ; echo x@(a|b); echo '@(a|b)'; echo \"@(a|b)\"; echo \\@(a|b)",
+  "sortie": "",
+  "code": 2
+ },
+ {
+  "src": "shopt -s extglob\nmkdir t; cd t; touch a1 a2 b1 'a*' 'x y'\necho a@(1|2); echo \"a\"@(1|2); echo @(a1|\"a*\"); echo a@(*); echo a\\*; echo \"a*\"; echo a?(1); echo a+([0-9])",
+  "sortie": "a1 a2\na1 a2\na* a1\na* a1 a2\na*\na*\na1\na1 a2\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir t; cd t; touch aa ab ba bb abc\necho @(a|b)@(a|b); echo !(a)?; echo ?(a)b; echo *(a|b); echo +(a)*; echo @(a*|*c); echo @(@(a)|b)b; echo !(!(a*))",
+  "sortie": "aa ab ba bb\nabc ba bb\nab\naa ab ba bb\naa ab abc\naa ab abc\nab bb\naa ab abc\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir t; cd t; touch a.x b.y c.x\nfor f in !(*.y); do echo \"f=$f\"; done; set -- @(a|c).x; echo \"$# $*\"; arr=(@(a|b).*); echo \"${#arr[@]} ${arr[*]}\"; echo $(echo @(a|b).*)",
+  "sortie": "f=a.x\nf=c.x\n2 a.x c.x\n2 a.x b.y\na.x b.y\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nshopt -s nullglob\nmkdir t; cd t; echo @(zz|yy); echo \"[$(echo !(*))]\"; touch k; echo !(k); echo \"[$(echo !(k))]\"",
+  "sortie": "\n[]\n\n[]\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob failglob\nmkdir t; cd t; touch k\necho @(zz|yy); echo not-reached\necho l2\necho @(k)",
+  "sortie": "l2\nk\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nx=abc\ncase $x in @(abc|def)) echo A;; esac\ncase $x in a@(b)c) echo B;; esac\ncase \"a(b\" in a\\(b) echo C;; esac\ncase \"a|b\" in a\\|b) echo D;; esac\ncase \"x\" in !(x|y)) echo E;; *) echo F;; esac\ncase \"ab\" in ?(a)?(b)) echo G;; esac\ncase \"\" in ?(a)) echo H;; esac\ncase \"aXb\" in a[[:upper:]]b) echo I;; esac\ncase \"aXb\" in a@([[:upper:]])b) echo J;; esac",
+  "sortie": "A\nB\nC\nD\nF\nG\nH\nI\nJ\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\n[[ x == !(y) ]] && echo 1; [[ y == !(y) ]] && echo 2; [[ \"\" == !(y) ]] && echo 3; [[ ab == @(a|ab) ]] && echo 4; [[ abc == *(a|b|c) ]] && echo 5; [[ abd == *(a|b|c) ]] && echo 6; [[ \"a(b\" == a\\(b ]] && echo 7; q='@(a|b)'; [[ a == $q ]] && echo 8; [[ a == \"$q\" ]] && echo 9; [[ '@(a|b)' == \"$q\" ]] && echo 10",
+  "sortie": "1\n3\n4\n5\n7\n8\n10\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\ns=\"hello world\"; echo \"${s#+([a-z])}\" \"${s##+([a-z])}\" \"${s%+([a-z])}\" \"${s%%+([a-z])}\" \"${s//+([a-z])/X}\" \"${s/@(hello|world)/Y}\" \"${s//@(hello|world)/Y}\"",
+  "sortie": "ello world  world hello worl hello  X X Y world Y Y\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob\nmkdir -p d/e; cd d; touch e/f g; echo @(e|g)/*; echo @(e|g)*; echo e/@(f)  ; echo !(e)/*; echo */!(f)",
+  "sortie": "e/f\ne g\ne/f\n!(e)/*\n*/!(f)\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob; echo done",
+  "sortie": "done\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s globstar\nmkdir -p a/b/c d; touch a/x.c a/b/y.c a/b/c/z.c d/w.c top.c; echo **/*.c; echo a/**/*.c; echo **/c/*.c; echo ./**/*.c; for f in **/; do echo \"[$f]\"; done; echo a/**; echo **/z.c",
+  "sortie": "a/b/c/z.c a/b/y.c a/x.c d/w.c top.c\na/b/c/z.c a/b/y.c a/x.c\na/b/c/z.c\n./a/b/c/z.c ./a/b/y.c ./a/x.c ./d/w.c ./top.c\n[a/]\n[a/b/]\n[a/b/c/]\n[d/]\na/ a/b a/b/c a/b/c/z.c a/b/y.c a/x.c\na/b/c/z.c\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s globstar nullglob\nmkdir -p a/b; touch a/b/f; echo **/nothing; echo a/**/f; echo \"[**/q]\"; echo \"**\"; echo '**/f'; echo \"$(echo **/f)\"",
+  "sortie": "\na/b/f\n[**/q]\n**\n**/f\na/b/f\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s globstar\nmkdir -p a b; touch a/f b/f; echo **/f; echo \"**/f\"; x='**/f'; echo $x; echo \"$x\"",
+  "sortie": "a/f b/f\n**/f\na/f b/f\n**/f\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir -p a .b; touch a/f .b/f .c; shopt -s globstar; echo **/f; echo **; shopt -s dotglob; echo **/f; echo **; echo *; echo */*",
+  "sortie": "a/f\na a/f\n.b/f a/f\n.b .b/f .c a a/f\n.b .c a\n.b/f a/f\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir t; cd t; touch a b c; shopt -s nullglob failglob; echo [xy]*; echo after",
+  "sortie": "",
+  "code": 1
+ },
+ {
+  "src": "mkdir t; cd t; touch a b c; shopt -s failglob; echo *; echo [xy]*; echo after\necho next-line; echo \"$?\"",
+  "sortie": "a b c\nnext-line\n0\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir t; cd t; touch a b; shopt -s failglob; false || echo [zz]; echo same-line\necho \"c=$?\"; x=[zz]; echo \"x=$x\"; echo \"[zz]\"; echo '[zz]'",
+  "sortie": "c=1\nx=[zz]\n[zz]\n[zz]\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir t; cd t; touch a b; shopt -s failglob; echo $(echo [zz]); echo \"next\"\necho l2; ( echo [zz]; echo in-sub ); echo after-sub\necho l3; cat [zz] 2>/dev/null; echo \"c=$?\"",
+  "sortie": "\nnext\nl2\nafter-sub\nl3\n",
+  "code": 1
+ },
+ {
+  "src": "shopt -s nullglob; mkdir t; cd t; touch ab; echo [x]* ab? a?; ls [x]* 2>/dev/null | wc -l; echo no-glob-here; x=($(echo [q]*)); echo \"${#x[@]}\"; set -- [q]* ; echo $#",
+  "sortie": "ab\n1\nno-glob-here\n0\n0\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir t; cd t; touch a b; set -f; echo *; x=*; echo $x; echo [ab]; for i in *; do echo \"$i\"; done; set +f; echo *; set -o noglob; echo *; shopt -u nullglob; set +o noglob; echo *",
+  "sortie": "*\n*\n[ab]\n*\na b\n*\na b\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir t; cd t; touch a b; set -f; shopt -s extglob\necho @(a|b)\necho *",
+  "sortie": "@(a|b)\n*\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s dotglob; mkdir t; cd t; touch .a .b c; echo *; echo .*; echo ?; echo [.]*; echo .?",
+  "sortie": ".a .b c\n.a .b\nc\n.a .b\n.a .b\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir t; cd t; touch Aa bB 'Cc'; shopt -s nocaseglob; echo a*; echo [A]*; echo [a-b]*; echo *B; echo C?; shopt -u nocaseglob; echo a*",
+  "sortie": "Aa\nAa\nAa bB\nbB\nCc\na*\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir -p T/Sub; cd T; touch Sub/F; shopt -s nocaseglob; echo s*/f; echo S*/f*; echo sub/*",
+  "sortie": "s*/f\nSub/F\nsub/*\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s nocasematch\ncase \"Hello\" in hello) echo 1;; esac; case \"hello\" in H*) echo 2;; esac; case \"x\" in [A-Z]) echo 3;; esac; [[ \"a\" == [A-Z] ]] && echo 4; [[ \"Z\" == [a-c] ]] || echo 5\nx=aAbB; echo \"${x//a/-}\"; echo \"${x/B/_}\"; echo \"${x#a}\" \"${x##A}\" \"${x%B}\"",
+  "sortie": "1\n2\n3\n4\n5\n--bB\naA_B\nAbB aAbB aAb\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s nocasematch\n[[ \"FOO\" =~ ^foo$ ]] && echo r1; [[ \"FOO\" =~ ^f(o+)$ ]] && echo \"r2 ${BASH_REMATCH[1]}\"; shopt -u nocasematch; [[ \"FOO\" =~ ^foo$ ]] || echo r3",
+  "sortie": "r1\nr2 OO\nr3\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s nullglob; shopt -u nullglob; shopt -q nullglob; echo $?; shopt -s nullglob; shopt -q nullglob; echo $?; shopt -q nullglob extglob; echo $?; shopt -q nullglob foo; echo $?",
+  "sortie": "1\n0\n1\n1\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob; shopt -u extglob; shopt extglob; shopt -s extglob; shopt extglob nullglob globstar; echo \"c=$?\"",
+  "sortie": "extglob             \toff\nextglob             \ton\nnullglob            \toff\nglobstar            \toff\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -p; echo ---; shopt -po",
+  "sortie": "shopt -u array_expand_once\nshopt -u assoc_expand_once\nshopt -u autocd\nshopt -u bash_source_fullpath\nshopt -u cdable_vars\nshopt -u cdspell\nshopt -u checkhash\nshopt -u checkjobs\nshopt -s checkwinsize\nshopt -s cmdhist\nshopt -u compat31\nshopt -u compat32\nshopt -u compat40\nshopt -u compat41\nshopt -u compat42\nshopt -u compat43\nshopt -u compat44\nshopt -s complete_fullquote\nshopt -u direxpand\nshopt -u dirspell\nshopt -u dotglob\nshopt -u execfail\nshopt -u expand_aliases\nshopt -u extdebug\nshopt -u extglob\nshopt -s extquote\nshopt -u failglob\nshopt -s force_fignore\nshopt -s globasciiranges\nshopt -s globskipdots\nshopt -u globstar\nshopt -u gnu_errfmt\nshopt -u histappend\nshopt -u histreedit\nshopt -u histverify\nshopt -s hostcomplete\nshopt -u huponexit\nshopt -u inherit_errexit\nshopt -s interactive_comments\nshopt -u lastpipe\nshopt -u lithist\nshopt -u localvar_inherit\nshopt -u localvar_unset\nshopt -u login_shell\nshopt -u mailwarn\nshopt -u no_empty_cmd_completion\nshopt -u nocaseglob\nshopt -u nocasematch\nshopt -u noexpand_translation\nshopt -u nullglob\nshopt -s patsub_replacement\nshopt -s progcomp\nshopt -u progcomp_alias\nshopt -s promptvars\nshopt -u restricted_shell\nshopt -u shift_verbose\nshopt -s sourcepath\nshopt -u varredir_close\nshopt -u xpg_echo\n---\nset +o allexport\nset -o braceexpand\nset +o emacs\nset +o errexit\nset +o errtrace\nset +o functrace\nset -o hashall\nset +o histexpand\nset +o history\nset +o ignoreeof\nset -o interactive-comments\nset +o keyword\nset +o monitor\nset +o noclobber\nset +o noexec\nset +o noglob\nset +o nolog\nset +o notify\nset +o nounset\nset +o onecmd\nset +o physical\nset +o pipefail\nset +o posix\nset +o privileged\nset +o verbose\nset +o vi\nset +o xtrace\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extglob nullglob globstar dotglob failglob nocaseglob nocasematch; shopt -s | head -40; echo ---; shopt -u",
+  "sortie": "checkwinsize        \ton\ncmdhist             \ton\ncomplete_fullquote  \ton\ndotglob             \ton\nextglob             \ton\nextquote            \ton\nfailglob            \ton\nforce_fignore       \ton\nglobasciiranges     \ton\nglobskipdots        \ton\nglobstar            \ton\nhostcomplete        \ton\ninteractive_comments\ton\nnocaseglob          \ton\nnocasematch         \ton\nnullglob            \ton\npatsub_replacement  \ton\nprogcomp            \ton\npromptvars          \ton\nsourcepath          \ton\n---\narray_expand_once   \toff\nassoc_expand_once   \toff\nautocd              \toff\nbash_source_fullpath\toff\ncdable_vars         \toff\ncdspell             \toff\ncheckhash           \toff\ncheckjobs           \toff\ncompat31            \toff\ncompat32            \toff\ncompat40            \toff\ncompat41            \toff\ncompat42            \toff\ncompat43            \toff\ncompat44            \toff\ndirexpand           \toff\ndirspell            \toff\nexecfail            \toff\nexpand_aliases      \toff\nextdebug            \toff\ngnu_errfmt          \toff\nhistappend          \toff\nhistreedit          \toff\nhistverify          \toff\nhuponexit           \toff\ninherit_errexit     \toff\nlastpipe            \toff\nlithist             \toff\nlocalvar_inherit    \toff\nlocalvar_unset      \toff\nlogin_shell         \toff\nmailwarn            \toff\nno_empty_cmd_completion\toff\nnoexpand_translation\toff\nprogcomp_alias      \toff\nrestricted_shell    \toff\nshift_verbose       \toff\nvarredir_close      \toff\nxpg_echo            \toff\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s expand_aliases cdspell autocd; shopt expand_aliases cdspell autocd; shopt -u expand_aliases; shopt -p expand_aliases",
+  "sortie": "expand_aliases      \ton\ncdspell             \ton\nautocd              \ton\nshopt -u expand_aliases\n",
+  "code": 1
+ },
+ {
+  "src": "shopt -s xpg_echo lastpipe checkjobs; shopt -s | grep -E \"xpg|lastpipe|checkjobs\"; shopt -pq extglob; echo \"c=$?\"",
+  "sortie": "checkjobs           \ton\nlastpipe            \ton\nxpg_echo            \ton\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "set -o noglob; shopt -o noglob; set +o noglob; shopt -o noglob; set -o allexport; set -o | grep allexport; set +o | grep allexport; set -o noclobber; set +o noclobber; set -o | grep -c \" on\"",
+  "sortie": "noglob              \ton\nnoglob              \toff\nallexport      \ton\nset -o allexport\n0\n",
+  "code": 1
+ },
+ {
+  "src": "set -f -u -e; set +o | grep -E \"noglob|nounset|errexit\"; set +f +u +e; set +o | grep -E \"noglob|nounset|errexit\"",
+  "sortie": "set -o errexit\nset -o noglob\nset -o nounset\nset +o errexit\nset +o noglob\nset +o nounset\n",
+  "code": 0
+ },
+ {
+  "src": "set -efu; set -o | grep -E \"^(noglob|nounset|errexit)\"; set +efu; set -o | grep -E \"^(noglob|nounset|errexit)\"",
+  "sortie": "errexit        \ton\nnoglob         \ton\nnounset        \ton\nerrexit        \toff\nnoglob         \toff\nnounset        \toff\n",
+  "code": 0
+ },
+ {
+  "src": "set -o vi; set -o | grep \"^vi\"; set +o vi; set -o emacs; set -o | grep emacs; set -o posix; set -o | grep posix",
+  "sortie": "vi             \ton\nemacs          \ton\nposix          \ton\n",
+  "code": 0
+ },
+ {
+  "src": "set -o | wc -l; set +o | wc -l; shopt | wc -l; shopt -o | wc -l; shopt -p | wc -l",
+  "sortie": "27\n27\n59\n27\n59\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local x; shopt -s nullglob; echo *.zz; }; mkdir t; cd t; echo *.zz; f; echo *.zz; shopt -u nullglob; echo *.zz",
+  "sortie": "*.zz\n\n\n*.zz\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir t; cd t; touch a; (shopt -s nullglob; echo *.q); echo *.q; ( set -f; echo * ); echo *",
+  "sortie": "\n*.q\n*\na\n",
+  "code": 0
+ }
+]

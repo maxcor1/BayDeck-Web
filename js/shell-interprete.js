@@ -6,6 +6,7 @@
 // Aucune page web ici (les accès au disque passent par les crochets `h`) : testé avec `node --test`.
 
 import { analyserScript, analyserMotBrut } from './shell-analyse.js';
+import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { evaluerArith, ErreurArith } from './shell-arith.js';
 import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
 import { regexPosix, formaterPrintf, ErreurTexte } from './shell-texte.js';
@@ -29,13 +30,23 @@ class Rupture extends Signal { constructor(genre, n) { super(genre); this.genre 
 class Interruption extends Signal { constructor(trop = false) { super('interruption'); this.trop = trop; } }
 /** Une erreur de l'exécution dont le message est prêt à être affiché (variable non définie, division par zéro…). */
 class ErreurExec extends Error {}
+/** « shopt -s failglob » : un motif sans correspondance annule la ligne en cours (comme bash). */
+class ErreurGlob extends ErreurExec {}
+
+/** Les options de « shopt » avec leur valeur au départ (celles d'un `bash -c`), et celles de « set -o ». */
+const SHOPT_DEFAUT = Object.fromEntries(('array_expand_once assoc_expand_once autocd bash_source_fullpath cdable_vars cdspell checkhash checkjobs checkwinsize:1 cmdhist:1 compat31 compat32 compat40 compat41 compat42 compat43 compat44 complete_fullquote:1 direxpand dirspell dotglob execfail expand_aliases extdebug extglob extquote:1 failglob force_fignore:1 globasciiranges:1 globskipdots:1 globstar gnu_errfmt histappend histreedit histverify hostcomplete:1 huponexit inherit_errexit interactive_comments:1 lastpipe lithist localvar_inherit localvar_unset login_shell mailwarn no_empty_cmd_completion nocaseglob nocasematch noexpand_translation nullglob patsub_replacement:1 progcomp:1 progcomp_alias promptvars:1 restricted_shell shift_verbose sourcepath:1 varredir_close xpg_echo').split(' ').map((x) => { const [n, v] = x.split(':'); return [n, v === '1']; }));
+const SETO_DEFAUT = Object.fromEntries(('allexport braceexpand:1 emacs errexit errtrace functrace hashall:1 histexpand history ignoreeof interactive-comments:1 keyword monitor noclobber noexec noglob nolog notify nounset onecmd physical pipefail posix privileged verbose vi xtrace').split(' ').map((x) => { const [n, v] = x.split(':'); return [n, v === '1']; }));
+/** Les lettres de « set -x » et le nom d'option qu'elles activent. */
+const LETTRES_SET = { a: 'allexport', B: 'braceexpand', b: 'notify', C: 'noclobber', e: 'errexit', E: 'errtrace', f: 'noglob', h: 'hashall', H: 'histexpand', k: 'keyword', m: 'monitor', n: 'noexec', p: 'privileged', P: 'physical', t: 'onecmd', T: 'functrace', u: 'nounset', v: 'verbose', x: 'xtrace' };
 
 const echapperRegex = (c) => c.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
 const CLASSES_GLOB = { alpha: 'a-zA-Z', digit: '0-9', alnum: 'a-zA-Z0-9', upper: 'A-Z', lower: 'a-z', space: ' \\t\\n\\r\\f\\v', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f' };
 const memoGlob = new Map();
 /** Un motif de joker (avec « \x » pour un signe littéral) en expression régulière qui doit couvrir tout le texte. */
-export function globVersRegex(motif) {
-  let re = memoGlob.get(motif);
+export function globVersRegex(motif, ext = false, nocase = false) {
+  if (ext && aGroupeEtendu(motif)) return motifEtendu(motif, { nocase }); // shopt -s extglob : @(a|b), !(a|b)…
+  const cle = nocase ? `i${motif}` : motif;
+  let re = memoGlob.get(cle);
   if (re) return re;
   let r = '';
   for (let i = 0; i < motif.length; i++) {
@@ -55,9 +66,9 @@ export function globVersRegex(motif) {
       r += `[${nie ? '^' : ''}${classe}]`; i = j;
     } else r += echapperRegex(c);
   }
-  re = new RegExp(`^${r}$`, 's');
+  re = new RegExp(`^${r}$`, nocase ? 'si' : 's');
   if (memoGlob.size > 1000) memoGlob.clear();
-  memoGlob.set(motif, re);
+  memoGlob.set(cle, re);
   return re;
 }
 
@@ -120,7 +131,13 @@ export function creerInterprete(h) {
   let portees = [];
   let params = { args: [], nom: 'devsh' };
   let getoptsSp = 0; // `getopts` : position dans un argument groupé (« -abc ») ; 0 = au début d'un argument
-  let options = { e: false, u: false, x: false, pipefail: false };
+  let options = { e: false, u: false, x: false, pipefail: false, f: false, shopt: {}, autres: {} }; // shopt / autres : seulement ce qui diffère des valeurs de départ
+  const shoptOn = (nom) => options.shopt[nom] ?? SHOPT_DEFAUT[nom] ?? false;
+  /** L'état d'une option de « set -o » (les quatre qui ont un effet ont leur propre drapeau). */
+  const setoOn = (nom) => (nom === 'errexit' ? options.e : nom === 'nounset' ? options.u : nom === 'xtrace' ? options.x : nom === 'pipefail' ? options.pipefail : nom === 'noglob' ? options.f : options.autres[nom] ?? SETO_DEFAUT[nom] ?? false);
+  const setSetO = (nom, v) => {
+    if (nom === 'errexit') options.e = v; else if (nom === 'nounset') options.u = v; else if (nom === 'xtrace') options.x = v; else if (nom === 'pipefail') options.pipefail = v; else if (nom === 'noglob') options.f = v; else options.autres[nom] = v;
+  };
   let profFonctions = 0; let profSousShells = 0;
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
@@ -141,7 +158,7 @@ export function creerInterprete(h) {
       case '0': return params.nom;
       case '$': return '1000';
       case '!': return dernierPid === null ? '' : String(dernierPid);
-      case '-': return `${options.e ? 'e' : ''}${options.u ? 'u' : ''}${options.x ? 'x' : ''}`;
+      case '-': return [...'abefhkmnptuvxBCHP'].filter((l) => setoOn(LETTRES_SET[l])).join('');
       case 'RANDOM': return String(Math.floor(Math.random() * 32768));
       case 'SECONDS': return String(Math.floor((Date.now() - debut) / 1000));
       case 'LINENO': return String(ligneCourante);
@@ -261,7 +278,7 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -284,6 +301,7 @@ export function creerInterprete(h) {
       if (e instanceof Sortie) return e.code;
       if (e instanceof Retour) return e.code;
       if (e instanceof Rupture) return 0;
+      if (e instanceof ErreurGlob) return 1; // failglob : la ligne du sous-shell est abandonnée, pas celle du shell qui l'a lancé
       throw e;
     } finally { profSousShells--; restaurer(p); }
   }
@@ -336,7 +354,7 @@ export function creerInterprete(h) {
     }
   }
 
-  const motif = (texte) => globVersRegex(texte);
+  const motif = (texte, ci = false) => globVersRegex(texte, shoptOn('extglob'), ci && shoptOn('nocasematch')); // nocasematch ne joue que pour « ${v/motif/…} », pas pour # ni %
   function retirerPrefixe(v, m, long) {
     const re = motif(m);
     if (long) { for (let k = v.length; k >= 0; k--) if (re.test(v.slice(0, k))) return v.slice(k); } else { for (let k = 0; k <= v.length; k++) if (re.test(v.slice(0, k))) return v.slice(k); }
@@ -349,7 +367,7 @@ export function creerInterprete(h) {
   }
   function remplacerMotif(v, m, rempl, tout, ancre) {
     if (m === '') return v;
-    const re = motif(m);
+    const re = motif(m, true);
     const n = v.length; let sortie = ''; let i = 0; let fait = false;
     while (i <= n) {
       if (fait && !tout) break;
@@ -490,7 +508,7 @@ export function creerInterprete(h) {
     return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : x.s)).join('');
   }
   async function texteMotif(mot, io) {
-    return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : (x.prot ? x.s.replace(/[\\*?[\]]/g, '\\$&') : x.s))).join('');
+    return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : (x.prot ? x.s.replace(/[\\*?[\]()|@+!]/g, '\\$&') : x.s))).join('');
   }
 
   /** « {a,b} » et « {1..3} » dans les morceaux sans guillemets d'un mot. */
@@ -542,6 +560,18 @@ export function creerInterprete(h) {
     return sortie;
   }
 
+  /** Quels caractères d'un champ jouent le rôle de joker : « * ? [ », et avec extglob les groupes « @(…) » entiers. */
+  function masqueGlob(ch) {
+    const m = ch.map((x) => x.glob && '*?['.includes(x.c));
+    if (!shoptOn('extglob')) return m;
+    for (let i = 0; i < ch.length - 1; i++) {
+      if (!ch[i].glob || !'@?*+!'.includes(ch[i].c) || ch[i + 1].c !== '(' || !ch[i + 1].glob) continue;
+      let prof = 0; let j = i + 1;
+      for (; j < ch.length; j++) { if (!ch[j].glob) continue; if (ch[j].c === '(') prof++; else if (ch[j].c === ')' && --prof === 0) break; }
+      if (j < ch.length) for (let k = i; k <= j; k++) if (ch[k].glob) m[k] = true;
+    }
+    return m;
+  }
   /** Développe un mot en une liste de champs : accolades, variables, découpage, jokers. */
   async function developperMot(mot, io) {
     const sortie = [];
@@ -566,8 +596,13 @@ export function creerInterprete(h) {
       finChamp();
       for (const ch of champs) {
         const texte = ch.map((x) => x.c).join('');
-        if (ch.some((x) => x.glob && '*?['.includes(x.c))) for (const r of h.glob(texte, ch.map((x) => x.glob && '*?['.includes(x.c)))) sortie.push(r);
-        else sortie.push(texte);
+        const masque = options.f ? [] : masqueGlob(ch);
+        if (masque.some(Boolean)) {
+          const trouves = h.glob(texte, masque, { ext: shoptOn('extglob'), dotglob: shoptOn('dotglob'), globstar: shoptOn('globstar'), nocase: shoptOn('nocaseglob') });
+          if (trouves.length > 0) sortie.push(...trouves);
+          else if (shoptOn('failglob')) { io.err(`${T.erreurs.pasDeCorrespondance(texte)}\n`); throw new ErreurGlob(texte); }
+          else if (!shoptOn('nullglob')) sortie.push(texte);
+        } else sortie.push(texte);
       }
     }
     return sortie;
@@ -675,16 +710,23 @@ export function creerInterprete(h) {
     }
   }
 
-  async function seq(n, io) {
-    let code = 0;
-    for (const c of n.cmds) {
+  /** `haut` : la liste de tête d'un texte (ligne tapée, script) ; un motif sans correspondance sous « failglob » en abandonne la ligne en cours, pas le reste. */
+  async function seq(n, io, haut = false) {
+    let code = 0; let saut = false;
+    for (let k = 0; k < n.cmds.length; k++) {
+      if (saut && n.nl?.[k] !== true) continue;
+      saut = false;
       echecTolere = false;
-      code = await exec(c, io);
+      try { code = await exec(n.cmds[k], io); } catch (e) {
+        if (!haut || !(e instanceof ErreurGlob)) throw e;
+        code = 1; saut = true;
+      }
       vars.set('?', String(code));
       if (options.e && code !== 0 && enCondition === 0 && !echecTolere) throw new Sortie(code);
     }
     return code;
   }
+  const execHaut = (ast, io) => (ast.t === 'seq' ? seq(ast, io, true) : exec(ast, io));
   async function enCond(f) { enCondition++; try { return await f(); } finally { enCondition--; } }
 
   async function etOu(n, io) {
@@ -1001,7 +1043,7 @@ export function creerInterprete(h) {
     const valeur = await developperTexteDe(n.mot, io);
     for (const b of n.branches) {
       for (const m of b.motifs) {
-        if (globVersRegex(await texteMotif(m, io)).test(valeur)) return exec(b.corps, io);
+        if (globVersRegex(await texteMotif(m, io), shoptOn('extglob'), shoptOn('nocasematch')).test(valeur)) return exec(b.corps, io);
       }
     }
     return 0;
@@ -1010,10 +1052,10 @@ export function creerInterprete(h) {
   const hooksTest = () => ({
     type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
     taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
-    glob: (t, m) => globVersRegex(m).test(t),
+    glob: (t, m) => globVersRegex(m, shoptOn('extglob'), shoptOn('nocasematch')).test(t),
     regex: (t, m) => {
       let r;
-      try { r = regexPosix(m, { etendu: true }).exec(t); } catch (e) { if (e instanceof ErreurTexte) throw new ErreurTest('regex', m); throw e; }
+      try { r = regexPosix(m, { etendu: true, insensible: shoptOn('nocasematch') }).exec(t); } catch (e) { if (e instanceof ErreurTexte) throw new ErreurTest('regex', m); throw e; }
       // BASH_REMATCH : [0] = le texte reconnu, puis un élément par groupe « ( ) » ; vide quand rien ne correspond
       const tab = new Tab(false);
       if (r) r.forEach((x, k) => tab.m.set(k, x ?? ''));
@@ -1212,7 +1254,7 @@ export function creerInterprete(h) {
     if (r.erreur) { io.err(`${messageAnalyse(r.erreur)}\n`); return 2; }
     const ancien = params;
     if (args !== null) params = { args, nom: nom ?? ancien.nom };
-    try { return await exec(r.ast, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { if (args !== null) params = ancien; }
+    try { return await execHaut(r.ast, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { if (args !== null) params = ancien; }
   }
   /** Un script lancé dans son propre sous-shell : `exit` ne le quitte que lui, et son piège EXIT s'exécute à la fin. */
   async function lancerScript(texte, nom, args, io) {
@@ -1423,6 +1465,7 @@ export function creerInterprete(h) {
     },
     xargs(ctx) { return xargsCmd(ctx); },
     getopts(ctx) { getoptsCmd(ctx); },
+    shopt(ctx) { shoptCmd(ctx); },
     mapfile(ctx) { mapfileCmd(ctx, 'mapfile'); },
     readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
   };
@@ -1528,6 +1571,38 @@ export function creerInterprete(h) {
     }
   }
 
+  /** shopt [-pqsu] [-o] [option…] : les options du shell (extglob, globstar, nullglob…) ; avec -o, celles de « set -o ». */
+  function shoptCmd(ctx) {
+    const args = [...ctx.args]; const f = { s: false, u: false, q: false, p: false, o: false };
+    while (args.length > 0 && /^-./.test(args[0]) && args[0] !== '--') {
+      for (const l of args.shift().slice(1)) {
+        if (!(l in f)) { ctx.err(T.erreurs.option('shopt', `-${l}`)); ctx.err(T.erreurs.shoptUsage); ctx.code = 2; return; }
+        f[l] = true;
+      }
+    }
+    if (args[0] === '--') args.shift();
+    if (f.s && f.u) { ctx.err(T.erreurs.shoptConflit); ctx.code = 1; return; }
+    const table = f.o ? SETO_DEFAUT : SHOPT_DEFAUT; const etat = f.o ? setoOn : shoptOn;
+    const ligne = (nom) => {
+      const on = etat(nom);
+      if (f.p) return f.o ? `set ${on ? '-' : '+'}o ${nom}\n` : `shopt -${on ? 's' : 'u'} ${nom}\n`;
+      return `${nom.padEnd(f.o && args.length === 0 ? 15 : 20)}\t${on ? 'on' : 'off'}\n`;
+    };
+    if (args.length === 0) {
+      if (f.q) return;
+      for (const nom of Object.keys(table)) if ((!f.s || etat(nom)) && (!f.u || !etat(nom))) ctx.out(ligne(nom));
+      return;
+    }
+    let code = 0;
+    for (const nom of args) {
+      if (!(nom in table)) { ctx.err(T.erreurs.optionShell('shopt', nom)); code = 1; continue; }
+      if (f.s || f.u) { if (f.o) setSetO(nom, f.s); else options.shopt[nom] = f.s; continue; }
+      if (!etat(nom)) code = 1;
+      if (!f.q) ctx.out(ligne(nom));
+    }
+    ctx.code = code;
+  }
+
   function setCmd(ctx) {
     const args = [...ctx.args];
     if (args.length === 0) {
@@ -1539,16 +1614,18 @@ export function creerInterprete(h) {
       const a = args.shift();
       if (a === '--') { params = { ...params, args }; return; }
       if (a === '-o' || a === '+o') {
-        const o = args.shift();
-        if (o === undefined) { ctx.out(`pipefail ${options.pipefail ? 'on' : 'off'}\n`); return; }
-        if (o === 'pipefail') options.pipefail = a === '-o'; else if (o === 'errexit') options.e = a === '-o'; else if (o === 'nounset') options.u = a === '-o'; else if (o === 'xtrace') options.x = a === '-o';
-        else { ctx.err(T.erreurs.option('set', `${a} ${o}`)); ctx.code = 2; return; }
+        const o = args[0] !== undefined && !/^[-+]/.test(args[0]) ? args.shift() : undefined;
+        if (o === undefined) { // « set -o » : le tableau des options ; « set +o » : les commandes qui les rétablissent
+          for (const nom of Object.keys(SETO_DEFAUT)) ctx.out(a === '-o' ? `${nom.padEnd(15)}\t${setoOn(nom) ? 'on' : 'off'}\n` : `set ${setoOn(nom) ? '-' : '+'}o ${nom}\n`);
+          continue;
+        }
+        if (!(o in SETO_DEFAUT)) { ctx.err(T.erreurs.optionShell('set', o)); ctx.code = 2; return; }
+        setSetO(o, a === '-o');
         continue;
       }
       if (/^[-+][a-zA-Z]+$/.test(a)) {
         for (const f of a.slice(1)) {
-          if (f === 'e') options.e = a[0] === '-'; else if (f === 'u') options.u = a[0] === '-'; else if (f === 'x') options.x = a[0] === '-';
-          else if (f === 'f' || f === 'C' || f === 'v' || f === 'm' || f === 'b' || f === 'B' || f === 'h') { /* sans effet ici */ } else { ctx.err(T.erreurs.option('set', `${a[0]}${f}`)); ctx.code = 2; return; }
+          if (LETTRES_SET[f]) setSetO(LETTRES_SET[f], a[0] === '-'); else { ctx.err(T.erreurs.option('set', `${a[0]}${f}`)); ctx.code = 2; return; }
         }
         continue;
       }
@@ -1852,11 +1929,12 @@ export function creerInterprete(h) {
     let code = 0;
     const erreur = (m) => { const sg = { flux: 'erreur', texte: `${m}\n` }; segmentsSortie.push(sg); surSegment?.(sg); };
     if (erreurAnalyse) { erreur(messageAnalyse(erreurAnalyse)); code = 2; } else {
-      try { code = await exec(ast, io); } catch (e) {
+      try { code = await execHaut(ast, io); } catch (e) {
         if (e instanceof Sortie) { code = e.code; etat.quitter = true; try { await finDeScript(code, io); } catch { /* ignoré */ } }
         else if (e instanceof Retour) code = e.code;
         else if (e instanceof Rupture) code = 0;
         else if (e instanceof Interruption) { if (e.trop) erreur(T.erreurs.trop); else if (!enfant) erreur(T.interrompu); code = e.trop ? 1 : 130; }
+        else if (e instanceof ErreurGlob) code = 1;
         else if (e instanceof ErreurExec) { erreur(e.message); code = 1; }
         else throw e;
       }

@@ -4187,6 +4187,10 @@ const terminalFr = {
     pasDossier: (c, p) => `${c} : ${p} : n’est pas un dossier`,
     existe: (c, p) => `${c} : ${p} : existe déjà`,
     manque: (c, quoi) => `${c} : ${quoi} manquant`,
+    pasDeCorrespondance: (m) => `pas de correspondance : ${m}`,
+    optionShell: (c, n) => `${c} : ${n} : nom d’option du shell invalide`,
+    shoptConflit: 'shopt : impossible d’activer et de désactiver des options en même temps',
+    shoptUsage: 'shopt : utilisation : shopt [-pqsu] [-o] [nom_option …]',
     option: (c, o) => `${c} : option invalide : « ${o} »`,
     binaire: (c, p) => `${c} : ${p} : fichier binaire (non affiché)`,
     racine: (c) => `${c} : refus de toucher à la racine « / »`,
@@ -4458,6 +4462,7 @@ const terminalFr = {
       eval: 'eval texte… : exécute le texte comme une commande',
       read: 'read [-r] [-p invite] [-n N] [-d délim] [-a tableau] [nom…] : lit une ligne dans des variables ou un tableau (REPLY par défaut)',
       getopts: 'getopts optstring nom [arguments] : lit une option à chaque appel (OPTARG, OPTIND ; « : » au début = erreurs silencieuses)',
+      shopt: 'shopt [-pqsu] [-o] [option …] : active (-s), désactive (-u) ou affiche les options du shell : extglob (@(a|b), !(a|b)…), globstar (**), nullglob, failglob, dotglob, nocaseglob, nocasematch… ; -o : les options de « set -o »',
       mapfile: 'mapfile [-t] [-n N] [-s N] [-O début] [-d délim] [tableau] : lit les lignes de l’entrée dans un tableau (MAPFILE par défaut)',
       readarray: 'readarray : comme mapfile',
       shift: 'shift [n] : décale les arguments $1, $2…',
@@ -5763,6 +5768,10 @@ const terminalEn = {
     pasDossier: (c, p) => `${c}: ${p}: not a directory`,
     existe: (c, p) => `${c}: ${p}: already exists`,
     manque: (c, quoi) => `${c}: missing ${quoi}`,
+    pasDeCorrespondance: (m) => `no match: ${m}`,
+    optionShell: (c, n) => `${c}: ${n}: invalid shell option name`,
+    shoptConflit: 'shopt: cannot set and unset shell options simultaneously',
+    shoptUsage: 'shopt: usage: shopt [-pqsu] [-o] [optname …]',
     option: (c, o) => `${c}: invalid option: “${o}”`,
     binaire: (c, p) => `${c}: ${p}: binary file (not shown)`,
     racine: (c) => `${c}: refusing to touch the root “/”`,
@@ -6034,6 +6043,7 @@ const terminalEn = {
       eval: 'eval text…: runs the text as a command',
       read: 'read [-r] [-p prompt] [-n N] [-d delim] [-a array] [name…]: reads a line into variables or an array (REPLY by default)',
       getopts: 'getopts optstring name [arguments]: reads one option per call (OPTARG, OPTIND; a leading \':\' silences errors)',
+      shopt: 'shopt [-pqsu] [-o] [option …]: sets (-s), unsets (-u) or shows shell options: extglob (@(a|b), !(a|b)…), globstar (**), nullglob, failglob, dotglob, nocaseglob, nocasematch…; -o: the options of “set -o”',
       mapfile: 'mapfile [-t] [-n N] [-s N] [-O start] [-d delim] [array]: reads the input lines into an array (MAPFILE by default)',
       readarray: 'readarray: same as mapfile',
       shift: 'shift [n]: shifts the arguments $1, $2…',
@@ -20255,9 +20265,16 @@ function lireAccentGrave(src, i, q) {
  */
 function lireMot(src, depart, mode, { heredoc = false, condition = false, regex = false } = {}) {
   const parts = []; let i = depart; const n = src.length; let prof = 0; // regex : profondeur des parenthèses du motif « [[ x =~ (a|b)+ ]] »
+  let extProf = 0; // profondeur des groupes de motif étendu « @(a|b) » (voir shopt extglob) : à l'intérieur, ni blanc ni « | » ne termine le mot
   const lit = (s, q) => { if (s === '') return; const d = parts.at(-1); if (d && d.t === 'lit' && d.q === q) d.s += s; else parts.push({ t: 'lit', s, q }); };
   while (i < n) {
     const c = src[i];
+    if (mode === 'cmd' && !regex && !condition) {
+      const dernier = parts.at(-1);
+      if (c === '(' && (extProf > 0 || (i > depart && '@?*+!'.includes(src[i - 1]) && dernier?.t === 'lit' && dernier.q === 'n' && dernier.s.endsWith(src[i - 1])))) { extProf++; lit(c, 'n'); i++; continue; }
+      if (extProf > 0 && c === ')') { extProf--; lit(c, 'n'); i++; continue; }
+      if (extProf > 0 && (' \t\r\n|&;<>'.includes(c))) { lit(c, 'n'); i++; continue; }
+    }
     if (mode === 'cmd') {
       if (regex) { // l'opérande de « =~ » : les parenthèses font partie du motif, seuls un blanc ou « ; » hors parenthèses le terminent
         if (c === '(') prof++; else if (c === ')') { if (prof === 0) break; prof--; }
@@ -20326,6 +20343,7 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false, regex 
     if (c === '`') { const r = lireAccentGrave(src, i, mode === 'dq' ? 'd' : 'n'); parts.push(r.part); i = r.fin; continue; }
     lit(c, mode === 'dq' ? 'd' : 'n'); i++;
   }
+  if (extProf > 0) echec('syntaxe', '', true); // « @(a|b » : il manque la parenthèse fermante
   return { parts, fin: i };
 }
 
@@ -20445,9 +20463,10 @@ function analyserJetons(jetons, src) {
 
   /** Une suite de commandes séparées par « ; », « & » ou un retour à la ligne, jusqu'à un des mots / signes de `fins`. */
   function liste(fins) {
-    const cmds = [];
+    const cmds = []; const nl = []; // nl[k] : la commande k commence une nouvelle ligne (sert à « shopt -s failglob », qui abandonne la ligne en cours)
+    let debutLigne = true;
     for (;;) {
-      while (estOp(pk(), '\n')) p++;
+      while (estOp(pk(), '\n')) { p++; debutLigne = true; }
       const t = pk();
       if (t === undefined || estFin(t, fins)) break;
       if (estOp(t, ';') || estOp(t, '&')) inattendu(); // séparateur sans commande avant lui
@@ -20456,11 +20475,12 @@ function analyserJetons(jetons, src) {
       const s = pk();
       // « cmd & » : la commande part en tâche de fond (son texte sert à « jobs »)
       cmds.push(estOp(s, '&') ? { t: 'fond', cmd, texte: src.slice(jetons[p0].d, jetons[p - 1].f).trim() } : cmd);
+      nl.push(debutLigne); debutLigne = false;
       if (s === undefined || estFin(s, fins)) break;
-      if (estOp(s, ';') || estOp(s, '&') || estOp(s, '\n')) { p++; continue; }
+      if (estOp(s, ';') || estOp(s, '&') || estOp(s, '\n')) { if (estOp(s, '\n')) debutLigne = true; p++; continue; }
       inattendu();
     }
-    return { t: 'seq', cmds };
+    return { t: 'seq', cmds, nl };
   }
   function listeNonVide(fins) { const l = liste(fins); if (l.cmds.length === 0) inattendu(); return l; }
 
@@ -20732,6 +20752,119 @@ function estIncomplet(src) {
   return r.erreur?.incomplet === true;
 }
 return { ErreurAnalyse, decoderAnsiC, analyserMotBrut, analyserScript, estIncomplet };
+};
+__defs['js/shell-motif.js'] = () => {
+// Motifs « étendus » du shell (shopt -s extglob) : @(a|b), ?(a|b), *(a|b), +(a|b), !(a|b), avec jokers, classes [..] et groupes imbriqués.
+// Un motif étendu ne se traduit pas en expression régulière (« !(…) » n'existe pas telle quelle) : on le lit en arbre et on le fait
+// correspondre à la main, avec un plafond de pas pour qu'un motif vicieux ne gèle pas la page.
+
+const CLASSES = { alpha: 'a-zA-Z', digit: '0-9', alnum: 'a-zA-Z0-9', upper: 'A-Z', lower: 'a-z', space: ' \\t\\n\\r\\f\\v', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f' };
+const PLAFOND = 300000;
+const memo = new Map();
+
+/** Vrai si le texte contient un groupe étendu : « @( », « ?( », « *( », « +( » ou « !( ». */
+const aGroupeEtendu = (t) => /[@?*+!]\(/.test(t);
+
+/** La classe « [...] » qui commence en motif[i] : { re: RegExp d'un seul caractère, fin: indice du « ] » }, ou null si elle n'est pas fermée. */
+function lireClasse(motif, i, nocase) {
+  let j = i + 1;
+  if (motif[j] === '!' || motif[j] === '^') j++;
+  if (motif[j] === ']') j++;
+  while (j < motif.length && motif[j] !== ']') {
+    if (motif[j] === '[' && motif[j + 1] === ':') { const f = motif.indexOf(':]', j + 2); if (f > 0) { j = f + 2; continue; } }
+    j++;
+  }
+  if (j >= motif.length) return null;
+  let classe = motif.slice(i + 1, j); let nie = false;
+  if (classe[0] === '!' || classe[0] === '^') { nie = true; classe = classe.slice(1); }
+  classe = classe.replace(/\[:(\w+):\]/g, (t, nom) => CLASSES[nom] ?? '').replace(/\\/g, '\\\\').replace(/\]/g, (k, pos) => (pos === 0 ? '\\]' : k));
+  try { return { re: new RegExp(`^[${nie ? '^' : ''}${classe}]$`, nocase ? 'si' : 's'), fin: j }; } catch { return null; }
+}
+
+/** Lit le motif en arbre : suite d'éléments { k: 'c' (caractère), '?', '*', 'cl' (classe), 'g' (groupe étendu) }. */
+function lire(motif, { echap, nocase }) {
+  let i = 0;
+  function sequence(dansGroupe) {
+    const items = [];
+    while (i < motif.length) {
+      const c = motif[i];
+      if (dansGroupe && (c === '|' || c === ')')) break;
+      if (c === '\\' && echap && i + 1 < motif.length) { items.push({ k: 'c', c: motif[i + 1] }); i += 2; continue; }
+      if ('@?*+!'.includes(c) && motif[i + 1] === '(') {
+        const depart = i; i += 2;
+        const alts = [sequence(true)];
+        while (motif[i] === '|') { i++; alts.push(sequence(true)); }
+        if (motif[i] === ')') { i++; items.push({ k: 'g', t: c, alts }); continue; }
+        i = depart; // groupe jamais fermé : le signe est un joker ou un caractère ordinaire, et « ( » un caractère ordinaire
+        items.push(c === '?' ? { k: '?' } : c === '*' ? { k: '*' } : { k: 'c', c }); i++; continue;
+      }
+      if (c === '*') { items.push({ k: '*' }); i++; continue; }
+      if (c === '?') { items.push({ k: '?' }); i++; continue; }
+      if (c === '[') { const cl = lireClasse(motif, i, nocase); if (cl) { items.push({ k: 'cl', re: cl.re }); i = cl.fin + 1; continue; } }
+      items.push({ k: 'c', c }); i++;
+    }
+    return items;
+  }
+  return sequence(false);
+}
+
+/**
+ * Un motif étendu prêt à servir : `.test(texte)` dit si le texte entier correspond.
+ * `segment` : un nom de fichier (« * », « ? » et « !(…) » ne franchissent jamais un « / »). `echap` : « \x » est le caractère x.
+ */
+function motifEtendu(motif, { segment = false, echap = true, nocase = false } = {}) {
+  const cle = `${segment ? 1 : 0}${echap ? 1 : 0}${nocase ? 1 : 0}${motif}`;
+  let m = memo.get(cle);
+  if (m) return m;
+  const arbre = lire(motif, { echap, nocase });
+  const egal = nocase ? (a, b) => a === b || a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
+  m = {
+    test(texte) {
+      const s = [...texte]; const n = s.length; let pas = 0;
+      const hors = (c) => segment && c === '/';
+      // suite(items, idx, pos, k) : les éléments items[idx…] couvrent s[pos…] puis k(position atteinte) doit réussir
+      function suite(items, idx, pos, k) {
+        if (++pas > PLAFOND) return false;
+        if (idx === items.length) return k(pos);
+        const it = items[idx];
+        switch (it.k) {
+          case 'c': return pos < n && egal(s[pos], it.c) && suite(items, idx + 1, pos + 1, k);
+          case '?': return pos < n && !hors(s[pos]) && suite(items, idx + 1, pos + 1, k);
+          case 'cl': return pos < n && it.re.test(s[pos]) && suite(items, idx + 1, pos + 1, k);
+          case '*': {
+            for (let e = pos; e <= n; e++) { if (suite(items, idx + 1, e, k)) return true; if (e < n && hors(s[e])) break; }
+            return false;
+          }
+          default: return groupe(items, idx, pos, k);
+        }
+      }
+      function unAlt(it, pos, k) { for (const a of it.alts) if (suite(a, 0, pos, k)) return true; return false; }
+      function groupe(items, idx, pos, k) {
+        const it = items[idx]; const apres = (p) => suite(items, idx + 1, p, k);
+        switch (it.t) {
+          case '@': return unAlt(it, pos, apres);
+          case '?': return unAlt(it, pos, apres) || apres(pos);
+          case '*': case '+': {
+            const rep = (p, fait) => ((fait || it.t === '*') && apres(p)) || unAlt(it, p, (q) => q > p && rep(q, true));
+            return rep(pos, false);
+          }
+          default: { // « !(…) » : n'importe quel texte qui n'est PAS l'un des choix, jusqu'à une fin qui permet de finir le motif
+            for (let e = pos; e <= n; e++) {
+              if (!unAlt(it, pos, (q) => q === e) && apres(e)) return true;
+              if (e < n && hors(s[e])) break;
+            }
+            return false;
+          }
+        }
+      }
+      return suite(arbre, 0, 0, (p) => p === n);
+    },
+  };
+  if (memo.size > 1000) memo.clear();
+  memo.set(cle, m);
+  return m;
+}
+return { aGroupeEtendu, motifEtendu };
 };
 __defs['js/shell-arith.js'] = () => {
 // Arithmétique du shell : `$(( … ))`, `(( … ))`, `let`. Entiers seulement, comme bash. Aucune page web ici : testé avec `node --test`.
@@ -21025,6 +21158,7 @@ __defs['js/shell-interprete.js'] = () => {
 // Aucune page web ici (les accès au disque passent par les crochets `h`) : testé avec `node --test`.
 
 const { analyserScript, analyserMotBrut } = __m('js/shell-analyse.js');
+const { motifEtendu, aGroupeEtendu } = __m('js/shell-motif.js');
 const { evaluerArith, ErreurArith } = __m('js/shell-arith.js');
 const { evaluerTest, evaluerCondition, ErreurTest } = __m('js/shell-test.js');
 const { regexPosix, formaterPrintf, ErreurTexte } = __m('js/shell-texte.js');
@@ -21048,13 +21182,23 @@ class Rupture extends Signal { constructor(genre, n) { super(genre); this.genre 
 class Interruption extends Signal { constructor(trop = false) { super('interruption'); this.trop = trop; } }
 /** Une erreur de l'exécution dont le message est prêt à être affiché (variable non définie, division par zéro…). */
 class ErreurExec extends Error {}
+/** « shopt -s failglob » : un motif sans correspondance annule la ligne en cours (comme bash). */
+class ErreurGlob extends ErreurExec {}
+
+/** Les options de « shopt » avec leur valeur au départ (celles d'un `bash -c`), et celles de « set -o ». */
+const SHOPT_DEFAUT = Object.fromEntries(('array_expand_once assoc_expand_once autocd bash_source_fullpath cdable_vars cdspell checkhash checkjobs checkwinsize:1 cmdhist:1 compat31 compat32 compat40 compat41 compat42 compat43 compat44 complete_fullquote:1 direxpand dirspell dotglob execfail expand_aliases extdebug extglob extquote:1 failglob force_fignore:1 globasciiranges:1 globskipdots:1 globstar gnu_errfmt histappend histreedit histverify hostcomplete:1 huponexit inherit_errexit interactive_comments:1 lastpipe lithist localvar_inherit localvar_unset login_shell mailwarn no_empty_cmd_completion nocaseglob nocasematch noexpand_translation nullglob patsub_replacement:1 progcomp:1 progcomp_alias promptvars:1 restricted_shell shift_verbose sourcepath:1 varredir_close xpg_echo').split(' ').map((x) => { const [n, v] = x.split(':'); return [n, v === '1']; }));
+const SETO_DEFAUT = Object.fromEntries(('allexport braceexpand:1 emacs errexit errtrace functrace hashall:1 histexpand history ignoreeof interactive-comments:1 keyword monitor noclobber noexec noglob nolog notify nounset onecmd physical pipefail posix privileged verbose vi xtrace').split(' ').map((x) => { const [n, v] = x.split(':'); return [n, v === '1']; }));
+/** Les lettres de « set -x » et le nom d'option qu'elles activent. */
+const LETTRES_SET = { a: 'allexport', B: 'braceexpand', b: 'notify', C: 'noclobber', e: 'errexit', E: 'errtrace', f: 'noglob', h: 'hashall', H: 'histexpand', k: 'keyword', m: 'monitor', n: 'noexec', p: 'privileged', P: 'physical', t: 'onecmd', T: 'functrace', u: 'nounset', v: 'verbose', x: 'xtrace' };
 
 const echapperRegex = (c) => c.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
 const CLASSES_GLOB = { alpha: 'a-zA-Z', digit: '0-9', alnum: 'a-zA-Z0-9', upper: 'A-Z', lower: 'a-z', space: ' \\t\\n\\r\\f\\v', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f' };
 const memoGlob = new Map();
 /** Un motif de joker (avec « \x » pour un signe littéral) en expression régulière qui doit couvrir tout le texte. */
-function globVersRegex(motif) {
-  let re = memoGlob.get(motif);
+function globVersRegex(motif, ext = false, nocase = false) {
+  if (ext && aGroupeEtendu(motif)) return motifEtendu(motif, { nocase }); // shopt -s extglob : @(a|b), !(a|b)…
+  const cle = nocase ? `i${motif}` : motif;
+  let re = memoGlob.get(cle);
   if (re) return re;
   let r = '';
   for (let i = 0; i < motif.length; i++) {
@@ -21074,9 +21218,9 @@ function globVersRegex(motif) {
       r += `[${nie ? '^' : ''}${classe}]`; i = j;
     } else r += echapperRegex(c);
   }
-  re = new RegExp(`^${r}$`, 's');
+  re = new RegExp(`^${r}$`, nocase ? 'si' : 's');
   if (memoGlob.size > 1000) memoGlob.clear();
-  memoGlob.set(motif, re);
+  memoGlob.set(cle, re);
   return re;
 }
 
@@ -21139,7 +21283,13 @@ function creerInterprete(h) {
   let portees = [];
   let params = { args: [], nom: 'devsh' };
   let getoptsSp = 0; // `getopts` : position dans un argument groupé (« -abc ») ; 0 = au début d'un argument
-  let options = { e: false, u: false, x: false, pipefail: false };
+  let options = { e: false, u: false, x: false, pipefail: false, f: false, shopt: {}, autres: {} }; // shopt / autres : seulement ce qui diffère des valeurs de départ
+  const shoptOn = (nom) => options.shopt[nom] ?? SHOPT_DEFAUT[nom] ?? false;
+  /** L'état d'une option de « set -o » (les quatre qui ont un effet ont leur propre drapeau). */
+  const setoOn = (nom) => (nom === 'errexit' ? options.e : nom === 'nounset' ? options.u : nom === 'xtrace' ? options.x : nom === 'pipefail' ? options.pipefail : nom === 'noglob' ? options.f : options.autres[nom] ?? SETO_DEFAUT[nom] ?? false);
+  const setSetO = (nom, v) => {
+    if (nom === 'errexit') options.e = v; else if (nom === 'nounset') options.u = v; else if (nom === 'xtrace') options.x = v; else if (nom === 'pipefail') options.pipefail = v; else if (nom === 'noglob') options.f = v; else options.autres[nom] = v;
+  };
   let profFonctions = 0; let profSousShells = 0;
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
@@ -21160,7 +21310,7 @@ function creerInterprete(h) {
       case '0': return params.nom;
       case '$': return '1000';
       case '!': return dernierPid === null ? '' : String(dernierPid);
-      case '-': return `${options.e ? 'e' : ''}${options.u ? 'u' : ''}${options.x ? 'x' : ''}`;
+      case '-': return [...'abefhkmnptuvxBCHP'].filter((l) => setoOn(LETTRES_SET[l])).join('');
       case 'RANDOM': return String(Math.floor(Math.random() * 32768));
       case 'SECONDS': return String(Math.floor((Date.now() - debut) / 1000));
       case 'LINENO': return String(ligneCourante);
@@ -21280,7 +21430,7 @@ function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
+    return { entiers: new Set(entiers), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -21303,6 +21453,7 @@ function creerInterprete(h) {
       if (e instanceof Sortie) return e.code;
       if (e instanceof Retour) return e.code;
       if (e instanceof Rupture) return 0;
+      if (e instanceof ErreurGlob) return 1; // failglob : la ligne du sous-shell est abandonnée, pas celle du shell qui l'a lancé
       throw e;
     } finally { profSousShells--; restaurer(p); }
   }
@@ -21355,7 +21506,7 @@ function creerInterprete(h) {
     }
   }
 
-  const motif = (texte) => globVersRegex(texte);
+  const motif = (texte, ci = false) => globVersRegex(texte, shoptOn('extglob'), ci && shoptOn('nocasematch')); // nocasematch ne joue que pour « ${v/motif/…} », pas pour # ni %
   function retirerPrefixe(v, m, long) {
     const re = motif(m);
     if (long) { for (let k = v.length; k >= 0; k--) if (re.test(v.slice(0, k))) return v.slice(k); } else { for (let k = 0; k <= v.length; k++) if (re.test(v.slice(0, k))) return v.slice(k); }
@@ -21368,7 +21519,7 @@ function creerInterprete(h) {
   }
   function remplacerMotif(v, m, rempl, tout, ancre) {
     if (m === '') return v;
-    const re = motif(m);
+    const re = motif(m, true);
     const n = v.length; let sortie = ''; let i = 0; let fait = false;
     while (i <= n) {
       if (fait && !tout) break;
@@ -21509,7 +21660,7 @@ function creerInterprete(h) {
     return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : x.s)).join('');
   }
   async function texteMotif(mot, io) {
-    return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : (x.prot ? x.s.replace(/[\\*?[\]]/g, '\\$&') : x.s))).join('');
+    return (await segments(mot, io)).map((x) => (x.at ? x.at.join(' ') : (x.prot ? x.s.replace(/[\\*?[\]()|@+!]/g, '\\$&') : x.s))).join('');
   }
 
   /** « {a,b} » et « {1..3} » dans les morceaux sans guillemets d'un mot. */
@@ -21561,6 +21712,18 @@ function creerInterprete(h) {
     return sortie;
   }
 
+  /** Quels caractères d'un champ jouent le rôle de joker : « * ? [ », et avec extglob les groupes « @(…) » entiers. */
+  function masqueGlob(ch) {
+    const m = ch.map((x) => x.glob && '*?['.includes(x.c));
+    if (!shoptOn('extglob')) return m;
+    for (let i = 0; i < ch.length - 1; i++) {
+      if (!ch[i].glob || !'@?*+!'.includes(ch[i].c) || ch[i + 1].c !== '(' || !ch[i + 1].glob) continue;
+      let prof = 0; let j = i + 1;
+      for (; j < ch.length; j++) { if (!ch[j].glob) continue; if (ch[j].c === '(') prof++; else if (ch[j].c === ')' && --prof === 0) break; }
+      if (j < ch.length) for (let k = i; k <= j; k++) if (ch[k].glob) m[k] = true;
+    }
+    return m;
+  }
   /** Développe un mot en une liste de champs : accolades, variables, découpage, jokers. */
   async function developperMot(mot, io) {
     const sortie = [];
@@ -21585,8 +21748,13 @@ function creerInterprete(h) {
       finChamp();
       for (const ch of champs) {
         const texte = ch.map((x) => x.c).join('');
-        if (ch.some((x) => x.glob && '*?['.includes(x.c))) for (const r of h.glob(texte, ch.map((x) => x.glob && '*?['.includes(x.c)))) sortie.push(r);
-        else sortie.push(texte);
+        const masque = options.f ? [] : masqueGlob(ch);
+        if (masque.some(Boolean)) {
+          const trouves = h.glob(texte, masque, { ext: shoptOn('extglob'), dotglob: shoptOn('dotglob'), globstar: shoptOn('globstar'), nocase: shoptOn('nocaseglob') });
+          if (trouves.length > 0) sortie.push(...trouves);
+          else if (shoptOn('failglob')) { io.err(`${T.erreurs.pasDeCorrespondance(texte)}\n`); throw new ErreurGlob(texte); }
+          else if (!shoptOn('nullglob')) sortie.push(texte);
+        } else sortie.push(texte);
       }
     }
     return sortie;
@@ -21694,16 +21862,23 @@ function creerInterprete(h) {
     }
   }
 
-  async function seq(n, io) {
-    let code = 0;
-    for (const c of n.cmds) {
+  /** `haut` : la liste de tête d'un texte (ligne tapée, script) ; un motif sans correspondance sous « failglob » en abandonne la ligne en cours, pas le reste. */
+  async function seq(n, io, haut = false) {
+    let code = 0; let saut = false;
+    for (let k = 0; k < n.cmds.length; k++) {
+      if (saut && n.nl?.[k] !== true) continue;
+      saut = false;
       echecTolere = false;
-      code = await exec(c, io);
+      try { code = await exec(n.cmds[k], io); } catch (e) {
+        if (!haut || !(e instanceof ErreurGlob)) throw e;
+        code = 1; saut = true;
+      }
       vars.set('?', String(code));
       if (options.e && code !== 0 && enCondition === 0 && !echecTolere) throw new Sortie(code);
     }
     return code;
   }
+  const execHaut = (ast, io) => (ast.t === 'seq' ? seq(ast, io, true) : exec(ast, io));
   async function enCond(f) { enCondition++; try { return await f(); } finally { enCondition--; } }
 
   async function etOu(n, io) {
@@ -22020,7 +22195,7 @@ function creerInterprete(h) {
     const valeur = await developperTexteDe(n.mot, io);
     for (const b of n.branches) {
       for (const m of b.motifs) {
-        if (globVersRegex(await texteMotif(m, io)).test(valeur)) return exec(b.corps, io);
+        if (globVersRegex(await texteMotif(m, io), shoptOn('extglob'), shoptOn('nocasematch')).test(valeur)) return exec(b.corps, io);
       }
     }
     return 0;
@@ -22029,10 +22204,10 @@ function creerInterprete(h) {
   const hooksTest = () => ({
     type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
     taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
-    glob: (t, m) => globVersRegex(m).test(t),
+    glob: (t, m) => globVersRegex(m, shoptOn('extglob'), shoptOn('nocasematch')).test(t),
     regex: (t, m) => {
       let r;
-      try { r = regexPosix(m, { etendu: true }).exec(t); } catch (e) { if (e instanceof ErreurTexte) throw new ErreurTest('regex', m); throw e; }
+      try { r = regexPosix(m, { etendu: true, insensible: shoptOn('nocasematch') }).exec(t); } catch (e) { if (e instanceof ErreurTexte) throw new ErreurTest('regex', m); throw e; }
       // BASH_REMATCH : [0] = le texte reconnu, puis un élément par groupe « ( ) » ; vide quand rien ne correspond
       const tab = new Tab(false);
       if (r) r.forEach((x, k) => tab.m.set(k, x ?? ''));
@@ -22231,7 +22406,7 @@ function creerInterprete(h) {
     if (r.erreur) { io.err(`${messageAnalyse(r.erreur)}\n`); return 2; }
     const ancien = params;
     if (args !== null) params = { args, nom: nom ?? ancien.nom };
-    try { return await exec(r.ast, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { if (args !== null) params = ancien; }
+    try { return await execHaut(r.ast, io); } catch (e) { if (e instanceof Retour) return e.code; throw e; } finally { if (args !== null) params = ancien; }
   }
   /** Un script lancé dans son propre sous-shell : `exit` ne le quitte que lui, et son piège EXIT s'exécute à la fin. */
   async function lancerScript(texte, nom, args, io) {
@@ -22442,6 +22617,7 @@ function creerInterprete(h) {
     },
     xargs(ctx) { return xargsCmd(ctx); },
     getopts(ctx) { getoptsCmd(ctx); },
+    shopt(ctx) { shoptCmd(ctx); },
     mapfile(ctx) { mapfileCmd(ctx, 'mapfile'); },
     readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
   };
@@ -22547,6 +22723,38 @@ function creerInterprete(h) {
     }
   }
 
+  /** shopt [-pqsu] [-o] [option…] : les options du shell (extglob, globstar, nullglob…) ; avec -o, celles de « set -o ». */
+  function shoptCmd(ctx) {
+    const args = [...ctx.args]; const f = { s: false, u: false, q: false, p: false, o: false };
+    while (args.length > 0 && /^-./.test(args[0]) && args[0] !== '--') {
+      for (const l of args.shift().slice(1)) {
+        if (!(l in f)) { ctx.err(T.erreurs.option('shopt', `-${l}`)); ctx.err(T.erreurs.shoptUsage); ctx.code = 2; return; }
+        f[l] = true;
+      }
+    }
+    if (args[0] === '--') args.shift();
+    if (f.s && f.u) { ctx.err(T.erreurs.shoptConflit); ctx.code = 1; return; }
+    const table = f.o ? SETO_DEFAUT : SHOPT_DEFAUT; const etat = f.o ? setoOn : shoptOn;
+    const ligne = (nom) => {
+      const on = etat(nom);
+      if (f.p) return f.o ? `set ${on ? '-' : '+'}o ${nom}\n` : `shopt -${on ? 's' : 'u'} ${nom}\n`;
+      return `${nom.padEnd(f.o && args.length === 0 ? 15 : 20)}\t${on ? 'on' : 'off'}\n`;
+    };
+    if (args.length === 0) {
+      if (f.q) return;
+      for (const nom of Object.keys(table)) if ((!f.s || etat(nom)) && (!f.u || !etat(nom))) ctx.out(ligne(nom));
+      return;
+    }
+    let code = 0;
+    for (const nom of args) {
+      if (!(nom in table)) { ctx.err(T.erreurs.optionShell('shopt', nom)); code = 1; continue; }
+      if (f.s || f.u) { if (f.o) setSetO(nom, f.s); else options.shopt[nom] = f.s; continue; }
+      if (!etat(nom)) code = 1;
+      if (!f.q) ctx.out(ligne(nom));
+    }
+    ctx.code = code;
+  }
+
   function setCmd(ctx) {
     const args = [...ctx.args];
     if (args.length === 0) {
@@ -22558,16 +22766,18 @@ function creerInterprete(h) {
       const a = args.shift();
       if (a === '--') { params = { ...params, args }; return; }
       if (a === '-o' || a === '+o') {
-        const o = args.shift();
-        if (o === undefined) { ctx.out(`pipefail ${options.pipefail ? 'on' : 'off'}\n`); return; }
-        if (o === 'pipefail') options.pipefail = a === '-o'; else if (o === 'errexit') options.e = a === '-o'; else if (o === 'nounset') options.u = a === '-o'; else if (o === 'xtrace') options.x = a === '-o';
-        else { ctx.err(T.erreurs.option('set', `${a} ${o}`)); ctx.code = 2; return; }
+        const o = args[0] !== undefined && !/^[-+]/.test(args[0]) ? args.shift() : undefined;
+        if (o === undefined) { // « set -o » : le tableau des options ; « set +o » : les commandes qui les rétablissent
+          for (const nom of Object.keys(SETO_DEFAUT)) ctx.out(a === '-o' ? `${nom.padEnd(15)}\t${setoOn(nom) ? 'on' : 'off'}\n` : `set ${setoOn(nom) ? '-' : '+'}o ${nom}\n`);
+          continue;
+        }
+        if (!(o in SETO_DEFAUT)) { ctx.err(T.erreurs.optionShell('set', o)); ctx.code = 2; return; }
+        setSetO(o, a === '-o');
         continue;
       }
       if (/^[-+][a-zA-Z]+$/.test(a)) {
         for (const f of a.slice(1)) {
-          if (f === 'e') options.e = a[0] === '-'; else if (f === 'u') options.u = a[0] === '-'; else if (f === 'x') options.x = a[0] === '-';
-          else if (f === 'f' || f === 'C' || f === 'v' || f === 'm' || f === 'b' || f === 'B' || f === 'h') { /* sans effet ici */ } else { ctx.err(T.erreurs.option('set', `${a[0]}${f}`)); ctx.code = 2; return; }
+          if (LETTRES_SET[f]) setSetO(LETTRES_SET[f], a[0] === '-'); else { ctx.err(T.erreurs.option('set', `${a[0]}${f}`)); ctx.code = 2; return; }
         }
         continue;
       }
@@ -22871,11 +23081,12 @@ function creerInterprete(h) {
     let code = 0;
     const erreur = (m) => { const sg = { flux: 'erreur', texte: `${m}\n` }; segmentsSortie.push(sg); surSegment?.(sg); };
     if (erreurAnalyse) { erreur(messageAnalyse(erreurAnalyse)); code = 2; } else {
-      try { code = await exec(ast, io); } catch (e) {
+      try { code = await execHaut(ast, io); } catch (e) {
         if (e instanceof Sortie) { code = e.code; etat.quitter = true; try { await finDeScript(code, io); } catch { /* ignoré */ } }
         else if (e instanceof Retour) code = e.code;
         else if (e instanceof Rupture) code = 0;
         else if (e instanceof Interruption) { if (e.trop) erreur(T.erreurs.trop); else if (!enfant) erreur(T.interrompu); code = e.trop ? 1 : 130; }
+        else if (e instanceof ErreurGlob) code = 1;
         else if (e instanceof ErreurExec) { erreur(e.message); code = 1; }
         else throw e;
       }
@@ -25018,6 +25229,7 @@ const { creerCommandesArchives } = __m('js/shell-commandes-archives.js');
 const { creerCommandeNode } = __m('js/shell-commande-node.js');
 const { creerFind } = __m('js/shell-find.js');
 const { creerAwk } = __m('js/shell-awk.js');
+const { motifEtendu, aGroupeEtendu } = __m('js/shell-motif.js');
 const { creerInterprete, LIMITE_SORTIE: LIMITE } = __m('js/shell-interprete.js');
 const { estIncomplet } = __m('js/shell-analyse.js');
 
@@ -25035,19 +25247,23 @@ function resoudreChemin(cwd, arg) {
   return `/${morceaux.join('/')}`;
 }
 
-/** Un motif de joker (« * », « ? », « [abc] ») en expression régulière. */
-function jokerVersRegex(motif) {
+/**
+ * Un motif de joker (« * », « ? », « [abc] ») en expression régulière. `masque[k]` (facultatif) dit si le caractère k peut être un joker :
+ * un « * » entre guillemets (masque faux) reste une simple étoile.
+ */
+function jokerVersRegex(motif, nocase = false, masque = null) {
+  const cs = [...motif];
   let r = '^';
-  for (let i = 0; i < motif.length; i++) {
-    const c = motif[i];
-    if (c === '*') r += '[^/]*';
-    else if (c === '?') r += '[^/]';
-    else if (c === '[') {
-      const f = motif.indexOf(']', i + 2);
-      if (f > 0) { let classe = motif.slice(i + 1, f); if (classe[0] === '!') classe = `^${classe.slice(1)}`; r += `[${classe.replace(/\\/g, '\\\\')}]`; i = f; } else r += '\\[';
-    } else r += c.replace(/[.+^${}()|\\/]/g, '\\$&');
+  for (let i = 0; i < cs.length; i++) {
+    const c = cs[i]; const joker = masque === null || masque[i] === true;
+    if (c === '*' && joker) r += '[^/]*';
+    else if (c === '?' && joker) r += '[^/]';
+    else if (c === '[' && joker) {
+      const f = cs.indexOf(']', i + 2);
+      if (f > 0) { let classe = cs.slice(i + 1, f).join(''); if (classe[0] === '!') classe = `^${classe.slice(1)}`; r += `[${classe.replace(/\\/g, '\\\\')}]`; i = f; } else r += '\\[';
+    } else r += c.replace(/[.+*?[\]^${}()|\\/]/g, '\\$&');
   }
-  try { return new RegExp(`${r}$`); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`); } // classe invalide (« [z-a] ») : le motif est pris tel quel
+  try { return new RegExp(`${r}$`, nocase ? 'i' : ''); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, nocase ? 'i' : ''); } // classe invalide (« [z-a] ») : le motif est pris tel quel
 }
 
 // ---------------------------------------------------------------------------------------------------- shell
@@ -25345,28 +25561,59 @@ function creerShell(optionsShell) {
   }
 
   // ------------------------------------------------------------------------------------------ jokers
-  /** Développe un mot qui contient des jokers : `masque[k]` dit si le caractère k peut jouer le rôle de joker (ni guillemets, ni « \ »). */
-  function glob(texte, masque) {
+  /** Tous les dossiers (et, si `avecFichiers`, les fichiers) sous `base`, à n'importe quelle profondeur ; sans les noms cachés sauf dotglob. */
+  function sousArbre(base, o, avecFichiers) {
+    const res = []; const file = [base];
+    while (file.length > 0 && res.length < 5000) {
+      const b = file.shift();
+      const dossier = b === null ? cwd : (b === '' ? '/' : resoudreChemin(cwd, b));
+      if (type(dossier) !== 'dossier') continue;
+      for (const e of disque.lister(dossier)) {
+        if (e.nom.startsWith('.') && !o.dotglob) continue;
+        const nom = b === null ? e.nom : `${b}/${e.nom}`.replace(/^\/\//, '/');
+        if (e.type === 'dossier') { res.push({ nom, dossier: true }); file.push(nom); } else if (avecFichiers) res.push({ nom, dossier: false });
+      }
+    }
+    return res;
+  }
+
+  /**
+   * Développe un mot qui contient des jokers : `masque[k]` dit si le caractère k peut jouer le rôle de joker (ni guillemets, ni « \ »).
+   * `o` : { ext (extglob), dotglob, globstar, nocase }. Rend la liste triée des chemins trouvés, vide s'il n'y en a aucun.
+   */
+  function glob(texte, masque, o = {}) {
     const chars = [...texte];
     const morceaux = [];
-    let courant = ''; let aJoker = false;
+    let courant = ''; let aJoker = false; let mq = [];
     chars.forEach((ch, idx) => {
-      if (ch === '/') { morceaux.push({ t: courant, joker: aJoker }); courant = ''; aJoker = false; return; }
-      courant += ch; if (masque[idx]) aJoker = true;
+      if (ch === '/') { morceaux.push({ t: courant, joker: aJoker, mq }); courant = ''; aJoker = false; mq = []; return; }
+      courant += ch; mq.push(masque[idx] === true); if (masque[idx]) aJoker = true;
     });
-    morceaux.push({ t: courant, joker: aJoker });
+    morceaux.push({ t: courant, joker: aJoker, mq });
     let bases = [texte.startsWith('/') ? '' : null];
     for (let k = 0; k < morceaux.length; k++) {
       const m = morceaux[k];
       if (k === 0 && texte.startsWith('/') && m.t === '') continue;
+      const dernier = k === morceaux.length - 1;
+      if (o.globstar && m.joker && m.t === '**' && m.mq.every(Boolean)) { // « ** » seul dans son nom : zéro dossier ou davantage, à tous les niveaux
+        const suivants = [];
+        for (const base of bases) {
+          if (dernier) { if (base !== null) suivants.push(`${base}/`.replace(/^\/\//, '/')); for (const x of sousArbre(base, o, true)) suivants.push(x.nom); } else { suivants.push(base); for (const x of sousArbre(base, o, false)) suivants.push(x.nom); }
+        }
+        bases = suivants.slice(0, 5000);
+        if (bases.length === 0) break;
+        continue;
+      }
       const suivants = [];
       for (const base of bases) {
         const dossier = base === null ? cwd : (base === '' ? '/' : resoudreChemin(cwd, base));
-        if (!m.joker) { suivants.push(base === null ? m.t : `${base}/${m.t}`.replace(/^\/\//, '/')); continue; }
+        if (!m.joker) { if (base === null && m.t === '') continue; suivants.push(base === null ? m.t : `${base}/${m.t}`.replace(/^\/\//, '/')); continue; }
         if (type(dossier) !== 'dossier') continue;
-        const re = jokerVersRegex(m.t);
+        const re = o.ext && aGroupeEtendu(m.t)
+          ? motifEtendu([...m.t].map((c, q) => (m.mq[q] || !/[\\*?[\]()|@+!]/.test(c) ? c : `\\${c}`)).join(''), { segment: true, echap: true, nocase: o.nocase })
+          : jokerVersRegex(m.t, o.nocase, m.mq);
         for (const e of disque.lister(dossier)) {
-          if (e.nom.startsWith('.') && !m.t.startsWith('.')) continue;
+          if (e.nom.startsWith('.') && !m.t.startsWith('.') && !o.dotglob) continue;
           if (re.test(e.nom)) suivants.push(base === null ? e.nom : `${base}/${e.nom}`.replace(/^\/\//, '/'));
         }
       }
@@ -25374,7 +25621,7 @@ function creerShell(optionsShell) {
       if (bases.length === 0) break;
     }
     const trouves = bases.filter((b) => b !== null && existe(chemin(b)));
-    return trouves.length > 0 ? trouves.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) : [texte];
+    return [...new Set(trouves)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   }
 
   // ----------------------------------------------------------------------------------------- interpréteur

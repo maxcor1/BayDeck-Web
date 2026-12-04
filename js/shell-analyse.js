@@ -201,9 +201,16 @@ function lireAccentGrave(src, i, q) {
  */
 function lireMot(src, depart, mode, { heredoc = false, condition = false, regex = false } = {}) {
   const parts = []; let i = depart; const n = src.length; let prof = 0; // regex : profondeur des parenthèses du motif « [[ x =~ (a|b)+ ]] »
+  let extProf = 0; // profondeur des groupes de motif étendu « @(a|b) » (voir shopt extglob) : à l'intérieur, ni blanc ni « | » ne termine le mot
   const lit = (s, q) => { if (s === '') return; const d = parts.at(-1); if (d && d.t === 'lit' && d.q === q) d.s += s; else parts.push({ t: 'lit', s, q }); };
   while (i < n) {
     const c = src[i];
+    if (mode === 'cmd' && !regex && !condition) {
+      const dernier = parts.at(-1);
+      if (c === '(' && (extProf > 0 || (i > depart && '@?*+!'.includes(src[i - 1]) && dernier?.t === 'lit' && dernier.q === 'n' && dernier.s.endsWith(src[i - 1])))) { extProf++; lit(c, 'n'); i++; continue; }
+      if (extProf > 0 && c === ')') { extProf--; lit(c, 'n'); i++; continue; }
+      if (extProf > 0 && (' \t\r\n|&;<>'.includes(c))) { lit(c, 'n'); i++; continue; }
+    }
     if (mode === 'cmd') {
       if (regex) { // l'opérande de « =~ » : les parenthèses font partie du motif, seuls un blanc ou « ; » hors parenthèses le terminent
         if (c === '(') prof++; else if (c === ')') { if (prof === 0) break; prof--; }
@@ -272,6 +279,7 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false, regex 
     if (c === '`') { const r = lireAccentGrave(src, i, mode === 'dq' ? 'd' : 'n'); parts.push(r.part); i = r.fin; continue; }
     lit(c, mode === 'dq' ? 'd' : 'n'); i++;
   }
+  if (extProf > 0) echec('syntaxe', '', true); // « @(a|b » : il manque la parenthèse fermante
   return { parts, fin: i };
 }
 
@@ -391,9 +399,10 @@ function analyserJetons(jetons, src) {
 
   /** Une suite de commandes séparées par « ; », « & » ou un retour à la ligne, jusqu'à un des mots / signes de `fins`. */
   function liste(fins) {
-    const cmds = [];
+    const cmds = []; const nl = []; // nl[k] : la commande k commence une nouvelle ligne (sert à « shopt -s failglob », qui abandonne la ligne en cours)
+    let debutLigne = true;
     for (;;) {
-      while (estOp(pk(), '\n')) p++;
+      while (estOp(pk(), '\n')) { p++; debutLigne = true; }
       const t = pk();
       if (t === undefined || estFin(t, fins)) break;
       if (estOp(t, ';') || estOp(t, '&')) inattendu(); // séparateur sans commande avant lui
@@ -402,11 +411,12 @@ function analyserJetons(jetons, src) {
       const s = pk();
       // « cmd & » : la commande part en tâche de fond (son texte sert à « jobs »)
       cmds.push(estOp(s, '&') ? { t: 'fond', cmd, texte: src.slice(jetons[p0].d, jetons[p - 1].f).trim() } : cmd);
+      nl.push(debutLigne); debutLigne = false;
       if (s === undefined || estFin(s, fins)) break;
-      if (estOp(s, ';') || estOp(s, '&') || estOp(s, '\n')) { p++; continue; }
+      if (estOp(s, ';') || estOp(s, '&') || estOp(s, '\n')) { if (estOp(s, '\n')) debutLigne = true; p++; continue; }
       inattendu();
     }
-    return { t: 'seq', cmds };
+    return { t: 'seq', cmds, nl };
   }
   function listeNonVide(fins) { const l = liste(fins); if (l.cmds.length === 0) inattendu(); return l; }
 

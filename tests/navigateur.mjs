@@ -2874,6 +2874,9 @@ try {
     assert.match(await sortieTerm(), /DEPUIS-PROC\nnameref=cible\nelem/, '<( ), declare -n et printf -v \'t[1]\' dans le vrai terminal');
     await termCmd('printf "a 1\\nb 2\\n" | awk \'{ s += $2; n[$1] = $2 } END { printf "somme=%d n=%d\\n", s, length(n) }\'');
     assert.match(await sortieTerm(), /somme=3 n=2/, 'awk dans le vrai terminal');
+    await termCmd('shopt -s extglob');
+    await termCmd('case abc in @(abc|x)) echo ext-ok;; esac; [[ ab == +(a|b) ]] && echo plus-ok; shopt -q extglob && echo q-ok');
+    assert.match(await sortieTerm(), /ext-ok[\s\S]*plus-ok[\s\S]*q-ok/, 'shopt -s extglob dans le vrai terminal : la ligne suivante accepte @( )');
     await termCmd('echo "cols=$COLUMNS"; type if');
     const info = await sortieTerm();
     assert.match(info, /cols=([2-9]\d|\d{3})\n/, 'COLUMNS suit la largeur du terminal');
