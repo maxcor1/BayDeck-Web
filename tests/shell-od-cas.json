@@ -1,0 +1,412 @@
+[
+ {
+  "src": "printf 'abc\\n' | od",
+  "sortie": "0000000 061141 005143\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' | od -t x1",
+  "sortie": "0000000 61 62 63 0a\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' | od -A x -t x1z",
+  "sortie": "000000 61 62 63 0a                                      >abc.<\n000004\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%0100d' 0 | od -c",
+  "sortie": "0000000   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0\n*\n0000140   0   0   0   0\n0000144\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%0100d' 0 | od -v -c",
+  "sortie": "0000000   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0\n0000020   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0\n0000040   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0\n0000060   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0\n0000100   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0\n0000120   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0\n0000140   0   0   0   0\n0000144\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ' | od -An -t x1 -v",
+  "sortie": " 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70\n 71 72 73 74 75 76 77 78 79 7a 30 31 32 33 34 35\n 36 37 38 39 41 42 43 44 45 46 47 48 49 4a 4b 4c\n 4d 4e 4f 50 51 52 53 54 55 56 57 58 59 5a\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcd' | od -t x1 -t c",
+  "sortie": "0000000  61  62  63  64\n          a   b   c   d\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -j 2 -N 5 -c",
+  "sortie": "0000002   c   d   e   f   g\n0000007\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -w4 -An -t c",
+  "sortie": "   a   b   c   d\n   e   f   g   h\n   i   j   k   l\n   m   n   o   p\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -w -An -t c",
+  "sortie": "   a   b   c   d   e   f   g   h   i   j   k   l   m   n   o   p\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -w8 -t x1 -t x2",
+  "sortie": "0000000 61 62 63 64 65 66 67 68\n         6261  6463  6665  6867\n0000010 69 6a 6b 6c 6d 6e 6f 70\n         6a69  6c6b  6e6d  706f\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -w3 -t x1",
+  "sortie": "0000000 61 62 63\n0000003 64 65 66\n0000006 67 68 69\n0000011 6a 6b 6c\n0000014 6d 6e 6f\n0000017 70\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -w3 -t x2 2>&1",
+  "sortie": "od: warning: invalid width 3; using 2 instead\n0000000 6261\n0000002 6463\n0000004 6665\n0000006 6867\n0000010 6a69\n0000012 6c6b\n0000014 6e6d\n0000016 706f\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -An -c",
+  "sortie": "   a   b\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -A d -c",
+  "sortie": "0000000   a   b\n0000002\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -A x -c",
+  "sortie": "000000   a   b\n000002\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -A o -c",
+  "sortie": "0000000   a   b\n0000002\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -A q -c; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '' | od",
+  "sortie": "0000000\n",
+  "code": 0
+ },
+ {
+  "src": "printf '' | od -An",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "printf '' | od -c",
+  "sortie": "0000000\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc' | od -t x2 -t x4 -t d8",
+  "sortie": "0000000  6261 0063\n          00636261\n                     6513249\n0000003\n",
+  "code": 0
+ },
+ {
+  "src": "for o in -b -d -o -x -s -i -l -f -h -a -c; do printf 'abcdefg' | od $o; done",
+  "sortie": "0000000 141 142 143 144 145 146 147\n0000007\n0000000 25185 25699 26213   103\n0000007\n0000000 061141 062143 063145 000147\n0000007\n0000000 6261 6463 6665 0067\n0000007\n0000000  25185  25699  26213    103\n0000007\n0000000  1684234849     6776421\n0000007\n0000000    29104508263162465\n0000007\n0000000   1.6777999e+22    9.495788e-39\n0000007\n0000000 6261 6463 6665 0067\n0000007\n0000000   a   b   c   d   e   f   g\n0000007\n0000000   a   b   c   d   e   f   g\n0000007\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnopqrstuvwxyz' | od -t x1z",
+  "sortie": "0000000 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70  >abcdefghijklmnop<\n0000020 71 72 73 74 75 76 77 78 79 7a                    >qrstuvwxyz<\n0000032\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnopqrstuvwxyz\\n\\x01' | od -A x -t x1z -t c",
+  "sortie": "000000  61  62  63  64  65  66  67  68  69  6a  6b  6c  6d  6e  6f  70  >abcdefghijklmnop<\n         a   b   c   d   e   f   g   h   i   j   k   l   m   n   o   p\n000010  71  72  73  74  75  76  77  78  79  7a  0a  01                  >qrstuvwxyz..<\n         q   r   s   t   u   v   w   x   y   z  \\n 001\n00001c\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc' | od -t x1z",
+  "sortie": "0000000 61 62 63                                         >abc<\n0000003\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefgh' | od -t x8",
+  "sortie": "0000000 6867666564636261\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefgh' | od -t x8z",
+  "sortie": "0000000 6867666564636261                   >abcdefgh<\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefgh' | od -t x4 -t o1",
+  "sortie": "0000000        64636261        68676665\n        141 142 143 144 145 146 147 150\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t d2 -t u1",
+  "sortie": "0000000   25185   25699   26213   26727   27241   27755   28269   28783\n         97  98  99 100 101 102 103 104 105 106 107 108 109 110 111 112\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t x1 -t d8",
+  "sortie": "0000000 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70\n            7523094288207667809     8101815670912281193\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t xC -t xS -t xI -t xL",
+  "sortie": "0000000 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70\n         6261  6463  6665  6867  6a69  6c6b  6e6d  706f\n           64636261    68676665    6c6b6a69    706f6e6d\n               6867666564636261        706f6e6d6c6b6a69\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t x -t d -t u -t o",
+  "sortie": "0000000    64636261    68676665    6c6b6a69    706f6e6d\n         1684234849  1751606885  1818978921  1886350957\n         1684234849  1751606885  1818978921  1886350957\n        14430661141 15031663145 15432665151 16033667155\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t x1c",
+  "sortie": "0000000  61  62  63  64  65  66  67  68  69  6a  6b  6c  6d  6e  6f  70\n          a   b   c   d   e   f   g   h   i   j   k   l   m   n   o   p\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t x3; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t q; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -t; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -z; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --foo; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --endian=big -t x2",
+  "sortie": "0000000 6162 6364 6566 6768 696a 6b6c 6d6e 6f70\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --endian=big -t d4",
+  "sortie": "0000000  1633837924  1701209960  1768581996  1835954032\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --endian=little -t d4",
+  "sortie": "0000000  1684234849  1751606885  1818978921  1886350957\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --endian=zz -t d4; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --format=x1 --address-radix=x",
+  "sortie": "000000 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70\n000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --skip-bytes=3 --read-bytes=4 -c",
+  "sortie": "0000003   d   e   f   g\n0000007\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --output-duplicates -c",
+  "sortie": "0000000   a   b   c   d   e   f   g   h   i   j   k   l   m   n   o   p\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --width=4 -c",
+  "sortie": "0000000   a   b   c   d\n0000004   e   f   g   h\n0000010   i   j   k   l\n0000014   m   n   o   p\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --width -c",
+  "sortie": "0000000   a   b   c   d   e   f   g   h   i   j   k   l   m   n   o   p\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --form x1 --address x",
+  "sortie": "000000 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70\n000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od --w=4 -c",
+  "sortie": "0000000   a   b   c   d\n0000004   e   f   g   h\n0000010   i   j   k   l\n0000014   m   n   o   p\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -j 0x4 -N 010 -c",
+  "sortie": "0000004   e   f   g   h   i   j   k   l\n0000014\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -j 1b -c",
+  "sortie": "",
+  "code": 1
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -j 17 -c; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -j 16 -c; echo code=$?",
+  "sortie": "0000020\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -N 0 -c; echo code=$?",
+  "sortie": "0000000\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -N 100 -c",
+  "sortie": "0000000   a   b   c   d   e   f   g   h   i   j   k   l   m   n   o   p\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -j x; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -N x; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -j2 -N3 -tx1",
+  "sortie": "0000002 63 64 65\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -Ax -tx1 -w8",
+  "sortie": "000000 61 62 63 64 65 66 67 68\n000008 69 6a 6b 6c 6d 6e 6f 70\n000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnop' | od -An -tx1 -j2",
+  "sortie": " 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' > f1; printf 'def\\n' > f2; od -c f1 f2",
+  "sortie": "0000000   a   b   c  \\n   d   e   f  \\n\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' > f1; printf 'def\\n' > f2; od -c f1 - f2 < f2",
+  "sortie": "0000000   a   b   c  \\n   d   e   f  \\n   d   e   f  \\n\n0000014\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' > f1; od -c f1 absent; echo code=$?",
+  "sortie": "0000000   a   b   c  \\n\n0000004\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' > f1; od -c absent f1; echo code=$?",
+  "sortie": "0000000   a   b   c  \\n\n0000004\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; od d; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' > f1; od -c -- f1",
+  "sortie": "0000000   a   b   c  \\n\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' > f1; od -j 2 -c f1 f1",
+  "sortie": "0000002   c  \\n   a   b   c  \\n\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; od -c f",
+  "sortie": "0000000   a  \\r  \\n   b  \\r  \\n\n0000006\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; od -An -t x1 f",
+  "sortie": " ef bb bf 61 0a\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; od -An -c f",
+  "sortie": " 357 273 277   a  \\n\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 20 | od -c",
+  "sortie": "0000000   1  \\n   2  \\n   3  \\n   4  \\n   5  \\n   6  \\n   7  \\n   8  \\n\n0000020   9  \\n   1   0  \\n   1   1  \\n   1   2  \\n   1   3  \\n   1   4\n0000040  \\n   1   5  \\n   1   6  \\n   1   7  \\n   1   8  \\n   1   9  \\n\n0000060   2   0  \\n\n0000063\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 20 | od -An -tu1 -w4",
+  "sortie": "  49  10  50  10\n  51  10  52  10\n  53  10  54  10\n  55  10  56  10\n  57  10  49  48\n  10  49  49  10\n  49  50  10  49\n  51  10  49  52\n  10  49  53  10\n  49  54  10  49\n  55  10  49  56\n  10  49  57  10\n  50  48  10\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -c -c",
+  "sortie": "0000000   a   b\n          a   b\n0000002\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -tc -ta",
+  "sortie": "0000000   a   b\n          a   b\n0000002\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab' | od -ta -tc",
+  "sortie": "0000000   a   b\n          a   b\n0000002\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcd' | od -tx1 -tx2 -tx4",
+  "sortie": "0000000 61 62 63 64\n         6261  6463\n           64636261\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefghijklmnopqrstuvwxyz' | od -tx1 -tx2 -tx4 -tx8",
+  "sortie": "0000000 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70\n         6261  6463  6665  6867  6a69  6c6b  6e6d  706f\n           64636261    68676665    6c6b6a69    706f6e6d\n               6867666564636261        706f6e6d6c6b6a69\n0000020 71 72 73 74 75 76 77 78 79 7a\n         7271  7473  7675  7877  7a79\n           74737271    78777675    00007a79\n               7877767574737271        0000000000007a79\n0000032\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' | od -c",
+  "sortie": "0000000   a   a   a   a   a   a   a   a   a   a   a   a   a   a   a   a\n0000020   b   b   b   b   b   b   b   b   b   b   b   b   b   b   b   b\n*\n0000060   a   a   a   a   a   a   a   a   a   a   a   a   a   a   a   a\n*\n0000120   a   a   a   a   a   a   a   a\n0000130\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' | od -t x1",
+  "sortie": "0000000 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61\n*\n0000120 61 61 61 61 61 61 61 61 61 61 61 61 61 61\n0000136\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' | od -w4 -c",
+  "sortie": "0000000   a   a   a   a\n*\n0000134   a   a\n0000136\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' | od -An -t x1",
+  "sortie": " 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61\n*\n 61 61 61 61 61 61 61 61\n",
+  "code": 0
+ }
+]

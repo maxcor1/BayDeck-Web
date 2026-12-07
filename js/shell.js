@@ -7,6 +7,7 @@ import { decoderBrut } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte } from './shell-texte.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
+import { analyserOptionsOd, formaterOd } from './shell-od.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerCommandeNode } from './shell-commande-node.js';
@@ -266,6 +267,30 @@ export function creerShell(optionsShell) {
         lignes.push({ nom: arg, compte: compterTexte(decodeur.decode(octets), octets.length) });
       }
       ctx.out(formaterWc({ colonnes: o.colonnes, total: o.total, lignes, tailles, nbOperandes: operandes.length }));
+    },
+    od(ctx) {
+      const o = analyserOptionsOd(ctx.args);
+      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('od', o.option) : T.erreurs.autre('od', o.erreur)); ctx.code = 1; return; } // GNU od : code 1
+      const operandes = o.fichiers.length === 0 ? ['-'] : o.fichiers; const morceaux = []; let ouverts = 0;
+      for (const arg of operandes) {
+        if (arg === '-') {
+          if (ctx.stdin === null && o.fichiers.length === 0) return; // pas d'entrée standard : rien à afficher
+          morceaux.push(new TextEncoder().encode(ctx.stdin ?? '')); ouverts++; continue;
+        }
+        if (arg === '/dev/null') { ouverts++; continue; }
+        const c = chemin(arg);
+        if (!existe(c)) { ctx.err(T.erreurs.introuvable('od', montrer(arg))); ctx.code = 1; continue; }
+        if (type(c) === 'dossier') { ctx.err(T.erreurs.estDossier('od', montrer(arg))); ctx.code = 1; continue; }
+        morceaux.push(lireOctets(c)); ouverts++; // les octets exacts du fichier, même binaire
+      }
+      if (ouverts === 0) return; // aucune entrée lisible : seulement les messages d'erreur, pas même l'adresse de fin
+      const tout = new Uint8Array(morceaux.reduce((n, m) => n + m.length, 0));
+      morceaux.reduce((pos, m) => { tout.set(m, pos); return pos + m.length; }, 0);
+      if (o.saut > tout.length) { ctx.err(T.erreurs.autre('od', 'cannot skip past end of combined input')); ctx.code = 1; return; }
+      const utiles = tout.subarray(o.saut, o.longueur === null ? undefined : o.saut + o.longueur);
+      const r = formaterOd(utiles, o, o.saut);
+      if (r.avertissement) ctx.err(T.erreurs.autre('od', r.avertissement));
+      ctx.out(r.sortie);
     },
     stat(ctx) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
