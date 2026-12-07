@@ -1,0 +1,452 @@
+[
+ {
+  "src": "declare -l x=ABC; echo \"$x\"",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x=abc; echo \"$x\"",
+  "sortie": "ABC\n",
+  "code": 0
+ },
+ {
+  "src": "typeset -l x=ABC; echo \"$x\"",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; x=HeLLo; echo \"$x\"",
+  "sortie": "hello\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; x=HeLLo; echo \"$x\"",
+  "sortie": "HELLO\n",
+  "code": 0
+ },
+ {
+  "src": "x=ABC; declare -l x; echo \"$x\"; x=XyZ; echo \"$x\"",
+  "sortie": "ABC\nxyz\n",
+  "code": 0
+ },
+ {
+  "src": "x=abc; declare -u x; echo \"$x\"",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; declare +l x; x=QRS; echo \"$x\"",
+  "sortie": "QRS\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x=abc; declare +u x; x=qrs; echo \"$x\"",
+  "sortie": "qrs\n",
+  "code": 0
+ },
+ {
+  "src": "declare -lu x=AbC; echo \"$x\"",
+  "sortie": "AbC\n",
+  "code": 0
+ },
+ {
+  "src": "declare -ul x=AbC; echo \"$x\"",
+  "sortie": "AbC\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l -u x=AbC; echo \"$x\"",
+  "sortie": "AbC\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u -l x=AbC; echo \"$x\"",
+  "sortie": "AbC\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=A; declare -u x; x=b; echo \"$x\"",
+  "sortie": "B\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=AB; x+=CD; echo \"$x\"",
+  "sortie": "abcd\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x=ab; x+=cd; echo \"$x\"",
+  "sortie": "ABCD\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; read x <<< \"HELLO World\"; echo \"$x\"",
+  "sortie": "hello world\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; read x y <<< \"hello world\"; echo \"$x $y\"",
+  "sortie": "HELLO world\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; for x in A B; do echo \"$x\"; done",
+  "sortie": "a\nb\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; printf -v x '%s' hello; echo \"$x\"",
+  "sortie": "HELLO\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; echo \"$x\" | cat",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; y=\"$x\"; echo \"$y\"",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; x=é; echo \"$x\"",
+  "sortie": "É\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; x=ÉCOLE; echo \"$x\"",
+  "sortie": "école\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; x=straße; echo \"$x\"",
+  "sortie": "STRAßE\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; x=İSTANBUL; echo \"$x\" | cat -A",
+  "sortie": "istanbul$\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; x=ǆ; echo \"$x\"",
+  "sortie": "Ǆ\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; x=ﬁ; echo \"$x\"",
+  "sortie": "ﬁ\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; declare -p x",
+  "sortie": "declare -l x=\"abc\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x=abc; declare -p x",
+  "sortie": "declare -u x=\"ABC\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -lx x=ABC; declare -p x",
+  "sortie": "declare -xl x=\"abc\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -ur x=abc; declare -p x",
+  "sortie": "declare -ru x=\"ABC\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -il x=0X10; declare -p x",
+  "sortie": "declare -il x=\"16\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; echo \"${x@a}\"",
+  "sortie": "l\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x=abc; echo \"${x@a}\"",
+  "sortie": "u\n",
+  "code": 0
+ },
+ {
+  "src": "declare -lr x=ABC; echo \"${x@a}\"",
+  "sortie": "rl\n",
+  "code": 0
+ },
+ {
+  "src": "declare -xlr x=ABC; echo \"${x@a}\"",
+  "sortie": "rxl\n",
+  "code": 0
+ },
+ {
+  "src": "declare -ulx x=ABC; echo \"${x@a}\"",
+  "sortie": "x\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; echo \"${x@A}\"",
+  "sortie": "declare -l x='abc'\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l -a arr=(AB Cd); echo \"${arr[@]}\"",
+  "sortie": "ab cd\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u -a arr=(ab cd); arr[2]=ef; echo \"${arr[@]}\"",
+  "sortie": "AB CD EF\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u -A m=([k]=ab); m[j]=cd; echo \"${m[@]}\" | tr ' ' '\\n' | sort",
+  "sortie": "AB\nCD\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l -a arr; arr+=(AB CD); echo \"${arr[@]}\"",
+  "sortie": "ab cd\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l -a arr=(A B); arr[0]+=Z; echo \"${arr[@]}\"",
+  "sortie": "az b\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=AB; unset x; x=CD; echo \"$x\"",
+  "sortie": "CD\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -l v=ABC; echo \"$v\"; v=XYZ; echo \"$v\"; }; f",
+  "sortie": "abc\nxyz\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -u v=abc; echo \"$v\"; }; f; v=abc; echo \"$v\"",
+  "sortie": "ABC\nabc\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -l v; v=ABC; echo \"$v\"; }; f; v=ABC; echo \"$v\"",
+  "sortie": "abc\nABC\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; (x=DEF; echo \"$x\"); echo \"$x\"",
+  "sortie": "def\nabc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; x=$(echo DEF); echo \"$x\"",
+  "sortie": "def\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; x=A; x=${x}B; echo \"$x\"",
+  "sortie": "ab\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; : ${x:=ABC}; echo \"$x\"",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x; x=abc; y=${x,,}; echo \"$y\"",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; (( x = 5 )); echo \"$x\"",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "declare -li x=3+4; echo \"$x\"",
+  "sortie": "7\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x; x=0xAB; echo \"$x\"",
+  "sortie": "0xab\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l a b; a=X; b=Y; echo \"$a$b\"",
+  "sortie": "xy\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC y=DEF; echo \"$x$y\"",
+  "sortie": "abcdef\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; export x; env | grep '^x='",
+  "sortie": "x=abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; readonly x; x=DEF 2>&1; echo \"$x\"",
+  "sortie": "",
+  "code": 1
+ },
+ {
+  "src": "declare -n r=x; declare -l x=ABC; r=DEF; echo \"$x\"",
+  "sortie": "def\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; declare -n r=x; r=DEF; echo \"$x\"",
+  "sortie": "def\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x=abc; declare -l x; echo \"$x\"; x=ABC; echo \"$x\"",
+  "sortie": "ABC\nabc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l; echo done",
+  "sortie": "done\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=a; echo \"$x\"",
+  "sortie": "A\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=ABC; declare -l y; y=$x; declare -p x y",
+  "sortie": "declare -l x=\"abc\"\ndeclare -l y=\"abc\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -u x=abc; declare -x x; declare -p x",
+  "sortie": "declare -xu x=\"ABC\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=hELLO; echo \"$x\"",
+  "sortie": "Hello\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=\"hello wORLD\"; echo \"$x\"",
+  "sortie": "Hello world\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=éCOLE; echo \"$x\"",
+  "sortie": "École\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=; x=abc; echo \"$x\"",
+  "sortie": "Abc\n",
+  "code": 0
+ },
+ {
+  "src": "declare -lc x=aB; echo \"$x\"; echo \"${x@a}\"",
+  "sortie": "aB\n\n",
+  "code": 0
+ },
+ {
+  "src": "declare -uc x=aB; echo \"$x\"; echo \"${x@a}\"",
+  "sortie": "aB\n\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=ab; declare -l x; x=AB; echo \"$x ${x@a}\"",
+  "sortie": "ab l\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=ab; declare -u x; x=cd; echo \"$x ${x@a}\"",
+  "sortie": "CD u\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=AB; declare -c x; x=cD; echo \"$x ${x@a}\"",
+  "sortie": "Cd c\n",
+  "code": 0
+ },
+ {
+  "src": "declare -lu x=AB; echo \"${x@a}\"; x=aB; echo \"$x\"",
+  "sortie": "\naB\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=AB; declare +u x; x=Cd; echo \"$x ${x@a}\"",
+  "sortie": "cd l\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=ab; declare +c x; x=cD; echo \"$x ${x@a}\"",
+  "sortie": "cD \n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=AB; declare +c x; x=Cd; echo \"$x ${x@a}\"",
+  "sortie": "cd l\n",
+  "code": 0
+ },
+ {
+  "src": "declare -r y=1; declare -p y",
+  "sortie": "declare -r y=\"1\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -ix y=3; declare -p y",
+  "sortie": "declare -ix y=\"3\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c; declare -u; declare -l; echo ok",
+  "sortie": "ok\n",
+  "code": 0
+ },
+ {
+  "src": "declare -c x=a y=b; declare -c",
+  "sortie": "declare -c x=\"A\"\ndeclare -c y=\"B\"\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l x=A y=B z=c; declare -l",
+  "sortie": "declare -l x=\"a\"\ndeclare -l y=\"b\"\ndeclare -l z=\"c\"\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -c v=abC; echo \"$v\"; }; f",
+  "sortie": "Abc\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local -l v=ABC; v=XYZ; echo \"$v\"; }; f; v=ABC; echo \"$v\"",
+  "sortie": "xyz\nABC\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l v=ABC; f() { local -u v=abc; echo \"$v\"; }; f; v=XyZ; echo \"$v\"",
+  "sortie": "ABC\nxyz\n",
+  "code": 0
+ },
+ {
+  "src": "declare -l v=ABC; f() { declare -u v=abc; echo \"$v\"; }; f; v=XyZ; echo \"$v\"",
+  "sortie": "ABC\nxyz\n",
+  "code": 0
+ },
+ {
+  "src": "f() { declare -l v=ABC; echo \"$v\"; }; f; v=ABC; echo \"$v\"",
+  "sortie": "abc\nABC\n",
+  "code": 0
+ }
+]
