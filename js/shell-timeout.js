@@ -1,5 +1,5 @@
 // `timeout` comme GNU coreutils 9.12 : lecture des arguments et de la durée. L'exécution est dans js/shell-interprete.js (elle a besoin de l'interpréteur).
-// Non faits : --help, --version ; `-k` est lu et vérifié mais sans effet (la commande est arrêtée tout de suite, aucun signal ne peut être ignoré).
+// `-k` et les signaux ignorés ou pris par un piège ne valent que pour un script (bash, sh, ./fichier) ; une autre commande s'arrête tout de suite.
 
 const LONGUES = { 'kill-after': 'k', 'foreground': 'foreground', 'preserve-status': 'preserve', 'signal': 's', 'verbose': 'v' };
 const UNITES = { s: 1, m: 60, h: 3600, d: 86400 };

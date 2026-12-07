@@ -252,7 +252,7 @@ export const terminalFr = {
       caller: 'caller [n] : dans une fonction, la ligne (et le fichier) d\u2019où elle a été appelée ; caller 0 ajoute le nom de l\u2019appelant',
       timeout: 'timeout [-s signal] [-k délai] [-v] [--preserve-status] durée commande… : arrête la commande si elle dure plus que la durée (0.5, 2s, 1m, 1h) ; code 124 si elle est arrêtée',
       yes: 'yes [texte…] : répète le texte (y par défaut), un par ligne ; ici jusqu\u2019à la limite de sortie, utile avec | head',
-      od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [fichier…] : affiche les octets (octal, hexadécimal, caractères…), par exemple od -c ou od -A x -t x1z',
+      od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [-S n] [--traditional] [fichier…] : affiche les octets (octal, hexadécimal, caractères…), par exemple od -c ou od -A x -t x1z (-t fL : long double de 16 octets ; -S n : les chaînes terminées par un octet nul, d’au moins n caractères)',
       wc: 'wc [-lwcmL] [--total=auto|always|only|never] [fichier…] : compte lignes (-l), mots (-w), octets (-c), caractères (-m), et la plus longue ligne (-L)',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e motif] motif [fichier…] : cherche du texte (--color, --include=…)',
       awk: 'awk [-F sép] [-v var=val] [-f prog] \'motif { action }\' [fichier…] : traite des lignes découpées en champs ($1 $2… NF NR), print, printf, tableaux, fonctions, sub gsub match split substr…',

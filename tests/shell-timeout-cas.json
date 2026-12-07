@@ -328,5 +328,105 @@
   "src": "for i in 1 2; do timeout 0.1 sleep 2; echo \"$i:$?\"; done",
   "sortie": "1:124\n2:124\n",
   "code": 0
+ },
+ {
+  "src": "{ timeout 0.3 bash -c 'trap \"\" TERM; sleep 1; echo done'; echo c=$?\n} | cat",
+  "sortie": "done\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -k 0.2 0.3 bash -c 'trap \"\" TERM; sleep 1; echo done' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "c=137\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -k 0.2 0.3 bash -c 'trap \"\" TERM; while :; do :; done; echo done' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "c=137\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout 0.3 bash -c 'trap \"echo got\" TERM; sleep 1; echo done' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "got\ndone\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout 0.3 bash -c 'trap \"echo got; exit 3\" TERM; sleep 1; echo done' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "got\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -s INT 0.3 bash -c 'trap \"echo got\" INT; sleep 1; echo done' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "got\ndone\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -s HUP 0.3 bash -c 'trap \"\" HUP; sleep 0.6; echo done'; echo c=$?\n} | cat",
+  "sortie": "done\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -k 0.2 0.3 sleep 1; echo c=$?\n} | cat",
+  "sortie": "c=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -k 0.5 0.3 bash -c 'trap \"echo got\" TERM; for i in 1 2 3 4 5 6; do sleep 0.2; echo $i; done' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "1\ngot\n2\n3\n4\nc=137\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -s KILL 0.3 bash -c 'trap \"\" KILL; sleep 1'  2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "c=137\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout --preserve-status 0.3 bash -c 'trap \"\" TERM; sleep 0.6; echo done; exit 5'; echo c=$?\n} | cat",
+  "sortie": "done\nc=5\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout 0.3 bash -c 'trap \"\" TERM; sleep 0.6; echo done; exit 5'; echo c=$?\n} | cat",
+  "sortie": "done\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -k 0.1 0.2 bash -c 'trap \"\" TERM; sleep 2' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "c=137\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -k 0 0.2 bash -c 'trap \"\" TERM; sleep 0.5; echo fin'; echo c=$?\n} | cat",
+  "sortie": "fin\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -v 0.2 bash -c 'trap \"\" TERM; sleep 0.5; echo fin' 2>&1; echo c=$?\n} | cat",
+  "sortie": "timeout: sending signal TERM to command ‘bash’\nfin\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -v -k 0.1 0.2 bash -c 'trap \"\" TERM; sleep 2; echo fin' 2>&1 | grep -v Killed; echo c=$?\n} | cat",
+  "sortie": "timeout: sending signal TERM to command ‘bash’\ntimeout: sending signal KILL to command ‘bash’\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -s USR1 0.2 bash -c 'trap \"echo usr1\" USR1; sleep 0.5; echo fin' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "usr1\nfin\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout -s CONT 0.2 bash -c 'sleep 0.5; echo fin'; echo c=$?\n} | cat",
+  "sortie": "fin\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'trap \"\" TERM\\nsleep 0.5\\necho fin\\n' > s.sh; chmod +x s.sh; timeout 0.2 ./s.sh; echo c=$?; timeout 0.2 bash s.sh; echo c=$?\n} | cat",
+  "sortie": "fin\nc=124\nfin\nc=124\n",
+  "code": 0
+ },
+ {
+  "src": "{ timeout 0.2 bash -c 'trap \"echo one\" TERM; sleep 0.5; echo two; sleep 0.5; echo three' 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "one\ntwo\nthree\nc=124\n",
+  "code": 0
  }
 ]

@@ -13,6 +13,7 @@ import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, Er
 import { decoderBrut } from './texte.js';
 import { ErreurDisque } from './disque.js';
 import { analyserOptionsTimeout } from './shell-timeout.js';
+import { AIDE_GNU } from './textes-gnu-aide.js';
 import { analyserUmask, umaskOctal, umaskSymbolique } from './shell-chmod.js';
 
 export const LIMITE_SORTIE = 1_000_000;
@@ -375,12 +376,30 @@ export function creerInterprete(h) {
   async function verifier() {
     if (interrompu) throw new Interruption();
     controlerDelais();
+    if (delais.length > 0) await livrerSignauxDeDelai();
     if (++pas > MAX_PAS) throw new ErreurExec(T.script.tropLong);
     if (pas % 200 === 0) { await new Promise((ok) => setTimeout(ok, 0)); if (interrompu) throw new Interruption(); }
   }
   /** Si une échéance de `timeout` est passée, abandonne tout jusqu'à lui (le plus extérieur d'abord). */
-  function controlerDelais() { if (delais.length === 0) return; const maintenant = Date.now(); for (const d of delais) if (maintenant >= d.fin) throw new Delai(d); }
-  const attendre = async (ms) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (interrompu) throw new Interruption(); controlerDelais(); await new Promise((ok) => setTimeout(ok, Math.min(50, Math.max(1, fin - Date.now())))); } };
+  function controlerDelais() {
+    if (delais.length === 0) return;
+    const maintenant = Date.now();
+    for (const d of delais) {
+      if (maintenant < d.fin) continue;
+      if (!d.signale) {
+        d.signale = true; d.surSignal?.(d.sig);
+        const action = pieges.get(NOMS_SIGNAUX.get(d.sig));
+        // une commande qui n'est pas un shell, un signal sans piège (action par défaut) ou KILL : elle s'arrête tout de suite ; un script avec « trap '' SIG » continue, avec un piège il l'exécute
+        if (!d.coque || d.sig === 9 || (action === undefined && !SIGNAUX_IGNORES.has(d.sig))) throw new Delai(d);
+        if (action !== undefined && action !== '') d.pendant = true;
+        d.finKill = d.kill > 0 ? maintenant + d.kill * 1000 : Infinity;
+      }
+      if (maintenant >= d.finKill) { d.tue = true; d.surSignal?.(9); throw new Delai(d); }
+    }
+  }
+  /** Après un signal de `timeout` à un script qui a un piège pour ce signal : la commande en cours s'arrête (comme `sleep`) puis le piège s'exécute. */
+  async function livrerSignauxDeDelai() { for (const d of delais) if (d.pendant) { d.pendant = false; await livrerSignal(d.sig, { io: d.io }); } }
+  const attendre = async (ms) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (interrompu) throw new Interruption(); controlerDelais(); if (delais.some((d) => d.pendant)) return; /* tué par le signal : le piège passe d'abord */ await new Promise((ok) => setTimeout(ok, Math.min(50, Math.max(1, fin - Date.now())))); } };
 
   // ---------------------------------------------------------------------------------------- développements
   function sansFinDeLigne(t) { return t.replace(/\n+$/, ''); }
@@ -1468,7 +1487,23 @@ export function creerInterprete(h) {
     return code;
   }
 
+  const ARRET_AU_PREMIER_MOT = new Set(['timeout', 'env', 'xargs', 'awk']);
+  /** Le texte de `--help` ou `--version` si l'appel le demande (options lues dans l'ordre, arrêt à `--` et, pour certains outils, au premier mot qui n'en est pas une) ; sinon `null`. */
+  function demandeAideGnu(nom, args) {
+    const gnu = AIDE_GNU[nom];
+    if (gnu === undefined) return null;
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') return null;
+      if (a === '--help') return gnu.aide;
+      if (a === '--version') return gnu.version;
+      if (ARRET_AU_PREMIER_MOT.has(nom) && (a[0] !== '-' || a === '-')) return null; // « timeout 5 cmd --help » : l'option appartient à cmd
+    }
+    return null;
+  }
   async function appelerCommande(f, nom, args, io) {
+    const demande = demandeAideGnu(nom, args); // « --help » / « --version » : le texte du vrai outil, comme avant toute autre chose
+    if (demande !== null) { if (demande !== '') io.out(demande); return 0; }
     const entree = io.entree; let lu = false;
     const ctx = {
       args, code: 0, effacer: false, quitter: false, tty: io.tty === true, couleur: io.tty === true && h.couleurs !== false, entree, io,
@@ -1676,18 +1711,25 @@ export function creerInterprete(h) {
     },
     expr(ctx) { exprCmd(ctx); },
     printf(ctx) {
-      if (ctx.args[0] === '-v') {
-        const cible = ctx.args[1];
-        if (cible === undefined || ctx.args.length < 3) { ctx.err(T.erreurs.manque('printf', 'variable et format')); ctx.code = 2; return; }
+      let args = [...ctx.args]; let cible = null; // « -v var » et « -- » se lisent dans n'importe quel ordre avant le format
+      for (;;) {
+        if (args[0] === '-v') {
+          if (args[1] === undefined) { ctx.err(T.erreurs.autre('printf', "-v: option requires an argument")); ctx.err('printf: usage: printf [-v var] format [arguments]'); ctx.code = 2; return; }
+          cible = args[1]; args = args.slice(2);
+        } else if (args[0] === '--') { args.shift(); break; } else if (/^-./.test(args[0] ?? '')) {
+          ctx.err(T.erreurs.option('printf', args[0].slice(0, 2))); ctx.err('printf: usage: printf [-v var] format [arguments]'); ctx.code = 2; return;
+        } else break;
+      }
+      if (args.length === 0) { ctx.err(T.erreurs.manque('printf', 'format')); ctx.code = 2; return; }
+      if (cible !== null) {
         const elem = /^([A-Za-z_][A-Za-z0-9_]*)\[(.*)\]$/s.exec(cible); // « a[1] », « m[clé] » : un élément de tableau
         if (!elem && !estId(cible)) { ctx.err(T.erreurs.autre('printf', T.script.identifiant(cible))); ctx.code = 2; return; }
-        const texte = formaterPrintf(ctx.args[2], ctx.args.slice(3));
+        const texte = formaterPrintf(args[0], args.slice(1));
         return (async () => { // comme bash : une variable en lecture seule affiche l'erreur et rend 1, sans arrêter le script
           try { if (elem) ecrireElem(elem[1], await cleDe(trouverTab(elem[1]), elem[2], ctx.io), texte); else affecter(cible, texte); } catch (e) { if (!(e instanceof ErreurExec)) throw e; ctx.err(T.erreurs.autre('printf', e.message)); ctx.code = 1; }
         })();
       }
-      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('printf', 'format')); ctx.code = 2; return; }
-      ctx.out(formaterPrintf(ctx.args[0], ctx.args.slice(1)));
+      ctx.out(formaterPrintf(args[0], args.slice(1)));
     },
     trap(ctx) { return trapCmd(ctx); },
     wait(ctx) { return waitCmd(ctx); },
@@ -2225,12 +2267,18 @@ export function creerInterprete(h) {
     if (!Object.hasOwn(commandes, nom) && !nom.includes('/')) { // une fonction ou un alias ne peut pas être lancé par un autre programme : comme GNU, le message de timeout et le code 127
       ctx.err(T.erreurs.autre('timeout', `failed to run command ‘${nom}’: No such file or directory`)); ctx.code = 127; return;
     }
-    const echeance = { fin: Number.isFinite(o.duree) && o.duree > 0 ? Date.now() + o.duree * 1000 : Infinity };
+    const echeance = {
+      fin: Number.isFinite(o.duree) && o.duree > 0 ? Date.now() + o.duree * 1000 : Infinity, sig: o.signal, kill: o.kill ?? 0, io: ctx.io,
+      coque: nom === 'bash' || nom === 'sh' || nom.includes('/'), // un shell (ou un script) peut ignorer le signal ou le piéger ; une autre commande s'arrête
+      surSignal: (s) => { if (o.verbose) ctx.io.err(`${T.erreurs.autre('timeout', `sending signal ${NOMS_SIGNAUX.get(s) ?? s} to command ‘${nom}’`)}\n`); },
+    };
     if (echeance.fin !== Infinity) delais.push(echeance);
-    try { ctx.code = await lancerArgv(o.commande, ctx.io, { sansFonctions: true }); } catch (e) {
+    try {
+      const code = await lancerArgv(o.commande, ctx.io, { sansFonctions: true });
+      ctx.code = echeance.signale && !o.preserve ? 124 : code; // signalée mais finie d'elle-même : 124, ou son propre code avec --preserve-status
+    } catch (e) {
       if (!(e instanceof Delai) || e.delai !== echeance) throw e;
-      if (o.verbose) ctx.err(T.erreurs.autre('timeout', `sending signal ${NOMS_SIGNAUX.get(o.signal) ?? o.signal} to command ‘${nom}’`));
-      ctx.code = o.preserve ? 128 + o.signal : (o.signal === 9 ? 137 : 124);
+      ctx.code = echeance.tue ? 137 : o.preserve ? 128 + o.signal : (o.signal === 9 ? 137 : 124);
     } finally { const k = delais.indexOf(echeance); if (k >= 0) delais.splice(k, 1); }
   }
   const echappementDelim = (d) => d.replace(/\\n/g, '\n').replace(/\\t/g, '\t');

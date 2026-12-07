@@ -7,7 +7,7 @@ import { decoderBrut } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte } from './shell-texte.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
-import { analyserOptionsOd, formaterOd } from './shell-od.js';
+import { analyserOptionsOd, formaterOd, chainesOd } from './shell-od.js';
 import { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } from './shell-mktemp.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesLiens, citerNom } from './shell-commandes-liens.js';
@@ -318,15 +318,39 @@ export function creerShell(optionsShell) {
     async mv(ctx) { await copier('mv', ctx, true); },
     wc(ctx) {
       const o = analyserOptionsWc(ctx.args);
-      if (o.erreur) { ctx.err(T.erreurs.option('wc', o.erreur)); ctx.code = 1; return; } // GNU wc : code 1
-      const operandes = o.fichiers.length === 0 ? ['-'] : o.fichiers;
+      if (o.erreur) { // GNU wc : code 1
+        if (o.texte) { ctx.err(T.erreurs.autre('wc', o.erreur)); ctx.err("Try 'wc --help' for more information."); } else ctx.err(T.erreurs.option('wc', o.erreur));
+        ctx.code = 1; return;
+      }
+      let operandes = o.fichiers.length === 0 ? ['-'] : o.fichiers;
+      if (o.files0 !== null) { // « --files0-from=F » : les noms sont lus dans F (séparés par des NUL), « - » : l'entrée standard
+        if (o.fichiers.length > 0) {
+          ctx.err(T.erreurs.autre('wc', `extra operand ${citerNom(o.fichiers[0])}`)); ctx.err('file operands cannot be combined with --files0-from'); ctx.err("Try 'wc --help' for more information."); ctx.code = 1; return;
+        }
+        let brut;
+        if (o.files0 === '-') brut = ctx.stdin ?? '';
+        else {
+          const c = chemin(o.files0);
+          if (!existe(c)) { ctx.err(T.erreurs.autre('wc', `cannot open ${citerNom(o.files0)} for reading: No such file or directory`)); ctx.code = 1; return; }
+          if (type(c) === 'dossier') { ctx.err(T.erreurs.autre('wc', `${o.files0}: read error: Is a directory`)); ctx.code = 1; return; }
+          brut = new TextDecoder().decode(lireOctets(c));
+        }
+        const morceaux = brut.split('\0'); if (morceaux.at(-1) === '') morceaux.pop();
+        operandes = [];
+        morceaux.forEach((nom, k) => {
+          if (nom === '') { ctx.err(T.erreurs.autre('wc', `${o.files0 === '-' ? '-' : o.files0}:${k + 1}: invalid zero-length file name`)); ctx.code = 1; return; }
+          operandes.push(nom);
+        });
+        if (o.files0 === '-' && operandes.includes('-')) { ctx.err(T.erreurs.autre('wc', "when reading file names from standard input, no file name of '-' allowed")); ctx.code = 1; return; }
+        if (operandes.length === 0) return;
+      }
       const lignes = []; const tailles = []; const decodeur = new TextDecoder('utf-8', { ignoreBOM: true }); // ignoreBOM : un U+FEFF du début est un caractère à compter
       for (const arg of operandes) {
         if (arg === '-') {
-          if (ctx.stdin === null && o.fichiers.length === 0) return; // pas d'entrée standard : rien à compter
+          if (ctx.stdin === null && o.fichiers.length === 0 && o.files0 === null) return; // pas d'entrée standard : rien à compter
           const texte = ctx.stdin ?? '';
           tailles.push(ctx.entree?.taille ?? null); // fichier redirigé : sa taille ; tube ou here-document : null
-          lignes.push({ nom: o.fichiers.length === 0 ? '' : '-', compte: compterTexte(texte) });
+          lignes.push({ nom: o.fichiers.length === 0 && o.files0 === null ? '' : '-', compte: compterTexte(texte) });
           continue;
         }
         if (arg === '/dev/null') { tailles.push(null); lignes.push({ nom: arg, compte: compterTexte('') }); continue; } // un périphérique : zéro partout, largeur 7
@@ -363,7 +387,12 @@ export function creerShell(optionsShell) {
     },
     od(ctx) {
       const o = analyserOptionsOd(ctx.args);
-      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('od', o.option) : T.erreurs.autre('od', o.erreur)); ctx.code = 1; return; } // GNU od : code 1
+      if (o.erreur) { // GNU od : code 1
+        ctx.err(o.option ? T.erreurs.option('od', o.option) : T.erreurs.autre('od', o.erreur));
+        for (const l of o.suite ?? []) ctx.err(T.erreurs.autre('od', l));
+        if (o.aide) ctx.err("Try 'od --help' for more information.");
+        ctx.code = 1; return;
+      }
       const operandes = o.fichiers.length === 0 ? ['-'] : o.fichiers; const morceaux = []; let ouverts = 0;
       for (const arg of operandes) {
         if (arg === '-') {
@@ -381,6 +410,7 @@ export function creerShell(optionsShell) {
       morceaux.reduce((pos, m) => { tout.set(m, pos); return pos + m.length; }, 0);
       if (o.saut > tout.length) { ctx.err(T.erreurs.autre('od', 'cannot skip past end of combined input')); ctx.code = 1; return; }
       const utiles = tout.subarray(o.saut, o.longueur === null ? undefined : o.saut + o.longueur);
+      if (o.chaines !== null) { ctx.out(chainesOd(utiles, o, o.saut, o.longueur !== null && utiles.length === o.longueur)); return; }
       const r = formaterOd(utiles, o, o.saut);
       if (r.avertissement) ctx.err(T.erreurs.autre('od', r.avertissement));
       ctx.out(r.sortie);

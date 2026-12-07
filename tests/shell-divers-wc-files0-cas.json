@@ -1,0 +1,32 @@
+[
+ {
+  "src": "{ printf 'a b\\nc\\n' > f1; printf 'xyz' > f2; printf 'f1\\0f2\\0' > lst; wc --files0-from=lst; echo c=$?; printf -- '%s|' a b; printf -v v -- '%s' q; echo $v; printf -x 2>/dev/null; echo c=$?; printf -- 2>/dev/null; echo c=$?; wc --files0-from lst; wc -l --files0-from=lst; wc -c -m --files0-from=lst; wc --files0-from=lst --total=only; wc --files0-from=lst --total=never; wc --files0-from=lst --total=always\n} | cat",
+  "sortie": "2 3 6 f1\n0 1 3 f2\n2 4 9 total\nc=0\na|b|q\nc=2\nc=2\n2 3 6 f1\n0 1 3 f2\n2 4 9 total\n2 f1\n0 f2\n2 total\n6 6 f1\n3 3 f2\n9 9 total\n2 4 9\n2 3 6 f1\n0 1 3 f2\n2 3 6 f1\n0 1 3 f2\n2 4 9 total\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b\\nc\\n' > f1; printf 'xyz' > f2; printf 'f1\\0\\0f2' > lst2; wc --files0-from=lst2 2>/dev/null; echo c=$?; printf 'f1\\0f2' > lst3; wc --files0-from=lst3; printf 'f1' > lst4; wc --files0-from=lst4; printf 'f1\\0' > lst5; wc --files0-from=lst5 --total=always\n} | cat",
+  "sortie": "2 3 6 f1\n0 1 3 f2\n2 4 9 total\nc=1\n2 3 6 f1\n0 1 3 f2\n2 4 9 total\n2 3 6 f1\n2 3 6 f1\n2 3 6 total\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b\\nc\\n' > f1; printf 'xyz' > f2; printf 'f1\\0f2\\0' | wc --files0-from=-; echo c=$?; printf 'f1\\0nope\\0f2\\0' | wc --files0-from=- 2>/dev/null; echo c=$?; printf -- '-\\0' | wc --files0-from=- 2>&1; echo c=$?\n} | cat",
+  "sortie": "2 3 6 f1\n0 1 3 f2\n2 4 9 total\nc=0\n2 3 6 f1\n0 1 3 f2\n2 4 9 total\nc=1\nwc: when reading file names from standard input, no file name of '-' allowed\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a' > f1; wc --files0-from=nope 2>&1; echo c=$?; wc --files0-from=f1 f1 2>&1; echo c=$?; wc --files0-from 2>&1; echo c=$?; : > empty; wc --files0-from=empty; echo c=$?; mkdir d; wc --files0-from=d 2>&1; echo c=$?\n} | cat",
+  "sortie": "wc: cannot open 'nope' for reading: No such file or directory\nc=1\nwc: extra operand 'f1'\nfile operands cannot be combined with --files0-from\nTry 'wc --help' for more information.\nc=1\nwc: option '--files0-from' requires an argument\nTry 'wc --help' for more information.\nc=1\nc=0\nwc: d: read error: Is a directory\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b\\nc\\n' > f1; printf 'f1\\0-\\0' > lst; echo 'in put' | wc --files0-from=lst; echo c=$?\n} | cat",
+  "sortie": "      2       3       6 f1\n      1       2       7 -\n      3       5      13 total\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b\\nc\\n' > f1; mkdir d; printf 'f1\\0d\\0' > lst; wc --files0-from=lst 2>/dev/null; echo c=$?; wc --files0=lst; wc --file=lst 2>/dev/null | head -3; echo c=$?\n} | cat",
+  "sortie": "      2       3       6 f1\n      0       0       0 d\n      2       3       6 total\nc=1\n      2       3       6 f1\n      0       0       0 d\n      2       3       6 total\n      2       3       6 f1\n      0       0       0 d\n      2       3       6 total\nc=0\n",
+  "code": 0
+ }
+]

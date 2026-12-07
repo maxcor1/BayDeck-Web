@@ -1,0 +1,37 @@
+[
+ {
+  "src": "{ printf 'hello\\0wor\\001ld ab\\nxyz12345\\0\\0end' > f; od -S3 f; od -S 4 f; od --strings f; od -S4 -An f; od -S4 -j2 f; od -S2 -N7 f; od -S4 -v f; od -S1 f; od -S0 f; echo c=$?\n} | cat",
+  "sortie": "0000000 hello\n0000020 xyz12345\n0000000 hello\n0000020 xyz12345\n0000000 hello\n0000020 xyz12345\nhello\nxyz12345\n0000020 xyz12345\n0000000 hello\n0000000 hello\n0000020 xyz12345\n0000000 hello\n0000020 xyz12345\n0000000 hello\n0000020 xyz12345\n0000031 \nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello\\0wor\\001ld ab\\nxyz12345\\0\\0end' > f; od -S4 -Ax f; od -S4 -Ad f; od -S4 -An -Ao f; od -S4 -w4 f; od -S3 -j 5 f; od -S3 -N 10 f; od -S3 -N 9 f; od -S3 -N 8 f; od -S3 -N 9 f; od -S3 -N 12 f; od -S3 -N 5 f; od -S3 -j 20 f\n} | cat",
+  "sortie": "000000 hello\n000010 xyz12345\n0000000 hello\n0000016 xyz12345\n0000000 hello\n0000020 xyz12345\n0000000 hello\n0000020 xyz12345\n0000020 xyz12345\n0000000 hello\n0000000 hello\n0000006 wor\n0000000 hello\n0000000 hello\n0000006 wor\n0000000 hello\n0000000 hello\n0000024 2345\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'ab' | od -S1; echo c=$?; printf 'a\\0b\\0' | od -S1; printf 'a\\0b\\0' | od -S2; printf '\\0\\0\\0' | od -S0; printf 'ab\\0' | od -S2 -tx1 2>/dev/null; echo c=$?; od -Sx f 2>/dev/null; echo c=$?; printf 'abc\\0' | od -S 0x2; printf 'abcd\\0abc\\0' | od -S 4\n} | cat",
+  "sortie": "c=0\n0000000 a\n0000002 b\n0000000 \n0000001 \n0000002 \nc=1\nc=1\n0000000 abc\n0000000 abcd\n",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 30 | tr -d '\\n' > f; od --traditional f; od --traditional f +8.; od --traditional f 0x8; od --traditional f 010; od --traditional f 4 100 | head -2; od --traditional f 4. 100. | head -2; od --traditional 8. < f | head -2; od --traditional -An f 5 | head -2; od --traditional -N 4 f 5; od --traditional -Ax f 3 0 | head -2\n} | cat",
+  "sortie": "0000000 031061 032063 033065 034067 030471 030460 030461 030462\n0000020 030463 030464 030465 030466 030467 030470 031071 031060\n0000040 031061 031062 031063 031064 031065 031066 031067 031070\n0000060 031471 000060\n0000063\n0000010 030471 030460 030461 030462 030463 030464 030465 030466\n0000030 030467 030470 031071 031060 031061 031062 031063 031064\n0000050 031065 031066 031067 031070 031471 000060\n0000063\n0000010 030471 030460 030461 030462 030463 030464 030465 030466\n0000030 030467 030470 031071 031060 031061 031062 031063 031064\n0000050 031065 031066 031067 031070 031471 000060\n0000063\n0000010 030471 030460 030461 030462 030463 030464 030465 030466\n0000030 030467 030470 031071 031060 031061 031062 031063 031064\n0000050 031065 031066 031067 031070 031471 000060\n0000063\n0000004 (0000100) 033065 034067 030471 030460 030461 030462 030463 030464\n0000024 (0000120) 030465 030466 030467 030470 031071 031060 031061 031062\n0000004 (0000144) 033065 034067 030471 030460 030461 030462 030463 030464\n0000024 (0000164) 030465 030466 030467 030470 031071 031060 031061 031062\n0000010 030471 030460 030461 030462 030463 030464 030465 030466\n0000030 030467 030470 031071 031060 031061 031062 031063 031064\n 033466 034470 030061 030461 031061 031461 032061 032461\n 033061 033461 034061 034461 030062 030462 031062 031462\n0000005 033466 034470\n0000011\n000003 (000000) 032464 033466 034470 030061 030461 031061 031461 032061\n000013 (000010) 032461 033061 033461 034061 034461 030062 030462 031062\n",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 30 | tr -d '\\n' > f; od --traditional f 8 2>&1; echo c=$?; od --traditional f 1 2 3 2>&1; echo c=$?; od --traditional f xyz 2>&1; echo c=$?; od --traditional f 1b 2>&1; echo c=$?; od --traditional 8 < f 2>/dev/null; echo c=$?; od --traditional -j2 f +2. | head -1; od --traditional -tc f 5. | head -1; od --traditional -tcx1 f 5. | head -3; od --traditional x 8 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "od: extra operand ‘8’\nod: compatibility mode supports at most one file\nTry 'od --help' for more information.\nc=1\nod: extra operand ‘1’\nod: compatibility mode supports at most one file\nTry 'od --help' for more information.\nc=1\nod: extra operand ‘xyz’\nod: compatibility mode supports at most one file\nTry 'od --help' for more information.\nc=1\nod: cannot skip past end of combined input\nc=1\nc=1\n0000002 032063 033065 034067 030471 030460 030461 030462 030463\n0000005   6   7   8   9   1   0   1   1   1   2   1   3   1   4   1   5\n0000005   6   7   8   9   1   0   1   1   1   2   1   3   1   4   1   5\n         36  37  38  39  31  30  31  31  31  32  31  33  31  34  31  35\n0000025   1   6   1   7   1   8   1   9   2   0   2   1   2   2   2   3\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 30 | tr -d '\\n' > f; od --traditional -tc +4 < f | head -2; od --traditional -tc +4 +100 < f | head -2; od --traditional -tc 10 20 < f | head -2; od --traditional -tc 10 < f | head -2; od --traditional -tc 0b < f | head -1; od --traditional -tc 1.b f 2>&1; echo c=$?; od --traditional -tc 3b. < f 2>&1; echo c=$?; od --traditional -tc f 4 100 | tail -2; od --traditional -tx1 -tc f 4 100 | head -4\n} | cat",
+  "sortie": "0000004   5   6   7   8   9   1   0   1   1   1   2   1   3   1   4   1\n0000024   5   1   6   1   7   1   8   1   9   2   0   2   1   2   2   2\n0000004 (0000100)   5   6   7   8   9   1   0   1   1   1   2   1   3   1   4   1\n0000024 (0000120)   5   1   6   1   7   1   8   1   9   2   0   2   1   2   2   2\n0000010 (0000020)   9   1   0   1   1   1   2   1   3   1   4   1   5   1   6   1\n0000030 (0000040)   7   1   8   1   9   2   0   2   1   2   2   2   3   2   4   2\n0000010   9   1   0   1   1   1   2   1   3   1   4   1   5   1   6   1\n0000030   7   1   8   1   9   2   0   2   1   2   2   2   3   2   4   2\n0000000   1   2   3   4   5   6   7   8   9   1   0   1   1   1   2   1\nod: extra operand ‘f’\nod: compatibility mode supports at most one file\nTry 'od --help' for more information.\nc=1\nod: cannot skip past end of combined input\nc=1\n0000044 (0000140)   3   2   4   2   5   2   6   2   7   2   8   2   9   3   0\n0000063 (0000157)\n0000004 (0000100)  35  36  37  38  39  31  30  31  31  31  32  31  33  31  34  31\n          5   6   7   8   9   1   0   1   1   1   2   1   3   1   4   1\n0000024 (0000120)  35  31  36  31  37  31  38  31  39  32  30  32  31  32  32  32\n          5   1   6   1   7   1   8   1   9   2   0   2   1   2   2   2\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\0xyz\\0' > g; printf 'q\\0rst\\0' > h; od -S3 g h; od -S2 -j 6 g h; od -S3 -N 3 g; od -S1 -j1 -N 1 g\n} | cat",
+  "sortie": "0000000 abc\n0000004 xyz\n0000012 rst\n0000012 rst\n0000000 abc\n0000001 b\n",
+  "code": 0
+ }
+]

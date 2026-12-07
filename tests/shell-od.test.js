@@ -9,7 +9,7 @@ import { Disque } from '../js/disque.js';
 import { creerShell } from '../js/shell.js';
 import { terminalFr } from '../js/textes-terminal-fr.js';
 import { terminalEn } from '../js/textes-terminal-en.js';
-import { analyserOptionsOd, analyserTypes, formaterG, formaterOd, nombreOd, plusCourt } from '../js/shell-od.js';
+import { analyserOptionsOd, analyserTypes, chainesOd, formaterG, formaterOd, nombreOd, plusCourt } from '../js/shell-od.js';
 
 const cas = JSON.parse(readFileSync(new URL('./shell-od-cas.json', import.meta.url), 'utf8'));
 const casOctets = JSON.parse(readFileSync(new URL('./shell-od-octets-cas.json', import.meta.url), 'utf8'));
@@ -39,6 +39,20 @@ casOctets.forEach((c, i) => {
     if (o.saut > tout.length) return;
     const utiles = tout.subarray(o.saut, o.longueur === null ? undefined : o.saut + o.longueur);
     assert.equal(formaterOd(utiles, o, o.saut).sortie, c.sortie);
+  });
+});
+
+// tests/shell-od-ld-cas.json : même forme, pour les « long double » de 16 octets (-t fL, valeurs spéciales et au hasard) et les chaînes (-S).
+const casLd = JSON.parse(readFileSync(new URL('./shell-od-ld-cas.json', import.meta.url), 'utf8'));
+casLd.forEach((c, i) => {
+  test(`od : long double et chaînes identiques au vrai od (${i + 1}) od ${c.args.join(' ')} <${c.entree.slice(0, 24)}`, () => {
+    const o = analyserOptionsOd(c.args);
+    assert.equal(o.erreur, undefined);
+    const tout = Uint8Array.from(Buffer.from(c.entree, 'hex'));
+    if (o.saut > tout.length) return;
+    const utiles = tout.subarray(o.saut, o.longueur === null ? undefined : o.saut + o.longueur);
+    const sortie = o.chaines !== null ? chainesOd(utiles, o, o.saut, o.longueur !== null && utiles.length === o.longueur) : formaterOd(utiles, o, o.saut).sortie;
+    assert.equal(sortie, c.sortie);
   });
 });
 

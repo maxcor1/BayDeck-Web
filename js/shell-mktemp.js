@@ -1,5 +1,5 @@
 // `mktemp` comme GNU coreutils 9.12 : options et construction du nom. La création du fichier ou du dossier est faite par la commande (js/shell.js).
-// Non faits : --help, --version.
+// (--help et --version : voir js/textes-gnu-aide.js.)
 
 const LONGUES = { directory: 'd', 'dry-run': 'u', quiet: 'q', suffix: 'suffix', tmpdir: 'p' };
 const CARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';

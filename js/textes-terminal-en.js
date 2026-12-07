@@ -252,7 +252,7 @@ export const terminalEn = {
       caller: 'caller [n]: inside a function, the line (and file) it was called from; caller 0 adds the caller\u2019s name',
       timeout: 'timeout [-s signal] [-k delay] [-v] [--preserve-status] duration command…: stops the command if it runs longer than the duration (0.5, 2s, 1m, 1h); exit code 124 when it is stopped',
       yes: 'yes [text…]: repeats the text (y by default), one per line; here up to the output limit, useful with | head',
-      od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [file…]: shows the bytes (octal, hexadecimal, characters…), for example od -c or od -A x -t x1z',
+      od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [-S n] [--traditional] [file…]: shows the bytes (octal, hexadecimal, characters…), for example od -c or od -A x -t x1z (-t fL: 16-byte long doubles; -S n: the NUL-terminated strings of n characters or more)',
       wc: 'wc [-lwcmL] [--total=auto|always|only|never] [file…]: counts lines (-l), words (-w), bytes (-c), characters (-m), and the longest line (-L)',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e pattern] pattern [file…]: searches text (--color, --include=…)',
       awk: 'awk [-F sep] [-v var=val] [-f prog] \'pattern { action }\' [file…]: processes lines split into fields ($1 $2… NF NR), print, printf, arrays, functions, sub gsub match split substr…',
