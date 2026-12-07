@@ -353,7 +353,7 @@ function lexer(src) {
     if (!apresRegex && '|&;()'.includes(c)) {
       const deux = src.slice(i, i + 2);
       let v;
-      if (src.startsWith(';;&', i)) v = ';;&'; else if (deux === '||' || deux === '&&' || deux === ';;' || deux === ';&') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
+      if (src.startsWith(';;&', i)) v = ';;&'; else if (deux === '|&') v = '|&'; else if (deux === '||' || deux === '&&' || deux === ';;' || deux === ';&') v = deux; else if (c === '&' && src[i + 1] === '>') v = null; else v = c;
       if (v !== null) { jetons.push({ k: 'op', v, ligne }); i += v.length; continue; }
     }
     // redirections : n> n>> n< n>&m &> &>> << <<- <<<  (« <( » et « >( » sont des substitutions de processus : des mots)
@@ -438,7 +438,13 @@ function analyserJetons(jetons, src) {
     let nie = false;
     while (estMot(pk(), '!')) { nie = !nie; p++; }
     const cmds = [commande()];
-    while (estOp(pk(), '|')) { p++; sauterLignes(); if (pk() === undefined) echec('syntaxe', '', true); cmds.push(commande()); }
+    while (estOp(pk(), '|') || estOp(pk(), '|&')) {
+      if (estOp(pk(), '|&')) { // « a |& b » : « a 2>&1 | b »
+        const dernier = cmds.at(-1);
+        if (dernier.redirs) { dernier.redirs.push({ fd: 2, op: '>&', cible: [{ t: 'lit', s: '1', q: 'n' }], corps: null, ligne: pk().ligne, texte: '2>&1' }); if (dernier.t === 'simple') dernier.texte = `${dernier.texte} 2>&1`.trim(); }
+      }
+      p++; sauterLignes(); if (pk() === undefined) echec('syntaxe', '', true); cmds.push(commande());
+    }
     return cmds.length === 1 && !nie ? cmds[0] : { t: 'pipe', cmds, nie };
   }
 
@@ -466,7 +472,7 @@ function analyserJetons(jetons, src) {
     if (op === '<<' || op === '<<-') return `${fd}${op}${reste}\n${j.brutCorps ?? ''}${j.delimBrut ?? reste}\n`;
     return `${fd}${op} ${reste}`;
   }
-  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne });
+  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, texte: texteRedir(t) });
 
   function commande() {
     const t = pk();
@@ -497,10 +503,19 @@ function analyserJetons(jetons, src) {
     // « nom ( ) corps »
     if (t.brut !== null && /^[A-Za-z_][\w.-]*$/.test(t.brut) && estOp(jetons[p + 1], '(') && estOp(jetons[p + 2], ')')) {
       p += 3; sauterLignes();
+      corpsComposeAttendu();
       const corps = commande();
       return { t: 'fonction', nom: t.brut, corps };
     }
     return simple();
+  }
+
+  /** Le corps d'une fonction est une commande composée (« { … } », « ( … ) », « if », « for »…) : « f() a » est une erreur de syntaxe. */
+  function corpsComposeAttendu() {
+    const t = pk();
+    if (t === undefined) return;
+    const ok = t.k === 'arith' || (t.k === 'op' && t.v === '(') || (t.k === 'mot' && ['if', 'for', 'select', 'while', 'until', 'case', '{', '[[', 'function'].includes(t.brut));
+    if (!ok) inattendu();
   }
 
   function fonctionMotCle() {
@@ -510,6 +525,7 @@ function analyserJetons(jetons, src) {
     p++;
     if (estOp(pk(), '(')) { p++; if (!estOp(pk(), ')')) inattendu(); p++; }
     sauterLignes();
+    corpsComposeAttendu();
     return { t: 'fonction', nom: nom.brut, corps: commande() };
   }
 
@@ -571,12 +587,12 @@ function analyserJetons(jetons, src) {
     while (!estMot(pk(), 'esac')) {
       if (pk() === undefined) echec('syntaxe', '', true);
       if (estOp(pk(), '(')) p++;
-      const motifs = [];
+      const motifs = []; const motifsBruts = [];
       for (;;) {
         const t = pk();
         if (t === undefined) echec('syntaxe', '', true);
         if (t.k !== 'mot') inattendu();
-        motifs.push(t.parts); p++;
+        motifs.push(t.parts); motifsBruts.push(src.slice(t.d, t.f).trim()); p++;
         if (estOp(pk(), '|')) { p++; continue; }
         break;
       }
@@ -584,11 +600,31 @@ function analyserJetons(jetons, src) {
       p++;
       const corps = liste(new Set([';;', ';&', ';;&', 'esac']));
       const fin = [';;', ';&', ';;&'].find((o) => estOp(pk(), o)) ?? ';;';
-      branches.push({ motifs, corps, fin });
+      branches.push({ motifs, motifsBruts, corps, fin });
       if (estOp(pk(), fin) && pk()) { p++; sauterLignes(); } else if (!estMot(pk(), 'esac')) { if (pk() === undefined) echec('syntaxe', '', true); inattendu(); }
     }
     p++;
     return { t: 'cas', mot: m.parts, branches, redirs: redirections(), texte: `case ${src.slice(m.d, m.f).trim()} in ` };
+  }
+
+  /** Les mots d'un « [[ … ]] » comme bash les réécrit : un mot seul devient « -n mot » (« [[ a ]] » → « [[ -n a ]] »). */
+  function textesCondition(mots, items) {
+    const BINAIRES = new Set(['==', '!=', '=', '=~', '<', '>', '-eq', '-ne', '-lt', '-gt', '-le', '-ge', '-nt', '-ot', '-ef']);
+    const sortie = []; let k = 0;
+    const op = (v) => k < mots.length && items[k].op === v;
+    const ou = () => { et(); while (op('||')) { sortie.push(mots[k++]); et(); } };
+    const et = () => { non(); while (op('&&')) { sortie.push(mots[k++]); non(); } };
+    const non = () => { if (op('!')) { sortie.push(mots[k++]); non(); } else primaire(); };
+    const primaire = () => {
+      if (k >= mots.length) return;
+      if (op('(')) { sortie.push(mots[k++]); ou(); if (op(')')) sortie.push(mots[k++]); return; }
+      if (/^-[a-zA-Z]$/.test(mots[k]) && k + 1 < mots.length && items[k].op === null && items[k + 1].op === null && !BINAIRES.has(mots[k + 1])) { sortie.push(mots[k++], mots[k++]); return; }
+      if (k + 2 < mots.length && BINAIRES.has(mots[k + 1]) && items[k + 1].op === null) { sortie.push(mots[k++], mots[k++], mots[k++]); return; }
+      sortie.push('-n', mots[k++]);
+    };
+    ou();
+    while (k < mots.length) sortie.push(mots[k++]);
+    return sortie;
   }
 
   function condition() {
@@ -603,7 +639,7 @@ function analyserJetons(jetons, src) {
       items.push({ parts: t.parts, op: t.brut !== null && ['&&', '||', '(', ')', '!'].includes(t.brut) ? t.brut : null });
       p++;
     }
-    const texte = `[[ ${jetons.slice(p0 + 1, p - 1).map((j) => src.slice(j.d, j.f).trim()).join(' ')} ]]`;
+    const texte = `[[ ${textesCondition(jetons.slice(p0 + 1, p - 1).map((j) => src.slice(j.d, j.f).trim()), items).join(' ')} ]]`;
     return { t: 'cond', items, redirs: redirections(), ligne, texte };
   }
 

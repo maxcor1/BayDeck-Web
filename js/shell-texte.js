@@ -115,10 +115,10 @@ export function echappements(texte, { arret = true, brut = false, echo = false }
 }
 
 /** Vrai si le texte contient un caractère de contrôle (ou DEL) : bash le cite alors en « $'…' ». */
-const aControle = (v) => /[\u0000-\u001f\u007f]/.test(v);
+export const aControle = (v) => /[\u0000-\u001f\u007f]/.test(v);
 
 /** « $'…' » : la forme que bash utilise pour %q et ${v@Q} quand le texte contient des caractères de contrôle. */
-function citerAnsiC(v) {
+export function citerAnsiC(v) {
   const noms = { 7: '\\a', 8: '\\b', 9: '\\t', 10: '\\n', 11: '\\v', 12: '\\f', 13: '\\r', 27: '\\E' };
   let t = '';
   for (const c of v) {

@@ -1,0 +1,332 @@
+[
+ {
+  "src": "{ f() { echo a; }; declare -f f; type f; declare -pf f; declare -F; declare -F f; declare -f nope; echo c=$?\n} | cat",
+  "sortie": "f () \n{ \n    echo a\n}\nf is a function\nf () \n{ \n    echo a\n}\nf () \n{ \n    echo a\n}\ndeclare -f f\nf\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ g() { :; }; f() { g; g; }; declare -f; echo ---; declare -F\n} | cat",
+  "sortie": "f () \n{ \n    g;\n    g\n}\ng () \n{ \n    :\n}\n---\ndeclare -f f\ndeclare -f g\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { if a; then b; fi; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if a; then\n        b;\n    fi\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { if a; then b; else c; fi; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if a; then\n        b;\n    else\n        c;\n    fi\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { if a; then b; elif c; then d; elif e; then g; else h; fi; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if a; then\n        b;\n    else\n        if c; then\n            d;\n        else\n            if e; then\n                g;\n            else\n                h;\n            fi;\n        fi;\n    fi\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { if a && b || c; then d; fi; if ! a; then b; fi; if a | b; then c; fi; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if a && b || c; then\n        d;\n    fi;\n    if ! a; then\n        b;\n    fi;\n    if a | b; then\n        c;\n    fi\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { for i in a b \"c d\" 'e'; do echo \"$i\"; done; for i; do :; done; for i in; do :; done; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    for i in a b \"c d\" 'e';\n    do\n        echo \"$i\";\n    done;\n    for i in \"$@\";\n    do\n        :;\n    done;\n    for i in ;\n    do\n        :;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { for i in $(seq 3) ${x} \"$@\" a*; do echo $i; done; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    for i in $(seq 3) ${x} \"$@\" a*;\n    do\n        echo $i;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { while a; do b; c; done; until a && b; do c; done; while :; do break; done; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    while a; do\n        b;\n        c;\n    done;\n    until a && b; do\n        c;\n    done;\n    while :; do\n        break;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { while read -r l; do echo \"$l\"; done < in > out; for x in 1; do echo; done 2>/dev/null; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    while read -r l; do\n        echo \"$l\";\n    done < in > out;\n    for x in 1;\n    do\n        echo;\n    done 2> /dev/null\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { case $x in a) b;; esac; case \"$x\" in (a) b;; (c|d) e;; *) f;; esac; case $x in esac; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    case $x in \n        a)\n            b\n        ;;\n    esac;\n    case \"$x\" in \n        a)\n            b\n        ;;\n        c | d)\n            e\n        ;;\n        *)\n            f\n        ;;\n    esac;\n    case $x in \n    esac\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { case $x in a) b; c;; d) e;& f) g;;& h) ;; esac; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    case $x in \n        a)\n            b;\n            c\n        ;;\n        d)\n            e\n        ;&\n        f)\n            g\n        ;;&\n        h)\n\n        ;;\n    esac\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { case $x in a) if b; then c; fi;; b) for i in 1; do d; done;; esac; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    case $x in \n        a)\n            if b; then\n                c;\n            fi\n        ;;\n        b)\n            for i in 1;\n            do\n                d;\n            done\n        ;;\n    esac\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a | b | c; a |& b; ! a | b; a && b && c; a || b; a && b || c && d; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a | b | c;\n    a 2>&1 | b;\n    ! a | b;\n    a && b && c;\n    a || b;\n    a && b || c && d\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a & b & c; a & b; a; b & }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a & b & c;\n    a & b;\n    a;\n    b &\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a &\nb; c & }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a & b;\n    c &\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { ( a ); ( a; b ); (a; b) > out; ( a ) 2>&1; ((x++)); (( y = 1 )); ((  z  )); }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    ( a );\n    ( a;\n    b );\n    ( a;\n    b ) > out;\n    ( a ) 2>&1;\n    ((x++));\n    (( y = 1 ));\n    ((  z  ))\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { { a; }; { a; b; } > out; { a; } 2>&1 | b; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    { \n        a\n    };\n    { \n        a;\n        b\n    } > out;\n    { \n        a\n    } 2>&1 | b\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { [[ a == b ]]; [[ -z $x || ( -n $y && $z =~ ^a ) ]]; [[ ! -e f ]] && echo y; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    [[ a == b ]];\n    [[ -z $x || ( -n $y && $z =~ ^a ) ]];\n    [[ ! -e f ]] && echo y\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { for ((i=0;i<3;i++)); do a; done; for (( ; ; )); do break; done; for ((i = 0; i < 3; i++)) do b; done; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    for ((i=0; i<3; i++))\n    do\n        a;\n    done;\n    for ((1; 1; 1))\n    do\n        break;\n    done;\n    for ((i = 0; i < 3; i++))\n    do\n        b;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { select s in a b c; do echo $s; break; done; select s; do :; done; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    select s in a b c;\n    do\n        echo $s;\n        break;\n    done;\n    select s in \"$@\";\n    do\n        :;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { x=1; x=1 y=2; x=1 cmd arg; x+=1; a[1]=2; a=(1 2 3); a+=(4); declare -a b=(1 2); local c=5 d; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    x=1;\n    x=1 y=2;\n    x=1 cmd arg;\n    x+=1;\n    a[1]=2;\n    a=(1 2 3);\n    a+=(4);\n    declare -a b=(1 2);\n    local c=5 d\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo \"a  b\" 'c  d' e\\ f \"$x\" \"${y:-z}\" $(echo hi) \"$(echo hi)\" $((1+2)) ${#x} ${x%%a*} ${arr[@]} ${arr[0]}; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    echo \"a  b\" 'c  d' e\\ f \"$x\" \"${y:-z}\" $(echo hi) \"$(echo hi)\" $((1+2)) ${#x} ${x%%a*} ${arr[@]} ${arr[0]}\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo $'a\\tb' $'plain' \"$'x'\" 'it'\\''s' \"a\\\"b\" a\\$b; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    echo 'a\tb' 'plain' \"$'x'\" 'it'\\''s' \"a\\\"b\" a\\$b\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { cmd > a; cmd >> a; cmd < a; cmd 2> a; cmd 2>&1; cmd >&2; cmd &> a; cmd >| a; cmd <<< \"str\"; cmd 3>&-; cmd <&0; cmd 1>&2; cmd 2>>a; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    cmd > a;\n    cmd >> a;\n    cmd < a;\n    cmd 2> a;\n    cmd 2>&1;\n    cmd 1>&2;\n    cmd &> a;\n    cmd >| a;\n    cmd <<< \"str\";\n    cmd 3>&-;\n    cmd 0<&0;\n    cmd 1>&2;\n    cmd 2>> a\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { > file; cmd >a 2>b <c; >a cmd; 2>&1 cmd arg; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    > file;\n    cmd > a 2> b < c;\n    cmd > a;\n    cmd arg 2>&1\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { cat <<EOF\nx $y\nEOF\n}; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    cat <<EOF\nx $y\nEOF\n\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { cat <<'EOF'\nx $y\nEOF\necho after; cat <<-EOF\n\tindented\n\tEOF\n}; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    cat <<'EOF'\nx $y\nEOF\n\n    echo after\n    cat <<-EOF\nindented\nEOF\n\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { cat <<A | cat <<B\na\nA\nb\nB\n}; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    cat <<A |\na\nA\n  cat <<B\nb\nB\n\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { if true; then cat <<EOF\nx\nEOF\nfi; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if true; then\n        cat <<EOF\nx\nEOF\n\n    fi\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a; # comment\nb # another\n# full line\nc; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a;\n    b;\n    c\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() {\n  a    b     c\n  d \\\n    e\n  f; g;;h 2>/dev/null\n}; declare -f f\n} | cat",
+  "sortie": "",
+  "code": 2
+ },
+ {
+  "src": "{ f() ( a; b ); declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    ( a;\n    b )\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() if a; then b; fi; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if a; then\n        b;\n    fi\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() for i in 1 2; do a; done; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    for i in 1 2;\n    do\n        a;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() while a; do b; done; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    while a; do\n        b;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() case x in a) b;; esac; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    case x in \n        a)\n            b\n        ;;\n    esac\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() [[ a ]]; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    [[ -n a ]]\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() (( 1 )); declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    (( 1 ))\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() a; declare -f f\n} | cat",
+  "sortie": "",
+  "code": 2
+ },
+ {
+  "src": "{ f() { a; } > out; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a\n} > out\n",
+  "code": 0
+ },
+ {
+  "src": "{ function f { a; }; function g() { b; }; function h () { c; }; declare -f f g h\n} | cat",
+  "sortie": "f () \n{ \n    a\n}\ng () \n{ \n    b\n}\nh () \n{ \n    c\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { g() { a; }; function h { b; }; i() ( c ); g; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    function g () \n    { \n        a\n    };\n    function h () \n    { \n        b\n    };\n    function i () \n    { \n        ( c )\n    };\n    g\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { return; return 1; exit; exit 2; break; continue; shift; shift 2; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    return;\n    return 1;\n    exit;\n    exit 2;\n    break;\n    continue;\n    shift;\n    shift 2\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { local -i n=1; local -r r=2; readonly q=1; export e=1; declare -x d; unset x; unset -f f; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    local -i n=1;\n    local -r r=2;\n    readonly q=1;\n    export e=1;\n    declare -x d;\n    unset x;\n    unset -f f\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { eval \"a b\"; source x; . y; trap 'a' EXIT; trap - INT; alias a=b; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    eval \"a b\";\n    source x;\n    . y;\n    trap 'a' EXIT;\n    trap - INT;\n    alias a=b\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo ${x:+a} ${x:?err} ${x/a/b} ${x^^} ${!y} ${!arr[@]} ${arr[@]:1:2} \"${arr[*]}\" $'\\n'; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    echo ${x:+a} ${x:?err} ${x/a/b} ${x^^} ${!y} ${!arr[@]} ${arr[@]:1:2} \"${arr[*]}\" '\n'\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a=$(b); c=`d`; e=$((1+f)); g=${h}; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a=$(b);\n    c=`d`;\n    e=$((1+f));\n    g=${h}\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a <(b) >(c); a <(b | c); }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a <(b) >(c);\n    a <(b | c)\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a;b;c; { d;e; }; ( f;g ); }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a;\n    b;\n    c;\n    { \n        d;\n        e\n    };\n    ( f;\n    g )\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { if a; then if b; then c; fi; fi; while a; do while b; do c; done; done; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if a; then\n        if b; then\n            c;\n        fi;\n    fi;\n    while a; do\n        while b; do\n            c;\n        done;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a; }; g() { b; }; x=1; y='a b'; declare | grep -v \"^_\" | grep -E \"^(x|y|f|g|    |\\{|\\})\"\n} | cat",
+  "sortie": "x=1\ny='a b'\nf () \n{ \n    a\n}\ng () \n{ \n    b\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo \"multi\nline\"; echo 'a\nb'; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    echo \"multi\nline\";\n    echo 'a\nb'\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a   ;   b   &&   c   ||   d  ; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a;\n    b && c || d\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a |\nb |\nc; a &&\nb; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a | b | c;\n    a && b\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { if a\nthen b\nelse c\nfi; for i in 1\ndo d\ndone; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    if a; then\n        b;\n    else\n        c;\n    fi;\n    for i in 1;\n    do\n        d;\n    done\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo hi; }; set | grep -A4 \"^f ()\"; x=1; set | grep -c \"^x=1\"\n} | cat",
+  "sortie": "f () \n{ \n    echo hi\n}\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo hi; }; type -a f; type -t f nothing; echo $?\n} | cat",
+  "sortie": "f is a function\nf () \n{ \n    echo hi\n}\nfunction\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { [[ a ]]; [[ a && b ]]; [[ ! a ]]; [[ -n $x ]]; [[ a == b ]]; [[ ( a ) ]]; [[ -f x || a ]]; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    [[ -n a ]];\n    [[ -n a && -n b ]];\n    [[ ! -n a ]];\n    [[ -n $x ]];\n    [[ a == b ]];\n    [[ ( -n a ) ]];\n    [[ -f x || -n a ]]\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { a |& b; a |& b |& c; { a; } |& b; a 2>x |& b; }; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    a 2>&1 | b;\n    a 2>&1 | b 2>&1 | c;\n    { \n        a\n    } 2>&1 | b;\n    a 2> x 2>&1 | b\n}\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo a |& cat; }; f\n} | cat",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { ls /nonexist |& cat | head -1; }; f 2>/dev/null | grep -c . \n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() a; echo $?\n} | cat",
+  "sortie": "",
+  "code": 2
+ },
+ {
+  "src": "{ f() >x { a; }; echo $?\n} | cat",
+  "sortie": "",
+  "code": 2
+ },
+ {
+  "src": "{ x=1; f() { echo $x; }; declare -f f > o.txt; unset -f f; source o.txt; f\n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { echo \"multi\nline\"; if a; then cat <<E\nx\nE\nfi; }; declare -f f; eval \"$(declare -f f)\"; declare -f f\n} | cat",
+  "sortie": "f () \n{ \n    echo \"multi\nline\";\n    if a; then\n        cat <<E\nx\nE\n\n    fi\n}\nf () \n{ \n    echo \"multi\nline\";\n    if a; then\n        cat <<E\nx\nE\n\n    fi\n}\n",
+  "code": 0
+ }
+]

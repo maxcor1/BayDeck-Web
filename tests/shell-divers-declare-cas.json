@@ -1,0 +1,87 @@
+[
+ {
+  "src": "{ declare -l x; declare -p x; echo \"set? [${x+yes}] [${x-unset}] [${x:-def}]\"; x=ABC; declare -p x; unset x; declare -p x 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "declare -l x\nset? [] [unset] [def]\ndeclare -l x=\"abc\"\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare -u y; declare -i n; declare -a arr; declare -A m; declare -x e; declare -r ro; declare -n r2; declare -p y n arr m e ro r2\n} | cat",
+  "sortie": "declare -u y\ndeclare -i n\ndeclare -a arr\ndeclare -A m\ndeclare -x e\ndeclare -r ro\ndeclare -n r2\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare -lu both; declare -p both; declare -c cc; cc=hELLO; echo $cc; declare -p cc; declare -ix ix; declare -p ix; export ex1; declare -p ex1; readonly rd1; declare -p rd1\n} | cat",
+  "sortie": "declare -- both\nHello\ndeclare -c cc=\"Hello\"\ndeclare -ix ix\ndeclare -x ex1\ndeclare -r rd1\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { local v; declare -p v; local -i w; declare -p w; local -a la; declare -p la; local q; echo \"q=[${q-unset}]\"; }; f; g() { local x=2; local x; echo \"[$x]\"; }; g\n} | cat",
+  "sortie": "declare -- v\ndeclare -i w\ndeclare -a la\nq=[unset]\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ x=1; f() { local x; echo \"[${x-unset}]\"; declare -p x; declare d; declare -p d; echo \"[${d-unset}]\"; }; d=9; f; declare -p x\n} | cat",
+  "sortie": "[unset]\ndeclare -- x\ndeclare -- d\n[unset]\ndeclare -- x=\"1\"\n",
+  "code": 0
+ },
+ {
+  "src": "{ h() { local -i i; i=3+4; echo $i; local -l l; declare -p l; l=ABC; echo $l; }; h; declare -p l 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "7\ndeclare -l l\nabc\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare -t tt; declare -p tt; tt=1; declare -p tt; declare +t tt; declare -p tt; declare -txir a; declare -p a; declare -tl b; declare -p b; declare -tu -x c=1; declare -p c; declare -ilx d; declare -p d\n} | cat",
+  "sortie": "declare -t tt\ndeclare -t tt=\"1\"\ndeclare -- tt=\"1\"\ndeclare -irtx a\ndeclare -tl b\ndeclare -txu c=\"1\"\ndeclare -ixl d\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { local -t q=1; declare -p q; }; f; declare -p q 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "declare -t q=\"1\"\nc=1\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare -l zz; set | grep -c \"^zz\"; env | grep -c \"^zz\"; export e2; env | grep -c \"^e2=\"; declare -p | grep -E \"^declare -[-a-z]+ (zz|e2)$\"\n} | cat",
+  "sortie": "0\n0\n0\ndeclare -x e2\ndeclare -l zz\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare -x ee; export | grep -E \"^declare -x ee$\"; ee=5; export | grep -E \"^declare -x ee\"; declare -p ee\n} | cat",
+  "sortie": "declare -x ee\ndeclare -x ee=\"5\"\ndeclare -x ee=\"5\"\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare v; [[ -v v ]] && echo set || echo notset; v=; [[ -v v ]] && echo set2 || echo notset2; declare w; echo \"[${w:?}]\" 2>&1 | head -1; set -u; declare q2; echo \"[$q2]\" 2>&1 | head -1; echo c=$?\n} | cat",
+  "sortie": "notset\nset2\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare x; x+=a; echo $x; declare -p x; declare y; y=; declare -p y; declare -i z; z+=2; z+=3; declare -p z\n} | cat",
+  "sortie": "a\ndeclare -- x=\"a\"\ndeclare -- y=\"\"\ndeclare -i z=\"5\"\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare a1 a2=3 a3; declare -p a1 a2 a3; echo \"${a1-U}${a2-U}${a3-U}\"\n} | cat",
+  "sortie": "declare -- a1\ndeclare -- a2=\"3\"\ndeclare -- a3\nU3U\n",
+  "code": 0
+ },
+ {
+  "src": "{ declare -a arr; arr[2]=x; declare -p arr; declare -A mm; mm[k]=v; declare -p mm; declare -a e1; declare -p e1; echo ${#e1[@]}\n} | cat",
+  "sortie": "declare -a arr=([2]=\"x\")\ndeclare -A mm=([k]=\"v\" )\ndeclare -a e1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ readonly rr; rr=1 2>/dev/null; echo c=$?; declare -p rr; export -n ee3 2>/dev/null; echo c=$?\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ declare -i n; declare -p n; n=; declare -p n; declare -i m2=5; declare -p m2; declare +i m2; declare -p m2\n} | cat",
+  "sortie": "declare -i n\ndeclare -i n=\"0\"\ndeclare -i m2=\"5\"\ndeclare -- m2=\"5\"\n",
+  "code": 0
+ },
+ {
+  "src": "{ { echo ${w:?msg}; echo no; } 2>/dev/null | cat; echo \"after=$?\"; { readonly rr=1; rr=2; echo no2; } 2>/dev/null | cat; echo \"after2=$?\"; ( echo ${w:?msg}; echo no3 ) 2>/dev/null; echo \"after3=$?\"; { set -u; echo $undefd; echo no4; } 2>/dev/null | cat; echo \"after4=$?\"; ( set -u; echo $undefd; echo no5 ) 2>/dev/null; echo \"after5=$?\"; echo $(echo ${w:?msg}; echo no6) 2>/dev/null; echo \"after6=$?\"\n} | cat",
+  "sortie": "after=0\nafter2=0\nafter3=1\nafter4=0\nafter5=1\n\nafter6=0\n",
+  "code": 0
+ }
+]

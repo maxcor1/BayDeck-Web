@@ -186,7 +186,7 @@ test('scripts : sh fichier, ./fichier, source, arguments, eval, alias, type', as
   assert.equal(await sortie(m, 'unalias ll; ll'), '');
   assert.match((await m.lancer('ll')).erreur, /introuvable/);
   assert.match((await m.lancer('./nope.sh')).erreur, /aucun fichier/);
-  assert.equal(await sortie(m, 'f() { :; }; type f; type -t f; type -t cat; type -t nope'), 'f est une fonction\nfunction\nbuiltin\n');
+  assert.equal(await sortie(m, 'f() { :; }; type f; type -t f; type -t cat; type -t nope'), 'f est une fonction\nf () \n{ \n    :\n}\nfunction\nbuiltin\n'); // comme bash : « type » montre aussi le corps
   assert.equal(await sortie(m, 'command -v cat; command echo direct'), 'cat\ndirect\n');
 });
 

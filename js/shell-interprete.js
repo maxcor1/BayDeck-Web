@@ -9,9 +9,10 @@ import { analyserScript, analyserMotBrut } from './shell-analyse.js';
 import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { evaluerArith, ErreurArith } from './shell-arith.js';
 import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
-import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, ErreurTexte } from './shell-texte.js';
+import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, citerAnsiC, aControle, ErreurTexte } from './shell-texte.js';
 import { decoderBrut } from './texte.js';
 import { ErreurDisque } from './disque.js';
+import { deparserFonction } from './shell-deparse.js';
 import { analyserOptionsTimeout } from './shell-timeout.js';
 import { AIDE_GNU } from './textes-gnu-aide.js';
 import { analyserUmask, umaskOctal, umaskSymbolique } from './shell-chmod.js';
@@ -124,6 +125,10 @@ const decouperIFS = (t, ifs) => {
   return sortie;
 };
 const echapperDq = (v) => v.replace(/(["\\$`])/g, '\\$1');
+/** La valeur d'une variable dans « declare -p » : entre guillemets, ou « $'…' » avec des caractères de contrôle (comme bash). */
+const valeurDq = (v) => (aControle(v) ? citerAnsiC(v) : `"${echapperDq(v)}"`);
+/** La valeur dans « set » et « declare » seuls : sans guillemets si possible, entre apostrophes sinon, « $'…' » avec des caractères de contrôle. */
+const valeurReutilisable = (v) => (aControle(v) ? citerAnsiC(v) : guillemeter(v));
 
 /** Les mots réservés du shell : « type if » ne répond pas « introuvable ». */
 const MOTS_CLES = new Set(['if', 'then', 'else', 'elif', 'fi', 'case', 'esac', 'for', 'select', 'while', 'until', 'do', 'done', 'in', 'function', 'time', '{', '}', '!', '[[', ']]', 'coproc']);
@@ -141,6 +146,8 @@ export function creerInterprete(h) {
   const lectureSeule = new Set();
   const fonctions = new Map();
   const entiers = new Set(); // variables « declare -i » : chaque valeur affectée est calculée comme une expression arithmétique
+  const sansValeur = new Set(); // variables déclarées (declare -l x, export x, readonly x…) mais sans valeur : `declare -p x` les montre sans « = », ${x+…} les voit non définies
+  const trace = new Set(); // variables « declare -t » (attribut trace)
   const casse = new Map(); // variables « declare -l / -u / -c » : nom → 'l' (minuscules), 'u' (majuscules) ou 'c' (majuscule initiale), appliqué à chaque valeur affectée
   const refs = new Map(); // les références de nom globales (celles d'une fonction sont dans `portees`)
   let refsActives = false; // devient vrai au premier « declare -n » : tant qu'il est faux, aucune résolution à payer
@@ -260,7 +267,7 @@ export function creerInterprete(h) {
     }
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { portees[i].delete(nom); return; }
-    vars.delete(nom); tabs.delete(nom); exportes.delete(nom); casse.delete(nom);
+    vars.delete(nom); tabs.delete(nom); exportes.delete(nom); casse.delete(nom); sansValeur.delete(nom); trace.delete(nom);
   }
 
   // ------------------------------------------------------------------------------------------ tableaux
@@ -329,12 +336,14 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { umask: h.umask.lire(), poseDebug: { ...poseDebug }, entiers: new Set(entiers), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
+    return { umask: h.umask.lire(), poseDebug: { ...poseDebug }, entiers: new Set(entiers), sansValeur: new Set(sansValeur), trace: new Set(trace), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
     refs.clear(); for (const [k, v] of p.refs) refs.set(k, v);
     entiers.clear(); for (const k of p.entiers) entiers.add(k);
+    sansValeur.clear(); for (const k of p.sansValeur) sansValeur.add(k);
+    trace.clear(); for (const k of p.trace) trace.add(k);
     casse.clear(); for (const [k, v] of p.casse) casse.set(k, v);
     tabs.clear(); for (const [k, v] of p.tabs) tabs.set(k, v);
     exportes.clear(); for (const k of p.exportes) exportes.add(k);
@@ -358,6 +367,7 @@ export function creerInterprete(h) {
         if (e instanceof Sortie || e instanceof Retour) code = e.code;
         else if (e instanceof Rupture) code = 0;
         else if (e instanceof ErreurGlob) code = 1; // failglob : la ligne du sous-shell est abandonnée, pas celle du shell qui l'a lancé
+        else if (e instanceof ErreurExec && io && !racine) { io.err(`${e.message}\n`); code = 1; } // « ${x:?} », variable non définie avec -u… : seul le sous-shell s'arrête
         else throw e;
       }
       const sortie = pieges.get('EXIT'); // un piège EXIT posé DANS le sous-shell s'exécute quand il se termine
@@ -417,7 +427,7 @@ export function creerInterprete(h) {
     }
     let tampon = '';
     const io2 = { entree: io.entree, out: (s) => { tampon += s; }, err: io.err, tty: false };
-    const code = await sousShell(() => exec(ast, io2));
+    const code = await sousShell(() => exec(ast, io2), io2);
     vars.set('?', String(code)); codeSub = code;
     return sansFinDeLigne(tampon);
   }
@@ -431,7 +441,7 @@ export function creerInterprete(h) {
       let tampon = '';
       const io2 = { entree: { texte: '', pos: 0 }, out: (s) => { tampon += s; }, err: io.err, tty: false };
       const avant = vars.get('?');
-      await sousShell(() => exec(part.ast, io2));
+      await sousShell(() => exec(part.ast, io2), io2);
       if (avant !== undefined) vars.set('?', avant);
       octets = new TextEncoder().encode(tampon);
     }
@@ -447,7 +457,7 @@ export function creerInterprete(h) {
       if (!f.ast) continue;
       const lu = decoderBrut(f.octets);
       const io2 = { entree: { texte: lu.binaire ? '' : lu.texte, pos: 0 }, out: io.out, err: io.err, tty: false };
-      await sousShell(() => exec(f.ast, io2));
+      await sousShell(() => exec(f.ast, io2), io2);
     }
   }
 
@@ -536,7 +546,7 @@ export function creerInterprete(h) {
   /** Les attributs d'une variable, dans l'ordre de bash (a A i n r x) : ce que montre ${v@a}. */
   function drapeauxDe(nom) {
     const t = trouverTab(nom);
-    return `${t ? (t.assoc ? 'A' : 'a') : ''}${entiers.has(nom) ? 'i' : ''}${refsActives && refDe(nom) ? 'n' : ''}${lectureSeule.has(nom) ? 'r' : ''}${exportes.has(nom) ? 'x' : ''}${casse.get(nom) ?? ''}`;
+    return `${t ? (t.assoc ? 'A' : 'a') : ''}${entiers.has(nom) ? 'i' : ''}${refsActives && refDe(nom) ? 'n' : ''}${lectureSeule.has(nom) ? 'r' : ''}${trace.has(nom) ? 't' : ''}${exportes.has(nom) ? 'x' : ''}${casse.get(nom) ?? ''}`;
   }
   /** ${v@A} : la commande qui recrée la variable (« x='5' », « declare -i n='3' », « declare -a a=([0]="1") »). `tout` : le tableau entier. */
   function affectationDe(nom, valeur, tout) {
@@ -1464,7 +1474,8 @@ export function creerInterprete(h) {
       if (setoOn('functrace') && pieges.has('DEBUG')) await avantCommande(commandeCourante, io); // avec « set -T » : DEBUG aussi à l'entrée de la fonction (BASH_COMMAND reste l'appel)
       try { code = await exec(corps, io); } catch (e) { if (e instanceof Retour) code = e.code; else throw e; }
       return await piegeRetour(code, io);
-    } finally { portees.pop(); if (portee.casseAvant) for (const [k, v] of portee.casseAvant) { if (v === undefined) casse.delete(k); else casse.set(k, v); } params = ancien; profFonctions--; niveauErr--; pileAppels.pop(); majPile(); }
+    } finally { portees.pop(); if (portee.traceLocal) for (const k of portee.traceLocal) trace.delete(k);
+      if (portee.casseAvant) for (const [k, v] of portee.casseAvant) { if (v === undefined) casse.delete(k); else casse.set(k, v); } params = ancien; profFonctions--; niveauErr--; pileAppels.pop(); majPile(); }
   }
   /** La pile d'appels, du plus récent au plus ancien, avec « main » en bas pour un script lancé par `bash fichier` : ce que lit `caller`. */
   let pileInterne = { noms: [], lignes: [], fichiers: [] };
@@ -1616,6 +1627,7 @@ export function creerInterprete(h) {
         const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(a);
         if (!m) { ctx.err(T.erreurs.autre('readonly', T.script.identifiant(a))); ctx.code = 1; continue; }
         if (m[2] !== undefined) affecter(m[1], m[2]);
+        if (m[2] === undefined && lire(m[1]) === undefined && !trouverTab(m[1])) sansValeur.add(m[1]);
         lectureSeule.add(m[1]);
       }
     },
@@ -1625,10 +1637,10 @@ export function creerInterprete(h) {
         if (a === '-p') { afficher = true; continue; }
         if (a.startsWith('-') && a !== '-') continue;
         const m = /^([A-Za-z_]\w*)(\+?)=(.*)$/s.exec(a);
-        if (m) { affecter(m[1], (m[2] ? (lire(m[1]) ?? '') : '') + m[3]); exportes.add(m[1]); } else if (estId(a)) exportes.add(a);
+        if (m) { affecter(m[1], (m[2] ? (lire(m[1]) ?? '') : '') + m[3]); exportes.add(m[1]); } else if (estId(a)) { exportes.add(a); if (lire(a) === undefined && !trouverTab(a)) sansValeur.add(a); }
         else { ctx.err(T.erreurs.autre('export', T.script.identifiant(a))); ctx.code = 1; }
       }
-      if (afficher) for (const k of [...exportes].sort()) if (vars.has(k)) ctx.out(`declare -x ${k}="${vars.get(k).replace(/(["\\$`])/g, '\\$1')}"\n`);
+      if (afficher) for (const k of [...exportes].sort()) { if (vars.has(k)) ctx.out(`declare -x ${k}="${vars.get(k).replace(/(["\\$`])/g, '\\$1')}"\n`); else if (sansValeur.has(k)) ctx.out(`declare -x ${k}\n`); }
     },
     async unset(ctx) {
       let fonction = false; let refVar = false;
@@ -1679,14 +1691,17 @@ export function creerInterprete(h) {
       for (const a of ctx.args) { if (a === '-a') alias.clear(); else if (!alias.delete(a)) { ctx.err(T.erreurs.autre('unalias', T.script.aliasInconnu(a))); ctx.code = 1; } }
     },
     type(ctx) {
-      let court = false;
+      let court = false; let tous = false;
       for (const a of ctx.args) {
         if (a === '-t') { court = true; continue; }
-        if (alias.has(a)) ctx.out(court ? 'alias\n' : `${T.script.type.alias(a, alias.get(a))}\n`);
-        else if (MOTS_CLES.has(a)) ctx.out(court ? 'keyword\n' : `${T.script.type.motCle(a)}\n`);
-        else if (fonctions.has(a)) ctx.out(court ? 'function\n' : `${T.script.type.fonction(a)}\n`);
-        else if (Object.hasOwn(commandes, a)) ctx.out(court ? 'builtin\n' : `${a}: ${T.type}\n`);
-        else { if (!court) ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; }
+        if (a === '-a') { tous = true; continue; }
+        let trouve = false;
+        const suite = () => tous || !trouve; // sans -a : seulement la première correspondance
+        if (alias.has(a) && suite()) { ctx.out(court ? 'alias\n' : `${T.script.type.alias(a, alias.get(a))}\n`); trouve = true; }
+        if (MOTS_CLES.has(a) && suite()) { ctx.out(court ? 'keyword\n' : `${T.script.type.motCle(a)}\n`); trouve = true; }
+        if (fonctions.has(a) && suite()) { ctx.out(court ? 'function\n' : `${T.script.type.fonction(a)}\n${texteFonction(a)}\n`); trouve = true; }
+        if (Object.hasOwn(commandes, a) && suite()) { ctx.out(court ? 'builtin\n' : `${a}: ${T.type}\n`); trouve = true; }
+        if (!trouve) { if (!court) ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; }
       }
     },
     command(ctx) {
@@ -1771,8 +1786,8 @@ export function creerInterprete(h) {
   }
 
   /** « declare -a a=([0]="x") » : la ligne qui décrit un tableau (format de bash). */
-  const decrireTab = (nom, tab) => (tab.nu && tab.m.size === 0 ? `declare -${drapeauxDe(nom) || (tab.assoc ? 'A' : 'a')} ${nom}\n` : `declare -${drapeauxDe(nom) || (tab.assoc ? 'A' : 'a')} ${nom}=(${tab.cles().map((k) => `[${k}]="${echapperDq(tab.m.get(k))}"`).join(' ')}${tab.assoc ? ' ' : ''})\n`);
-  const decrireTabSet = (nom, tab) => `${nom}=(${tab.cles().map((k) => `[${k}]="${echapperDq(tab.m.get(k))}"`).join(' ')}${tab.assoc ? ' ' : ''})\n`;
+  const decrireTab = (nom, tab) => (tab.nu && tab.m.size === 0 ? `declare -${drapeauxDe(nom) || (tab.assoc ? 'A' : 'a')} ${nom}\n` : `declare -${drapeauxDe(nom) || (tab.assoc ? 'A' : 'a')} ${nom}=(${tab.cles().map((k) => `[${k}]=${valeurDq(tab.m.get(k))}`).join(' ')}${tab.assoc ? ' ' : ''})\n`);
+  const decrireTabSet = (nom, tab) => `${nom}=(${tab.cles().map((k) => `[${k}]=${valeurDq(tab.m.get(k))}`).join(' ')}${tab.assoc ? ' ' : ''})\n`;
   /** Tous les tableaux visibles (les locaux masquent les globaux). */
   function tousLesTabs() {
     const r = new Map(tabs);
@@ -1782,38 +1797,47 @@ export function creerInterprete(h) {
 
   /** declare / typeset / local / readonly. opts : { local (forcé), herite (une variable locale reprend la valeur existante), ro }. */
   function declarer(ctx, nomCmd, opts = {}) {
-    let entier = false; let ro = opts.ro === true; let ex = false; let afficher = false; let local = opts.local ?? portees.length > 0; let typeTab = null; let nameref = false; let sansRef = false; let sansEntier = false; const casses = new Set(); const sansCasse = new Set(); let listerCasse = null;
+    let entier = false; let ro = opts.ro === true; let ex = false; let afficher = false; let local = opts.local ?? portees.length > 0; let typeTab = null; let nameref = false; let sansRef = false; let sansEntier = false; let tr = false; let sansTrace = false; let modeFonction = null; const casses = new Set(); const sansCasse = new Set(); let listerCasse = null;
     const lits = litterauxCourants ?? new Map(); litterauxCourants = null;
     const noms = [];
     for (const a of ctx.args) {
       if (a === '+n') { sansRef = true; continue; }
       if (a === '+i') { sansEntier = true; continue; }
+      if (a === '+t') { sansTrace = true; continue; }
       if (/^\+[luc]$/.test(a)) { sansCasse.add(a[1]); continue; }
       if (/^-[a-zA-Z]+$/.test(a)) {
         for (const f of a.slice(1)) {
-          if (f === 'n') nameref = true; else if (f === 'i') entier = true; else if (f === 'r') ro = true; else if (f === 'x') ex = true; else if (f === 'p') afficher = true; else if (f === 'g') local = false;
+          if (f === 'n') nameref = true; else if (f === 'i') entier = true; else if (f === 'r') ro = true; else if (f === 'x') ex = true; else if (f === 't') tr = true; else if (f === 'p') afficher = true; else if (f === 'g') local = false;
           else if (f === 'l' || f === 'u' || f === 'c') casses.add(f);
           else if (f === 'a' || f === 'A') typeTab = f;
-          else if (f === 'f' || f === 'F') { for (const k of fonctions.keys()) ctx.out(`${f === 'F' ? 'declare -f ' : ''}${k}${f === 'F' ? '' : ' ()'}\n`); return; }
+          else if (f === 'f' || f === 'F') modeFonction = f;
           else { ctx.err(T.erreurs.option(nomCmd, `-${f}`)); ctx.code = 2; return; }
         }
       } else noms.push(a);
     }
+    if (modeFonction !== null) { // declare -f [nom…] : le texte des fonctions ; -F : seulement « declare -f nom »
+      const liste = noms.length > 0 ? noms : [...fonctions.keys()].sort();
+      for (const k of liste) { if (!fonctions.has(k)) { ctx.code = 1; continue; } ctx.out(modeFonction === 'F' ? (noms.length > 0 ? `${k}\n` : `declare -f ${k}\n`) : `${texteFonction(k)}\n`); }
+      return;
+    }
+    if (noms.length === 0 && !afficher && ctx.args.length === 0 && nomCmd !== 'readonly') { listerVariables(ctx); return; } // « declare » seul : comme « set »
     if (noms.length === 0 || afficher) {
       const tous = tousLesTabs();
       if (noms.length === 0 && casses.size === 1 && !typeTab) { // declare -l : les variables en minuscules automatiques, comme `declare -i`
         const att = [...casses][0];
-        for (const k of [...casse.keys()].filter((c) => casse.get(c) === att).sort()) { const v = lire(k); if (v !== undefined) ctx.out(`declare -${drapeauxDe(k)} ${k}="${echapperDq(v)}"\n`); }
+        for (const k of [...casse.keys()].filter((c) => casse.get(c) === att).sort()) { const v = lire(k); if (v !== undefined) ctx.out(`declare -${drapeauxDe(k)} ${k}=${valeurDq(v)}\n`); }
         return;
       }
       if (noms.length === 0 && typeTab) { for (const [k, t] of [...tous].sort(([a], [b]) => (a < b ? -1 : 1))) if (t.assoc === (typeTab === 'A')) ctx.out(decrireTab(k, t)); return; }
-      const liste = noms.length ? noms : [...new Set([...vars.keys(), ...tous.keys(), ...refs.keys()])].filter((k) => k !== '?').sort();
+      const liste = noms.length ? noms : [...new Set([...vars.keys(), ...tous.keys(), ...refs.keys(), ...sansValeur])].filter((k) => k !== '?').sort();
+      const sansVal = (k) => { for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(k)) return portees[i].get(k) === undefined; return sansValeur.has(k) && !vars.has(k) && !tabs.has(k); };
       for (const k of liste) {
         const rf = refsActives ? refDe(k) : null;
-        if (rf) { ctx.out(`declare -n ${k}="${echapperDq(rf.cible)}"\n`); continue; }
+        if (rf) { ctx.out(rf.cible === '' ? `declare -n ${k}\n` : `declare -n ${k}="${echapperDq(rf.cible)}"\n`); continue; }
         if (tous.has(k)) { ctx.out(decrireTab(k, tous.get(k))); continue; }
         const v = lire(k);
-        if (v !== undefined) ctx.out(`declare -${drapeauxDe(k) || '-'} ${k}="${echapperDq(v)}"\n`);
+        if (v !== undefined) ctx.out(`declare -${drapeauxDe(k) || '-'} ${k}=${valeurDq(v)}\n`);
+        else if (sansVal(k)) ctx.out(`declare -${drapeauxDe(k) || '-'} ${k}\n`);
         else if (noms.length) { ctx.err(T.erreurs.autre(nomCmd, T.script.pasTrouve(k))); ctx.code = 1; }
       }
       return;
@@ -1861,14 +1885,19 @@ export function creerInterprete(h) {
           if (lit) { if (!lit.ajout) tab.m.clear(); remplirTab(tab, lit.items, lit.ajout, nom); }
         } else {
           if (v !== undefined && entier) v = String(calculer(v));
-          if (local) { portees.at(-1).set(nom, (v === undefined ? undefined : convCasse(nom, v)) ?? (opts.herite === false ? '' : lire(nom) ?? '')); if (nom === 'OPTIND') getoptsSp = 0; }
-          else if (v !== undefined) affecter(nom, v); else if (!vars.has(nom) && !trouverTab(nom)) vars.set(nom, '');
+          if (local) { // une variable locale sans valeur n'est pas définie (elle cache celle du dehors) ; « local y » après « local y=2 » garde 2
+            const sc = portees.at(-1);
+            if (v !== undefined) sc.set(nom, convCasse(nom, v)); else if (!sc.has(nom)) sc.set(nom, undefined);
+            if (nom === 'OPTIND') getoptsSp = 0;
+          } else if (v !== undefined) { affecter(nom, v); sansValeur.delete(nom); } else if (!vars.has(nom) && !trouverTab(nom)) sansValeur.add(nom);
         }
       } catch (e) { if (e instanceof ErreurExec) { ctx.err(T.erreurs.autre(nomCmd, e.message)); ctx.code = 1; continue; } throw e; }
       if (ex) exportes.add(nom);
       if (ro) lectureSeule.add(nom);
       if (entier) entiers.add(nom);
       if (sansEntier) entiers.delete(nom);
+      if (tr) { trace.add(nom); if (local && portees.length > 0) (portees.at(-1).traceLocal ??= []).push(nom); }
+      if (sansTrace) trace.delete(nom);
     }
   }
 
@@ -1944,13 +1973,20 @@ export function creerInterprete(h) {
     ctx.code = code;
   }
 
+  /** Le texte d'une fonction comme bash le réécrit. */
+  const texteFonction = (nom) => deparserFonction(nom, fonctions.get(nom));
+  /** « set » et « declare » seuls : toutes les variables sous la forme « nom=valeur » (triées comme en locale C). */
+  function listerVariables(ctx) {
+    const tous = tousLesTabs();
+    for (const k of [...new Set([...vars.keys(), ...tous.keys(), ...refs.keys()])].filter((x) => x !== '?').sort()) {
+      if (tous.has(k)) ctx.out(decrireTabSet(k, tous.get(k)));
+      else if (!vars.has(k) && refs.has(k)) { if (refs.get(k).cible !== '') ctx.out(`${k}=${valeurReutilisable(refs.get(k).cible)}\n`); } else ctx.out(`${k}=${valeurReutilisable(vars.get(k))}\n`);
+    }
+    for (const k of [...fonctions.keys()].sort()) ctx.out(`${texteFonction(k)}\n`); // puis les fonctions
+  }
   function setCmd(ctx) {
     const args = [...ctx.args];
-    if (args.length === 0) {
-      const tous = tousLesTabs();
-      for (const k of [...new Set([...vars.keys(), ...tous.keys()])].filter((x) => x !== '?').sort()) { if (tous.has(k)) ctx.out(decrireTabSet(k, tous.get(k))); else ctx.out(`${k}=${guillemeter(vars.get(k))}\n`); }
-      return;
-    }
+    if (args.length === 0) { listerVariables(ctx); return; }
     while (args.length > 0) {
       const a = args.shift();
       if (a === '--') { params = { ...params, args }; return; }
