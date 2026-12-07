@@ -8,6 +8,7 @@ import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte } from './shell-texte.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
 import { analyserOptionsOd, formaterOd } from './shell-od.js';
+import { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } from './shell-mktemp.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerCommandeNode } from './shell-commande-node.js';
@@ -267,6 +268,24 @@ export function creerShell(optionsShell) {
         lignes.push({ nom: arg, compte: compterTexte(decodeur.decode(octets), octets.length) });
       }
       ctx.out(formaterWc({ colonnes: o.colonnes, total: o.total, lignes, tailles, nbOperandes: operandes.length }));
+    },
+    async mktemp(ctx) {
+      const o = analyserOptionsMktemp(ctx.args);
+      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('mktemp', o.option) : T.erreurs.autre('mktemp', o.erreur)); ctx.code = 1; return; } // GNU mktemp : code 1
+      const r = construireNomTemporaire(o, env.get('TMPDIR') || '/tmp', caracteresAuHasard);
+      if (r.erreur) { ctx.err(T.erreurs.autre('mktemp', r.erreur)); ctx.code = 1; return; }
+      let { chemin: nom } = r; const genre = o.dossier ? 'directory' : 'file';
+      if (!o.sec) {
+        let c = chemin(nom);
+        if (parent(c) === '/tmp' && !existe('/tmp')) await disque.creerDossier('/tmp'); // un vrai système a toujours /tmp
+        if (!existe(parent(c)) || type(parent(c)) !== 'dossier') {
+          if (!o.silence) ctx.err(T.erreurs.autre('mktemp', `failed to create ${genre} via template ‘${r.modele}’: No such file or directory`));
+          ctx.code = 1; return;
+        }
+        for (let essai = 0; existe(c) && essai < 100; essai++) { nom = construireNomTemporaire(o, env.get('TMPDIR') || '/tmp', caracteresAuHasard).chemin; c = chemin(nom); }
+        try { if (o.dossier) await disque.creerDossier(c); else await disque.ecrire(c, new Uint8Array()); } catch (e) { if (!o.silence) erreurDisque('mktemp', ctx, e, nom); ctx.code = 1; return; }
+      }
+      ctx.out(`${nom}\n`);
     },
     od(ctx) {
       const o = analyserOptionsOd(ctx.args);

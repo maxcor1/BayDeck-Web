@@ -2673,7 +2673,7 @@ try {
     await touche('c', 'KeyC', 67, 2);
     await touche('l', 'KeyL', 76, 2);
     assert.equal(await sortieTerm(), '', 'Ctrl+L efface l’écran');
-    await taper('mk');
+    await taper('mkd'); // « mk » ne suffit plus : mktemp existe aussi
     await touche('Tab', 'Tab', 9);
     assert.equal(await evaluer(`document.querySelector('${SESSION} .terminal-champ').value`), 'mkdir ');
     await touche('c', 'KeyC', 67, 2);

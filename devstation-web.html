@@ -4406,6 +4406,7 @@ const terminalFr = {
       mv: 'mv source… destination : déplace ou renomme',
       head: 'head [-n N] [-c N] [fichier…] : les N premières lignes (10 par défaut ; -n -N : toutes sauf les N dernières)',
       tail: 'tail [-n N | -n +N] [-c N] [fichier…] : les N dernières lignes (10 par défaut)',
+      mktemp: 'mktemp [-dqu] [-p dossier] [--suffix=s] [modèle XXX] : crée un fichier (ou un dossier avec -d) au nom unique et affiche son chemin ; -u affiche le nom sans rien créer',
       od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [fichier…] : affiche les octets (octal, hexadécimal, caractères…), par exemple od -c ou od -A x -t x1z',
       wc: 'wc [-lwcmL] [--total=auto|always|only|never] [fichier…] : compte lignes (-l), mots (-w), octets (-c), caractères (-m), et la plus longue ligne (-L)',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e motif] motif [fichier…] : cherche du texte (--color, --include=…)',
@@ -5990,6 +5991,7 @@ const terminalEn = {
       mv: 'mv source… destination: moves or renames',
       head: 'head [-n N] [-c N] [file…]: the first N lines (10 by default; -n -N: all but the last N)',
       tail: 'tail [-n N | -n +N] [-c N] [file…]: the last N lines (10 by default)',
+      mktemp: 'mktemp [-dqu] [-p dir] [--suffix=s] [template XXX]: creates a file (or a directory with -d) with a unique name and prints its path; -u prints the name without creating anything',
       od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [file…]: shows the bytes (octal, hexadecimal, characters…), for example od -c or od -A x -t x1z',
       wc: 'wc [-lwcmL] [--total=auto|always|only|never] [file…]: counts lines (-l), words (-w), bytes (-c), characters (-m), and the longest line (-L)',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e pattern] pattern [file…]: searches text (--color, --include=…)',
@@ -19785,6 +19787,80 @@ function formaterOd(octets, o, debut = 0) {
 }
 return { nombreOd, analyserTypes, analyserOptionsOd, formaterG, plusCourt, formaterOd };
 };
+__defs['js/shell-mktemp.js'] = () => {
+// `mktemp` comme GNU coreutils 9.12 : options et construction du nom. La création du fichier ou du dossier est faite par la commande (js/shell.js).
+// Non faits : --help, --version.
+
+const LONGUES = { directory: 'd', 'dry-run': 'u', quiet: 'q', suffix: 'suffix', tmpdir: 'p' };
+const CARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+/**
+ * Lit les arguments de `mktemp`. Retourne `{ erreur, option? }` (`option` : une option inconnue, à écrire avec le message du terminal)
+ * ou `{ dossier, sec, silence, repertoire (tmpdir demandé : null, '' = celui par défaut, ou un chemin), t, suffixe, modele }`.
+ */
+function analyserOptionsMktemp(args) {
+  const o = { dossier: false, sec: false, silence: false, tmpdir: null, t: false, suffixe: null, modele: null };
+  const modeles = []; let fin = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (fin || a === '-' || a[0] !== '-') { modeles.push(a); continue; }
+    if (a === '--') { fin = true; continue; }
+    if (a.startsWith('--')) {
+      const [nom, ...reste] = a.slice(2).split('=');
+      const candidats = nom in LONGUES ? [nom] : Object.keys(LONGUES).filter((n) => n.startsWith(nom));
+      if (nom === '' || candidats.length !== 1) return { erreur: `unrecognized option '${a}'`, option: a };
+      const cle = LONGUES[candidats[0]];
+      if (cle === 'suffix') { if (!reste.length) { if (args[i + 1] === undefined) return { erreur: `option '--suffix' requires an argument`, option: a }; o.suffixe = args[++i]; } else o.suffixe = reste.join('='); continue; }
+      if (cle === 'p') { o.tmpdir = reste.length ? reste.join('=') : ''; continue; } // --tmpdir sans valeur : le dossier temporaire par défaut
+      if (reste.length) return { erreur: `option '--${candidats[0]}' doesn't allow an argument`, option: a };
+      if (cle === 'd') o.dossier = true; else if (cle === 'u') o.sec = true; else o.silence = true;
+      continue;
+    }
+    for (let k = 1; k < a.length; k++) {
+      const c = a[k];
+      if (c === 'd') o.dossier = true;
+      else if (c === 'u') o.sec = true;
+      else if (c === 'q') o.silence = true;
+      else if (c === 't') o.t = true;
+      else if (c === 'p') {
+        const v = a.slice(k + 1) || args[++i];
+        if (v === undefined) return { erreur: "option requires an argument -- 'p'", option: '-p' };
+        o.tmpdir = v; break;
+      } else return { erreur: `invalid option -- '${c}'`, option: `-${c}` };
+    }
+  }
+  if (modeles.length > 1) return { erreur: 'too many templates' };
+  o.modele = modeles[0] ?? null;
+  return o;
+}
+
+/**
+ * Construit le nom à partir du modèle. `defaut` : le dossier temporaire (variable TMPDIR ou /tmp). `alea(n)` : n caractères au hasard.
+ * Retourne `{ chemin, modele }` (tels qu'ils seront affichés : le nom choisi et le modèle complet) ou `{ erreur }`.
+ */
+function construireNomTemporaire(o, defaut, alea) {
+  const modele = o.modele ?? 'tmp.XXXXXXXXXX';
+  const avecDossier = o.modele === null || o.t || o.tmpdir !== null;
+  if (o.t && modele.includes('/')) return { erreur: `invalid template, ‘${modele}’, contains directory separator` };
+  if (o.suffixe !== null && o.suffixe.includes('/')) return { erreur: `invalid suffix ‘${o.suffixe}’, contains directory separator` };
+  if (o.suffixe !== null && !modele.endsWith('X')) return { erreur: `with --suffix, template ‘${modele}’ must end in X` };
+  const dernier = modele.lastIndexOf('X');
+  let debut = dernier;
+  while (debut > 0 && modele[debut - 1] === 'X') debut--;
+  if (dernier < 0 || dernier - debut + 1 < 3) return { erreur: `too few X's in template ‘${modele}’` };
+  const nom = `${modele.slice(0, debut)}${alea(dernier - debut + 1)}${modele.slice(dernier + 1)}${o.suffixe ?? ''}`;
+  if (!avecDossier) return { chemin: nom, modele: modele + (o.suffixe ?? '') };
+  const dossier = (o.tmpdir !== null && o.tmpdir !== '' ? o.tmpdir : defaut).replace(/\/+$/, '');
+  return { chemin: `${dossier}/${nom}`, modele: `${dossier}/${modele}${o.suffixe ?? ''}` };
+}
+
+/** `n` caractères au hasard parmi les 62 lettres et chiffres. */
+function caracteresAuHasard(n) {
+  const octets = new Uint8Array(n); globalThis.crypto.getRandomValues(octets);
+  return [...octets].map((b) => CARS[b % CARS.length]).join('');
+}
+return { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard };
+};
 __defs['js/shell-commandes-fichiers.js'] = () => {
 // Suite des commandes du shell simulé : listage (ls, tree), édition de flux (sed, tr), comparaison (diff) et petits utilitaires
 // (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, which, file, realpath, printenv, xxd).
@@ -26017,6 +26093,7 @@ const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { analyserOptionsCat, catTexte } = __m('js/shell-texte.js');
 const { analyserOptionsWc, compterTexte, formaterWc } = __m('js/shell-wc.js');
 const { analyserOptionsOd, formaterOd } = __m('js/shell-od.js');
+const { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } = __m('js/shell-mktemp.js');
 const { creerCommandesFichiers } = __m('js/shell-commandes-fichiers.js');
 const { creerCommandesArchives } = __m('js/shell-commandes-archives.js');
 const { creerCommandeNode } = __m('js/shell-commande-node.js');
@@ -26276,6 +26353,24 @@ function creerShell(optionsShell) {
         lignes.push({ nom: arg, compte: compterTexte(decodeur.decode(octets), octets.length) });
       }
       ctx.out(formaterWc({ colonnes: o.colonnes, total: o.total, lignes, tailles, nbOperandes: operandes.length }));
+    },
+    async mktemp(ctx) {
+      const o = analyserOptionsMktemp(ctx.args);
+      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('mktemp', o.option) : T.erreurs.autre('mktemp', o.erreur)); ctx.code = 1; return; } // GNU mktemp : code 1
+      const r = construireNomTemporaire(o, env.get('TMPDIR') || '/tmp', caracteresAuHasard);
+      if (r.erreur) { ctx.err(T.erreurs.autre('mktemp', r.erreur)); ctx.code = 1; return; }
+      let { chemin: nom } = r; const genre = o.dossier ? 'directory' : 'file';
+      if (!o.sec) {
+        let c = chemin(nom);
+        if (parent(c) === '/tmp' && !existe('/tmp')) await disque.creerDossier('/tmp'); // un vrai système a toujours /tmp
+        if (!existe(parent(c)) || type(parent(c)) !== 'dossier') {
+          if (!o.silence) ctx.err(T.erreurs.autre('mktemp', `failed to create ${genre} via template ‘${r.modele}’: No such file or directory`));
+          ctx.code = 1; return;
+        }
+        for (let essai = 0; existe(c) && essai < 100; essai++) { nom = construireNomTemporaire(o, env.get('TMPDIR') || '/tmp', caracteresAuHasard).chemin; c = chemin(nom); }
+        try { if (o.dossier) await disque.creerDossier(c); else await disque.ecrire(c, new Uint8Array()); } catch (e) { if (!o.silence) erreurDisque('mktemp', ctx, e, nom); ctx.code = 1; return; }
+      }
+      ctx.out(`${nom}\n`);
     },
     od(ctx) {
       const o = analyserOptionsOd(ctx.args);

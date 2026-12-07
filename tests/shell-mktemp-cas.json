@@ -1,0 +1,302 @@
+[
+ {
+  "src": "mktemp -u | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -d | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u fooXXXXXX | tr A-Za-z0-9 a",
+  "sortie": "aaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u fooXXXXbar | tr A-Za-z0-9 a",
+  "sortie": "aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u foo.XXX | tr A-Za-z0-9 a",
+  "sortie": "aaa.aaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u fooXX; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u foo; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u XXX | tr A-Za-z0-9 a",
+  "sortie": "aaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u fooXXXbarXX; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u fooXXbarXXX | tr A-Za-z0-9 a",
+  "sortie": "aaaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -t fooXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -t a/bXXX; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -p /var a/bXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/a/aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -p /var bXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -p /var/ bXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -p/var bXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --tmpdir fooXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --tmpdir=/var fooXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --tmpdir=/var | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --tmp=/var | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -p /var | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --suffix=.txt fooXXX | tr A-Za-z0-9 a",
+  "sortie": "aaaaaa.aaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --suffix .txt fooXXX | tr A-Za-z0-9 a",
+  "sortie": "aaaaaa.aaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --suffix=.txt fooXXXbar; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --suffix=a/b fooXXX; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --suffix=.txt | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa.aaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -q foo; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -z; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --foo; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u a b; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -p /nonexistent_dir | tr A-Za-z0-9 a",
+  "sortie": "/aaaaaaaaaaa_aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -p; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u /abs/pathXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u dir/fooXXX | tr A-Za-z0-9 a",
+  "sortie": "aaa/aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -d -p /var x.XXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/a.aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -ud x.XXXX | tr A-Za-z0-9 a",
+  "sortie": "a.aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -du x.XXXX | tr A-Za-z0-9 a",
+  "sortie": "a.aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp --dry-run --directory x.XXXX | tr A-Za-z0-9 a",
+  "sortie": "a.aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp --dry x.XXXX | tr A-Za-z0-9 a",
+  "sortie": "a.aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp --di -u x.XXXX | tr A-Za-z0-9 a",
+  "sortie": "a.aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp --quiet -u x.XXXX | tr A-Za-z0-9 a",
+  "sortie": "a.aaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -- -fooXXX | tr A-Za-z0-9 a",
+  "sortie": "-aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u -t -p /var fooXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "TMPDIR=/var mktemp -u | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "TMPDIR=/var mktemp -u -t abcXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "TMPDIR=/var mktemp -u -p /usr abcXXX | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "export TMPDIR=/srv; mktemp -u | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "TMPDIR=/var/ mktemp -u | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "f=$(mktemp fooXXXXXX); test -f \"$f\" && echo fichier; wc -c < \"$f\"; echo \"$f\" | tr A-Za-z0-9 a",
+  "sortie": "fichier\n0\naaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "d=$(mktemp -d barXXX); test -d \"$d\" && echo dossier; ls -A \"$d\" | wc -l",
+  "sortie": "dossier\n0\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp nodir/fooXXX; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -q nodir/fooXXX; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -d nodir/fooXXX; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "f=$(mktemp fooXXXXXX); g=$(mktemp fooXXXXXX); test \"$f\" != \"$g\" && echo differents",
+  "sortie": "differents\n",
+  "code": 0
+ },
+ {
+  "src": "for i in 1 2 3; do mktemp -d dXXXXXX; done | sort -u | wc -l",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir sub; f=$(mktemp -p sub); echo \"$f\" | tr A-Za-z0-9 a; test -f \"$f\" && echo ok",
+  "sortie": "aaa/aaa.aaaaaaaaaa\nok\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir sub; cd sub; f=$(mktemp xXXXXXX); test -f \"$f\" && echo ok; cd ..; ls sub | wc -l",
+  "sortie": "ok\n1\n",
+  "code": 0
+ },
+ {
+  "src": "f=$(mktemp fXXXXXX); echo hi > \"$f\"; cat \"$f\"; rm \"$f\"; test -e \"$f\" || echo supprime",
+  "sortie": "hi\nsupprime\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -p /tmp -u | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ },
+ {
+  "src": "mktemp -u --tmpdir= | tr A-Za-z0-9 a",
+  "sortie": "/aaa/aaa.aaaaaaaaaa\n",
+  "code": 0
+ }
+]
