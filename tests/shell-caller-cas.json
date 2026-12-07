@@ -1,0 +1,212 @@
+[
+ {
+  "src": "caller; echo \"c=$?\"",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller; echo \"c=$?\"; }; f",
+  "sortie": "1 NULL\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller 0; echo \"c=$?\"; }; f",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller 1; echo \"c=$?\"; }; f",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller 5; echo \"c=$?\"; }; f",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller x 2>/dev/null; echo \"c=$?\"; }; f",
+  "sortie": "c=2\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller -1 2>/dev/null; echo \"c=$?\"; }; f",
+  "sortie": "c=2\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller 0 1; echo \"c=$?\"; }; f",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller -z 2>/dev/null; echo \"c=$?\"; }; f",
+  "sortie": "c=2\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller -- 0; echo \"c=$?\"; }; f",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller +0; echo \"c=$?\"; }; f",
+  "sortie": "c=1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller 1x 2>/dev/null; echo \"c=$?\"; }; f",
+  "sortie": "c=2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() {\\n  caller 0\\n}\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "4 main s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() {\\n  caller 0\\n}\\nf\\n' > s.sh; source s.sh",
+  "sortie": "4 source s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() {\\n  caller 0\\n}\\nf\\n' > s.sh; . ./s.sh",
+  "sortie": "4 source ./s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() {\\n  caller 0\\n  caller\\n}\\nf\\n\\ng() { f; }\\ng\\n' > s.sh; source s.sh",
+  "sortie": "5 source s.sh\n5 s.sh\n7 g s.sh\n7 s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() {\\n  caller 0\\n  caller\\n}\\nf\\n\\ng() { f; }\\ng\\n' > s.sh; bash s.sh",
+  "sortie": "5 main s.sh\n5 s.sh\n7 g s.sh\n7 s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() {\\n  local i=0\\n  while caller $i; do ((i++)); done\\n}\\ng() {\\n  f\\n}\\nh() {\\n  g\\n}\\nh\\n' > s.sh; bash s.sh",
+  "sortie": "6 g s.sh\n9 h s.sh\n11 main s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() {\\n  local i=0\\n  while caller $i; do ((i++)); done\\n}\\ng() {\\n  f\\n}\\nh() {\\n  g\\n}\\nh\\n' > s.sh; source s.sh",
+  "sortie": "6 g s.sh\n9 h s.sh\n11 source s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caller; echo \"c=$?\"\\n' > s.sh; bash s.sh; source s.sh",
+  "sortie": "0 NULL\nc=0\n1 NULL\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() { caller; }\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "2 s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() { caller; }\\nf\\n' > s.sh; source s.sh",
+  "sortie": "2 s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo top\\nf() { caller 0; }\\n\\n\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "top\n5 main s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'g() { caller 0; caller 1; echo \"c=$?\"; }\\nprintf x\\nf() { g; }\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "x3 f s.sh\n4 main s.sh\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() { caller 0; }\\n' > lib.sh; printf 'source ./lib.sh\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "2 main s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'f() { caller 0; }\\n' > lib.sh; printf 'source ./lib.sh\\nf\\n' > s.sh; source s.sh",
+  "sortie": "2 source s.sh\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caller 0; echo \"c=$?\"\\n' > lib.sh; printf 'f() { source ./lib.sh; }\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "1 f s.sh\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caller; echo \"c=$?\"\\n' > lib.sh; printf 'f() { source ./lib.sh; }\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "1 s.sh\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "f() { echo \"${FUNCNAME[@]}\"; echo \"${BASH_LINENO[@]}\"; }; g() { f; }; g",
+  "sortie": "f g\n1 1\n",
+  "code": 0
+ },
+ {
+  "src": "f() { x=$(caller); echo \"[$x]\"; }; f",
+  "sortie": "[1 NULL]\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller | cat; }; f",
+  "sortie": "1 NULL\n",
+  "code": 0
+ },
+ {
+  "src": "f() { caller > out; cat out; }; f",
+  "sortie": "1 NULL\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo \"[${FUNCNAME[@]}][${BASH_LINENO[@]}][${BASH_SOURCE[@]}]\"\\nf() { echo \"[${FUNCNAME[@]}][${BASH_LINENO[@]}][${BASH_SOURCE[@]}]\"; }\\nf\\n' > s.sh; bash s.sh",
+  "sortie": "[][0][s.sh]\n[f main][3 0][s.sh s.sh]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo \"[${FUNCNAME[@]}][${BASH_LINENO[@]}][${BASH_SOURCE[@]}]\"\\nf() { echo \"[${FUNCNAME[@]}][${BASH_LINENO[@]}][${BASH_SOURCE[@]}]\"; }\\nf\\n' > s.sh; source s.sh",
+  "sortie": "[][1][s.sh]\n[f source][3 1][s.sh s.sh]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo \"${#BASH_LINENO[@]}\"\\n' > s.sh; bash s.sh; echo \"${#BASH_LINENO[@]}\"",
+  "sortie": "1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caller 0; echo \"c0=$?\"; caller 1; echo \"c1=$?\"; caller; echo \"c=$?\"\\n' > cs.sh; bash cs.sh",
+  "sortie": "c0=1\nc1=1\n0 NULL\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caller 0; echo \"c0=$?\"; caller 1; echo \"c1=$?\"; caller; echo \"c=$?\"\\n' > cs.sh; source ./cs.sh",
+  "sortie": "c0=1\nc1=1\n1 NULL\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caller 0; echo \"c0=$?\"; caller 1; echo \"c1=$?\"; caller; echo \"c=$?\"\\n' > cs.sh; printf 'source ./cs.sh\\n' > cs2.sh; bash cs2.sh",
+  "sortie": "1 main cs2.sh\nc0=0\nc1=1\n1 cs2.sh\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caller 0; echo \"c0=$?\"; caller 1; echo \"c1=$?\"; caller; echo \"c=$?\"\\n' > cs.sh; printf 'source ./cs.sh\\n' > cs3.sh; source ./cs3.sh",
+  "sortie": "1 source ./cs3.sh\nc0=0\nc1=1\n1 ./cs3.sh\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo \"[${FUNCNAME[@]}][${#FUNCNAME[@]}][${BASH_LINENO[@]}]\"; echo \"${FUNCNAME[0]-unset}\"\\n' > cs.sh; printf 'source ./cs.sh\\n' > cs2.sh; bash cs2.sh; bash cs.sh; source ./cs.sh",
+  "sortie": "[][0][1 0]\nunset\n[][0][0]\nunset\n[][0][1]\nunset\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo \"[${FUNCNAME[@]}][${#FUNCNAME[@]}][${BASH_LINENO[@]}]\"\\n' > cs.sh; printf 'source ./cs.sh\\n' > cs3.sh; source ./cs3.sh",
+  "sortie": "[][0][1 1]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo \"[${FUNCNAME[@]}][${BASH_LINENO[@]}]\"\\n' > cs.sh; f() { source ./cs.sh; }; f",
+  "sortie": "[source f][1 1]\n",
+  "code": 0
+ }
+]

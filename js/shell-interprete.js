@@ -1412,18 +1412,17 @@ export function creerInterprete(h) {
     } finally { portees.pop(); if (portee.casseAvant) for (const [k, v] of portee.casseAvant) { if (v === undefined) casse.delete(k); else casse.set(k, v); } params = ancien; profFonctions--; niveauErr--; pileAppels.pop(); majPile(); }
   }
   /** FUNCNAME et BASH_LINENO : la pile des appels, le plus récent en premier, terminée par « main » (et 0). Absents hors d'un appel. */
+  /** La pile d'appels, du plus récent au plus ancien, avec « main » en bas pour un script lancé par `bash fichier` : ce que lit `caller`. */
+  let pileInterne = { noms: [], lignes: [], fichiers: [] };
   function majPile() {
-    if (pileAppels.length === 0) { tabs.delete('FUNCNAME'); tabs.delete('BASH_LINENO'); } else {
-      const noms = new Tab(false); const lignes = new Tab(false);
-      [...pileAppels].reverse().forEach((x, i) => { noms.m.set(i, x.nom); lignes.m.set(i, String(x.ligne)); });
-      if (enFichier) { noms.m.set(pileAppels.length, 'main'); lignes.m.set(pileAppels.length, '0'); }
-      tabs.set('FUNCNAME', noms); tabs.set('BASH_LINENO', lignes);
-    }
-    if (pileAppels.length === 0 && !enFichier) { tabs.delete('BASH_SOURCE'); return; }
-    const src = new Tab(false);
-    const fichiers = [...pileAppels].reverse().map((x) => x.fichier); if (enFichier) fichiers.push(racineFichier);
-    fichiers.forEach((x, i) => src.m.set(i, x));
-    tabs.set('BASH_SOURCE', src);
+    const noms = [...pileAppels].reverse().map((x) => x.nom); const lignes = [...pileAppels].reverse().map((x) => String(x.ligne));
+    const fichiers = [...pileAppels].reverse().map((x) => x.fichier);
+    if (enFichier) { noms.push('main'); lignes.push('0'); fichiers.push(racineFichier); }
+    pileInterne = { noms, lignes, fichiers };
+    const tabDe = (liste) => { const tab = new Tab(false); liste.forEach((x, i) => tab.m.set(i, x)); return tab; };
+    // comme bash : FUNCNAME n'existe que pendant une vraie fonction (un « source » ou le niveau principal d'un script ne suffisent pas), BASH_LINENO et BASH_SOURCE dès qu'il y a un niveau
+    if (pileAppels.some((x) => x.nom !== 'source' && x.nom !== '.')) tabs.set('FUNCNAME', tabDe(noms)); else tabs.delete('FUNCNAME');
+    if (lignes.length > 0) { tabs.set('BASH_LINENO', tabDe(lignes)); tabs.set('BASH_SOURCE', tabDe(fichiers)); } else { tabs.delete('BASH_LINENO'); tabs.delete('BASH_SOURCE'); }
   }
   /** Le piège RETURN : il s'exécute quand finit l'appel (fonction ou « source ») où il a été posé, ou tous avec « set -T » ; `$?` est conservé. */
   async function piegeRetour(code, io, source = false) {
@@ -1669,6 +1668,7 @@ export function creerInterprete(h) {
     },
     xargs(ctx) { return xargsCmd(ctx); },
     timeout(ctx) { return timeoutCmd(ctx); },
+    caller(ctx) { callerCmd(ctx); },
     yes(ctx) {
       const ligne = `${ctx.args.length === 0 ? 'y' : ctx.args.join(' ')}\n`;
       ctx.out(ligne.repeat(Math.ceil(LIMITE_SORTIE / ligne.length))); // sans fin dans un vrai terminal : ici jusqu'à la limite de sortie (`yes | head` fonctionne)
@@ -2142,6 +2142,19 @@ export function creerInterprete(h) {
       if (c !== 0) echec = 123;
     }
     ctx.code = echec;
+  }
+  /** `caller [N]` : la ligne, la fonction et le fichier d'où la fonction courante a été appelée (N : le Nᵉ appel au-dessus) ; 1 hors fonction. */
+  function callerCmd(ctx) {
+    const args = [...ctx.args];
+    if (args[0] === '--') args.shift();
+    if (args.length > 0 && /^-./.test(args[0])) { ctx.err(T.erreurs.option('caller', args[0])); ctx.err('caller: usage: caller [expr]'); ctx.code = 2; return; }
+    const { noms, lignes, fichiers } = pileInterne;
+    if (args.length > 0 && !/^[+]?\d+$/.test(args[0])) { ctx.err(T.erreurs.autre('caller', `${args[0]}: ${T.script.nombreInvalide ?? 'invalid number'}`)); ctx.err('caller: usage: caller [expr]'); ctx.code = 2; return; }
+    if (lignes.length === 0) { ctx.code = 1; return; }
+    if (args.length === 0) { ctx.out(`${lignes[0]} ${fichiers[1] ?? 'NULL'}\n`); return; }
+    const n = Number(args[0]);
+    if (lignes[n] === undefined || noms[n + 1] === undefined) { ctx.code = 1; return; }
+    ctx.out(`${lignes[n]} ${noms[n + 1]} ${fichiers[n + 1] ?? 'NULL'}\n`);
   }
   /** `timeout DURÉE commande…` : la commande est abandonnée à l'échéance ; code 124, ou 137 avec KILL, ou 128 + signal avec --preserve-status. */
   async function timeoutCmd(ctx) {

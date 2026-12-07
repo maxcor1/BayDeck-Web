@@ -247,6 +247,7 @@ export const terminalEn = {
       head: 'head [-n N] [-c N] [file…]: the first N lines (10 by default; -n -N: all but the last N)',
       tail: 'tail [-n N | -n +N] [-c N] [file…]: the last N lines (10 by default)',
       mktemp: 'mktemp [-dqu] [-p dir] [--suffix=s] [template XXX]: creates a file (or a directory with -d) with a unique name and prints its path; -u prints the name without creating anything',
+      caller: 'caller [n]: inside a function, the line (and file) it was called from; caller 0 adds the caller\u2019s name',
       timeout: 'timeout [-s signal] [-k delay] [-v] [--preserve-status] duration command…: stops the command if it runs longer than the duration (0.5, 2s, 1m, 1h); exit code 124 when it is stopped',
       yes: 'yes [text…]: repeats the text (y by default), one per line; here up to the output limit, useful with | head',
       od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [file…]: shows the bytes (octal, hexadecimal, characters…), for example od -c or od -A x -t x1z',
