@@ -247,6 +247,8 @@ export const terminalFr = {
       head: 'head [-n N] [-c N] [fichier…] : les N premières lignes (10 par défaut ; -n -N : toutes sauf les N dernières)',
       tail: 'tail [-n N | -n +N] [-c N] [fichier…] : les N dernières lignes (10 par défaut)',
       mktemp: 'mktemp [-dqu] [-p dossier] [--suffix=s] [modèle XXX] : crée un fichier (ou un dossier avec -d) au nom unique et affiche son chemin ; -u affiche le nom sans rien créer',
+      timeout: 'timeout [-s signal] [-k délai] [-v] [--preserve-status] durée commande… : arrête la commande si elle dure plus que la durée (0.5, 2s, 1m, 1h) ; code 124 si elle est arrêtée',
+      yes: 'yes [texte…] : répète le texte (y par défaut), un par ligne ; ici jusqu\u2019à la limite de sortie, utile avec | head',
       od: 'od [-A d|o|x|n] [-t a|c|d|o|u|x|f] [-j n] [-N n] [-w n] [-v] [fichier…] : affiche les octets (octal, hexadécimal, caractères…), par exemple od -c ou od -A x -t x1z',
       wc: 'wc [-lwcmL] [--total=auto|always|only|never] [fichier…] : compte lignes (-l), mots (-w), octets (-c), caractères (-m), et la plus longue ligne (-L)',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e motif] motif [fichier…] : cherche du texte (--color, --include=…)',

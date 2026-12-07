@@ -1,0 +1,332 @@
+[
+ {
+  "src": "timeout 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 2 sleep 0.1; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 2 true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 2 false; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0 sleep 0.1; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.2 bash -c 'exit 7'; echo code=$?",
+  "sortie": "code=7\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -s KILL 0.2 sleep 2; echo code=$?",
+  "sortie": "code=137\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -s INT 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --preserve-status 0.2 sleep 2; echo code=$?",
+  "sortie": "code=143\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --preserve-status -s INT 0.2 sleep 2; echo code=$?",
+  "sortie": "code=130\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --preserve-status -s KILL 0.2 sleep 2; echo code=$?",
+  "sortie": "code=137\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -s HUP 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -k 1 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -v 0.2 sleep 2 2>&1; echo code=$?",
+  "sortie": "timeout: sending signal TERM to command ‘sleep’\ncode=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -v -s KILL 0.2 sleep 2 2>&1; echo code=$?",
+  "sortie": "timeout: sending signal KILL to command ‘sleep’\ncode=137\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 2>&1; echo code=$?",
+  "sortie": "Try 'timeout --help' for more information.\ncode=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 2>&1; echo code=$?",
+  "sortie": "Try 'timeout --help' for more information.\ncode=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout abc sleep 1 2>&1; echo code=$?",
+  "sortie": "timeout: invalid time interval ‘abc’\nTry 'timeout --help' for more information.\ncode=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -1 sleep 1 2>/dev/null; echo code=$?",
+  "sortie": "code=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1x sleep 1 2>&1; echo code=$?",
+  "sortie": "timeout: invalid time interval ‘1x’\nTry 'timeout --help' for more information.\ncode=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1s true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.001m true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1d true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1h true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout .5 true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1. true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1e1 true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout +1 true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout inf true; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 nonexistent_cmd 2>&1; echo code=$?",
+  "sortie": "timeout: failed to run command ‘nonexistent_cmd’: No such file or directory\ncode=127\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -s BOGUS 1 true 2>&1; echo code=$?",
+  "sortie": "timeout: ‘BOGUS’: invalid signal\nTry 'timeout --help' for more information.\ncode=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -z 1 true 2>/dev/null; echo code=$?",
+  "sortie": "code=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --foo 1 true 2>/dev/null; echo code=$?",
+  "sortie": "code=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -k abc 1 true 2>&1; echo code=$?",
+  "sortie": "timeout: invalid time interval ‘abc’\nTry 'timeout --help' for more information.\ncode=125\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --signal=KILL 0.2 sleep 2; echo code=$?",
+  "sortie": "code=137\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --kill-after=1 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --sig=TERM 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout --foreground 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -s 9 0.2 sleep 2; echo code=$?",
+  "sortie": "code=137\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -s 2 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -s SIGINT 0.2 sleep 2; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -sKILL 0.2 sleep 2; echo code=$?",
+  "sortie": "code=137\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -vs KILL 0.2 sleep 2 2>&1; echo code=$?",
+  "sortie": "timeout: sending signal KILL to command ‘sleep’\ncode=137\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.2 bash -c 'echo a; sleep 2; echo b'; echo code=$?",
+  "sortie": "a\ncode=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 echo -n hello; echo \" code=$?\"",
+  "sortie": "hello code=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 printf '%s\\n' a b; echo code=$?",
+  "sortie": "a\nb\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.5 bash -c 'for i in 1 2 3; do echo $i; sleep 0.3; done'; echo code=$?",
+  "sortie": "1\n2\ncode=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 -- echo x 2>&1; echo code=$?",
+  "sortie": "timeout: failed to run command ‘--’: No such file or directory\ncode=127\n",
+  "code": 0
+ },
+ {
+  "src": "timeout -- 1 echo x; echo code=$?",
+  "sortie": "x\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 2 timeout 0.2 sleep 1; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.2 timeout 2 sleep 1; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "echo hi | timeout 1 cat; echo code=$?",
+  "sortie": "hi\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.3 yes | head -2; echo code=$?",
+  "sortie": "y\ny\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "yes | head -3",
+  "sortie": "y\ny\ny\n",
+  "code": 0
+ },
+ {
+  "src": "yes abc def | head -2",
+  "sortie": "abc def\nabc def\n",
+  "code": 0
+ },
+ {
+  "src": "yes '' | head -2 | cat -A",
+  "sortie": "$\n$\n",
+  "code": 0
+ },
+ {
+  "src": "yes | head -1000 | wc -l",
+  "sortie": "1000\n",
+  "code": 0
+ },
+ {
+  "src": "f() { sleep 2; echo done; }; timeout 0.2 f; echo code=$?",
+  "sortie": "code=127\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.2 bash -c 'while true; do :; done'; echo code=$?",
+  "sortie": "code=124\n",
+  "code": 0
+ },
+ {
+  "src": "x=$(timeout 0.2 sleep 2; echo \"c=$?\"); echo \"$x\"",
+  "sortie": "c=124\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 bash -c 'echo out; echo err >&2' 2>&1; echo code=$?",
+  "sortie": "out\nerr\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 cat < /dev/null; echo code=$?",
+  "sortie": "code=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb\\n' > f; timeout 1 wc -l f; echo code=$?",
+  "sortie": "2 f\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 1 sleep 0.1 && echo ok",
+  "sortie": "ok\n",
+  "code": 0
+ },
+ {
+  "src": "timeout 0.1 sleep 2 || echo timeout",
+  "sortie": "timeout\n",
+  "code": 0
+ },
+ {
+  "src": "for i in 1 2; do timeout 0.1 sleep 2; echo \"$i:$?\"; done",
+  "sortie": "1:124\n2:124\n",
+  "code": 0
+ }
+]

@@ -12,6 +12,7 @@ import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
 import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, ErreurTexte } from './shell-texte.js';
 import { decoderBrut } from './texte.js';
 import { ErreurDisque } from './disque.js';
+import { analyserOptionsTimeout } from './shell-timeout.js';
 
 export const LIMITE_SORTIE = 1_000_000;
 const MAX_PAS = 5_000_000;
@@ -42,6 +43,8 @@ class Signal extends Error {}
 class Sortie extends Signal { constructor(code) { super('exit'); this.code = code; } }
 class Retour extends Signal { constructor(code) { super('return'); this.code = code; } }
 class Rupture extends Signal { constructor(genre, n) { super(genre); this.genre = genre; this.n = n; } }
+/** Une échéance de `timeout` atteinte : arrête tout jusqu'à ce `timeout`-là (`delai` : son objet). */
+class Delai extends Signal { constructor(delai) { super('delai'); this.delai = delai; } }
 class Interruption extends Signal { constructor(trop = false) { super('interruption'); this.trop = trop; } }
 /** Une erreur de l'exécution dont le message est prêt à être affiché (variable non définie, division par zéro…). */
 class ErreurExec extends Error {}
@@ -165,6 +168,7 @@ export function creerInterprete(h) {
   let dansPiegeErr = false;
   const PID_SHELL = '1000';
   let pidBash = PID_SHELL; let compteurPid = 1000; // BASHPID : le numéro du shell en cours (un sous-shell en reçoit un nouveau) ; « $$ » reste celui du shell principal
+  const delais = []; // les `timeout` en cours, du plus extérieur au plus intérieur : { fin } (ms depuis 1970)
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
   const etat = { effacer: false, quitter: false };
@@ -366,10 +370,13 @@ export function creerInterprete(h) {
   // ------------------------------------------------------------------------------------------ contrôle
   async function verifier() {
     if (interrompu) throw new Interruption();
+    controlerDelais();
     if (++pas > MAX_PAS) throw new ErreurExec(T.script.tropLong);
     if (pas % 200 === 0) { await new Promise((ok) => setTimeout(ok, 0)); if (interrompu) throw new Interruption(); }
   }
-  const attendre = async (ms) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (interrompu) throw new Interruption(); await new Promise((ok) => setTimeout(ok, Math.min(50, Math.max(1, fin - Date.now())))); } };
+  /** Si une échéance de `timeout` est passée, abandonne tout jusqu'à lui (le plus extérieur d'abord). */
+  function controlerDelais() { if (delais.length === 0) return; const maintenant = Date.now(); for (const d of delais) if (maintenant >= d.fin) throw new Delai(d); }
+  const attendre = async (ms) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (interrompu) throw new Interruption(); controlerDelais(); await new Promise((ok) => setTimeout(ok, Math.min(50, Math.max(1, fin - Date.now())))); } };
 
   // ---------------------------------------------------------------------------------------- développements
   function sansFinDeLigne(t) { return t.replace(/\n+$/, ''); }
@@ -1661,6 +1668,11 @@ export function creerInterprete(h) {
       await attendre(Math.min(v, 5) * 1000);
     },
     xargs(ctx) { return xargsCmd(ctx); },
+    timeout(ctx) { return timeoutCmd(ctx); },
+    yes(ctx) {
+      const ligne = `${ctx.args.length === 0 ? 'y' : ctx.args.join(' ')}\n`;
+      ctx.out(ligne.repeat(Math.ceil(LIMITE_SORTIE / ligne.length))); // sans fin dans un vrai terminal : ici jusqu'à la limite de sortie (`yes | head` fonctionne)
+    },
     getopts(ctx) { getoptsCmd(ctx); },
     shopt(ctx) { shoptCmd(ctx); },
     mapfile(ctx) { mapfileCmd(ctx, 'mapfile'); },
@@ -2130,6 +2142,26 @@ export function creerInterprete(h) {
       if (c !== 0) echec = 123;
     }
     ctx.code = echec;
+  }
+  /** `timeout DURÉE commande…` : la commande est abandonnée à l'échéance ; code 124, ou 137 avec KILL, ou 128 + signal avec --preserve-status. */
+  async function timeoutCmd(ctx) {
+    const o = analyserOptionsTimeout(ctx.args, numeroSignal);
+    if (o.erreur !== undefined) {
+      if (o.erreur) ctx.err(o.option ? T.erreurs.option('timeout', o.option) : T.erreurs.autre('timeout', o.erreur));
+      if (o.aide) ctx.err("Try 'timeout --help' for more information.");
+      ctx.code = 125; return;
+    }
+    const nom = o.commande[0];
+    if (!Object.hasOwn(commandes, nom) && !nom.includes('/')) { // une fonction ou un alias ne peut pas être lancé par un autre programme : comme GNU, le message de timeout et le code 127
+      ctx.err(T.erreurs.autre('timeout', `failed to run command ‘${nom}’: No such file or directory`)); ctx.code = 127; return;
+    }
+    const echeance = { fin: Number.isFinite(o.duree) && o.duree > 0 ? Date.now() + o.duree * 1000 : Infinity };
+    if (echeance.fin !== Infinity) delais.push(echeance);
+    try { ctx.code = await lancerArgv(o.commande, ctx.io, { sansFonctions: true }); } catch (e) {
+      if (!(e instanceof Delai) || e.delai !== echeance) throw e;
+      if (o.verbose) ctx.err(T.erreurs.autre('timeout', `sending signal ${NOMS_SIGNAUX.get(o.signal) ?? o.signal} to command ‘${nom}’`));
+      ctx.code = o.preserve ? 128 + o.signal : (o.signal === 9 ? 137 : 124);
+    } finally { const k = delais.indexOf(echeance); if (k >= 0) delais.splice(k, 1); }
   }
   const echappementDelim = (d) => d.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
   function decouperMots(texte) {
