@@ -273,7 +273,9 @@ test('date, cal, uname, which, file, realpath, printenv, xxd', async () => {
   assert.equal(await sortie(m, 'file .'), '.: directory\n');
   assert.equal(await sortie(m, 'realpath ../p/./c.txt'), '/p/c.txt\n');
   assert.equal(await sortie(m, 'realpath -m nouveau'), '/p/nouveau\n');
-  assert.equal((await m.lancer('realpath nul')).code, 1);
+  assert.equal(await sortie(m, 'realpath nul'), '/p/nul\n', 'comme GNU : seul le dernier nom peut manquer');
+  assert.equal((await m.lancer('realpath -e nul')).code, 1);
+  assert.equal((await m.lancer('realpath nul/x')).code, 1);
   assert.equal(await sortie(m, 'printenv USER'), 'dev\n');
   assert.equal((await m.lancer('printenv RIEN')).code, 1);
   assert.equal(await sortie(m, 'xxd c.txt'), `00000000: 7465 7874 650a${' '.repeat(27)}texte.\n`);
@@ -308,7 +310,7 @@ test('« - » désigne l’entrée standard dans les commandes de texte', async 
 
 test('toutes les nouvelles commandes ont une aide dans les deux langues', async () => {
   const m = await monde();
-  for (const cmd of ['sed', 'tr', 'diff', 'tac', 'rev', 'nl', 'paste', 'comm', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'printenv', 'xxd']) {
+  for (const cmd of ['chmod', 'ln', 'readlink', 'umask', 'realpath', 'sed', 'tr', 'diff', 'tac', 'rev', 'nl', 'paste', 'comm', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'printenv', 'xxd']) {
     assert.ok(terminalFr.aide.commandes[cmd], `aide FR : ${cmd}`);
     assert.ok(terminalEn.aide.commandes[cmd], `aide EN : ${cmd}`);
     assert.equal((await m.lancer(`type ${cmd}`)).code, 0, `${cmd} est une commande`);

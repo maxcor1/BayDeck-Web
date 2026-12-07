@@ -10,7 +10,13 @@ export const LIMITES = {
   octetsTotal: 50 * 1024 * 1024,
 };
 
-/** Erreur du disque : `code` ∈ existe, introuvable, nom, dossier, fichier, racine, profondeur, taille, interdit. */
+/** Droits par défaut (comme un `umask 022` sous Linux) : fichier rw-r--r--, dossier rwxr-xr-x, lien symbolique rwxrwxrwx. */
+export const MODE_FICHIER = 0o644;
+export const MODE_DOSSIER = 0o755;
+export const MODE_LIEN = 0o777;
+const MAX_LIENS = 40; // comme Linux : au-delà, « Too many levels of symbolic links »
+
+/** Erreur du disque : `code` ∈ existe, introuvable, nom, dossier, fichier, racine, profondeur, taille, interdit, boucle, lien-dossier. */
 export class ErreurDisque extends Error {
   /**
    * @param code     la famille d'erreur (voir ci-dessus)
@@ -109,9 +115,10 @@ export class Disque {
         let chemin;
         try { chemin = normaliser(n.chemin); } catch { continue; }
         if (chemin === '/') continue;
-        if (n.type === 'dossier') this.noeuds.set(chemin, { type: 'dossier', contenu: null, modifie: Number(n.modifie) || 0 });
+        const droits = Number.isInteger(n.mode) && n.mode >= 0 && n.mode <= 0o7777 ? { mode: n.mode } : {};
+        if (n.type === 'dossier') this.noeuds.set(chemin, { type: 'dossier', contenu: null, modifie: Number(n.modifie) || 0, ...droits });
         else if (n.type === 'fichier' && n.contenu instanceof Uint8Array) {
-          this.noeuds.set(chemin, { type: 'fichier', contenu: n.contenu, modifie: Number(n.modifie) || 0 });
+          this.noeuds.set(chemin, { type: 'fichier', contenu: n.contenu, modifie: Number(n.modifie) || 0, ...droits, ...(n.lien === true ? { lien: true } : {}), ...(Number.isInteger(n.ino) ? { ino: n.ino } : {}) });
         }
       }
       // Les dossiers parents manquants (données abîmées) sont recréés.
@@ -138,8 +145,38 @@ export class Disque {
 
   #recompter() {
     this.octets = 0;
-    for (const n of this.noeuds.values()) this.octets += n.contenu?.length ?? 0;
+    const vus = new Set();
+    for (const n of this.noeuds.values()) {
+      if (n.ino !== undefined) { if (vus.has(n.ino)) continue; vus.add(n.ino); } // des liens durs : le contenu n'existe qu'une fois
+      this.octets += n.contenu?.length ?? 0;
+    }
   }
+
+  /**
+   * Le chemin RÉEL : les liens symboliques rencontrés sont suivis (ceux des dossiers toujours, celui du dernier nom seulement si `suivreFinal`).
+   * Les « .. » d'une cible de lien se lisent sur le chemin déjà résolu, comme sous Linux. Plus de 40 liens : erreur « boucle ».
+   */
+  #resoudre(chemin, suivreFinal = true) {
+    let file = chemin.split('/').filter(Boolean); let courant = []; let sauts = 0;
+    while (file.length > 0) {
+      const m = file.shift();
+      if (m === '.' || m === '') continue;
+      if (m === '..') { courant.pop(); continue; }
+      const n = this.noeuds.get(`/${[...courant, m].join('/')}`);
+      if (n?.lien === true && (file.length > 0 || suivreFinal)) {
+        if (++sauts > MAX_LIENS) throw new ErreurDisque('boucle', `trop de niveaux de liens symboliques : ${chemin}`, { chemin });
+        const cible = decodeur.decode(n.contenu);
+        if (cible.startsWith('/')) courant = [];
+        file = [...cible.split('/'), ...file];
+        continue;
+      }
+      courant.push(m);
+    }
+    return `/${courant.join('/')}`;
+  }
+  /** Le chemin réel d'un chemin donné ; `suivre` : suivre aussi le dernier lien. */
+  #reel(chemin, suivre = true) { return this.#resoudre(normaliser(chemin), suivre); }
+  #noeud(chemin, suivre = true) { const c = this.#reel(chemin, suivre); return c === '/' ? { type: 'dossier', contenu: null, modifie: 0 } : this.noeuds.get(c); }
 
   async #sauver(ecrire, supprimer) {
     if (this.#profondeurGroupe > 0) { // dans un groupe : on retient, tout sera enregistré à la fin
@@ -161,7 +198,7 @@ export class Disque {
   }
 
   type(chemin) {
-    const c = normaliser(chemin);
+    let c; try { c = this.#reel(chemin); } catch (e) { if (e instanceof ErreurDisque && e.code === 'boucle') return null; throw e; }
     return c === '/' ? 'dossier' : (this.noeuds.get(c)?.type ?? null);
   }
 
@@ -169,17 +206,110 @@ export class Disque {
     return this.type(chemin) !== null;
   }
 
+  /** Ce que dit `stat` : le lien symbolique est suivi (voir `infoLien` pour le lien lui-même). */
   info(chemin) {
     const c = normaliser(chemin);
-    if (c === '/') return { chemin: '/', nom: '', type: 'dossier', taille: 0, modifie: 0 };
+    if (c === '/') return { chemin: '/', nom: '', type: 'dossier', taille: 0, modifie: 0, mode: this.mode('/'), liens: 1 };
+    const r = this.#reel(c);
+    const n = this.noeuds.get(r);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
+    return { chemin: c, nom: nomDe(c), type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie, mode: n.mode ?? (n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER), liens: this.#nombreDeLiens(n) };
+  }
+
+  /** Ce que dit `lstat` : le dernier nom n'est pas suivi. `lien` : vrai pour un lien symbolique ; `cible` : le texte du lien. */
+  infoLien(chemin) {
+    const c = this.#reel(chemin, false);
+    if (c === '/') return { ...this.info('/'), lien: false, cible: null };
     const n = this.noeuds.get(c);
-    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`);
-    return { chemin: c, nom: nomDe(c), type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie };
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    const lien = n.lien === true;
+    return { chemin: normaliser(chemin), nom: nomDe(c), type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie, mode: n.mode ?? (lien ? MODE_LIEN : n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER), liens: this.#nombreDeLiens(n), lien, cible: lien ? decodeur.decode(n.contenu) : null };
+  }
+
+  #nombreDeLiens(n) {
+    if (n.ino === undefined) return 1;
+    let k = 0;
+    for (const x of this.noeuds.values()) if (x.ino === n.ino) k++;
+    return k;
+  }
+
+  /** Les droits (0o644 pour un fichier sans réglage, 0o755 pour un dossier). */
+  mode(chemin) {
+    const n = this.#noeud(chemin);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    return n.mode ?? (n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER);
+  }
+
+  /** `chmod` : le lien symbolique est suivi. La date de modification ne change pas. */
+  async definirMode(chemin, mode) {
+    const c = this.#reel(chemin);
+    const n = c === '/' ? null : this.noeuds.get(c);
+    if (!n) throw new ErreurDisque(c === '/' ? 'racine' : 'introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    if (!Number.isInteger(mode) || mode < 0 || mode > 0o7777) throw new ErreurDisque('nom', 'droits invalides');
+    n.mode = mode;
+    const memes = n.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => x !== n && x.ino === n.ino);
+    for (const [k, x] of memes) x.mode = mode; // les liens durs partagent les droits
+    await this.#sauver([c, ...memes.map(([k]) => k)], []);
+  }
+
+  /** Le même fichier (`test -ef`) : même chemin réel, ou deux liens durs d'un même contenu. */
+  meme(a, b) {
+    const x = this.#reel(a); const y = this.#reel(b);
+    const nx = x === '/' ? null : this.noeuds.get(x); const ny = y === '/' ? null : this.noeuds.get(y);
+    if (x === y) return x === '/' || nx !== undefined;
+    return nx !== undefined && ny !== undefined && nx.ino !== undefined && nx.ino === ny.ino;
+  }
+
+  /** Le texte d'un lien symbolique (`readlink`), ou null si ce n'est pas un lien. */
+  cible(chemin) {
+    const c = this.#reel(chemin, false);
+    const n = c === '/' ? null : this.noeuds.get(c);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    return n.lien === true ? decodeur.decode(n.contenu) : null;
+  }
+
+  /** Le chemin réel, tous les liens suivis (`readlink -f`, `realpath`) ; `existant` : le dernier nom doit exister. */
+  cheminReel(chemin, { existant = false } = {}) {
+    const r = this.#reel(chemin);
+    if (existant && r !== '/' && !this.noeuds.has(r)) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    return r;
+  }
+
+  /** `ln -s CIBLE CHEMIN` : crée un lien symbolique (la cible est un texte, elle peut ne pas exister). */
+  async creerLien(cible, chemin) {
+    if (typeof cible !== 'string' || cible === '') throw new ErreurDisque('nom', 'cible de lien vide');
+    const c = this.#reel(chemin, false);
+    if (c === '/' || this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${normaliser(chemin)} » existe déjà`, { chemin: normaliser(chemin) });
+    const contenu = encodeur.encode(cible);
+    const crees = this.#creerParents(c);
+    this.#verifierLimites(contenu.length, crees.length + 1);
+    const maintenant = this.maintenant();
+    for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
+    this.noeuds.set(c, { type: 'fichier', contenu, modifie: maintenant, lien: true });
+    this.#recompter();
+    await this.#sauver([...crees, c], []);
+  }
+
+  /** `ln SOURCE CHEMIN` : un lien dur (même contenu, mêmes droits, écrits ensemble) ; pas pour un dossier. Un lien symbolique est lié lui-même. */
+  async creerLienDur(source, chemin) {
+    const s = this.#reel(source, false);
+    const n = s === '/' ? { type: 'dossier' } : this.noeuds.get(s);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(source)}`, { chemin: normaliser(source) });
+    if (n.type === 'dossier') throw new ErreurDisque('lien-dossier', `lien dur interdit pour un dossier : ${normaliser(source)}`, { chemin: normaliser(source) });
+    const c = this.#reel(chemin, false);
+    if (c === '/' || this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${normaliser(chemin)} » existe déjà`, { chemin: normaliser(chemin) });
+    const crees = this.#creerParents(c);
+    this.#verifierLimites(0, crees.length + 1);
+    if (n.ino === undefined) { let max = 0; for (const x of this.noeuds.values()) if (x.ino !== undefined && x.ino > max) max = x.ino; n.ino = max + 1; }
+    const maintenant = this.maintenant();
+    for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
+    this.noeuds.set(c, { ...n });
+    await this.#sauver([...crees, s, c], []);
   }
 
   /** Contenu d'un dossier : dossiers d'abord, puis fichiers, chacun trié par nom. */
   lister(chemin) {
-    const c = normaliser(chemin);
+    const c = this.#reel(chemin);
     if (this.type(c) !== 'dossier') throw new ErreurDisque(this.existe(c) ? 'fichier' : 'introuvable', `pas un dossier : ${c}`);
     const prefixe = c === '/' ? '/' : `${c}/`;
     const sortie = [];
@@ -187,13 +317,13 @@ export class Disque {
       if (!chemin2.startsWith(prefixe)) continue;
       const reste = chemin2.slice(prefixe.length);
       if (reste.includes('/')) continue;
-      sortie.push({ chemin: chemin2, nom: reste, type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie });
+      sortie.push({ chemin: chemin2, nom: reste, type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie, mode: n.mode ?? (n.lien === true ? MODE_LIEN : n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER), liens: this.#nombreDeLiens(n), lien: n.lien === true, cible: n.lien === true ? decodeur.decode(n.contenu) : null });
     }
     return sortie.sort((a, b) => (a.type === b.type ? comparer(a.nom, b.nom) : a.type === 'dossier' ? -1 : 1));
   }
 
   lire(chemin) {
-    const c = normaliser(chemin);
+    const c = this.#reel(chemin);
     const n = this.noeuds.get(c);
     if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
     if (n.type !== 'fichier') throw new ErreurDisque('dossier', `c'est un dossier : ${c}`, { chemin: c });
@@ -211,7 +341,7 @@ export class Disque {
     const sortie = [];
     for (const [chemin, n] of this.noeuds) {
       if (chemin === racine || chemin.startsWith(prefixe)) {
-        sortie.push({ chemin, type: n.type, contenu: n.contenu?.slice() ?? null, modifie: n.modifie });
+        sortie.push({ chemin, type: n.type, contenu: n.contenu?.slice() ?? null, modifie: n.modifie, ...(n.mode !== undefined ? { mode: n.mode } : {}), ...(n.lien === true ? { lien: true } : {}) });
       }
     }
     return sortie.sort((a, b) => (a.chemin < b.chemin ? -1 : 1));
@@ -251,8 +381,8 @@ export class Disque {
   }
 
   /** Écrit un fichier (le crée ou le remplace). `octets` : Uint8Array ou texte. */
-  async ecrire(chemin, octets, { creerParents = true } = {}) {
-    const c = normaliser(chemin);
+  async ecrire(chemin, octets, { creerParents = true, mode } = {}) {
+    const c = this.#reel(chemin); // écrire dans un lien symbolique écrit dans sa cible (et la crée si elle manque)
     if (c === '/') throw new ErreurDisque('racine', 'impossible : la racine est un dossier');
     const contenu = typeof octets === 'string' ? encodeur.encode(octets) : new Uint8Array(octets);
     if (contenu.length > LIMITES.octetsFichier) throw new ErreurDisque('taille', 'fichier trop gros', { motif: 'fichier', chemin: c });
@@ -265,24 +395,27 @@ export class Disque {
     // leur taille et leur date à la seconde près, et rate une réécriture de même taille faite dans la même seconde.
     const maintenant = Math.max(this.maintenant(), existant ? (Math.floor(existant.modifie / 1000) + 1) * 1000 : 0);
     for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
-    this.noeuds.set(c, { type: 'fichier', contenu, modifie: maintenant });
+    const droits = existant ? existant.mode : mode; // réécrire un fichier garde ses droits ; `mode` ne sert qu'à la création
+    this.noeuds.set(c, { type: 'fichier', contenu, modifie: maintenant, ...(droits !== undefined ? { mode: droits } : {}), ...(existant?.ino !== undefined ? { ino: existant.ino } : {}) });
+    const memes = existant?.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => k !== c && x.ino === existant.ino);
+    for (const [, x] of memes) { x.contenu = contenu; x.modifie = maintenant; } // les liens durs voient la même écriture
     this.#recompter();
-    await this.#sauver([...crees, c], []);
+    await this.#sauver([...crees, c, ...memes.map(([k]) => k)], []);
   }
 
-  async creerDossier(chemin) {
-    const c = normaliser(chemin);
+  async creerDossier(chemin, { mode } = {}) {
+    const c = this.#reel(chemin, false);
     if (c === '/') throw new ErreurDisque('existe', 'la racine existe déjà');
     if (this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${c} » existe déjà`, { chemin: c });
     const crees = this.#creerParents(c);
     this.#verifierLimites(0, crees.length + 1);
     const maintenant = this.maintenant();
-    for (const p of [...crees, c]) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
+    for (const p of [...crees, c]) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant, ...(p === c && mode !== undefined ? { mode } : {}) });
     await this.#sauver([...crees, c], []);
   }
 
   async supprimer(chemin) {
-    const c = normaliser(chemin);
+    const c = this.#reel(chemin, false);
     if (c === '/') throw new ErreurDisque('racine', 'impossible de supprimer la racine');
     if (!this.noeuds.has(c)) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
     const prefixe = `${c}/`;
@@ -294,8 +427,8 @@ export class Disque {
 
   /** Renomme ou déplace. Jamais d'écrasement : si la destination existe, erreur « existe ». */
   async renommer(ancien, nouveau) {
-    const a = normaliser(ancien);
-    const n = normaliser(nouveau);
+    const a = this.#reel(ancien, false);
+    const n = this.#reel(nouveau, false);
     if (a === '/' || n === '/') throw new ErreurDisque('racine', 'la racine ne peut pas bouger');
     if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`, { chemin: a });
     if (a === n) return;
@@ -321,9 +454,9 @@ export class Disque {
    * Copie un fichier ou un dossier (avec tout son contenu) vers un chemin qui n'existe pas encore. Jamais d'écrasement.
    * Tout ou rien : si une limite est dépassée, rien n'est copié.
    */
-  async copier(source, destination) {
-    const a = normaliser(source);
-    const n = normaliser(destination);
+  async copier(source, destination, { suivre = true } = {}) {
+    const a = this.#reel(source, suivre);
+    const n = this.#reel(destination, false);
     if (a === '/' || n === '/') throw new ErreurDisque('racine', 'la racine ne peut pas être copiée');
     if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`, { chemin: a });
     if (n === a || n.startsWith(`${a}/`)) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
@@ -340,7 +473,7 @@ export class Disque {
     for (const k of sources) {
       const cible = normaliser(k === a ? n : n + k.slice(a.length));
       const x = this.noeuds.get(k);
-      this.noeuds.set(cible, { type: x.type, contenu: x.contenu ? x.contenu.slice() : null, modifie: maintenant });
+      this.noeuds.set(cible, { type: x.type, contenu: x.contenu ? x.contenu.slice() : null, modifie: maintenant, ...(x.mode !== undefined ? { mode: x.mode } : {}), ...(x.lien === true ? { lien: true } : {}) });
       ecrire.push(cible);
     }
     this.#recompter();

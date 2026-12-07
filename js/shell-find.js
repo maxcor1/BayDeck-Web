@@ -4,6 +4,7 @@
 // Les commandes lancées par -exec passent par le shell lui-même (`o.lancer`) : fonctions, alias et commandes simulées fonctionnent.
 
 import { decoderAnsiC } from './shell-analyse.js';
+import { analyserMode, appliquerMode, droitsTexte } from './shell-chmod.js';
 
 const TAILLE_DOSSIER = 4096;
 const MAX_LOT_OCTETS = 100_000; // « -exec … + » : taille maximale d'une commande (le vrai find découpe aussi)
@@ -31,6 +32,7 @@ export function motifFindVersRegex(motif, insensible = false) {
   try { return new RegExp(`${r}$`, insensible ? 'si' : 's'); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, insensible ? 'si' : 's'); }
 }
 
+const citer = (s) => `'${s}'`;
 const comparer = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** `o` : les outils du shell (voir shell.js) + `lancer(argv, io)` : exécute une commande et rend son code ; `cwd()`. */
@@ -41,7 +43,8 @@ export function creerFind(o) {
     const args = [...ctx.args];
     const echec = (m) => { ctx.err(m); ctx.code = 1; }; // m est un message déjà complet (« find : … »)
     const fe = (m) => new ErreurFind(T.erreurs.autre('find', m));
-    while (args.length > 0 && (args[0] === '-H' || args[0] === '-L' || args[0] === '-P')) args.shift();
+    let suivre = 'P'; // P : les liens ne sont pas suivis ; H : seulement ceux de la ligne de commande ; L : tous
+    while (args.length > 0 && (args[0] === '-H' || args[0] === '-L' || args[0] === '-P')) suivre = args.shift()[1];
     const departs = [];
     while (args.length > 0 && !args[0].startsWith('-') && !['(', ')', '!', ','].includes(args[0])) departs.push(args.shift());
 
@@ -81,7 +84,28 @@ export function creerFind(o) {
           const v = argument(a);
           if (!/^[a-z](,[a-z])*$/.test(v) || [...v.replace(/,/g, '')].some((c) => !'fdlbcpsD'.includes(c))) throw fe(T.find.typeInvalide(v));
           const voulus = new Set(v.split(','));
-          return test((f) => voulus.has(f.t === 'dossier' ? 'd' : 'f'));
+          return test((f) => voulus.has(f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : 'f'));
+        }
+        case '-perm': {
+          const v = argument(a);
+          const prefixe = v[0] === '-' || v[0] === '/' ? v[0] : '';
+          const texte = prefixe ? v.slice(1) : v;
+          const ch = analyserMode(texte);
+          if (ch === null) throw fe(`invalid mode ${citer(v)}`);
+          const m = appliquerMode(ch, 0, false, 0);
+          return test((f) => { const x = f.mode & 0o7777; return prefixe === '-' ? (x & m) === m : prefixe === '/' ? (m === 0 || (x & m) !== 0) : x === m; });
+        }
+        case '-xtype': {
+          const v = argument(a); const voulus = new Set(v.split(','));
+          return test((f) => { const cassé = f.t === 'lien' && !existe(f.abs); const x = f.t === 'lien' ? (cassé ? 'l' : type(f.abs) === 'dossier' ? 'd' : 'f') : f.t === 'dossier' ? 'd' : 'f'; return voulus.has(x); });
+        }
+        case '-executable': case '-readable': case '-writable': {
+          const bit = a === '-readable' ? 0o400 : a === '-writable' ? 0o200 : 0o100;
+          return test((f) => (f.mode & bit) !== 0);
+        }
+        case '-lname': case '-ilname': {
+          const re = motifFindVersRegex(argument(a), a === '-ilname');
+          return test((f) => f.cible !== null && re.test(f.cible));
         }
         case '-empty': return test((f) => (f.t === 'dossier' ? disque.lister(f.abs).length === 0 : disque.info(f.abs).taille === 0));
         case '-size': {
@@ -195,7 +219,10 @@ export function creerFind(o) {
         else if (c === 'h') { const j = f.disp.lastIndexOf('/'); s += j < 0 ? '.' : j === 0 ? '/' : f.disp.slice(0, j); }
         else if (c === 'P') s += f.rel;
         else if (c === 's') s += String(f.t === 'dossier' ? TAILLE_DOSSIER : disque.info(f.abs).taille);
-        else if (c === 'y') s += f.t === 'dossier' ? 'd' : 'f';
+        else if (c === 'y') s += f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : 'f';
+        else if (c === 'm') s += (f.mode & 0o7777).toString(8);
+        else if (c === 'M') s += `${f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : '-'}${droitsTexte(f.mode)}`;
+        else if (c === 'l') s += f.cible ?? '';
         else if (c === 'd') s += String(f.prof);
         else s += `%${c ?? ''}`;
       }
@@ -210,16 +237,23 @@ export function creerFind(o) {
         default: await evaluer(n.a, f); return evaluer(n.b, f); // virgule
       }
     }
-    async function visiter(abs, disp, nom, prof, rel) {
+    const infoLien = (c) => { try { return c === '/' ? null : disque.infoLien(c); } catch { return null; } };
+    async function visiter(abs, disp, nom, prof, rel, ancetres = [], suivreCe = suivre === 'L' || (suivre === 'H' && prof === 0) || (prof === 0 && /\/$/.test(disp) && disp.length > 1)) {
       if (arret) return;
-      const t = type(abs);
-      const f = { abs, disp, nom, rel, t, prof, modifie: disque.info(abs).modifie, elaguer: false };
+      const li = infoLien(abs);
+      let t; let cible = null; let i; let reel = abs;
+      if (li?.lien) {
+        cible = li.cible;
+        if (suivreCe && existe(abs)) { i = disque.info(abs); t = i.type; try { reel = disque.cheminReel(abs); } catch { reel = abs; } } else { t = 'lien'; i = li; }
+      } else { t = type(abs); i = disque.info(abs); }
+      const f = { abs, disp, nom, rel, t, prof, modifie: i.modifie, mode: i.mode ?? (t === 'dossier' ? 0o755 : 0o644), cible, elaguer: false };
+      if (t === 'dossier' && ancetres.includes(reel)) { ctx.err(`find: File system loop detected; the following directory is part of the cycle: ‘${disp}’`); ctx.code = 1; return; }
       const dedans = prof >= profMin;
       if (!profondeurD && dedans) await evaluer(expr, f);
       if (t === 'dossier' && prof < profMax && !f.elaguer && !arret) {
         const base = disp.replace(/\/$/, '');
         for (const e of disque.lister(abs).sort((a, b) => comparer(a.nom, b.nom))) {
-          await visiter(e.chemin, `${base}/${e.nom}`, e.nom, prof + 1, rel === '' ? e.nom : `${rel}/${e.nom}`);
+          await visiter(e.chemin, `${base}/${e.nom}`, e.nom, prof + 1, rel === '' ? e.nom : `${rel}/${e.nom}`, [...ancetres, reel], suivre === 'L');
           if (arret) return;
         }
       }
@@ -229,7 +263,7 @@ export function creerFind(o) {
     try {
       for (const arg of departs.length > 0 ? departs : ['.']) {
         const c = chemin(arg);
-        if (!existe(c)) { ctx.err(T.erreurs.introuvable('find', arg)); ctx.code = 1; continue; }
+        if (!existe(c) && infoLien(c) === null) { ctx.err(T.erreurs.introuvable('find', arg)); ctx.code = 1; continue; }
         const nom = arg.replace(/\/+$/, '').split('/').pop() || '/';
         try { await visiter(c, arg, nom, 0, ''); } catch (e) { if (e !== ARRET) throw e; arret = true; }
         if (arret) break;

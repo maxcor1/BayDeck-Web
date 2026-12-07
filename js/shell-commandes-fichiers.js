@@ -6,6 +6,8 @@ import { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr as
 import { decoder, decoderBrut } from './texte.js';
 import { nomDe, parent, joindre, ErreurDisque } from './disque.js';
 import { creerAides } from './shell-aides.js';
+import { droitsTexte } from './shell-chmod.js';
+import { citerNom } from './shell-commandes-liens.js';
 
 const MAX_PROFONDEUR = 40;
 const LIMITE_SEQ = 1_000_000;
@@ -68,11 +70,12 @@ export function creerCommandesFichiers(o) {
 
   // ===================================================================================================== ls
   function infoDe(c) { try { return disque.info(c); } catch { return { type: 'dossier', taille: 0, modifie: 0 }; } }
+  const infoLienDe = (c) => { try { return c === '/' ? null : disque.infoLien(c); } catch { return null; } };
 
   function ls(ctx) {
-    const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
+    const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', dereference: 'L', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
     if (!L) return;
-    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U'], [], ctx);
+    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L'], [], ctx);
     if (!op) return;
     const couleur = couleurActive(L.speciales, ctx);
     const long = op.opts.has('l');
@@ -85,7 +88,20 @@ export function creerCommandesFichiers(o) {
       if (langue === 'fr') return formaterDate(d, recent ? '%e %b %H:%M' : '%e %b  %Y', { langue });
       return formaterDate(d, recent ? '%b %e %H:%M' : '%b %e  %Y', { langue });
     };
-    const entreeDe = (e) => ({ nom: e.nom, type: e.type, taille: e.type === 'dossier' ? 4096 : e.taille, modifie: e.modifie, chemin: e.chemin });
+    const deref = op.opts.has('L');
+    /** Une entrée de dossier (`lister` ou `infoLien`) → ce que `ls` affiche ; -L : un lien est remplacé par sa cible si elle existe. */
+    const entreeDe = (e) => {
+      if (e.lien && deref && existe(e.chemin)) { const i = disque.info(e.chemin); return { nom: e.nom, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: e.chemin, mode: i.mode, liens: i.liens, lien: false, cible: null }; }
+      return { nom: e.nom, type: e.type, taille: e.type === 'dossier' ? 4096 : e.taille, modifie: e.modifie, chemin: e.chemin, mode: e.mode, liens: e.liens ?? 1, lien: e.lien === true, cible: e.cible ?? null };
+    };
+    /** Ce que `ls -F` colle derrière un nom : / dossier, @ lien (court), * exécutable. */
+    const marque = (e, cibleDeLien = false) => {
+      if (!op.opts.has('F') && !op.opts.has('p')) return '';
+      if (e.lien && !cibleDeLien) return op.opts.has('F') ? '@' : '';
+      if (e.type === 'dossier') return '/';
+      return op.opts.has('F') && (e.mode & 0o111) !== 0 && !e.lien ? '*' : '';
+    };
+    const genreCouleur = (e) => (e.lien ? (existe(e.chemin) ? 'lien' : 'orphelin') : e.type !== 'dossier' && (e.mode & 0o111) !== 0 ? 'exec' : null);
     const trier = (liste) => {
       const l = [...liste];
       if (op.opts.has('U')) return l;
@@ -95,15 +111,26 @@ export function creerCommandesFichiers(o) {
       if (L.speciales.dirsd) l.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dossier' ? -1 : 1));
       return op.opts.has('r') ? l.reverse() : l;
     };
-    const suffixe = (e) => ((op.opts.has('F') || op.opts.has('p')) && e.type === 'dossier' ? '/' : '');
-    const nomAffiche = (e) => colorierNom(couleur, e.nom, e.type === 'dossier') + suffixe(e);
+    /** Le nom d'un lien en format long : « l -> cible », la cible avec son indicateur (-F) comme GNU. */
+    const nomAffiche = (e, long = false) => {
+      const nom = colorierNom(couleur, e.nom, e.type === 'dossier', genreCouleur(e));
+      if (!e.lien) return nom + marque(e);
+      if (!long) return nom + marque(e);
+      const base = e.chemin === undefined ? '/' : parent(e.chemin);
+      const racine = e.cible.startsWith('/') ? e.cible : `${base === '/' ? '' : base}/${e.cible}`;
+      let indic = ''; let ti = null;
+      try { const r = disque.cheminReel(racine); if (existe(r)) ti = { ...disque.info(r), lien: false }; } catch { /* lien cassé ou en boucle */ }
+      if (ti !== null) indic = marque({ type: ti.type, mode: ti.mode, lien: false }, true);
+      return `${nom} -> ${colorierNom(couleur, e.cible, ti?.type === 'dossier', ti === null ? 'orphelin' : null)}${indic}`;
+    };
     const afficher = (liste, avecTotal) => {
       if (liste.length === 0) return;
-      if (!long) { ctx.out(parLigne ? liste.map((e) => `${nomAffiche(e)}\n`).join('') : `${liste.map(nomAffiche).join('  ')}\n`); return; }
+      if (!long) { ctx.out(parLigne ? liste.map((e) => `${nomAffiche(e)}\n`).join('') : `${liste.map((e) => nomAffiche(e)).join('  ')}\n`); return; }
       const lignes = liste.map((e) => {
         const dossier = e.type === 'dossier';
-        const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? disque.lister(e.chemin).filter((x) => x.type === 'dossier').length : 0) : 1;
-        return { e, perm: dossier ? 'drwxr-xr-x' : '-rw-r--r--', liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
+        const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
+        const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? sousDossiers(e.chemin) : 0) : (e.liens ?? 1);
+        return { e, perm: `${e.lien ? 'l' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
       });
       const w = (k) => Math.max(...lignes.map((l) => l[k].length));
       const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
@@ -112,10 +139,14 @@ export function creerCommandesFichiers(o) {
         const blocs = liste.reduce((s, e) => s + Math.max(4, Math.ceil(e.taille / 4096) * 4), 0);
         ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
       }
-      for (const l of lignes) ctx.out(`${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e)}\n`);
+      for (const l of lignes) ctx.out(`${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
     };
     const parcourir = (arg, c, profondeur, titre) => {
       if (titre) ctx.out(`${arg}:\n`);
+      try { disque.lister(c); } catch (e) {
+        if (e instanceof ErreurDisque && e.code === 'refuse') { ctx.err(T.erreurs.autre('ls', `cannot open directory ${citerNom(arg)}: Permission denied`)); ctx.code = 2; return; }
+        throw e;
+      }
       let liste = disque.lister(c).filter((e) => toutVoir || !e.nom.startsWith('.')).map(entreeDe);
       if (op.opts.has('a')) liste = [{ nom: '.', type: 'dossier', taille: 4096, modifie: infoDe(c).modifie, chemin: c }, { nom: '..', type: 'dossier', taille: 4096, modifie: infoDe(parent(c)).modifie, chemin: parent(c) }, ...liste];
       liste = trier(liste);
@@ -126,14 +157,19 @@ export function creerCommandesFichiers(o) {
     };
     const cibles = op.reste.length > 0 ? op.reste : ['.'];
     const fichiers = []; const dossiers = [];
+    const suivreArgs = deref || !(long || op.opts.has('F') || op.opts.has('d')); // un lien nommé sur la ligne de commande est suivi, sauf avec -l, -F ou -d
     for (const arg of cibles) {
       const c = chemin(arg);
-      if (!existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
+      const li = infoLienDe(c);
+      if (li === null && !existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
+      const barre = arg.length > 1 && arg.endsWith('/'); // « lien/ » : le dossier visé, pas le lien
+      if (li?.lien && !((suivreArgs || barre) && existe(c))) { fichiers.push({ ...entreeDe({ ...li, nom: arg }), nom: arg, chemin: c }); continue; }
       if (type(c) === 'dossier' && !op.opts.has('d')) dossiers.push({ arg, c });
-      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c }); }
+      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null }); }
     }
     afficher(trier(fichiers), false);
     const titres = cibles.length > 1 || op.opts.has('R');
+    if (!op.opts.has('U')) dossiers.sort((a, b) => (op.opts.has('r') ? -1 : 1) * (a.arg < b.arg ? -1 : a.arg > b.arg ? 1 : 0));
     dossiers.forEach((d, k) => { if (k > 0 || fichiers.length > 0) ctx.out('\n'); parcourir(d.arg, d.c, 0, titres); });
   }
 
@@ -515,17 +551,6 @@ export function creerCommandesFichiers(o) {
     }
   }
 
-  function realpath(ctx) {
-    const op = options('realpath', ctx.args, ['m', 'e', 's', 'q'], [], ctx);
-    if (!op) return;
-    if (op.reste.length === 0) { ctx.err(T.erreurs.manque('realpath', 'chemin')); ctx.code = 1; return; }
-    for (const a of op.reste) {
-      const c = chemin(a);
-      if (!op.opts.has('m') && !existe(c)) { if (!op.opts.has('q')) ctx.err(T.erreurs.introuvable('realpath', a)); ctx.code = 1; continue; }
-      ctx.out(`${c}\n`);
-    }
-  }
-
   function printenv(ctx) {
     if (ctx.args.length === 0) { for (const [k, v] of [...env].filter(([k]) => k !== '?').sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`); return; }
     for (const a of ctx.args) { if (env.has(a) && a !== '?') ctx.out(`${env.get(a)}\n`); else ctx.code = 1; }
@@ -547,7 +572,7 @@ export function creerCommandesFichiers(o) {
   }
 
   return {
-    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, realpath, printenv, xxd,
+    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, printenv, xxd,
     md5sum: somme('md5sum'), sha1sum: somme('sha1sum'), sha256sum: somme('sha256sum'), sha512sum: somme('sha512sum'),
   };
 }

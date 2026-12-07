@@ -490,6 +490,9 @@ export const en = {
     dossier: (d) => `“${d.chemin}” is a folder.`,
     fichier: (d) => (d.motif === 'double' ? `“${d.chemin}” is both a file and a folder.` : `“${d.chemin}” is a file, not a folder.`),
     racine: () => 'This action is not possible on the root.',
+    refuse: (d) => `Permission denied: “${d.chemin}”.`,
+    boucle: (d) => `Too many levels of symbolic links: “${d.chemin}”.`,
+    'lien-dossier': (d) => `A folder cannot have a hard link: “${d.chemin}”.`,
     profondeur: () => 'Too many nested folders (32 at most).',
     interdit: (d) => (d.chemin ? `Forbidden path: “${d.chemin}”.` : 'This action is not allowed (a folder cannot go inside itself).'),
     taille: (d) => ({

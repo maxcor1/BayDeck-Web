@@ -1,0 +1,572 @@
+[
+ {
+  "src": "{ touch f; for m in 000 644 755 777 4755 u+x g+w go-w a=r =rw a+x,u-w 0 u=rwx,go=rx +x -x u+s g+s +t; do chmod $m f; ls -l f | awk '{print $1}'; done\n} | cat",
+  "sortie": "----------\n-rw-r--r--\n-rwxr-xr-x\n-rwxrwxrwx\n-rwsr-xr-x\n-rwsr-xr-x\n-rwsrwxr-x\n-rwsr-xr-x\n-r--r--r--\n-rw-r--r--\n-r-xr-xr-x\n----------\n-rwxr-xr-x\n-rwxr-xr-x\n-rw-r--r--\n-rwSr--r--\n-rwSr-Sr--\n-rwSr-Sr-T\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; for m in 700 755 2755 1777 u-x +t g+s a=; do chmod $m d; ls -ld d | awk '{print $1}'; done\n} | cat",
+  "sortie": "drwx------\ndrwxr-xr-x\ndrwxr-sr-x\ndrwxrwsrwt\ndrw-rwsrwt\ndrw-rwsrwt\ndrw-rwsrwt\nd-----S---\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch f; chmod 755 f; chmod -v 644 f; chmod -v 644 f; chmod -c 644 f; chmod -c 600 f; chmod -vc 755 f\n} | cat",
+  "sortie": "mode of 'f' changed from 0755 (rwxr-xr-x) to 0644 (rw-r--r--)\nmode of 'f' retained as 0644 (rw-r--r--)\nmode of 'f' changed from 0644 (rw-r--r--) to 0600 (rw-------)\nmode of 'f' changed from 0600 (rw-------) to 0755 (rwxr-xr-x)\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -p d/e; touch d/a d/e/b; chmod -R 700 d; ls -lR d | grep -v total | awk '{print $1,$9}'\n} | cat",
+  "sortie": "d: \n-rwx------ a\ndrwx------ e\n \nd/e: \n-rwx------ b\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -p d/e; touch d/a d/e/b; chmod -Rv go-rwx d | sort\n} | cat",
+  "sortie": "mode of 'd' changed from 0755 (rwxr-xr-x) to 0700 (rwx------)\nmode of 'd/a' changed from 0644 (rw-r--r--) to 0600 (rw-------)\nmode of 'd/e' changed from 0755 (rwxr-xr-x) to 0700 (rwx------)\nmode of 'd/e/b' changed from 0644 (rw-r--r--) to 0600 (rw-------)\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch f g; chmod 600 f; chmod --reference=f g; ls -l f g | awk '{print $1,$9}'\n} | cat",
+  "sortie": "-rw------- f\n-rw------- g\n",
+  "code": 0
+ },
+ {
+  "src": "{ chmod 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: missing operand\nTry 'chmod --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ chmod 755 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: missing operand after ‘755’\nTry 'chmod --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ chmod abc f 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: invalid mode: ‘abc’\nTry 'chmod --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch f; chmod abc f 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: invalid mode: ‘abc’\nTry 'chmod --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ chmod 755 nope 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: cannot access 'nope': No such file or directory\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ chmod -f 755 nope 2>&1; echo $?\n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "{ ln -s nowhere dang; chmod 755 dang 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: cannot operate on dangling symlink 'dang'\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch f; chmod -z 755 f 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: invalid option -- 'z'\nTry 'chmod --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch f; chmod --foo 755 f 2>&1; echo $?\n} | cat",
+  "sortie": "chmod: unrecognized option '--foo'\nTry 'chmod --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch f; chmod -- 600 f; ls -l f | awk '{print $1}'; chmod -w f; ls -l f | awk '{print $1}'\n} | cat",
+  "sortie": "-rw-------\n-r--------\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch f; chmod 7777 f; ls -l f | awk '{print $1}'; chmod 10000 f 2>&1; echo $?\n} | cat",
+  "sortie": "-rwsrwsrwt\nchmod: invalid mode: ‘10000’\nTry 'chmod --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask; umask -S; umask -p; umask -pS\n} | cat",
+  "sortie": "0022\nu=rwx,g=rx,o=rx\numask 0022\numask -S u=rwx,g=rx,o=rx\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 077; umask; umask -S; touch f; mkdir d; ls -ld f d | awk '{print $1,$9}'\n} | cat",
+  "sortie": "0077\nu=rwx,g=,o=\ndrwx------ d\n-rw------- f\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 027; echo hi > f; echo x >> g; mkdir d; ls -ld f g d | awk '{print $1,$9}'\n} | cat",
+  "sortie": "drwxr-x--- d\n-rw-r----- f\n-rw-r----- g\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 0; touch f; mkdir d; ls -ld f d | awk '{print $1,$9}'\n} | cat",
+  "sortie": "drwxrwxrwx d\n-rw-rw-rw- f\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 777; touch f; ls -l f | awk '{print $1}'; umask 022\n} | cat",
+  "sortie": "----------\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask u=rwx,g=rx,o=; umask; umask -S\n} | cat",
+  "sortie": "0027\nu=rwx,g=rx,o=\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask g-w; umask; umask u=; umask\n} | cat",
+  "sortie": "0022\n0722\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 999 2>/dev/null; echo $?\n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 1000; echo $?\n} | cat",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "{ (umask 077; umask); umask\n} | cat",
+  "sortie": "0077\n0022\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 077; chmod +x; touch f; chmod +x f; chmod g+w f; ls -l f | awk '{print $1}'\n} | cat",
+  "sortie": "-rwx-w----\n",
+  "code": 0
+ },
+ {
+  "src": "{ umask 077; touch f; chmod =rw f; ls -l f | awk '{print $1}'; chmod a+x f; ls -l f | awk '{print $1}'; chmod a=x f;  ls -l f | awk '{print $1}'\n} | cat",
+  "sortie": "-rw-------\n-rwx--x--x\n---x--x--x\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '#!/bin/sh\\necho hi\\n' > s; ./s 2>/dev/null; echo $?; chmod +x s; ./s; echo $?; chmod 644 s; ./s 2>/dev/null; echo $?; sh s; bash s\n} | cat",
+  "sortie": "126\nhi\n0\n126\nhi\nhi\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 000 f; cat f 2>/dev/null; echo $?; chmod 400 f; cat f; echo $?\n} | cat",
+  "sortie": "1\nhi\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 444 f; echo x > f 2>/dev/null; echo $?; echo y >> f 2>/dev/null; echo $?; cat f\n} | cat",
+  "sortie": "1\n1\nhi\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 444 f; echo x > f; echo $?; cat f\n} | cat",
+  "sortie": "1\nhi\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 200 f; echo x > f; echo $?; cat f 2>/dev/null; echo $?\n} | cat",
+  "sortie": "0\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 000 f; [ -r f ] && echo r; [ -w f ] && echo w; [ -x f ] && echo x; echo end\n} | cat",
+  "sortie": "end\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 700 f; [ -r f ] && echo r; [ -w f ] && echo w; [ -x f ] && echo x; echo end\n} | cat",
+  "sortie": "r\nw\nx\nend\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; [ -r f ] && echo r; [ -w f ] && echo w; [ -x f ] && echo x; mkdir d; [ -x d ] && echo dx; [[ -x d ]] && echo dx2; echo end\n} | cat",
+  "sortie": "r\nw\ndx\ndx2\nend\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; touch d/f; chmod 555 d; touch d/g 2>/dev/null; echo $?; rm d/f 2>/dev/null; echo $?; ls d; echo x > d/h 2>/dev/null; echo $?; mkdir d/s 2>/dev/null; echo $?; chmod 755 d; ls d\n} | cat",
+  "sortie": "1\n1\nf\n1\n1\nf\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; touch d/f; chmod 000 d; ls d 2>/dev/null; echo $?; cd d 2>/dev/null; echo $?; pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'; cat d/f 2>/dev/null; echo $?; chmod 755 d\n} | cat",
+  "sortie": "2\n1\n/p\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; touch d/f; chmod 311 d; ls d 2>/dev/null; echo $?; cd d; echo $?; pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'; ls 2>/dev/null; echo $?\n} | cat",
+  "sortie": "2\n0\n/p/d\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; chmod 700 d; cd d; echo $?; touch x; ls\n} | cat",
+  "sortie": "0\nx\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 000 f; rm -f f; echo $?; ls\n} | cat",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 400 f; cp f g; ls -l f g | awk '{print $1,$9}'; chmod 755 f; cp f h; ls -l h | awk '{print $1}'; cp -p f i; ls -l i | awk '{print $1}'\n} | cat",
+  "sortie": "-r-------- f\n-r-------- g\n-rwxr-xr-x\n-rwxr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 755 f; umask 077; cp f g; ls -l g | awk '{print $1}'; cp -p f h; ls -l h | awk '{print $1}'\n} | cat",
+  "sortie": "-rwx------\n-rwxr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 755 f; echo x > g; cp f g; ls -l g | awk '{print $1}'\n} | cat",
+  "sortie": "-rw-r--r--\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 755 f; mv f g; ls -l g | awk '{print $1}'\n} | cat",
+  "sortie": "-rwxr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -m 700 d; ls -ld d | awk '{print $1}'; mkdir -m u=rwx,go= e; ls -ld e | awk '{print $1}'; mkdir -m 777 g; ls -ld g | awk '{print $1}'; umask 077; mkdir h; ls -ld h | awk '{print $1}'\n} | cat",
+  "sortie": "drwx------\ndrwx------\ndrwxrwxrwx\ndrwx------\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -p -m 700 a/b; ls -ld a a/b | awk '{print $1,$9}'\n} | cat",
+  "sortie": "drwxr-xr-x a\ndrwx------ a/b\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -m abc d 2>&1; echo $?\n} | cat",
+  "sortie": "mkdir: invalid mode ‘abc’\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -v d e; mkdir -pv x/y/z\n} | cat",
+  "sortie": "mkdir: created directory 'd'\nmkdir: created directory 'e'\nmkdir: created directory 'x'\nmkdir: created directory 'x/y'\nmkdir: created directory 'x/y/z'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f h; echo more >> h; cat f; ls -l | awk '{print $1,$2,$9}'\n} | cat",
+  "sortie": "hi\nmore\ntotal 8 \n-rw-r--r-- 2 f\n-rw-r--r-- 2 h\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f h; ls -l | grep -v total | awk '{print $1,$2,$5,$9}'; rm f; cat h; ls -l | grep -v total | awk '{print $1,$2,$9}'\n} | cat",
+  "sortie": "-rw-r--r-- 2 3 f\n-rw-r--r-- 2 3 h\nhi\n-rw-r--r-- 1 h\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f h; chmod 600 h; ls -l | grep -v total | awk '{print $1,$2,$9}'\n} | cat",
+  "sortie": "-rw------- 2 f\n-rw------- 2 h\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f h; mv f g; echo new > g; cat h; ls -l | grep -v total | awk '{print $2,$9}'\n} | cat",
+  "sortie": "new\n2 g\n2 h\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; cat l; ls -l l | awk '{print $1,$2,$5,$9,$10,$11}'; readlink l; readlink f; echo $?; readlink nope; echo $?\n} | cat",
+  "sortie": "hi\nlrwxrwxrwx 1 1 l -> f\nf\n1\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; echo more >> l; cat f; rm l; ls; cat f\n} | cat",
+  "sortie": "hi\nmore\nf\nhi\nmore\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; rm f; ls -l | grep -v total | awk '{print $1,$9,$10,$11}'; cat l 2>/dev/null; echo $?; [ -e l ] && echo e; [ -L l ] && echo L; echo end\n} | cat",
+  "sortie": "lrwxrwxrwx l -> f\n1\nL\nend\n",
+  "code": 0
+ },
+ {
+  "src": "{ ln -s nowhere dang; echo hi > dang; ls; cat nowhere; ls -l | grep -v total | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": "dang\nnowhere\nhi\nlrwxrwxrwx dang -> nowhere\n-rw-r--r-- nowhere  \n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; echo hi > d/f; ln -s d ld; ls ld; cat ld/f; ls -l ld | grep -v total | awk '{print $1,$9}'; ls -l ld/ | grep -v total | awk '{print $1,$9}'; echo x > ld/g; ls d\n} | cat",
+  "sortie": "f\nhi\nlrwxrwxrwx ld\n-rw-r--r-- f\nf\ng\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; ln -s d ld; cd ld; pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'; pwd -P | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'; pwd -L | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'; cd ..; pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'; ls\n} | cat",
+  "sortie": "/p/ld\n/p/d\n/p/ld\n/p\nd\nld\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -p a/b; ln -s a/b lb; cd lb; touch x; ls; cd ..; ls a/b; pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'\n} | cat",
+  "sortie": "x\nx\n/p\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -p a/b; echo hi > a/f; ln -s ../f a/b/up; cat a/b/up; readlink a/b/up; readlink -f a/b/up | sed 's|.*/a/|A/|'; ls -l a/b | grep -v total | awk '{print $9,$10,$11}'\n} | cat",
+  "sortie": "hi\n../f\nA/f\nup -> ../f\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s \"$PWD/f\" abs; readlink abs | sed 's|.*/|ABS/|'; cat abs\n} | cat",
+  "sortie": "ABS/f\nhi\n",
+  "code": 0
+ },
+ {
+  "src": "{ ln -s a b; ln -s b a; cat a 2>/dev/null; echo $?; ls -l | grep -v total | awk '{print $1,$9,$10,$11}'; [ -e a ] && echo e; echo end\n} | cat",
+  "sortie": "1\nlrwxrwxrwx a -> b\nlrwxrwxrwx b -> a\nend\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; ln -s l ll; cat ll; readlink ll; readlink -f ll | sed 's|.*/||'\n} | cat",
+  "sortie": "hi\nl\nf\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; ln -s f l 2>&1; echo $?; ln -sf g l; readlink l; ln -sfn d l; readlink l\n} | cat",
+  "sortie": "ln: failed to create symbolic link 'l': File exists\n1\ng\nd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f 2>&1; echo $?; ls\n} | cat",
+  "sortie": "ln: failed to create hard link './f': File exists\n1\nf\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f g; ln f g 2>&1; echo $?; ln -f f g; echo $?; ls -l | grep -v total | awk '{print $2,$9}'\n} | cat",
+  "sortie": "ln: failed to create hard link 'g': File exists\n1\n0\n2 f\n2 g\n",
+  "code": 0
+ },
+ {
+  "src": "{ ln -s f d1/x 2>&1; echo $?; ln f d1/x 2>&1; echo $?; ln nope x 2>&1; echo $?\n} | cat",
+  "sortie": "ln: failed to create symbolic link 'd1/x': No such file or directory\n1\nln: failed to access 'f': No such file or directory\n1\nln: failed to access 'nope': No such file or directory\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; ln d dd 2>&1; echo $?; ln -s d dd; ls -l | grep -v total | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": "ln: d: hard link not allowed for directory\n1\ndrwxr-xr-x d  \nlrwxrwxrwx dd -> d\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; mkdir d; ln f d; ls d; ln -s f d/s; ls -l d | grep -v total | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": "f\n-rw-r--r-- f  \nlrwxrwxrwx s -> f\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; echo yo > g; mkdir d; ln f g d; ls d; ln -s f g d 2>&1; echo $?\n} | cat",
+  "sortie": "f\ng\nln: failed to create symbolic link 'd/f': File exists\nln: failed to create symbolic link 'd/g': File exists\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; echo yo > g; ln f g x 2>&1; echo $?\n} | cat",
+  "sortie": "ln: target 'x': No such file or directory\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; mkdir d; ln -t d f; ls d; ln -t nope f 2>&1; echo $?; ln -T f t1; ls; ln -T f d 2>&1; echo $?\n} | cat",
+  "sortie": "f\nln: failed to access 'nope': No such file or directory\n1\nd\nf\nt1\nln: failed to create hard link 'd': File exists\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -v f h; ln -sv f s; ln -sv f s2; ln -svf f s2\n} | cat",
+  "sortie": "'h' => 'f'\n's' -> 'f'\n's2' -> 'f'\n's2' -> 'f'\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -p a/b; echo hi > a/f; cd a/b; ln -sr ../f rel; readlink rel; ln -sr /nonexist/x rel2 2>&1; readlink rel2 | sed 's|.*nonexist|nonexist|'; cd ../..; ln -sr a/f top; readlink top\n} | cat",
+  "sortie": "../f\nnonexist/x\na/f\n",
+  "code": 0
+ },
+ {
+  "src": "{ ln 2>&1; echo $?; ln -s 2>&1; echo $?; ln -z f g 2>&1; echo $?; ln --foo f g 2>&1; echo $?\n} | cat",
+  "sortie": "ln: missing file operand\nTry 'ln --help' for more information.\n1\nln: missing file operand\nTry 'ln --help' for more information.\n1\nln: invalid option -- 'z'\nTry 'ln --help' for more information.\n1\nln: unrecognized option '--foo'\nTry 'ln --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f f 2>&1; echo $?; ln -s f f 2>&1; echo $?\n} | cat",
+  "sortie": "ln: failed to create hard link 'f': File exists\n1\nln: failed to create symbolic link 'f': File exists\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; ln l h; ls -l | grep -v total | awk '{print $1,$2,$9,$10,$11}'; cat h\n} | cat",
+  "sortie": "-rw-r--r-- 1 f  \nlrwxrwxrwx 2 h -> f\nlrwxrwxrwx 2 l -> f\nhi\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; readlink -f l | sed 's|.*/||'; readlink -e l | sed 's|.*/||'; readlink -m l | sed 's|.*/||'; readlink -f nope | sed 's|.*/||'; readlink -e nope; echo $?; readlink -m nope/x/y | sed 's|.*/p/||;s|.*/||'; readlink -f nope/x; echo $?\n} | cat",
+  "sortie": "f\nf\nf\nnope\n1\ny\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; readlink -n l; echo \"|\"; readlink -n l l; echo \"|\"; readlink -z l | od -c | head -1; readlink -v nope 2>&1; echo $?; readlink -v f 2>&1; echo $?; readlink 2>&1; echo $?\n} | cat",
+  "sortie": "f|\nf\nf\n|\n0000000   f  \\0\nreadlink: nope: No such file or directory\n1\nreadlink: f: Invalid argument\n1\nreadlink: missing operand\nTry 'readlink --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; realpath l | sed 's|.*/||'; realpath f | sed 's|.*/||'; realpath nope | sed 's|.*/||'; realpath -e nope 2>&1; echo $?; realpath -m nope/x | sed 's|.*/p/||;s|.*/||'; realpath nope/x 2>&1; echo $?; realpath -s l | sed 's|.*/||'; realpath -q -e nope; echo $?\n} | cat",
+  "sortie": "f\nf\nnope\nrealpath: nope: No such file or directory\n1\nx\nrealpath: nope/x: No such file or directory\n1\nl\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir a; ln -s a la; realpath la/. | sed 's|.*/||'; realpath la/../la | sed 's|.*/||'; realpath --relative-to=a la | sed 's|.*/||'\n} | cat",
+  "sortie": "a\na\n.\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; [ -L l ] && echo L; [ -h l ] && echo h; [ -L f ] && echo Lf; [ -e l ] && echo e; [ -f l ] && echo f; [ -d l ] && echo d; [[ -L l ]] && echo LL; [ ! -L f ] && echo notL; echo end\n} | cat",
+  "sortie": "L\nh\ne\nf\nLL\nnotL\nend\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f h; [ f -ef h ] && echo same; [ f -ef f ] && echo self; echo y > g; [ f -ef g ] || echo diff; ln -s f l; [ l -ef f ] && echo linksame; echo end\n} | cat",
+  "sortie": "same\nself\ndiff\nlinksame\nend\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo a > old; sleep 1.1; echo b > new; [ new -nt old ] && echo nt; [ old -ot new ] && echo ot; [ old -nt new ] || echo notnt; [ new -nt nope ] && echo nonexist; [ nope -ot new ] && echo ot2; echo end\n} | cat",
+  "sortie": "nt\not\nnotnt\nnonexist\not2\nend\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; echo hi > d/f; ln -s d ld; ln -s f l; ls -F; ls -p; ls -lF | grep -v total | awk '{print $1,$9,$10,$11}'; ls -d ld; ls -dF ld; ls -F ld\n} | cat",
+  "sortie": "d/\nl@\nld@\nd/\nl\nld\ndrwxr-xr-x d/  \nlrwxrwxrwx l -> f\nlrwxrwxrwx ld -> d/\nld\nld@\nld@\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod +x f; ln -s f l; ls -F; ls -lF | grep -v total | awk '{print $1,$9,$10,$11}'; ls -l | grep -v total | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": "f*\nl@\n-rwxr-xr-x f*  \nlrwxrwxrwx l -> f*\n-rwxr-xr-x f  \nlrwxrwxrwx l -> f\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; ln -s nowhere dang; ls dang; ls -l dang | awk '{print $1,$9,$10,$11}'; ls l; ls -l l | awk '{print $1,$9,$10,$11}'; ls -L; ls -lL l | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": "dang\nlrwxrwxrwx dang -> nowhere\nl\nlrwxrwxrwx l -> f\ndang\nf\nl\n-rw-r--r-- l  \n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; echo hi > d/f; ln -s d ld; ls ld; ls -l ld | awk '{print $1,$9,$10,$11}'; ls -lL | grep -v total | awk '{print $1,$9,$10,$11}'; ls -R\n} | cat",
+  "sortie": "f\nlrwxrwxrwx ld -> d\ndrwxr-xr-x d  \ndrwxr-xr-x ld  \n.:\nd\nld\n\n./d:\nf\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; touch d/a; ln -s ../d d/up; ls -R; ls -lR | grep -v '^total' | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": ".:\nd\n\n./d:\na\nup\n.:   \ndrwxr-xr-x d  \n   \n./d:   \n-rw-r--r-- a  \nlrwxrwxrwx up -> ../d\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; rm l; ls; rm l 2>/dev/null; echo $?; ln -s f l2; rm -f l2 l3; ls\n} | cat",
+  "sortie": "f\n1\nf\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; echo hi > d/f; ln -s d ld; rm ld; ls; ls d; ln -s d ld; rm -r ld; ls d; ln -s d ld; rm -rf ld; ls\n} | cat",
+  "sortie": "d\nf\nf\nd\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; ln -s d ld; rmdir ld 2>/dev/null; echo $?; mkdir ld 2>/dev/null; echo $?; touch ld 2>&1; echo $?\n} | cat",
+  "sortie": "1\n1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; cp l c; ls -l c | awk '{print $1,$9,$10}'; cat c; cp -P l c2; ls -l c2 | awk '{print $1,$9,$10,$11}'; cp -d l c3; ls -l c3 | awk '{print $1,$9,$10,$11}'; cp -L l c4; ls -l c4 | awk '{print $1,$9,$10}'\n} | cat",
+  "sortie": "-rw-r--r-- c \nhi\nlrwxrwxrwx c2 -> f\nlrwxrwxrwx c3 -> f\n-rw-r--r-- c4 \n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; echo hi > d/f; ln -s f d/l; cp -r d e; ls -l e | grep -v total | awk '{print $1,$9,$10,$11}'; cp -rL d g; ls -l g | grep -v total | awk '{print $1,$9,$10,$11}'; cp -a d h; ls -l h | grep -v total | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": "-rw-r--r-- f  \nlrwxrwxrwx l -> f\n-rw-r--r-- f  \n-rw-r--r-- l  \n-rw-r--r-- f  \nlrwxrwxrwx l -> f\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; cp -s f s; ls -l s | awk '{print $1,$9,$10,$11}'; cp -l f hh; ls -l | grep -v total | awk '{print $2,$9}'\n} | cat",
+  "sortie": "lrwxrwxrwx s -> f\n2 f\n2 hh\n1 s\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; mv l m; ls -l m | awk '{print $1,$9,$10,$11}'; ls; mv m f2; cat f2; ls -l | grep -v total | awk '{print $1,$9,$10,$11}'\n} | cat",
+  "sortie": "lrwxrwxrwx m -> f\nf\nm\nhi\n-rw-r--r-- f  \nlrwxrwxrwx f2 -> f\n",
+  "code": 0
+ },
+ {
+  "src": "{ ln -s nowhere dang; mv dang d2; ls -l d2 | awk '{print $1,$9,$10,$11}'; cp -P d2 d3; ls -l d3 | awk '{print $1,$9,$10,$11}'; cp d2 d4 2>/dev/null; echo $?\n} | cat",
+  "sortie": "lrwxrwxrwx d2 -> nowhere\nlrwxrwxrwx d3 -> nowhere\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; touch l; ls -l | grep -v total | awk '{print $1,$2,$9,$10,$11}'; echo x > nowhere2; ln -s nowhere2 l2; cat l2; wc -c l2; head -c1 l2; sed 's/x/y/' l2; grep x l2; sort l2; tr x z < l2\n} | cat",
+  "sortie": "-rw-r--r-- 1 f  \nlrwxrwxrwx 1 l -> f\nx\n2 l2\nxy\nx\nx\nz\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; stat -c '%a %A %h %s %F %n' f l; stat -c '%N' l; stat -L -c '%F %s' l; stat -c '%F' . ; mkdir d; stat -c '%a %A %F' d; ln -s nope dang; stat -c %N dang; stat -c %F dang\n} | cat",
+  "sortie": "644 -rw-r--r-- 1 3 regular file f\n777 lrwxrwxrwx 1 1 symbolic link l\nl -> f\nregular file 3\ndirectory\n755 drwxr-xr-x directory\ndang -> nope\nsymbolic link\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; chmod 4755 f; stat -c '%a %A' f; chmod 1777 f; stat -c '%a %A' f; chmod 2644 f; stat -c '%a %A' f; chmod 0 f; stat -c '%a %A' f\n} | cat",
+  "sortie": "4755 -rwsr-xr-x\n1777 -rwxrwxrwt\n2644 -rw-r-Sr--\n0 ----------\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln f h; stat -c '%h %n' f h; ln -s f l; stat -c '%h %n' l; stat -L -c '%h %n' l\n} | cat",
+  "sortie": "2 f\n2 h\n1 l\n2 l\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; ln -s d ld; echo hi > ld/f; echo yo > d/g; ls ld d; wc -c ld/* | tail -1; echo ld/*; echo ld/f*; for x in ld/*; do echo \"$x\"; done\n} | cat",
+  "sortie": "d:\nf\ng\n\nld:\nf\ng\n6 total\nld/f ld/g\nld/f\nld/f\nld/g\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; ln -s d ld; echo $(cd ld && pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'); (cd ld; cd ..; pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'); cd -P ld 2>/dev/null; pwd | sed 's|.*diffsh-[A-Za-z0-9]*|/p|'\n} | cat",
+  "sortie": "/p/ld\n/p\n/p/d\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; source l 2>/dev/null | head -1; bash l 2>/dev/null | head -1; echo 'echo run' > s; ln -s s ls1; sh ls1; chmod +x s; ./ls1\n} | cat",
+  "sortie": "run\nrun\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; diff f l && echo same; test f -ef l && echo ef\n} | cat",
+  "sortie": "same\nef\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo 'echo hi' > s; chmod +x s; ln -s s l; ./l; chmod -x s; ./l 2>/dev/null; echo $?\n} | cat",
+  "sortie": "hi\n126\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; ln -s l ll; find . -type l | sort; find . -type f; find . -type l -name 'l*' | sort; find . -name l -type l\n} | cat",
+  "sortie": "./l\n./ll\n./f\n./l\n./ll\n./l\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; echo hi > d/f; ln -s d ld; find . | sort; find ld; find ld/; find -L . | sort; find -H ld; find -H . | sort\n} | cat",
+  "sortie": ".\n./d\n./d/f\n./ld\nld\nld/\nld/f\n.\n./d\n./d/f\n./ld\n./ld/f\nld\nld/f\n.\n./d\n./d/f\n./ld\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a b c; chmod 755 a; chmod 600 b; chmod 644 c; find . -type f -perm 755; find . -type f -perm 600 -o -perm 644 | sort; find . -type f -perm -u+x | sort; find . -type f -perm /u+x | sort; find . -type f -perm -644 | sort; find . -type f -perm /go+r | sort; find . -type f ! -perm -g+r | sort\n} | cat",
+  "sortie": "./a\n./b\n./c\n./a\n./a\n./a\n./c\n./a\n./c\n./b\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a b; chmod 755 a; chmod 000 b; find . -type f -executable; find . -type f -readable | sort; find . -type f -writable | sort\n} | cat",
+  "sortie": "./a\n./a\n./a\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; ln -s nowhere dang; find . -type l | sort; find -L . -type l; find -L . -type f | sort; find . -xtype l 2>&1 | head -2; find . -lname 'f' ; find . -printf '%y %p %l\\n' | sort; find . -mindepth 1 -printf '%m %M %p\\n' | sort\n} | cat",
+  "sortie": "./dang\n./l\n./dang\n./f\n./l\n./dang\n./l\nd . \nf ./f \nl ./dang nowhere\nl ./l f\n644 -rw-r--r-- ./f\n777 lrwxrwxrwx ./dang\n777 lrwxrwxrwx ./l\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; ln -s ../d d/up; find -L . 2>&1 | sort | head -3; echo c=$?\n} | cat",
+  "sortie": ".\n./d\nfind: File system loop detected; the following directory is part of the cycle: ‘./d/up’\nc=0\n",
+  "code": 0
+ }
+]

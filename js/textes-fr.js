@@ -492,6 +492,9 @@ export const fr = {
     dossier: (d) => `« ${d.chemin} » est un dossier.`,
     fichier: (d) => (d.motif === 'double' ? `« ${d.chemin} » est à la fois un fichier et un dossier.` : `« ${d.chemin} » est un fichier, pas un dossier.`),
     racine: () => 'Cette action est impossible sur la racine.',
+    refuse: (d) => `Permission non accordée : « ${d.chemin} ».`,
+    boucle: (d) => `Trop de niveaux de liens symboliques : « ${d.chemin} ».`,
+    'lien-dossier': (d) => `Un dossier ne peut pas avoir de lien dur : « ${d.chemin} ».`,
     profondeur: () => 'Il y a trop de dossiers imbriqués (32 au plus).',
     interdit: (d) => (d.chemin ? `Chemin interdit : « ${d.chemin} ».` : 'Cette action n’est pas permise (un dossier ne peut pas entrer dans lui-même).'),
     taille: (d) => ({

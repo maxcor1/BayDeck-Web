@@ -4186,6 +4186,8 @@ const terminalFr = {
     estDossier: (c, p) => `${c} : ${p} : c’est un dossier`,
     pasDossier: (c, p) => `${c} : ${p} : n’est pas un dossier`,
     existe: (c, p) => `${c} : ${p} : existe déjà`,
+    refuse: (c, p) => `${c} : ${p} : Permission non accordée`,
+    boucle: (c, p) => `${c} : ${p} : Trop de niveaux de liens symboliques`,
     manque: (c, quoi) => `${c} : ${quoi} manquant`,
     pasDeCorrespondance: (m) => `pas de correspondance : ${m}`,
     optionShell: (c, n) => `${c} : ${n} : nom d’option du shell invalide`,
@@ -4271,7 +4273,8 @@ const terminalFr = {
     descripteur: 'seuls les flux 1 (sortie) et 2 (erreurs) sont pris en charge',
     aucunFichier: 'aucun fichier ou dossier de ce type',
     estDossier: 'c’est un dossier',
-    nonExecutable: 'ce fichier n’est pas un script exécutable (fichier .sh ou première ligne « #!/bin/sh »)',
+    nonExecutable: 'impossible d’exécuter le fichier binaire',
+    permissionRefusee: 'Permission non accordée',
     exprInvalide: 'expression invalide',
     type: { alias: (n, v) => `${n} est un alias pour « ${v} »`, fonction: (n) => `${n} est une fonction`, motCle: (n) => `${n} est un mot-clé du shell` },
     test: {
@@ -4393,11 +4396,11 @@ const terminalFr = {
       help: 'affiche cette aide',
       pwd: 'affiche le dossier courant',
       cd: 'cd [dossier] : change de dossier (« cd » seul : retour au projet, « cd - » : le précédent)',
-      ls: 'ls [-alAhrtSFdR1] [chemin…] : liste les fichiers (-l : détails, -a : cachés, -t : par date, -S : par taille)',
+      ls: 'ls [-alAhrtSFdRL1] [chemin…] : liste les fichiers (-l : droits et détails, liens avec « -> cible », -a : cachés, -t : par date, -S : par taille)',
       cat: 'cat [-AbeEnstTv] [fichier…] : affiche des fichiers (ou l’entrée) ; -n numérote, -s réduit les lignes vides, -A montre fins de ligne et tabulations',
       echo: 'echo [-n] [-e] [texte…] : affiche du texte (-e : comprend \\n, \\t, \\e…)',
       printf: 'printf [-v variable] format [valeur…] : affiche avec %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (le format se répète)',
-      mkdir: 'mkdir [-p] dossier… : crée des dossiers',
+      mkdir: 'mkdir [-pv] [-m mode] dossier… : crée des dossiers',
       touch: 'touch fichier… : crée un fichier vide (ou met à jour sa date)',
       rm: 'rm [-r] [-f] chemin… : supprime (« -r » : dossiers aussi)',
       rmdir: 'rmdir dossier… : supprime des dossiers vides',
@@ -4439,10 +4442,14 @@ const terminalFr = {
       uname: 'uname [-asnrmo] : informations sur le système simulé',
       which: 'which commande… : dit si c’est une commande connue',
       file: 'file [-b] chemin… : devine le type d’un fichier',
-      realpath: 'realpath [-m] chemin… : le chemin absolu',
+      realpath: 'realpath [-emsqz] [--relative-to=dossier] chemin… : le chemin absolu, liens suivis (-e : doit exister, -m : rien n’est exigé, -s : liens non suivis)',
+      chmod: 'chmod [-Rcfv] mode fichier… : change les droits (755, u+x, go-w, a=r ; --reference=modèle) ; ./script demande le droit x',
+      ln: 'ln [-sfnvTrid] [-t dossier] source [lien] : crée un lien dur, ou symbolique avec -s (le contenu d’un lien est le chemin de sa cible)',
+      readlink: 'readlink [-femnqsvz] lien… : affiche la cible d’un lien symbolique (-f : chemin complet résolu)',
+      umask: 'umask [-p] [-S] [mode] : droits retirés aux fichiers créés (022 : 644 pour un fichier, 755 pour un dossier)',
       printenv: 'printenv [NOM…] : affiche des variables',
       xxd: 'xxd [-l N] [-s N] [fichier…] : affiche en hexadécimal',
-      stat: 'stat chemin… : type, taille et date',
+      stat: 'stat [-L] [-c format] chemin… : type, taille, droits et date (format : %n nom, %s taille, %a droits, %A droits en texte, %F genre, %h liens, %N nom et cible)',
       du: 'du [chemin…] : taille en octets',
       basename: 'basename chemin [suffixe] : le nom du fichier',
       dirname: 'dirname chemin : le dossier',
@@ -5090,6 +5097,9 @@ const fr = {
     dossier: (d) => `« ${d.chemin} » est un dossier.`,
     fichier: (d) => (d.motif === 'double' ? `« ${d.chemin} » est à la fois un fichier et un dossier.` : `« ${d.chemin} » est un fichier, pas un dossier.`),
     racine: () => 'Cette action est impossible sur la racine.',
+    refuse: (d) => `Permission non accordée : « ${d.chemin} ».`,
+    boucle: (d) => `Trop de niveaux de liens symboliques : « ${d.chemin} ».`,
+    'lien-dossier': (d) => `Un dossier ne peut pas avoir de lien dur : « ${d.chemin} ».`,
     profondeur: () => 'Il y a trop de dossiers imbriqués (32 au plus).',
     interdit: (d) => (d.chemin ? `Chemin interdit : « ${d.chemin} ».` : 'Cette action n’est pas permise (un dossier ne peut pas entrer dans lui-même).'),
     taille: (d) => ({
@@ -5773,6 +5783,8 @@ const terminalEn = {
     estDossier: (c, p) => `${c}: ${p}: is a directory`,
     pasDossier: (c, p) => `${c}: ${p}: not a directory`,
     existe: (c, p) => `${c}: ${p}: already exists`,
+    refuse: (c, p) => `${c}: ${p}: Permission denied`,
+    boucle: (c, p) => `${c}: ${p}: Too many levels of symbolic links`,
     manque: (c, quoi) => `${c}: missing ${quoi}`,
     pasDeCorrespondance: (m) => `no match: ${m}`,
     optionShell: (c, n) => `${c}: ${n}: invalid shell option name`,
@@ -5858,7 +5870,8 @@ const terminalEn = {
     descripteur: 'only streams 1 (output) and 2 (errors) are supported',
     aucunFichier: 'no such file or directory',
     estDossier: 'is a directory',
-    nonExecutable: 'this file is not an executable script (.sh file or first line “#!/bin/sh”)',
+    nonExecutable: 'cannot execute binary file',
+    permissionRefusee: 'Permission denied',
     exprInvalide: 'invalid expression',
     type: { alias: (n, v) => `${n} is aliased to “${v}”`, fonction: (n) => `${n} is a function`, motCle: (n) => `${n} is a shell keyword` },
     test: {
@@ -5980,11 +5993,11 @@ const terminalEn = {
       help: 'shows this help',
       pwd: 'shows the current folder',
       cd: 'cd [folder]: changes folder (plain “cd”: back to the project, “cd -”: the previous one)',
-      ls: 'ls [-alAhrtSFdR1] [path…]: lists files (-l: details, -a: hidden, -t: by date, -S: by size)',
+      ls: 'ls [-alAhrtSFdRL1] [path…]: lists files (-l: permissions and details, links shown as “-> target”, -a: hidden, -t: by date, -S: by size)',
       cat: 'cat [-AbeEnstTv] [file…]: shows files (or the input); -n numbers, -s squeezes blank lines, -A shows line ends and tabs',
       echo: 'echo [-n] [-e] [text…]: prints text (-e: understands \\n, \\t, \\e…)',
       printf: 'printf [-v variable] format [value…]: prints with %s %d %f %x %5.2f %-8s %b %q, \\n, \\t… (the format repeats)',
-      mkdir: 'mkdir [-p] folder…: creates folders',
+      mkdir: 'mkdir [-pv] [-m mode] folder…: creates folders',
       touch: 'touch file…: creates an empty file (or updates its date)',
       rm: 'rm [-r] [-f] path…: deletes (“-r”: folders too)',
       rmdir: 'rmdir folder…: deletes empty folders',
@@ -6026,10 +6039,14 @@ const terminalEn = {
       uname: 'uname [-asnrmo]: information about the simulated system',
       which: 'which command…: tells whether a command is known',
       file: 'file [-b] path…: guesses the type of a file',
-      realpath: 'realpath [-m] path…: the absolute path',
+      realpath: 'realpath [-emsqz] [--relative-to=folder] path…: the absolute path, links followed (-e: must exist, -m: nothing required, -s: links not followed)',
+      chmod: 'chmod [-Rcfv] mode file…: changes permissions (755, u+x, go-w, a=r; --reference=model); ./script needs the x permission',
+      ln: 'ln [-sfnvTrid] [-t folder] source [link]: makes a hard link, or a symbolic one with -s (a link’s content is the path of its target)',
+      readlink: 'readlink [-femnqsvz] link…: prints the target of a symbolic link (-f: full resolved path)',
+      umask: 'umask [-p] [-S] [mode]: permissions removed from new files (022: 644 for a file, 755 for a folder)',
       printenv: 'printenv [NAME…]: prints variables',
       xxd: 'xxd [-l N] [-s N] [file…]: prints in hexadecimal',
-      stat: 'stat path…: type, size and date',
+      stat: 'stat [-L] [-c format] path…: type, size, permissions and date (format: %n name, %s size, %a permissions, %A permissions as text, %F kind, %h links, %N name and target)',
       du: 'du [path…]: size in bytes',
       basename: 'basename path [suffix]: the file name',
       dirname: 'dirname path: the folder',
@@ -6675,6 +6692,9 @@ const en = {
     dossier: (d) => `“${d.chemin}” is a folder.`,
     fichier: (d) => (d.motif === 'double' ? `“${d.chemin}” is both a file and a folder.` : `“${d.chemin}” is a file, not a folder.`),
     racine: () => 'This action is not possible on the root.',
+    refuse: (d) => `Permission denied: “${d.chemin}”.`,
+    boucle: (d) => `Too many levels of symbolic links: “${d.chemin}”.`,
+    'lien-dossier': (d) => `A folder cannot have a hard link: “${d.chemin}”.`,
     profondeur: () => 'Too many nested folders (32 at most).',
     interdit: (d) => (d.chemin ? `Forbidden path: “${d.chemin}”.` : 'This action is not allowed (a folder cannot go inside itself).'),
     taille: (d) => ({
@@ -7363,7 +7383,13 @@ const LIMITES = {
   octetsTotal: 50 * 1024 * 1024,
 };
 
-/** Erreur du disque : `code` ∈ existe, introuvable, nom, dossier, fichier, racine, profondeur, taille, interdit. */
+/** Droits par défaut (comme un `umask 022` sous Linux) : fichier rw-r--r--, dossier rwxr-xr-x, lien symbolique rwxrwxrwx. */
+const MODE_FICHIER = 0o644;
+const MODE_DOSSIER = 0o755;
+const MODE_LIEN = 0o777;
+const MAX_LIENS = 40; // comme Linux : au-delà, « Too many levels of symbolic links »
+
+/** Erreur du disque : `code` ∈ existe, introuvable, nom, dossier, fichier, racine, profondeur, taille, interdit, boucle, lien-dossier. */
 class ErreurDisque extends Error {
   /**
    * @param code     la famille d'erreur (voir ci-dessus)
@@ -7462,9 +7488,10 @@ class Disque {
         let chemin;
         try { chemin = normaliser(n.chemin); } catch { continue; }
         if (chemin === '/') continue;
-        if (n.type === 'dossier') this.noeuds.set(chemin, { type: 'dossier', contenu: null, modifie: Number(n.modifie) || 0 });
+        const droits = Number.isInteger(n.mode) && n.mode >= 0 && n.mode <= 0o7777 ? { mode: n.mode } : {};
+        if (n.type === 'dossier') this.noeuds.set(chemin, { type: 'dossier', contenu: null, modifie: Number(n.modifie) || 0, ...droits });
         else if (n.type === 'fichier' && n.contenu instanceof Uint8Array) {
-          this.noeuds.set(chemin, { type: 'fichier', contenu: n.contenu, modifie: Number(n.modifie) || 0 });
+          this.noeuds.set(chemin, { type: 'fichier', contenu: n.contenu, modifie: Number(n.modifie) || 0, ...droits, ...(n.lien === true ? { lien: true } : {}), ...(Number.isInteger(n.ino) ? { ino: n.ino } : {}) });
         }
       }
       // Les dossiers parents manquants (données abîmées) sont recréés.
@@ -7491,8 +7518,38 @@ class Disque {
 
   #recompter() {
     this.octets = 0;
-    for (const n of this.noeuds.values()) this.octets += n.contenu?.length ?? 0;
+    const vus = new Set();
+    for (const n of this.noeuds.values()) {
+      if (n.ino !== undefined) { if (vus.has(n.ino)) continue; vus.add(n.ino); } // des liens durs : le contenu n'existe qu'une fois
+      this.octets += n.contenu?.length ?? 0;
+    }
   }
+
+  /**
+   * Le chemin RÉEL : les liens symboliques rencontrés sont suivis (ceux des dossiers toujours, celui du dernier nom seulement si `suivreFinal`).
+   * Les « .. » d'une cible de lien se lisent sur le chemin déjà résolu, comme sous Linux. Plus de 40 liens : erreur « boucle ».
+   */
+  #resoudre(chemin, suivreFinal = true) {
+    let file = chemin.split('/').filter(Boolean); let courant = []; let sauts = 0;
+    while (file.length > 0) {
+      const m = file.shift();
+      if (m === '.' || m === '') continue;
+      if (m === '..') { courant.pop(); continue; }
+      const n = this.noeuds.get(`/${[...courant, m].join('/')}`);
+      if (n?.lien === true && (file.length > 0 || suivreFinal)) {
+        if (++sauts > MAX_LIENS) throw new ErreurDisque('boucle', `trop de niveaux de liens symboliques : ${chemin}`, { chemin });
+        const cible = decodeur.decode(n.contenu);
+        if (cible.startsWith('/')) courant = [];
+        file = [...cible.split('/'), ...file];
+        continue;
+      }
+      courant.push(m);
+    }
+    return `/${courant.join('/')}`;
+  }
+  /** Le chemin réel d'un chemin donné ; `suivre` : suivre aussi le dernier lien. */
+  #reel(chemin, suivre = true) { return this.#resoudre(normaliser(chemin), suivre); }
+  #noeud(chemin, suivre = true) { const c = this.#reel(chemin, suivre); return c === '/' ? { type: 'dossier', contenu: null, modifie: 0 } : this.noeuds.get(c); }
 
   async #sauver(ecrire, supprimer) {
     if (this.#profondeurGroupe > 0) { // dans un groupe : on retient, tout sera enregistré à la fin
@@ -7514,7 +7571,7 @@ class Disque {
   }
 
   type(chemin) {
-    const c = normaliser(chemin);
+    let c; try { c = this.#reel(chemin); } catch (e) { if (e instanceof ErreurDisque && e.code === 'boucle') return null; throw e; }
     return c === '/' ? 'dossier' : (this.noeuds.get(c)?.type ?? null);
   }
 
@@ -7522,17 +7579,110 @@ class Disque {
     return this.type(chemin) !== null;
   }
 
+  /** Ce que dit `stat` : le lien symbolique est suivi (voir `infoLien` pour le lien lui-même). */
   info(chemin) {
     const c = normaliser(chemin);
-    if (c === '/') return { chemin: '/', nom: '', type: 'dossier', taille: 0, modifie: 0 };
+    if (c === '/') return { chemin: '/', nom: '', type: 'dossier', taille: 0, modifie: 0, mode: this.mode('/'), liens: 1 };
+    const r = this.#reel(c);
+    const n = this.noeuds.get(r);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
+    return { chemin: c, nom: nomDe(c), type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie, mode: n.mode ?? (n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER), liens: this.#nombreDeLiens(n) };
+  }
+
+  /** Ce que dit `lstat` : le dernier nom n'est pas suivi. `lien` : vrai pour un lien symbolique ; `cible` : le texte du lien. */
+  infoLien(chemin) {
+    const c = this.#reel(chemin, false);
+    if (c === '/') return { ...this.info('/'), lien: false, cible: null };
     const n = this.noeuds.get(c);
-    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`);
-    return { chemin: c, nom: nomDe(c), type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie };
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    const lien = n.lien === true;
+    return { chemin: normaliser(chemin), nom: nomDe(c), type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie, mode: n.mode ?? (lien ? MODE_LIEN : n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER), liens: this.#nombreDeLiens(n), lien, cible: lien ? decodeur.decode(n.contenu) : null };
+  }
+
+  #nombreDeLiens(n) {
+    if (n.ino === undefined) return 1;
+    let k = 0;
+    for (const x of this.noeuds.values()) if (x.ino === n.ino) k++;
+    return k;
+  }
+
+  /** Les droits (0o644 pour un fichier sans réglage, 0o755 pour un dossier). */
+  mode(chemin) {
+    const n = this.#noeud(chemin);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    return n.mode ?? (n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER);
+  }
+
+  /** `chmod` : le lien symbolique est suivi. La date de modification ne change pas. */
+  async definirMode(chemin, mode) {
+    const c = this.#reel(chemin);
+    const n = c === '/' ? null : this.noeuds.get(c);
+    if (!n) throw new ErreurDisque(c === '/' ? 'racine' : 'introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    if (!Number.isInteger(mode) || mode < 0 || mode > 0o7777) throw new ErreurDisque('nom', 'droits invalides');
+    n.mode = mode;
+    const memes = n.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => x !== n && x.ino === n.ino);
+    for (const [k, x] of memes) x.mode = mode; // les liens durs partagent les droits
+    await this.#sauver([c, ...memes.map(([k]) => k)], []);
+  }
+
+  /** Le même fichier (`test -ef`) : même chemin réel, ou deux liens durs d'un même contenu. */
+  meme(a, b) {
+    const x = this.#reel(a); const y = this.#reel(b);
+    const nx = x === '/' ? null : this.noeuds.get(x); const ny = y === '/' ? null : this.noeuds.get(y);
+    if (x === y) return x === '/' || nx !== undefined;
+    return nx !== undefined && ny !== undefined && nx.ino !== undefined && nx.ino === ny.ino;
+  }
+
+  /** Le texte d'un lien symbolique (`readlink`), ou null si ce n'est pas un lien. */
+  cible(chemin) {
+    const c = this.#reel(chemin, false);
+    const n = c === '/' ? null : this.noeuds.get(c);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    return n.lien === true ? decodeur.decode(n.contenu) : null;
+  }
+
+  /** Le chemin réel, tous les liens suivis (`readlink -f`, `realpath`) ; `existant` : le dernier nom doit exister. */
+  cheminReel(chemin, { existant = false } = {}) {
+    const r = this.#reel(chemin);
+    if (existant && r !== '/' && !this.noeuds.has(r)) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    return r;
+  }
+
+  /** `ln -s CIBLE CHEMIN` : crée un lien symbolique (la cible est un texte, elle peut ne pas exister). */
+  async creerLien(cible, chemin) {
+    if (typeof cible !== 'string' || cible === '') throw new ErreurDisque('nom', 'cible de lien vide');
+    const c = this.#reel(chemin, false);
+    if (c === '/' || this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${normaliser(chemin)} » existe déjà`, { chemin: normaliser(chemin) });
+    const contenu = encodeur.encode(cible);
+    const crees = this.#creerParents(c);
+    this.#verifierLimites(contenu.length, crees.length + 1);
+    const maintenant = this.maintenant();
+    for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
+    this.noeuds.set(c, { type: 'fichier', contenu, modifie: maintenant, lien: true });
+    this.#recompter();
+    await this.#sauver([...crees, c], []);
+  }
+
+  /** `ln SOURCE CHEMIN` : un lien dur (même contenu, mêmes droits, écrits ensemble) ; pas pour un dossier. Un lien symbolique est lié lui-même. */
+  async creerLienDur(source, chemin) {
+    const s = this.#reel(source, false);
+    const n = s === '/' ? { type: 'dossier' } : this.noeuds.get(s);
+    if (!n) throw new ErreurDisque('introuvable', `introuvable : ${normaliser(source)}`, { chemin: normaliser(source) });
+    if (n.type === 'dossier') throw new ErreurDisque('lien-dossier', `lien dur interdit pour un dossier : ${normaliser(source)}`, { chemin: normaliser(source) });
+    const c = this.#reel(chemin, false);
+    if (c === '/' || this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${normaliser(chemin)} » existe déjà`, { chemin: normaliser(chemin) });
+    const crees = this.#creerParents(c);
+    this.#verifierLimites(0, crees.length + 1);
+    if (n.ino === undefined) { let max = 0; for (const x of this.noeuds.values()) if (x.ino !== undefined && x.ino > max) max = x.ino; n.ino = max + 1; }
+    const maintenant = this.maintenant();
+    for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
+    this.noeuds.set(c, { ...n });
+    await this.#sauver([...crees, s, c], []);
   }
 
   /** Contenu d'un dossier : dossiers d'abord, puis fichiers, chacun trié par nom. */
   lister(chemin) {
-    const c = normaliser(chemin);
+    const c = this.#reel(chemin);
     if (this.type(c) !== 'dossier') throw new ErreurDisque(this.existe(c) ? 'fichier' : 'introuvable', `pas un dossier : ${c}`);
     const prefixe = c === '/' ? '/' : `${c}/`;
     const sortie = [];
@@ -7540,13 +7690,13 @@ class Disque {
       if (!chemin2.startsWith(prefixe)) continue;
       const reste = chemin2.slice(prefixe.length);
       if (reste.includes('/')) continue;
-      sortie.push({ chemin: chemin2, nom: reste, type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie });
+      sortie.push({ chemin: chemin2, nom: reste, type: n.type, taille: n.contenu?.length ?? 0, modifie: n.modifie, mode: n.mode ?? (n.lien === true ? MODE_LIEN : n.type === 'dossier' ? MODE_DOSSIER : MODE_FICHIER), liens: this.#nombreDeLiens(n), lien: n.lien === true, cible: n.lien === true ? decodeur.decode(n.contenu) : null });
     }
     return sortie.sort((a, b) => (a.type === b.type ? comparer(a.nom, b.nom) : a.type === 'dossier' ? -1 : 1));
   }
 
   lire(chemin) {
-    const c = normaliser(chemin);
+    const c = this.#reel(chemin);
     const n = this.noeuds.get(c);
     if (!n) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
     if (n.type !== 'fichier') throw new ErreurDisque('dossier', `c'est un dossier : ${c}`, { chemin: c });
@@ -7564,7 +7714,7 @@ class Disque {
     const sortie = [];
     for (const [chemin, n] of this.noeuds) {
       if (chemin === racine || chemin.startsWith(prefixe)) {
-        sortie.push({ chemin, type: n.type, contenu: n.contenu?.slice() ?? null, modifie: n.modifie });
+        sortie.push({ chemin, type: n.type, contenu: n.contenu?.slice() ?? null, modifie: n.modifie, ...(n.mode !== undefined ? { mode: n.mode } : {}), ...(n.lien === true ? { lien: true } : {}) });
       }
     }
     return sortie.sort((a, b) => (a.chemin < b.chemin ? -1 : 1));
@@ -7604,8 +7754,8 @@ class Disque {
   }
 
   /** Écrit un fichier (le crée ou le remplace). `octets` : Uint8Array ou texte. */
-  async ecrire(chemin, octets, { creerParents = true } = {}) {
-    const c = normaliser(chemin);
+  async ecrire(chemin, octets, { creerParents = true, mode } = {}) {
+    const c = this.#reel(chemin); // écrire dans un lien symbolique écrit dans sa cible (et la crée si elle manque)
     if (c === '/') throw new ErreurDisque('racine', 'impossible : la racine est un dossier');
     const contenu = typeof octets === 'string' ? encodeur.encode(octets) : new Uint8Array(octets);
     if (contenu.length > LIMITES.octetsFichier) throw new ErreurDisque('taille', 'fichier trop gros', { motif: 'fichier', chemin: c });
@@ -7618,24 +7768,27 @@ class Disque {
     // leur taille et leur date à la seconde près, et rate une réécriture de même taille faite dans la même seconde.
     const maintenant = Math.max(this.maintenant(), existant ? (Math.floor(existant.modifie / 1000) + 1) * 1000 : 0);
     for (const p of crees) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
-    this.noeuds.set(c, { type: 'fichier', contenu, modifie: maintenant });
+    const droits = existant ? existant.mode : mode; // réécrire un fichier garde ses droits ; `mode` ne sert qu'à la création
+    this.noeuds.set(c, { type: 'fichier', contenu, modifie: maintenant, ...(droits !== undefined ? { mode: droits } : {}), ...(existant?.ino !== undefined ? { ino: existant.ino } : {}) });
+    const memes = existant?.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => k !== c && x.ino === existant.ino);
+    for (const [, x] of memes) { x.contenu = contenu; x.modifie = maintenant; } // les liens durs voient la même écriture
     this.#recompter();
-    await this.#sauver([...crees, c], []);
+    await this.#sauver([...crees, c, ...memes.map(([k]) => k)], []);
   }
 
-  async creerDossier(chemin) {
-    const c = normaliser(chemin);
+  async creerDossier(chemin, { mode } = {}) {
+    const c = this.#reel(chemin, false);
     if (c === '/') throw new ErreurDisque('existe', 'la racine existe déjà');
     if (this.noeuds.has(c)) throw new ErreurDisque('existe', `« ${c} » existe déjà`, { chemin: c });
     const crees = this.#creerParents(c);
     this.#verifierLimites(0, crees.length + 1);
     const maintenant = this.maintenant();
-    for (const p of [...crees, c]) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant });
+    for (const p of [...crees, c]) this.noeuds.set(p, { type: 'dossier', contenu: null, modifie: maintenant, ...(p === c && mode !== undefined ? { mode } : {}) });
     await this.#sauver([...crees, c], []);
   }
 
   async supprimer(chemin) {
-    const c = normaliser(chemin);
+    const c = this.#reel(chemin, false);
     if (c === '/') throw new ErreurDisque('racine', 'impossible de supprimer la racine');
     if (!this.noeuds.has(c)) throw new ErreurDisque('introuvable', `introuvable : ${c}`, { chemin: c });
     const prefixe = `${c}/`;
@@ -7647,8 +7800,8 @@ class Disque {
 
   /** Renomme ou déplace. Jamais d'écrasement : si la destination existe, erreur « existe ». */
   async renommer(ancien, nouveau) {
-    const a = normaliser(ancien);
-    const n = normaliser(nouveau);
+    const a = this.#reel(ancien, false);
+    const n = this.#reel(nouveau, false);
     if (a === '/' || n === '/') throw new ErreurDisque('racine', 'la racine ne peut pas bouger');
     if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`, { chemin: a });
     if (a === n) return;
@@ -7674,9 +7827,9 @@ class Disque {
    * Copie un fichier ou un dossier (avec tout son contenu) vers un chemin qui n'existe pas encore. Jamais d'écrasement.
    * Tout ou rien : si une limite est dépassée, rien n'est copié.
    */
-  async copier(source, destination) {
-    const a = normaliser(source);
-    const n = normaliser(destination);
+  async copier(source, destination, { suivre = true } = {}) {
+    const a = this.#reel(source, suivre);
+    const n = this.#reel(destination, false);
     if (a === '/' || n === '/') throw new ErreurDisque('racine', 'la racine ne peut pas être copiée');
     if (!this.noeuds.has(a)) throw new ErreurDisque('introuvable', `introuvable : ${a}`, { chemin: a });
     if (n === a || n.startsWith(`${a}/`)) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
@@ -7693,7 +7846,7 @@ class Disque {
     for (const k of sources) {
       const cible = normaliser(k === a ? n : n + k.slice(a.length));
       const x = this.noeuds.get(k);
-      this.noeuds.set(cible, { type: x.type, contenu: x.contenu ? x.contenu.slice() : null, modifie: maintenant });
+      this.noeuds.set(cible, { type: x.type, contenu: x.contenu ? x.contenu.slice() : null, modifie: maintenant, ...(x.mode !== undefined ? { mode: x.mode } : {}), ...(x.lien === true ? { lien: true } : {}) });
       ecrire.push(cible);
     }
     this.#recompter();
@@ -7750,7 +7903,7 @@ class Disque {
     return racine;
   }
 }
-return { LIMITES, ErreurDisque, problemeDeNom, normaliser, parent, nomDe, joindre, Disque };
+return { LIMITES, MODE_FICHIER, MODE_DOSSIER, MODE_LIEN, ErreurDisque, problemeDeNom, normaliser, parent, nomDe, joindre, Disque };
 };
 __defs['js/zip.js'] = () => {
 // Lecture et écriture de fichiers .zip, sans dépendance (méthodes « stockée » et « deflate »,
@@ -19004,7 +19157,7 @@ function creerAides(outils) {
     if (['sh', 'bash'].includes(ext)) return '1;32';
     return null;
   };
-  const colorierNom = (actif, nom, estDossier) => { const c = actif ? nomsParCategorie(nom, estDossier) : null; return c ? `\u001b[${c}m${nom}\u001b[0m` : nom; };
+  const colorierNom = (actif, nom, estDossier, genre = null) => { const c = actif ? (genre === 'lien' ? '1;36' : genre === 'orphelin' ? '40;31;01' : genre === 'exec' ? '1;32' : nomsParCategorie(nom, estDossier)) : null; return c ? `\u001b[${c}m${nom}\u001b[0m` : nom; };
 
   const comparerNoms = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
@@ -19865,6 +20018,363 @@ function caracteresAuHasard(n) {
 }
 return { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard };
 };
+__defs['js/shell-chmod.js'] = () => {
+// Les droits des fichiers comme GNU coreutils 9.12 : lecture d'un mode (octal « 755 » ou symbolique « u+x,go-w »), application à un mode existant,
+// affichage (« rwxr-xr-x », « 0755 »). Pas de propriétaire ni de groupe : un seul utilisateur, donc seuls les droits du propriétaire comptent.
+
+const U = 0o4700; const G = 0o2070; const O = 0o1007; // ce que touchent « u », « g », « o » (avec setuid, setgid, sticky)
+const TOUS = 0o7777;
+
+/** Un mode octal ou symbolique → la liste des changements, ou `null` si ce n'est pas un mode. */
+function analyserMode(texte) {
+  if (/^[0-7]+$/.test(texte)) {
+    const valeur = parseInt(texte, 8);
+    if (valeur > 0o7777) return null;
+    const cites = texte.length < 5 ? (valeur & 0o6000) | 0o1000 | 0o777 : TOUS; // un mode de moins de 5 chiffres ne touche pas setuid/setgid d'un dossier s'il ne les cite pas
+    return [{ genre: 'octal', valeur, cites }];
+  }
+  const changements = []; let i = 0;
+  for (;;) {
+    let touche = 0;
+    for (; i < texte.length && 'ugoa'.includes(texte[i]); i++) touche |= texte[i] === 'u' ? U : texte[i] === 'g' ? G : texte[i] === 'o' ? O : TOUS;
+    if (!'+-='.includes(texte[i] ?? '#')) return null;
+    for (;;) {
+      const op = texte[i++]; let valeur = 0; let genre = 'simple';
+      if ('ugo'.includes(texte[i] ?? '#')) { // « g=u » : copier les droits d'une autre partie
+        valeur = texte[i] === 'u' ? 0o700 : texte[i] === 'g' ? 0o070 : 0o007; genre = 'copie'; i++;
+      } else {
+        for (; i < texte.length && 'rwxXst'.includes(texte[i]); i++) {
+          const c = texte[i];
+          if (c === 'r') valeur |= 0o444; else if (c === 'w') valeur |= 0o222; else if (c === 'x') valeur |= 0o111;
+          else if (c === 'X') genre = 'x-si-un-x'; else if (c === 's') valeur |= 0o6000; else valeur |= 0o1000;
+        }
+      }
+      changements.push({ op, touche, valeur, genre, cites: valeur & 0o7777 }); // cités : les bits écrits (« s » cite setuid et setgid) ; un dossier garde ceux qui ne le sont pas
+      if (i >= texte.length) return changements;
+      if (texte[i] === ',') { i++; break; }
+      if (!'+-='.includes(texte[i])) return null;
+    }
+  }
+}
+
+/** Applique les changements à `ancien` (dossier : setuid/setgid gardés comme GNU) ; `masque` : le umask (utilisé quand « u », « g », « o », « a » n'est pas écrit). */
+function appliquerMode(changements, ancien, dossier, masque = 0o022) {
+  let mode = ancien & TOUS;
+  for (const c of changements) {
+    if (c.genre === 'octal') {
+      const garde = dossier ? 0o6000 & ~c.cites : 0;
+      mode = (c.valeur & ~garde) | (mode & garde);
+      continue;
+    }
+    let valeur = c.valeur;
+    if (c.genre === 'copie') {
+      valeur &= mode;
+      valeur |= (valeur & 0o444 ? 0o444 : 0) | (valeur & 0o222 ? 0o222 : 0) | (valeur & 0o111 ? 0o111 : 0);
+    } else if (c.genre === 'x-si-un-x') {
+      if ((mode & 0o111) !== 0 || dossier) valeur |= 0o111;
+    }
+    valeur &= c.touche !== 0 ? c.touche : ~masque; // sans « ugoa » : le umask retire des droits
+    const omis = dossier ? 0o6000 & ~c.cites : 0;
+    if (c.op === '=') {
+      const garde = (c.touche !== 0 ? ~c.touche : 0) | omis; // sans « ugoa », « = » efface tout
+      mode = (mode & garde) | valeur;
+    } else if (c.op === '+') mode |= valeur;
+    else mode &= ~valeur;
+  }
+  return mode & TOUS;
+}
+
+/** « rwxr-xr-x » (avec s, S, t, T pour setuid, setgid et sticky). */
+function droitsTexte(mode) {
+  const t = (bit, lettre) => (mode & bit ? lettre : '-');
+  const x = (bitX, bitS, s) => (mode & bitS ? (mode & bitX ? s : s.toUpperCase()) : t(bitX, 'x'));
+  return `${t(0o400, 'r')}${t(0o200, 'w')}${x(0o100, 0o4000, 's')}${t(0o040, 'r')}${t(0o020, 'w')}${x(0o010, 0o2000, 's')}${t(0o004, 'r')}${t(0o002, 'w')}${x(0o001, 0o1000, 't')}`;
+}
+
+/** « 0755 » */
+const modeOctal = (mode) => (mode & TOUS).toString(8).padStart(4, '0');
+
+/** Un umask en texte : « 0022 ». */
+const umaskOctal = (m) => m.toString(8).padStart(4, '0');
+
+/** `umask -S` : « u=rwx,g=rx,o=rx ». */
+function umaskSymbolique(m) {
+  const part = (v) => `${v & 4 ? '' : 'r'}${v & 2 ? '' : 'w'}${v & 1 ? '' : 'x'}`;
+  return `u=${part((m >> 6) & 7)},g=${part((m >> 3) & 7)},o=${part(m & 7)}`;
+}
+
+/** Le umask donné à `umask` (octal ou symbolique, ce dernier décrit les droits ACCORDÉS) ; `null` si invalide. */
+function analyserUmask(texte, actuel) {
+  if (/^[0-7]+$/.test(texte)) { const v = parseInt(texte, 8); return v <= 0o7777 ? v & 0o777 : null; } // comme bash : seuls les 9 bits comptent
+  if (!/^([ugoa]*[-+=]([rwx]*|[ugo]))(,[ugoa]*[-+=]([rwx]*|[ugo]))*$/.test(texte)) return null;
+  const changements = analyserMode(texte.replace(/[sXt]/g, ''));
+  if (changements === null) return null;
+  return (~appliquerMode(changements, ~actuel & 0o777, false, 0)) & 0o777;
+}
+return { analyserMode, appliquerMode, droitsTexte, modeOctal, umaskOctal, umaskSymbolique, analyserUmask };
+};
+__defs['js/shell-commandes-liens.js'] = () => {
+// Les commandes des droits et des liens : chmod, ln, readlink, realpath (comme GNU coreutils 9.12). Les décisions de lecture des arguments sont
+// dans cette fonction ; les droits eux-mêmes (calcul d'un mode) sont dans shell-chmod.js ; le disque (droits, liens) dans disque.js.
+// Messages : ceux de GNU (en anglais) passés par T.erreurs.autre, qui ajoute « commande : » devant.
+
+const { analyserMode, appliquerMode, droitsTexte, modeOctal } = __m('js/shell-chmod.js');
+const { nomDe, parent, ErreurDisque } = __m('js/disque.js');
+
+/** Un nom entre apostrophes comme `quoteaf` de GNU : 'nom', une apostrophe dedans devient '\''. */
+const citerNom = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
+/** Un nom entre guillemets typographiques (le `quote` de GNU en UTF-8) : ‘nom’. */
+const citerTypo = (s) => `‘${s}’`;
+const TRY = (cmd) => `Try '${cmd} --help' for more information.`;
+
+/** Les options longues d'une commande avec leurs abréviations : retourne la clé ou null (inconnue ou ambiguë). */
+function longue(table, nom) {
+  if (nom in table) return nom;
+  const c = Object.keys(table).filter((k) => k.startsWith(nom));
+  return nom !== '' && c.length === 1 ? c[0] : null;
+}
+
+/** Le texte du lien de `lien` vers `cible` (chemins absolus) : « ../a/b ». */
+function cheminRelatif(cible, lien) {
+  const a = cible.split('/').filter(Boolean); const b = parent(lien).split('/').filter(Boolean);
+  let k = 0;
+  while (k < a.length && k < b.length && a[k] === b[k]) k++;
+  const r = [...b.slice(k).map(() => '..'), ...a.slice(k)].join('/');
+  return r === '' ? '.' : r;
+}
+
+function creerCommandesLiens(o) {
+  const { T, chemin, existe, type, disque, masque } = o;
+  const err = (ctx, cmd, m) => ctx.err(T.erreurs.autre(cmd, m));
+  const lstat = (c) => { try { return disque.infoLien(c); } catch { return null; } };
+  const texteDe = (e) => (e instanceof ErreurDisque ? ({ existe: 'File exists', introuvable: 'No such file or directory', fichier: 'Not a directory', dossier: 'Is a directory', refuse: 'Permission denied', boucle: 'Too many levels of symbolic links', 'lien-dossier': 'hard link not allowed for directory' }[e.code] ?? e.message) : String(e?.message ?? e));
+
+  // ===================================================================================================== chmod
+  const LONGUES_CHMOD = { recursive: 'R', changes: 'c', silent: 'f', quiet: 'f', verbose: 'v', reference: 'ref', 'preserve-root': 'pr', 'no-preserve-root': 'npr' };
+  async function chmod(ctx) {
+    const args = [...ctx.args]; const opt = { R: false, c: false, f: false, v: false, ref: null };
+    const aide = () => { ctx.err(TRY('chmod')); ctx.code = 1; };
+    while (args.length > 0 && args[0].length > 1 && args[0][0] === '-') {
+      const a = args[0];
+      if (a === '--') { args.shift(); break; }
+      if (!a.startsWith('--') && 'rwxXstugoa,+=01234567'.includes(a[1])) break; // « chmod -w f » : « -w » est un mode
+      args.shift();
+      if (a.startsWith('--')) {
+        const [nom, ...reste] = a.slice(2).split('=');
+        const cle = longue(LONGUES_CHMOD, nom);
+        if (cle === null) { err(ctx, 'chmod', nom !== '' && Object.keys(LONGUES_CHMOD).filter((k) => k.startsWith(nom)).length > 1 ? `option '${a}' is ambiguous` : `unrecognized option '${a}'`); return aide(); }
+        const k = LONGUES_CHMOD[cle];
+        if (k === 'ref') {
+          const v = reste.length ? reste.join('=') : args.shift();
+          if (v === undefined) { err(ctx, 'chmod', `option '--reference' requires an argument`); return aide(); }
+          opt.ref = v;
+        } else if (reste.length) { err(ctx, 'chmod', `option '--${cle}' doesn't allow an argument`); return aide(); } else if (k in opt) opt[k] = true;
+        continue;
+      }
+      for (const ch of a.slice(1)) {
+        if ('Rcfv'.includes(ch)) opt[ch] = true;
+        else { err(ctx, 'chmod', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    let clauses = null; let modeTexte = null;
+    if (opt.ref === null) {
+      if (args.length === 0) { err(ctx, 'chmod', 'missing operand'); return aide(); }
+      modeTexte = args.shift();
+      clauses = analyserMode(modeTexte);
+      if (args.length === 0) { err(ctx, 'chmod', `missing operand after ${citerTypo(modeTexte)}`); return aide(); }
+      if (clauses === null) { err(ctx, 'chmod', `invalid mode: ${citerTypo(modeTexte)}`); return aide(); }
+    } else {
+      if (args.length === 0) { err(ctx, 'chmod', 'missing operand'); return aide(); }
+      if (!existe(chemin(opt.ref))) { err(ctx, 'chmod', `failed to get attributes of ${citerNom(opt.ref)}: No such file or directory`); ctx.code = 1; return; }
+    }
+    const modeRef = opt.ref === null ? null : disque.mode(chemin(opt.ref));
+    const ligne = (m) => `${modeOctal(m)} (${droitsTexte(m)})`;
+    const traiter = async (nom, c) => {
+      try {
+        const reel = disque.cheminReel(c);
+        const ancien = disque.mode(reel); const dossier = type(reel) === 'dossier';
+        const nouveau = modeRef ?? appliquerMode(clauses, ancien, dossier, masque());
+        if (nouveau !== ancien) await disque.definirMode(reel, nouveau);
+        if (opt.v || (opt.c && nouveau !== ancien)) ctx.out(nouveau === ancien ? `mode of ${citerNom(nom)} retained as ${ligne(ancien)}\n` : `mode of ${citerNom(nom)} changed from ${ligne(ancien)} to ${ligne(nouveau)}\n`);
+        if (opt.R && dossier) {
+          for (const e of disque.lister(reel).sort((a, b) => (a.nom < b.nom ? -1 : 1))) {
+            if (e.lien) continue; // dans un dossier, les liens symboliques ne sont ni suivis ni changés
+            await traiter(nom.endsWith('/') ? `${nom}${e.nom}` : `${nom}/${e.nom}`, e.chemin);
+          }
+        }
+      } catch (e) { if (!opt.f) err(ctx, 'chmod', `changing permissions of ${citerNom(nom)}: ${texteDe(e)}`); ctx.code = 1; }
+    };
+    for (const arg of args) {
+      const c = chemin(arg);
+      const i = lstat(c);
+      if (i === null) { if (!opt.f) err(ctx, 'chmod', `cannot access ${citerNom(arg)}: No such file or directory`); ctx.code = 1; continue; }
+      if (i.lien && !existe(c)) { if (!opt.f) err(ctx, 'chmod', `cannot operate on dangling symlink ${citerNom(arg)}`); ctx.code = 1; continue; }
+      await traiter(arg, c);
+    }
+  }
+
+  // ===================================================================================================== ln
+  const LONGUES_LN = { symbolic: 's', force: 'f', 'no-dereference': 'n', verbose: 'v', 'no-target-directory': 'T', relative: 'r', 'target-directory': 't', interactive: 'i', logical: 'L', physical: 'P', directory: 'd' };
+  async function ln(ctx) {
+    const args = [...ctx.args]; const opt = { s: false, f: false, n: false, v: false, T: false, r: false, t: null, i: false, d: false };
+    const operandes = []; let fin = false;
+    const aide = () => { ctx.err(TRY('ln')); ctx.code = 1; };
+    while (args.length > 0) {
+      const a = args.shift();
+      if (fin || a === '-' || a[0] !== '-') { operandes.push(a); continue; }
+      if (a === '--') { fin = true; continue; }
+      if (a.startsWith('--')) {
+        const [nom, ...reste] = a.slice(2).split('=');
+        const cle = longue(LONGUES_LN, nom);
+        if (cle === null) { err(ctx, 'ln', `unrecognized option '${a}'`); return aide(); }
+        const k = LONGUES_LN[cle];
+        if (k === 't') {
+          const v = reste.length ? reste.join('=') : args.shift();
+          if (v === undefined) { err(ctx, 'ln', `option '--target-directory' requires an argument`); return aide(); }
+          opt.t = v;
+        } else if (reste.length) { err(ctx, 'ln', `option '--${cle}' doesn't allow an argument`); return aide(); } else if (k in opt) opt[k] = true;
+        continue;
+      }
+      for (let q = 1; q < a.length; q++) {
+        const ch = a[q];
+        if ('sfnvTrdiFLP'.includes(ch)) { if (ch in opt) opt[ch] = true; else if (ch === 'F') opt.d = true; } else if (ch === 't') {
+          const v = a.slice(q + 1) || args.shift();
+          if (v === undefined) { err(ctx, 'ln', "option requires an argument -- 't'"); return aide(); }
+          opt.t = v; break;
+        } else { err(ctx, 'ln', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    let sources; let dossierDest = null; let nomLien = null;
+    if (opt.t !== null && opt.T) { err(ctx, 'ln', 'cannot combine --target-directory (-t) and --no-target-directory (-T)'); return aide(); }
+    const estDossierDest = (x) => { const c = chemin(x); const i = lstat(c); if (i === null) return false; if (i.lien && opt.n) return false; return type(c) === 'dossier'; };
+    if (opt.t !== null) {
+      if (operandes.length === 0) { err(ctx, 'ln', 'missing file operand'); return aide(); }
+      if (lstat(chemin(opt.t)) === null) { err(ctx, 'ln', `failed to access ${citerNom(opt.t)}: No such file or directory`); ctx.code = 1; return; }
+      if (!estDossierDest(opt.t)) { err(ctx, 'ln', `target ${citerNom(opt.t)} is not a directory`); ctx.code = 1; return; }
+      sources = operandes; dossierDest = opt.t;
+    } else if (operandes.length === 0) { err(ctx, 'ln', 'missing file operand'); return aide(); } else if (operandes.length === 1) {
+      if (opt.T) { err(ctx, 'ln', `missing destination file operand after ${citerNom(operandes[0])}`); return aide(); }
+      sources = operandes; dossierDest = '.';
+    } else if (opt.T) {
+      if (operandes.length > 2) { err(ctx, 'ln', `extra operand ${citerNom(operandes[2])}`); return aide(); }
+      sources = [operandes[0]]; nomLien = operandes[1];
+    } else if (estDossierDest(operandes.at(-1))) { sources = operandes.slice(0, -1); dossierDest = operandes.at(-1); } else if (operandes.length === 2) { sources = [operandes[0]]; nomLien = operandes[1]; } else { err(ctx, 'ln', lstat(chemin(operandes.at(-1))) === null ? `target ${citerNom(operandes.at(-1))}: No such file or directory` : `target ${citerNom(operandes.at(-1))} is not a directory`); ctx.code = 1; return; }
+
+    for (const source of sources) {
+      const nom = nomLien ?? `${dossierDest === '.' ? '.' : (dossierDest.replace(/\/+$/, '') || '')}/${nomDe(source.replace(/\/+$/, '') || '/')}`.replace(/^\/\//, '/');
+      const c = chemin(nom); const cs = chemin(source);
+      const genre = opt.s ? 'symbolic' : 'hard';
+      const echec = (m) => { err(ctx, 'ln', `failed to create ${genre} link ${citerNom(nom)}${opt.s || m === 'File exists' ? '' : ` => ${citerNom(source)}`}: ${m}`); ctx.code = 1; }; // GNU : « => source » sauf pour « File exists »
+      try {
+        if (!opt.s) {
+          const i = lstat(cs);
+          if (i === null) { err(ctx, 'ln', `failed to access ${citerNom(source)}: No such file or directory`); ctx.code = 1; continue; }
+          if (i.type === 'dossier') { err(ctx, 'ln', `${source}: hard link not allowed for directory`); ctx.code = 1; continue; }
+          if (!existe(parent(c)) && parent(c) !== '/') { echec('No such file or directory'); continue; }
+          if (type(parent(c)) !== 'dossier') { echec('Not a directory'); continue; }
+          const l = lstat(c);
+          if (opt.f && l !== null && !l.lien && disque.cheminReel(cs) === disque.cheminReel(c)) { err(ctx, 'ln', `${citerNom(nom)} and ${citerNom(source)} are the same file`); ctx.code = 1; continue; }
+        }
+        if (opt.s) {
+          if (!existe(parent(c)) && parent(c) !== '/') { echec('No such file or directory'); continue; }
+          if (type(parent(c)) !== 'dossier') { echec('Not a directory'); continue; }
+        }
+        const existant = lstat(c);
+        if (existant !== null) {
+          if (!opt.f) { echec('File exists'); continue; }
+          if (existant.type === 'dossier' && !existant.lien) { echec('File exists'); continue; }
+          await disque.supprimer(c);
+        }
+        if (opt.s) await disque.creerLien(opt.r ? cheminRelatif(cs, c) : source, c);
+        else await disque.creerLienDur(cs, c);
+        if (opt.v) ctx.out(`${citerNom(nom)} ${opt.s ? '->' : '=>'} ${citerNom(opt.s && opt.r ? cheminRelatif(cs, c) : source)}\n`);
+      } catch (e) { echec(texteDe(e)); }
+    }
+  }
+
+  // ===================================================================================================== readlink
+  const LONGUES_READLINK = { canonicalize: 'f', 'canonicalize-existing': 'e', 'canonicalize-missing': 'm', 'no-newline': 'n', quiet: 'q', silent: 's', verbose: 'v', zero: 'z' };
+  function readlink(ctx) {
+    const args = [...ctx.args]; const opt = { f: false, e: false, m: false, n: false, v: false, z: false }; const fichiers = []; let fin = false;
+    const aide = () => { ctx.err(TRY('readlink')); ctx.code = 1; };
+    for (const a of args) {
+      if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
+      if (a === '--') { fin = true; continue; }
+      if (a.startsWith('--')) {
+        const cle = longue(LONGUES_READLINK, a.slice(2));
+        if (cle === null) { err(ctx, 'readlink', `unrecognized option '${a}'`); return aide(); }
+        const k = LONGUES_READLINK[cle]; if (k in opt) opt[k] = true; else if (k === 'q' || k === 's') opt.v = false;
+        continue;
+      }
+      for (const ch of a.slice(1)) {
+        if ('femnvz'.includes(ch)) opt[ch] = true; else if (ch === 'q' || ch === 's') opt.v = false;
+        else { err(ctx, 'readlink', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    if (fichiers.length === 0) { err(ctx, 'readlink', 'missing operand'); return aide(); }
+    if (fichiers.length > 1 && opt.n) opt.n = false; // « -n » est ignoré avec plusieurs noms
+    const fin_ = opt.z ? '\0' : '\n';
+    for (const f of fichiers) {
+      const c = chemin(f);
+      let texte = null;
+      if (opt.f || opt.e || opt.m) {
+        try {
+          const r = disque.cheminReel(c);
+          const manque = !(r === '/' || existe(r));
+          if ((opt.e && manque) || (opt.f && !opt.e && manque && !existe(parent(r)))) texte = null; else if (!opt.m && !opt.e && type(parent(r)) !== 'dossier' && r !== '/') texte = null; else texte = r;
+        } catch { texte = null; }
+        if (texte === null && opt.v) err(ctx, 'readlink', `${f}: No such file or directory`);
+      } else {
+        const i = lstat(c);
+        if (i === null) { if (opt.v) err(ctx, 'readlink', `${f}: No such file or directory`); } else if (!i.lien) { if (opt.v) err(ctx, 'readlink', `${f}: Invalid argument`); } else texte = i.cible;
+      }
+      if (texte === null) { ctx.code = 1; continue; }
+      ctx.out(opt.n ? texte : `${texte}${fin_}`);
+    }
+  }
+
+  // ===================================================================================================== realpath
+  const LONGUES_REALPATH = { 'canonicalize-existing': 'e', 'canonicalize-missing': 'm', 'no-symlinks': 's', quiet: 'q', strip: 's', zero: 'z', 'relative-to': 'rel', 'relative-base': 'base', logical: 'L', physical: 'P' };
+  function realpath(ctx) {
+    const args = [...ctx.args]; const opt = { e: false, m: false, s: false, q: false, z: false, rel: null, base: null }; const fichiers = []; let fin = false;
+    const aide = () => { ctx.err(TRY('realpath')); ctx.code = 1; };
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
+      if (a === '--') { fin = true; continue; }
+      if (a.startsWith('--')) {
+        const [nom, ...reste] = a.slice(2).split('=');
+        const cle = longue(LONGUES_REALPATH, nom);
+        if (cle === null) { err(ctx, 'realpath', `unrecognized option '${a}'`); return aide(); }
+        const kk = LONGUES_REALPATH[cle];
+        if (kk === 'rel' || kk === 'base') {
+          const v = reste.length ? reste.join('=') : args[++k];
+          if (v === undefined) { err(ctx, 'realpath', `option '--${cle}' requires an argument`); return aide(); }
+          opt[kk] = v;
+        } else if (kk in opt) opt[kk] = true;
+        continue;
+      }
+      for (const ch of a.slice(1)) {
+        if ('emsqzLP'.includes(ch)) { if (ch in opt) opt[ch] = true; } else { err(ctx, 'realpath', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    if (fichiers.length === 0) { err(ctx, 'realpath', 'missing operand'); return aide(); }
+    const fin_ = opt.z ? '\0' : '\n';
+    for (const f of fichiers) {
+      const c = chemin(f);
+      let r;
+      try { r = opt.s ? c : disque.cheminReel(c); } catch (e) { if (!opt.q) err(ctx, 'realpath', `${f}: ${texteDe(e)}`); ctx.code = 1; continue; }
+      const manque = !(r === '/' || existe(r));
+      if (!opt.m && ((opt.e && manque) || (!opt.e && manque && !existe(parent(r))))) { if (!opt.q) err(ctx, 'realpath', `${f}: No such file or directory`); ctx.code = 1; continue; }
+      if (opt.rel !== null) r = cheminRelatif(r, `${chemin(opt.rel).replace(/\/$/, '')}/x`);
+      ctx.out(`${r}${fin_}`);
+    }
+  }
+
+  return { chmod, ln, readlink, realpath };
+}
+return { citerNom, creerCommandesLiens };
+};
 __defs['js/shell-commandes-fichiers.js'] = () => {
 // Suite des commandes du shell simulé : listage (ls, tree), édition de flux (sed, tr), comparaison (diff) et petits utilitaires
 // (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, which, file, realpath, printenv, xxd).
@@ -19874,6 +20384,8 @@ const { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr: tr
 const { decoder, decoderBrut } = __m('js/texte.js');
 const { nomDe, parent, joindre, ErreurDisque } = __m('js/disque.js');
 const { creerAides } = __m('js/shell-aides.js');
+const { droitsTexte } = __m('js/shell-chmod.js');
+const { citerNom } = __m('js/shell-commandes-liens.js');
 
 const MAX_PROFONDEUR = 40;
 const LIMITE_SEQ = 1_000_000;
@@ -19936,11 +20448,12 @@ function creerCommandesFichiers(o) {
 
   // ===================================================================================================== ls
   function infoDe(c) { try { return disque.info(c); } catch { return { type: 'dossier', taille: 0, modifie: 0 }; } }
+  const infoLienDe = (c) => { try { return c === '/' ? null : disque.infoLien(c); } catch { return null; } };
 
   function ls(ctx) {
-    const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
+    const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', dereference: 'L', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
     if (!L) return;
-    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U'], [], ctx);
+    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L'], [], ctx);
     if (!op) return;
     const couleur = couleurActive(L.speciales, ctx);
     const long = op.opts.has('l');
@@ -19953,7 +20466,20 @@ function creerCommandesFichiers(o) {
       if (langue === 'fr') return formaterDate(d, recent ? '%e %b %H:%M' : '%e %b  %Y', { langue });
       return formaterDate(d, recent ? '%b %e %H:%M' : '%b %e  %Y', { langue });
     };
-    const entreeDe = (e) => ({ nom: e.nom, type: e.type, taille: e.type === 'dossier' ? 4096 : e.taille, modifie: e.modifie, chemin: e.chemin });
+    const deref = op.opts.has('L');
+    /** Une entrée de dossier (`lister` ou `infoLien`) → ce que `ls` affiche ; -L : un lien est remplacé par sa cible si elle existe. */
+    const entreeDe = (e) => {
+      if (e.lien && deref && existe(e.chemin)) { const i = disque.info(e.chemin); return { nom: e.nom, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: e.chemin, mode: i.mode, liens: i.liens, lien: false, cible: null }; }
+      return { nom: e.nom, type: e.type, taille: e.type === 'dossier' ? 4096 : e.taille, modifie: e.modifie, chemin: e.chemin, mode: e.mode, liens: e.liens ?? 1, lien: e.lien === true, cible: e.cible ?? null };
+    };
+    /** Ce que `ls -F` colle derrière un nom : / dossier, @ lien (court), * exécutable. */
+    const marque = (e, cibleDeLien = false) => {
+      if (!op.opts.has('F') && !op.opts.has('p')) return '';
+      if (e.lien && !cibleDeLien) return op.opts.has('F') ? '@' : '';
+      if (e.type === 'dossier') return '/';
+      return op.opts.has('F') && (e.mode & 0o111) !== 0 && !e.lien ? '*' : '';
+    };
+    const genreCouleur = (e) => (e.lien ? (existe(e.chemin) ? 'lien' : 'orphelin') : e.type !== 'dossier' && (e.mode & 0o111) !== 0 ? 'exec' : null);
     const trier = (liste) => {
       const l = [...liste];
       if (op.opts.has('U')) return l;
@@ -19963,15 +20489,26 @@ function creerCommandesFichiers(o) {
       if (L.speciales.dirsd) l.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dossier' ? -1 : 1));
       return op.opts.has('r') ? l.reverse() : l;
     };
-    const suffixe = (e) => ((op.opts.has('F') || op.opts.has('p')) && e.type === 'dossier' ? '/' : '');
-    const nomAffiche = (e) => colorierNom(couleur, e.nom, e.type === 'dossier') + suffixe(e);
+    /** Le nom d'un lien en format long : « l -> cible », la cible avec son indicateur (-F) comme GNU. */
+    const nomAffiche = (e, long = false) => {
+      const nom = colorierNom(couleur, e.nom, e.type === 'dossier', genreCouleur(e));
+      if (!e.lien) return nom + marque(e);
+      if (!long) return nom + marque(e);
+      const base = e.chemin === undefined ? '/' : parent(e.chemin);
+      const racine = e.cible.startsWith('/') ? e.cible : `${base === '/' ? '' : base}/${e.cible}`;
+      let indic = ''; let ti = null;
+      try { const r = disque.cheminReel(racine); if (existe(r)) ti = { ...disque.info(r), lien: false }; } catch { /* lien cassé ou en boucle */ }
+      if (ti !== null) indic = marque({ type: ti.type, mode: ti.mode, lien: false }, true);
+      return `${nom} -> ${colorierNom(couleur, e.cible, ti?.type === 'dossier', ti === null ? 'orphelin' : null)}${indic}`;
+    };
     const afficher = (liste, avecTotal) => {
       if (liste.length === 0) return;
-      if (!long) { ctx.out(parLigne ? liste.map((e) => `${nomAffiche(e)}\n`).join('') : `${liste.map(nomAffiche).join('  ')}\n`); return; }
+      if (!long) { ctx.out(parLigne ? liste.map((e) => `${nomAffiche(e)}\n`).join('') : `${liste.map((e) => nomAffiche(e)).join('  ')}\n`); return; }
       const lignes = liste.map((e) => {
         const dossier = e.type === 'dossier';
-        const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? disque.lister(e.chemin).filter((x) => x.type === 'dossier').length : 0) : 1;
-        return { e, perm: dossier ? 'drwxr-xr-x' : '-rw-r--r--', liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
+        const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
+        const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? sousDossiers(e.chemin) : 0) : (e.liens ?? 1);
+        return { e, perm: `${e.lien ? 'l' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
       });
       const w = (k) => Math.max(...lignes.map((l) => l[k].length));
       const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
@@ -19980,10 +20517,14 @@ function creerCommandesFichiers(o) {
         const blocs = liste.reduce((s, e) => s + Math.max(4, Math.ceil(e.taille / 4096) * 4), 0);
         ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
       }
-      for (const l of lignes) ctx.out(`${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e)}\n`);
+      for (const l of lignes) ctx.out(`${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
     };
     const parcourir = (arg, c, profondeur, titre) => {
       if (titre) ctx.out(`${arg}:\n`);
+      try { disque.lister(c); } catch (e) {
+        if (e instanceof ErreurDisque && e.code === 'refuse') { ctx.err(T.erreurs.autre('ls', `cannot open directory ${citerNom(arg)}: Permission denied`)); ctx.code = 2; return; }
+        throw e;
+      }
       let liste = disque.lister(c).filter((e) => toutVoir || !e.nom.startsWith('.')).map(entreeDe);
       if (op.opts.has('a')) liste = [{ nom: '.', type: 'dossier', taille: 4096, modifie: infoDe(c).modifie, chemin: c }, { nom: '..', type: 'dossier', taille: 4096, modifie: infoDe(parent(c)).modifie, chemin: parent(c) }, ...liste];
       liste = trier(liste);
@@ -19994,14 +20535,19 @@ function creerCommandesFichiers(o) {
     };
     const cibles = op.reste.length > 0 ? op.reste : ['.'];
     const fichiers = []; const dossiers = [];
+    const suivreArgs = deref || !(long || op.opts.has('F') || op.opts.has('d')); // un lien nommé sur la ligne de commande est suivi, sauf avec -l, -F ou -d
     for (const arg of cibles) {
       const c = chemin(arg);
-      if (!existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
+      const li = infoLienDe(c);
+      if (li === null && !existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
+      const barre = arg.length > 1 && arg.endsWith('/'); // « lien/ » : le dossier visé, pas le lien
+      if (li?.lien && !((suivreArgs || barre) && existe(c))) { fichiers.push({ ...entreeDe({ ...li, nom: arg }), nom: arg, chemin: c }); continue; }
       if (type(c) === 'dossier' && !op.opts.has('d')) dossiers.push({ arg, c });
-      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c }); }
+      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null }); }
     }
     afficher(trier(fichiers), false);
     const titres = cibles.length > 1 || op.opts.has('R');
+    if (!op.opts.has('U')) dossiers.sort((a, b) => (op.opts.has('r') ? -1 : 1) * (a.arg < b.arg ? -1 : a.arg > b.arg ? 1 : 0));
     dossiers.forEach((d, k) => { if (k > 0 || fichiers.length > 0) ctx.out('\n'); parcourir(d.arg, d.c, 0, titres); });
   }
 
@@ -20383,17 +20929,6 @@ function creerCommandesFichiers(o) {
     }
   }
 
-  function realpath(ctx) {
-    const op = options('realpath', ctx.args, ['m', 'e', 's', 'q'], [], ctx);
-    if (!op) return;
-    if (op.reste.length === 0) { ctx.err(T.erreurs.manque('realpath', 'chemin')); ctx.code = 1; return; }
-    for (const a of op.reste) {
-      const c = chemin(a);
-      if (!op.opts.has('m') && !existe(c)) { if (!op.opts.has('q')) ctx.err(T.erreurs.introuvable('realpath', a)); ctx.code = 1; continue; }
-      ctx.out(`${c}\n`);
-    }
-  }
-
   function printenv(ctx) {
     if (ctx.args.length === 0) { for (const [k, v] of [...env].filter(([k]) => k !== '?').sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`); return; }
     for (const a of ctx.args) { if (env.has(a) && a !== '?') ctx.out(`${env.get(a)}\n`); else ctx.code = 1; }
@@ -20415,7 +20950,7 @@ function creerCommandesFichiers(o) {
   }
 
   return {
-    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, realpath, printenv, xxd,
+    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, printenv, xxd,
     md5sum: somme('md5sum'), sha1sum: somme('sha1sum'), sha256sum: somme('sha256sum'), sha512sum: somme('sha512sum'),
   };
 }
@@ -21706,11 +22241,13 @@ function unaire(op, v, h) {
     case '-e': return h.type(v) !== null;
     case '-f': return h.type(v) === 'fichier';
     case '-d': return h.type(v) === 'dossier';
-    case '-r': case '-w': return h.type(v) !== null;
-    case '-x': return h.type(v) === 'dossier';
+    case '-r': return h.droit ? h.droit(v, 4) : h.type(v) !== null;
+    case '-w': return h.droit ? h.droit(v, 2) : h.type(v) !== null;
+    case '-x': return h.droit ? h.droit(v, 1) : h.type(v) === 'dossier';
+    case '-L': case '-h': return h.lien ? h.lien(v) : false;
     case '-s': return h.type(v) === 'fichier' && h.taille(v) > 0;
     case '-v': return h.variable ? h.variable(v) : false;
-    default: return false; // -L -h -b -c -p -S -t : rien de tel sur le disque virtuel
+    default: return false; // -b -c -p -S -t : rien de tel sur le disque virtuel
   }
 }
 
@@ -21727,7 +22264,10 @@ function binaire(op, a, b, h, citeB = true) {
     case '-le': return entier(a) <= entier(b);
     case '-gt': return entier(a) > entier(b);
     case '-ge': return entier(a) >= entier(b);
-    default: return false; // -nt -ot -ef : pas de dates comparables ici
+    case '-ef': return h.meme ? h.meme(a, b) : false;
+    case '-nt': { const x = h.modif ? h.modif(a) : null; const y = h.modif ? h.modif(b) : null; return x !== null && (y === null || x > y); }
+    case '-ot': { const x = h.modif ? h.modif(a) : null; const y = h.modif ? h.modif(b) : null; return y !== null && (x === null || x < y); }
+    default: return false;
   }
 }
 
@@ -21872,6 +22412,7 @@ const { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, Err
 const { decoderBrut } = __m('js/texte.js');
 const { ErreurDisque } = __m('js/disque.js');
 const { analyserOptionsTimeout } = __m('js/shell-timeout.js');
+const { analyserUmask, umaskOctal, umaskSymbolique } = __m('js/shell-chmod.js');
 
 const LIMITE_SORTIE = 1_000_000;
 const MAX_PAS = 5_000_000;
@@ -22186,7 +22727,7 @@ function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { poseDebug: { ...poseDebug }, entiers: new Set(entiers), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
+    return { umask: h.umask.lire(), poseDebug: { ...poseDebug }, entiers: new Set(entiers), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -22198,7 +22739,7 @@ function creerInterprete(h) {
     fonctions.clear(); for (const [k, v] of p.fonctions) fonctions.set(k, v);
     alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
     lectureSeule.clear(); for (const k of p.lectureSeule) lectureSeule.add(k);
-    pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v); poseDebug = p.poseDebug;
+    pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v); poseDebug = p.poseDebug; h.umask.ecrire(p.umask);
     pileAppels.length = 0; for (const x of p.pile) pileAppels.push(x);
     portees = p.portees; params = p.params; options = p.options; getoptsSp = p.getoptsSp;
     h.fixerDossier(p.dossier);
@@ -23106,7 +23647,11 @@ function creerInterprete(h) {
 
   const hooksTest = () => ({
     type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
-    taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
+    taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.disque.info(p).taille : 0; },
+    lien: (c) => { const i = h.infoLien(h.chemin(c)); return i !== null && i.lien; },
+    droit: (c, bit) => { const p = h.chemin(c); return h.existe(p) && h.droit(p, bit); },
+    meme: (a, b) => { const x = h.chemin(a); const y = h.chemin(b); return h.existe(x) && h.existe(y) && h.disque.meme(x, y); },
+    modif: (c) => { const p = h.chemin(c); return h.existe(p) ? h.disque.info(p).modifie : null; },
     glob: (t, m) => globVersRegex(m, shoptOn('extglob'), shoptOn('nocasematch')).test(t),
     regex: (t, m) => {
       let r;
@@ -23278,8 +23823,9 @@ function creerInterprete(h) {
       const c = h.chemin(nom);
       if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
       if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
+      if (!h.droit(c, 1)) { io.err(`${T.erreurs.autre(nom, T.script.permissionRefusee)}\n`); return 126; } // comme sous Linux : il faut le droit d'exécution (chmod +x)
       const lu = decoderBrut(h.lireOctets(c));
-      if (!lu.binaire && (/^#!\s*\S*\/?(env\s+)?(ba)?sh\b/.test(lu.texte) || /\.sh$/.test(nom))) return lancerScript(lu.texte, nom, argv.slice(1), io, true);
+      if (!lu.binaire) return lancerScript(lu.texte, nom, argv.slice(1), io, true);
       io.err(`${T.erreurs.autre(nom, T.script.nonExecutable)}\n`); return 126;
     }
     io.err(`${T.erreurs.inconnue(nom)}\n`);
@@ -23556,6 +24102,7 @@ function creerInterprete(h) {
     },
     xargs(ctx) { return xargsCmd(ctx); },
     timeout(ctx) { return timeoutCmd(ctx); },
+    umask(ctx) { umaskCmd(ctx); },
     caller(ctx) { callerCmd(ctx); },
     yes(ctx) {
       const ligne = `${ctx.args.length === 0 ? 'y' : ctx.args.join(' ')}\n`;
@@ -24030,6 +24577,27 @@ function creerInterprete(h) {
       if (c !== 0) echec = 123;
     }
     ctx.code = echec;
+  }
+  /** `umask [-p] [-S] [MODE]` : les droits retirés aux fichiers créés (0022 : les autres ne peuvent pas écrire). */
+  function umaskCmd(ctx) {
+    const args = [...ctx.args]; let symbolique = false; let rejouer = false;
+    while (args.length > 0 && /^-[a-zA-Z]+$/.test(args[0])) {
+      for (const l of args.shift().slice(1)) {
+        if (l === 'S') symbolique = true; else if (l === 'p') rejouer = true;
+        else { ctx.err(T.erreurs.option('umask', `-${l}`)); ctx.err('umask: usage: umask [-p] [-S] [mode]'); ctx.code = 2; return; }
+      }
+    }
+    if (args[0] === '--') args.shift();
+    const actuel = h.umask.lire();
+    if (args.length === 0) {
+      const texte = symbolique ? umaskSymbolique(actuel) : umaskOctal(actuel);
+      ctx.out(`${rejouer ? `umask ${symbolique ? '-S ' : ''}` : ''}${texte}\n`); return;
+    }
+    const v = analyserUmask(args[0], actuel);
+    if (v === null || (/^[0-7]+$/.test(args[0]) && parseInt(args[0], 8) > 0o7777)) {
+      ctx.err(T.erreurs.autre('umask', /^[0-9]+$/.test(args[0]) ? `${args[0]}: octal number out of range` : `\`${args[0].replace(/^[ugoa]*/, '')[0] ?? args[0]}': invalid symbolic mode ${/^[ugoa]*[-+=]/.test(args[0]) ? 'character' : 'operator'}`)); ctx.code = 1; return;
+    }
+    h.umask.ecrire(v);
   }
   /** `caller [N]` : la ligne, la fonction et le fichier d'où la fonction courante a été appelée (N : le Nᵉ appel au-dessus) ; 1 hors fonction. */
   function callerCmd(ctx) {
@@ -24758,6 +25326,7 @@ __defs['js/shell-find.js'] = () => {
 // Les commandes lancées par -exec passent par le shell lui-même (`o.lancer`) : fonctions, alias et commandes simulées fonctionnent.
 
 const { decoderAnsiC } = __m('js/shell-analyse.js');
+const { analyserMode, appliquerMode, droitsTexte } = __m('js/shell-chmod.js');
 
 const TAILLE_DOSSIER = 4096;
 const MAX_LOT_OCTETS = 100_000; // « -exec … + » : taille maximale d'une commande (le vrai find découpe aussi)
@@ -24785,6 +25354,7 @@ function motifFindVersRegex(motif, insensible = false) {
   try { return new RegExp(`${r}$`, insensible ? 'si' : 's'); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, insensible ? 'si' : 's'); }
 }
 
+const citer = (s) => `'${s}'`;
 const comparer = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** `o` : les outils du shell (voir shell.js) + `lancer(argv, io)` : exécute une commande et rend son code ; `cwd()`. */
@@ -24795,7 +25365,8 @@ function creerFind(o) {
     const args = [...ctx.args];
     const echec = (m) => { ctx.err(m); ctx.code = 1; }; // m est un message déjà complet (« find : … »)
     const fe = (m) => new ErreurFind(T.erreurs.autre('find', m));
-    while (args.length > 0 && (args[0] === '-H' || args[0] === '-L' || args[0] === '-P')) args.shift();
+    let suivre = 'P'; // P : les liens ne sont pas suivis ; H : seulement ceux de la ligne de commande ; L : tous
+    while (args.length > 0 && (args[0] === '-H' || args[0] === '-L' || args[0] === '-P')) suivre = args.shift()[1];
     const departs = [];
     while (args.length > 0 && !args[0].startsWith('-') && !['(', ')', '!', ','].includes(args[0])) departs.push(args.shift());
 
@@ -24835,7 +25406,28 @@ function creerFind(o) {
           const v = argument(a);
           if (!/^[a-z](,[a-z])*$/.test(v) || [...v.replace(/,/g, '')].some((c) => !'fdlbcpsD'.includes(c))) throw fe(T.find.typeInvalide(v));
           const voulus = new Set(v.split(','));
-          return test((f) => voulus.has(f.t === 'dossier' ? 'd' : 'f'));
+          return test((f) => voulus.has(f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : 'f'));
+        }
+        case '-perm': {
+          const v = argument(a);
+          const prefixe = v[0] === '-' || v[0] === '/' ? v[0] : '';
+          const texte = prefixe ? v.slice(1) : v;
+          const ch = analyserMode(texte);
+          if (ch === null) throw fe(`invalid mode ${citer(v)}`);
+          const m = appliquerMode(ch, 0, false, 0);
+          return test((f) => { const x = f.mode & 0o7777; return prefixe === '-' ? (x & m) === m : prefixe === '/' ? (m === 0 || (x & m) !== 0) : x === m; });
+        }
+        case '-xtype': {
+          const v = argument(a); const voulus = new Set(v.split(','));
+          return test((f) => { const cassé = f.t === 'lien' && !existe(f.abs); const x = f.t === 'lien' ? (cassé ? 'l' : type(f.abs) === 'dossier' ? 'd' : 'f') : f.t === 'dossier' ? 'd' : 'f'; return voulus.has(x); });
+        }
+        case '-executable': case '-readable': case '-writable': {
+          const bit = a === '-readable' ? 0o400 : a === '-writable' ? 0o200 : 0o100;
+          return test((f) => (f.mode & bit) !== 0);
+        }
+        case '-lname': case '-ilname': {
+          const re = motifFindVersRegex(argument(a), a === '-ilname');
+          return test((f) => f.cible !== null && re.test(f.cible));
         }
         case '-empty': return test((f) => (f.t === 'dossier' ? disque.lister(f.abs).length === 0 : disque.info(f.abs).taille === 0));
         case '-size': {
@@ -24949,7 +25541,10 @@ function creerFind(o) {
         else if (c === 'h') { const j = f.disp.lastIndexOf('/'); s += j < 0 ? '.' : j === 0 ? '/' : f.disp.slice(0, j); }
         else if (c === 'P') s += f.rel;
         else if (c === 's') s += String(f.t === 'dossier' ? TAILLE_DOSSIER : disque.info(f.abs).taille);
-        else if (c === 'y') s += f.t === 'dossier' ? 'd' : 'f';
+        else if (c === 'y') s += f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : 'f';
+        else if (c === 'm') s += (f.mode & 0o7777).toString(8);
+        else if (c === 'M') s += `${f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : '-'}${droitsTexte(f.mode)}`;
+        else if (c === 'l') s += f.cible ?? '';
         else if (c === 'd') s += String(f.prof);
         else s += `%${c ?? ''}`;
       }
@@ -24964,16 +25559,23 @@ function creerFind(o) {
         default: await evaluer(n.a, f); return evaluer(n.b, f); // virgule
       }
     }
-    async function visiter(abs, disp, nom, prof, rel) {
+    const infoLien = (c) => { try { return c === '/' ? null : disque.infoLien(c); } catch { return null; } };
+    async function visiter(abs, disp, nom, prof, rel, ancetres = [], suivreCe = suivre === 'L' || (suivre === 'H' && prof === 0) || (prof === 0 && /\/$/.test(disp) && disp.length > 1)) {
       if (arret) return;
-      const t = type(abs);
-      const f = { abs, disp, nom, rel, t, prof, modifie: disque.info(abs).modifie, elaguer: false };
+      const li = infoLien(abs);
+      let t; let cible = null; let i; let reel = abs;
+      if (li?.lien) {
+        cible = li.cible;
+        if (suivreCe && existe(abs)) { i = disque.info(abs); t = i.type; try { reel = disque.cheminReel(abs); } catch { reel = abs; } } else { t = 'lien'; i = li; }
+      } else { t = type(abs); i = disque.info(abs); }
+      const f = { abs, disp, nom, rel, t, prof, modifie: i.modifie, mode: i.mode ?? (t === 'dossier' ? 0o755 : 0o644), cible, elaguer: false };
+      if (t === 'dossier' && ancetres.includes(reel)) { ctx.err(`find: File system loop detected; the following directory is part of the cycle: ‘${disp}’`); ctx.code = 1; return; }
       const dedans = prof >= profMin;
       if (!profondeurD && dedans) await evaluer(expr, f);
       if (t === 'dossier' && prof < profMax && !f.elaguer && !arret) {
         const base = disp.replace(/\/$/, '');
         for (const e of disque.lister(abs).sort((a, b) => comparer(a.nom, b.nom))) {
-          await visiter(e.chemin, `${base}/${e.nom}`, e.nom, prof + 1, rel === '' ? e.nom : `${rel}/${e.nom}`);
+          await visiter(e.chemin, `${base}/${e.nom}`, e.nom, prof + 1, rel === '' ? e.nom : `${rel}/${e.nom}`, [...ancetres, reel], suivre === 'L');
           if (arret) return;
         }
       }
@@ -24983,7 +25585,7 @@ function creerFind(o) {
     try {
       for (const arg of departs.length > 0 ? departs : ['.']) {
         const c = chemin(arg);
-        if (!existe(c)) { ctx.err(T.erreurs.introuvable('find', arg)); ctx.code = 1; continue; }
+        if (!existe(c) && infoLien(c) === null) { ctx.err(T.erreurs.introuvable('find', arg)); ctx.code = 1; continue; }
         const nom = arg.replace(/\/+$/, '').split('/').pop() || '/';
         try { await visiter(c, arg, nom, 0, ''); } catch (e) { if (e !== ARRET) throw e; arret = true; }
         if (arret) break;
@@ -26262,6 +26864,8 @@ const { analyserOptionsWc, compterTexte, formaterWc } = __m('js/shell-wc.js');
 const { analyserOptionsOd, formaterOd } = __m('js/shell-od.js');
 const { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } = __m('js/shell-mktemp.js');
 const { creerCommandesFichiers } = __m('js/shell-commandes-fichiers.js');
+const { creerCommandesLiens, citerNom } = __m('js/shell-commandes-liens.js');
+const { analyserMode, appliquerMode, droitsTexte } = __m('js/shell-chmod.js');
 const { creerCommandesArchives } = __m('js/shell-commandes-archives.js');
 const { creerCommandeNode } = __m('js/shell-commande-node.js');
 const { creerFind } = __m('js/shell-find.js');
@@ -26320,15 +26924,42 @@ function creerShell(optionsShell) {
   let prochainFd = 63;
   const MAX_FANTOMES = 50;
   const encodeur = new TextEncoder();
+  let umaskShell = 0o022; // les droits retirés aux fichiers créés (commande « umask »)
+  /** Le propriétaire a-t-il ce droit (4 lire, 2 écrire, 1 traverser/exécuter) ? Sans réglage, un fichier est rw- et un dossier rwx : rien n'est refusé. */
+  const droit = (c, bit) => {
+    if (fantomes.has(c)) return true;
+    try { return ((disqueReel.mode(c) >> 6) & bit) !== 0; } catch { return true; }
+  };
+  const refuser = (c) => { throw new ErreurDisque('refuse', `permission refusée : ${c}`, { chemin: c }); };
+  /** Tous les dossiers qui mènent à `c` doivent pouvoir être traversés (droit x), comme sous Linux. */
+  const traversee = (c) => {
+    if (fantomes.has(c)) return;
+    let reel; try { reel = disqueReel.cheminReel(parent(c)); } catch { return; }
+    const morceaux = reel.split('/').filter(Boolean);
+    for (let k = 1; k <= morceaux.length; k++) if (!droit(`/${morceaux.slice(0, k).join('/')}`, 1)) refuser(c);
+  };
+  const dossierOuvert = (c) => { traversee(c); const p = parent(c); if (p !== '/' && !(droit(p, 2) && droit(p, 1))) refuser(c); }; // créer, supprimer ou renommer : écrire dans le dossier
   const disque = new Proxy(disqueReel, {
     get(cible, cle) {
       const v = Reflect.get(cible, cle);
       if (typeof v !== 'function') return v;
+      // Les droits (chmod) ne comptent que pour le terminal : l'explorateur et l'éditeur, eux, n'en tiennent pas compte.
+      if (cle === 'lire') return (c) => { if (fantomes.has(c)) return fantomes.get(c).octets; traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
+      if (cle === 'lister') return (c) => { traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
+      if (cle === 'ecrire') {
+        return async (c, contenu, opts) => {
+          const f = fantomes.get(c);
+          if (f) { f.octets = typeof contenu === 'string' ? encodeur.encode(contenu) : contenu; return undefined; }
+          if (cible.existe(c)) { traversee(c); if (!droit(c, 2)) refuser(c); } else dossierOuvert(c);
+          return v.call(cible, c, contenu, opts?.mode === undefined && umaskShell !== 0o022 && !cible.existe(c) ? { ...opts, mode: 0o666 & ~umaskShell } : opts);
+        };
+      }
+      if (cle === 'creerDossier') return async (c, opts) => { dossierOuvert(c); return v.call(cible, c, opts?.mode === undefined && umaskShell !== 0o022 ? { ...opts, mode: 0o777 & ~umaskShell } : opts); };
+      if (cle === 'supprimer' || cle === 'creerLien' || cle === 'creerLienDur') return async (...a) => { dossierOuvert(cle === 'creerLien' ? a[1] : cle === 'creerLienDur' ? a[1] : a[0]); return v.apply(cible, a); };
+      if (cle === 'renommer') return async (a, n) => { dossierOuvert(a); dossierOuvert(n); return v.call(cible, a, n); };
       if (fantomes.size === 0) return v.bind(cible);
       if (cle === 'existe') return (c) => fantomes.has(c) || v.call(cible, c);
       if (cle === 'type') return (c) => (fantomes.has(c) ? 'fichier' : v.call(cible, c));
-      if (cle === 'lire') return (c) => (fantomes.has(c) ? fantomes.get(c).octets : v.call(cible, c));
-      if (cle === 'ecrire') return async (c, contenu) => { const f = fantomes.get(c); if (f) { f.octets = typeof contenu === 'string' ? encodeur.encode(contenu) : contenu; return undefined; } return v.call(cible, c, contenu); };
       return v.bind(cible);
     },
   });
@@ -26345,6 +26976,10 @@ function creerShell(optionsShell) {
   const existe = (c) => c === '/' || disque.existe(c);
   const type = (c) => (c === '/' ? 'dossier' : disque.type(c));
   const lireOctets = (c) => disque.lire(c);
+  /** Comme `lstat` : le lien symbolique lui-même (null si le nom n'existe pas). */
+  const infoLien = (c) => { if (c === '/') return null; try { return disque.infoLien(c); } catch { return null; } };
+  const existeLien = (c) => c === '/' || infoLien(c) !== null;
+  const typeLien = (c) => { const i = infoLien(c); return i === null ? (c === '/' ? 'dossier' : null) : i.lien ? 'lien' : i.type; };
 
   /** Affichage d'un chemin comme il a été tapé : relatif au dossier courant si possible. */
   const montrer = (arg) => arg;
@@ -26401,10 +27036,29 @@ function creerShell(optionsShell) {
       else if (e.code === 'existe') ctx.err(T.erreurs.existe(nomCmd, arg));
       else if (e.code === 'dossier') ctx.err(T.erreurs.estDossier(nomCmd, arg));
       else if (e.code === 'fichier') ctx.err(T.erreurs.pasDossier(nomCmd, arg));
+      else if (e.code === 'refuse') ctx.err(T.erreurs.refuse(nomCmd, arg));
+      else if (e.code === 'boucle') ctx.err(T.erreurs.boucle(nomCmd, arg));
       else ctx.err(T.erreurs.autre(nomCmd, texteErreurDisque(e)));
     } else ctx.err(T.erreurs.autre(nomCmd, String(e?.message ?? e)));
     ctx.code = 1;
   };
+
+  /** Comme le style « shell-escape » de GNU : entre apostrophes seulement si le nom contient autre chose que lettres, chiffres et _@%+=:,./- . */
+  const citerSiBesoin = (s) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : citerNom(s));
+  /** Les « %x » de `stat -c` : n nom, N nom (avec « -> cible » pour un lien), s taille, F genre, a droits en octal, A droits en texte, h liens, U/G nom, u/g numéro, Y/y/X/x/Z/z dates… */
+  function formaterStat(format, arg, i) {
+    const user = env.get('USER') ?? 'dev'; const secondes = Math.floor((i.modifie || 0) / 1000);
+    const date = (ms) => `${new Date(ms || 0).toISOString().slice(0, 19).replace('T', ' ')}.000000000 +0000`;
+    const genre = i.lien ? 'symbolic link' : i.type === 'dossier' ? 'directory' : i.taille === 0 ? 'regular empty file' : 'regular file';
+    const lettre = i.lien ? 'l' : i.type === 'dossier' ? 'd' : '-';
+    const mode = i.mode ?? (i.type === 'dossier' ? 0o755 : 0o644);
+    const code = (c) => ({
+      n: arg, N: i.lien ? `${citerSiBesoin(arg)} -> ${citerSiBesoin(i.cible)}` : citerSiBesoin(arg), s: String(i.taille), F: genre, a: (mode & 0o7777).toString(8), A: `${lettre}${droitsTexte(mode)}`, h: String(i.liens ?? 1),
+      U: user, G: user, u: '1000', g: '1000', Y: String(secondes), y: date(i.modifie), X: String(secondes), x: date(i.modifie), Z: String(secondes), z: date(i.modifie), W: String(secondes), w: date(i.modifie),
+      b: String(Math.ceil(i.taille / 512)), B: '512', o: '4096', d: '0', D: '0', i: '0', f: (mode | (i.type === 'dossier' ? 0o40000 : i.lien ? 0o120000 : 0o100000)).toString(16), t: '0', T: '0', m: '/', C: '?', '%': '%',
+    })[c];
+    return format.replace(/%(.)/g, (m, c) => code(c) ?? m);
+  }
 
   const nombreOk = (v) => /^\d+$/.test(v) ? Number(v) : null;
 
@@ -26424,15 +27078,22 @@ function creerShell(optionsShell) {
       }
       ctx.out(`\n${T.aide.pied}\n`);
     },
-    pwd(ctx) { ctx.out(`${cwd}\n`); },
+    pwd(ctx) {
+      const physique = ctx.args.filter((a) => /^-[LP]+$/.test(a)).join('').lastIndexOf('P') > ctx.args.filter((a) => /^-[LP]+$/.test(a)).join('').lastIndexOf('L');
+      ctx.out(`${physique ? disque.cheminReel(cwd) : cwd}\n`);
+    },
     cd(ctx) {
-      let cible = ctx.args[0];
+      const args = [...ctx.args]; let physique = false;
+      while (args.length > 0 && /^-[LP]+$/.test(args[0])) physique = args.shift().endsWith('P'); // le dernier de -L / -P l'emporte
+      if (args[0] === '--') args.shift();
+      let cible = args[0];
       if (cible === undefined) cible = env.get('HOME') ?? '/';
       else if (cible === '-') cible = precedent;
       const c = chemin(cible);
       if (!existe(c)) { ctx.err(T.erreurs.introuvable('cd', cible)); ctx.code = 1; return; }
       if (type(c) !== 'dossier') { ctx.err(T.erreurs.pasDossier('cd', cible)); ctx.code = 1; return; }
-      precedent = cwd; cwd = c; env.set('PWD', c);
+      if (!droit(c, 1)) { ctx.err(T.erreurs.refuse('cd', cible)); ctx.code = 1; return; }
+      precedent = cwd; cwd = physique ? disque.cheminReel(c) : c; env.set('PWD', cwd);
     },
     cat(ctx) {
       const o = analyserOptionsCat(ctx.args);
@@ -26442,16 +27103,31 @@ function creerShell(optionsShell) {
       ctx.out(o.n || o.b || o.E || o.T || o.v || o.s ? catTexte(texte, o) : texte);
     },
     async mkdir(ctx) {
-      const o = options('mkdir', ctx.args, ['p'], [], ctx);
+      const o = options('mkdir', ctx.args, ['p', 'v'], ['m'], ctx);
       if (!o) return;
       if (o.reste.length === 0) { ctx.err(T.erreurs.manque('mkdir', 'dossier')); ctx.code = 1; return; }
+      let modeDemande;
+      if (o.valeurs.m !== undefined) {
+        const cl = analyserMode(o.valeurs.m);
+        if (cl === null) { ctx.err(T.erreurs.autre('mkdir', `invalid mode ‘${o.valeurs.m}’`)); ctx.code = 1; return; }
+        modeDemande = appliquerMode(cl, 0o777 & ~umaskShell, true, umaskShell);
+      }
       for (const arg of o.reste) {
         const c = chemin(arg);
         try {
           if (c === '/') throw new ErreurDisque('existe', 'racine');
           if (existe(c)) { if (o.opts.has('p') && type(c) === 'dossier') continue; throw new ErreurDisque('existe', c, { chemin: c }); }
           if (!o.opts.has('p') && !existe(parent(c))) throw new ErreurDisque('introuvable', parent(c));
-          await disque.creerDossier(c);
+          if (o.opts.has('p') && o.opts.has('v')) { // -pv : chaque dossier créé en chemin est annoncé
+            const morceaux = arg.split('/').filter((x) => x !== ''); let cumul = arg.startsWith('/') ? '' : null;
+            for (const m of morceaux) {
+              cumul = cumul === null ? m : `${cumul}/${m}`;
+              if (!existe(chemin(cumul))) { await disque.creerDossier(chemin(cumul), cumul === arg.replace(/\/+$/, '') && modeDemande !== undefined ? { mode: modeDemande } : undefined); ctx.out(`mkdir: created directory ${citerNom(cumul)}\n`); }
+            }
+            continue;
+          }
+          await disque.creerDossier(c, modeDemande === undefined ? undefined : { mode: modeDemande });
+          if (o.opts.has('v')) ctx.out(`mkdir: created directory ${citerNom(arg)}\n`);
         } catch (e) { erreurDisque('mkdir', ctx, e, arg); }
       }
     },
@@ -26472,8 +27148,8 @@ function creerShell(optionsShell) {
       for (const arg of o.reste) {
         const c = chemin(arg);
         if (c === '/') { ctx.err(T.erreurs.racine('rm')); ctx.code = 1; continue; }
-        if (!existe(c)) { if (!o.opts.has('f')) { ctx.err(T.erreurs.introuvable('rm', arg)); ctx.code = 1; } continue; }
-        if (type(c) === 'dossier' && !o.opts.has('r') && !o.opts.has('R')) { ctx.err(T.erreurs.estDossier('rm', arg)); ctx.code = 1; continue; }
+        if (!existeLien(c)) { if (!o.opts.has('f')) { ctx.err(T.erreurs.introuvable('rm', arg)); ctx.code = 1; } continue; }
+        if (typeLien(c) === 'dossier' && !o.opts.has('r') && !o.opts.has('R')) { ctx.err(T.erreurs.estDossier('rm', arg)); ctx.code = 1; continue; }
         try {
           await disque.supprimer(c);
           if (cwd === c || cwd.startsWith(`${c}/`)) { cwd = parent(c); env.set('PWD', cwd); }
@@ -26487,7 +27163,7 @@ function creerShell(optionsShell) {
         const c = chemin(arg);
         if (c === '/') { ctx.err(T.erreurs.racine('rmdir')); ctx.code = 1; continue; }
         if (!existe(c)) { ctx.err(T.erreurs.introuvable('rmdir', arg)); ctx.code = 1; continue; }
-        if (type(c) !== 'dossier') { ctx.err(T.erreurs.pasDossier('rmdir', arg)); ctx.code = 1; continue; }
+        if (type(c) !== 'dossier' || (infoLien(c)?.lien === true && !arg.endsWith('/'))) { ctx.err(T.erreurs.pasDossier('rmdir', arg)); ctx.code = 1; continue; }
         if (disque.lister(c).length > 0) { ctx.err(T.erreurs.nonVide('rmdir', arg)); ctx.code = 1; continue; }
         try { await disque.supprimer(c); } catch (e) { erreurDisque('rmdir', ctx, e, arg); }
       }
@@ -26564,11 +27240,26 @@ function creerShell(optionsShell) {
       ctx.out(r.sortie);
     },
     stat(ctx) {
-      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
-      for (const arg of ctx.args) {
+      const args = [...ctx.args]; let format = null; let suivre = false; let terse = false; const fichiers = []; let fin = false;
+      for (let k = 0; k < args.length; k++) {
+        const a = args[k];
+        if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
+        if (a === '--') { fin = true; continue; }
+        if (a === '-L' || a === '--dereference') suivre = true;
+        else if (a === '-t' || a === '--terse') terse = true;
+        else if (a === '-c' || a === '--format') format = args[++k] ?? '';
+        else if (a.startsWith('--format=')) format = a.slice(9);
+        else if (a.startsWith('-c') && a.length > 2) format = a.slice(2);
+        else { ctx.err(T.erreurs.option('stat', a)); ctx.code = 1; return; }
+      }
+      if (fichiers.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
+      for (const arg of fichiers) {
         const c = chemin(arg);
-        if (!existe(c)) { ctx.err(T.erreurs.introuvable('stat', arg)); ctx.code = 1; continue; }
-        const i = disque.info(c);
+        const l = suivre ? null : infoLien(c);
+        if (!existe(c) && l === null) { ctx.err(T.erreurs.introuvable('stat', arg)); ctx.code = 1; continue; }
+        const i = l ?? disque.info(c);
+        if (terse && format === null) format = '%n %s %b %f %u %g %D %i %h %t %T %X %Y %Z %W %o';
+        if (format !== null) { ctx.out(`${formaterStat(format, arg, i)}\n`); continue; }
         ctx.out(`${arg}  ${i.type === 'dossier' ? T.ls.dossier : T.ls.fichier}  ${i.taille} o  ${new Date(i.modifie || 0).toISOString().slice(0, 19).replace('T', ' ')}\n`);
       }
     },
@@ -26605,11 +27296,11 @@ function creerShell(optionsShell) {
     lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {
-    const o = options(nomCmd, ctx.args, ['r', 'R', 'f'], [], ctx);
+    const o = options(nomCmd, ctx.args, ['r', 'R', 'f', 'L', 'P', 'd', 'a', 'p', 's', 'l', 'v', 'n'], [], ctx);
     if (!o) return;
     if (o.reste.length < 2) { ctx.err(T.erreurs.manque(nomCmd, o.reste.length === 0 ? 'source' : 'destination')); ctx.code = 1; return; }
     const sources = o.reste.slice(0, -1);
@@ -26617,30 +27308,54 @@ function creerShell(optionsShell) {
     const cd = chemin(dest);
     const destEstDossier = type(cd) === 'dossier';
     if (sources.length > 1 && !destEstDossier) { ctx.err(T.erreurs.pasDossier(nomCmd, dest)); ctx.code = 1; return; }
+    const recursif = o.opts.has('r') || o.opts.has('R') || o.opts.has('a');
+    const suivre = o.opts.has('L') || (!recursif && !o.opts.has('P') && !o.opts.has('d')); // comme GNU cp : les liens ne sont suivis que sans -R, ou avec -L
+    const decode = new TextDecoder();
+    /** Les droits d'un fichier créé par `cp` : ceux de la source sans le umask (ceux de la source tels quels avec -p) ; rien à noter pour les droits par défaut. */
+    const droitsCopie = (mode) => { const m = o.opts.has('p') || o.opts.has('a') ? mode : mode & ~umaskShell; return m === 0o644 ? undefined : m; };
+    const dire = (a, b) => { if (o.opts.has('v')) ctx.out(`${deplacer ? 'renamed ' : ''}${citerNom(a)} -> ${citerNom(b)}\n`); };
     for (const src of sources) {
       const cs = chemin(src);
       if (cs === '/') { ctx.err(T.erreurs.racine(nomCmd)); ctx.code = 1; continue; }
-      if (!existe(cs)) { ctx.err(T.erreurs.introuvable(nomCmd, src)); ctx.code = 1; continue; }
+      if (!existeLien(cs)) { ctx.err(T.erreurs.introuvable(nomCmd, src)); ctx.code = 1; continue; }
       const cible = destEstDossier ? joindre(cd, nomDe(cs)) : cd;
       try {
         if (cs === cible) continue;
-        if (existe(cible) && !(type(cible) === 'fichier' && type(cs) === 'fichier' && !deplacer)) {
-          if (!(type(cible) === 'fichier' && type(cs) === 'fichier')) throw new ErreurDisque('existe', cible, { chemin: cible });
-        }
+        if (o.opts.has('n') && existeLien(cible)) continue;
+        const genre = typeLien(cs); const genreCible = typeLien(cible);
+        if (existeLien(cible) && !((genreCible === 'fichier' || genreCible === 'lien') && (genre === 'fichier' || genre === 'lien'))) throw new ErreurDisque('existe', cible, { chemin: cible }); // on ne remplace qu'un fichier (ou un lien) par un fichier (ou un lien)
         if (deplacer) {
-          if (existe(cible)) { if (type(cible) === 'dossier') throw new ErreurDisque('existe', cible, { chemin: cible }); await disque.supprimer(cible); }
+          if (existeLien(cible)) { if (genreCible === 'dossier') throw new ErreurDisque('existe', cible, { chemin: cible }); await disque.supprimer(cible); }
           await disque.renommer(cs, cible);
           if (cwd === cs || cwd.startsWith(`${cs}/`)) { cwd = cible + cwd.slice(cs.length); env.set('PWD', cwd); }
+          dire(src, dest);
+        } else if (o.opts.has('s')) {
+          if (existeLien(cible)) await disque.supprimer(cible);
+          await disque.creerLien(src, cible); dire(src, dest);
+        } else if (o.opts.has('l')) {
+          if (existeLien(cible)) await disque.supprimer(cible);
+          await disque.creerLienDur(cs, cible); dire(src, dest);
+        } else if (genre === 'lien' && !suivre) {
+          if (existeLien(cible)) await disque.supprimer(cible);
+          await disque.creerLien(disque.infoLien(cs).cible, cible); dire(src, dest);
         } else if (type(cs) === 'dossier') {
-          if (!o.opts.has('r') && !o.opts.has('R')) { ctx.err(T.erreurs.estDossier(nomCmd, src)); ctx.code = 1; continue; }
-          if (cible.startsWith(`${cs}/`)) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
-          await disque.creerDossier(cible).catch((e) => { if (e.code !== 'existe') throw e; });
-          for (const e of sousFichiers(cs)) {
-            const rel = e.chemin.slice(cs.length);
-            if (e.type === 'dossier') await disque.creerDossier(cible + rel).catch((x) => { if (x.code !== 'existe') throw x; });
-            else await disque.ecrire(cible + rel, e.contenu);
+          if (!recursif) { ctx.err(T.erreurs.estDossier(nomCmd, src)); ctx.code = 1; continue; }
+          const reel = disque.cheminReel(cs);
+          if (cible.startsWith(`${reel}/`) || cible === reel) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
+          await disque.creerDossier(cible, droitsCopie(disque.mode(reel)) === undefined ? undefined : { mode: droitsCopie(disque.mode(reel)) }).catch((e) => { if (e.code !== 'existe') throw e; });
+          dire(src, dest);
+          for (const e of sousFichiers(reel)) {
+            const rel = e.chemin.slice(reel.length);
+            if (e.type === 'dossier') await disque.creerDossier(cible + rel, e.mode === undefined ? undefined : { mode: e.mode }).catch((x) => { if (x.code !== 'existe') throw x; });
+            else if (e.lien && !o.opts.has('L')) await disque.creerLien(decode.decode(e.contenu), cible + rel);
+            else await disque.ecrire(cible + rel, e.contenu, e.mode === undefined ? undefined : { mode: e.mode });
           }
-        } else await disque.ecrire(cible, lireOctets(cs));
+        } else {
+          const modeSource = disque.mode(cs);
+          await disque.ecrire(cible, lireOctets(cs), { mode: droitsCopie(modeSource) });
+          if (o.opts.has('p') || o.opts.has('a')) await disque.definirMode(disque.cheminReel(cible), modeSource);
+          dire(src, dest);
+        }
       } catch (e) { erreurDisque(nomCmd, ctx, e, src); }
     }
   }
@@ -26713,6 +27428,7 @@ function creerShell(optionsShell) {
   const interprete = creerInterprete({
     T, env, exportes, commandes, disque, chemin, existe, type, lireOctets, glob, texteErreurDisque, couleurs, maintenant,
     dossier: () => [cwd, precedent],
+    droit: (c, bit) => droit(c, bit), infoLien, umask: { lire: () => umaskShell, ecrire: (v) => { umaskShell = v; } },
     fixerDossier: ([c, p]) => { cwd = c; precedent = p; env.set('PWD', c); },
     lireLigne: lireLigne ? (invite) => lireLigne(invite) : null,
     partage, profondeur, surSortieFond,

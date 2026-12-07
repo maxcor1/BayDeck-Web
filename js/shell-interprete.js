@@ -13,6 +13,7 @@ import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, Er
 import { decoderBrut } from './texte.js';
 import { ErreurDisque } from './disque.js';
 import { analyserOptionsTimeout } from './shell-timeout.js';
+import { analyserUmask, umaskOctal, umaskSymbolique } from './shell-chmod.js';
 
 export const LIMITE_SORTIE = 1_000_000;
 const MAX_PAS = 5_000_000;
@@ -327,7 +328,7 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { poseDebug: { ...poseDebug }, entiers: new Set(entiers), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
+    return { umask: h.umask.lire(), poseDebug: { ...poseDebug }, entiers: new Set(entiers), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -339,7 +340,7 @@ export function creerInterprete(h) {
     fonctions.clear(); for (const [k, v] of p.fonctions) fonctions.set(k, v);
     alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
     lectureSeule.clear(); for (const k of p.lectureSeule) lectureSeule.add(k);
-    pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v); poseDebug = p.poseDebug;
+    pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v); poseDebug = p.poseDebug; h.umask.ecrire(p.umask);
     pileAppels.length = 0; for (const x of p.pile) pileAppels.push(x);
     portees = p.portees; params = p.params; options = p.options; getoptsSp = p.getoptsSp;
     h.fixerDossier(p.dossier);
@@ -1247,7 +1248,11 @@ export function creerInterprete(h) {
 
   const hooksTest = () => ({
     type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
-    taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.lireOctets(p).length : 0; },
+    taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.disque.info(p).taille : 0; },
+    lien: (c) => { const i = h.infoLien(h.chemin(c)); return i !== null && i.lien; },
+    droit: (c, bit) => { const p = h.chemin(c); return h.existe(p) && h.droit(p, bit); },
+    meme: (a, b) => { const x = h.chemin(a); const y = h.chemin(b); return h.existe(x) && h.existe(y) && h.disque.meme(x, y); },
+    modif: (c) => { const p = h.chemin(c); return h.existe(p) ? h.disque.info(p).modifie : null; },
     glob: (t, m) => globVersRegex(m, shoptOn('extglob'), shoptOn('nocasematch')).test(t),
     regex: (t, m) => {
       let r;
@@ -1419,8 +1424,9 @@ export function creerInterprete(h) {
       const c = h.chemin(nom);
       if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
       if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
+      if (!h.droit(c, 1)) { io.err(`${T.erreurs.autre(nom, T.script.permissionRefusee)}\n`); return 126; } // comme sous Linux : il faut le droit d'exécution (chmod +x)
       const lu = decoderBrut(h.lireOctets(c));
-      if (!lu.binaire && (/^#!\s*\S*\/?(env\s+)?(ba)?sh\b/.test(lu.texte) || /\.sh$/.test(nom))) return lancerScript(lu.texte, nom, argv.slice(1), io, true);
+      if (!lu.binaire) return lancerScript(lu.texte, nom, argv.slice(1), io, true);
       io.err(`${T.erreurs.autre(nom, T.script.nonExecutable)}\n`); return 126;
     }
     io.err(`${T.erreurs.inconnue(nom)}\n`);
@@ -1697,6 +1703,7 @@ export function creerInterprete(h) {
     },
     xargs(ctx) { return xargsCmd(ctx); },
     timeout(ctx) { return timeoutCmd(ctx); },
+    umask(ctx) { umaskCmd(ctx); },
     caller(ctx) { callerCmd(ctx); },
     yes(ctx) {
       const ligne = `${ctx.args.length === 0 ? 'y' : ctx.args.join(' ')}\n`;
@@ -2171,6 +2178,27 @@ export function creerInterprete(h) {
       if (c !== 0) echec = 123;
     }
     ctx.code = echec;
+  }
+  /** `umask [-p] [-S] [MODE]` : les droits retirés aux fichiers créés (0022 : les autres ne peuvent pas écrire). */
+  function umaskCmd(ctx) {
+    const args = [...ctx.args]; let symbolique = false; let rejouer = false;
+    while (args.length > 0 && /^-[a-zA-Z]+$/.test(args[0])) {
+      for (const l of args.shift().slice(1)) {
+        if (l === 'S') symbolique = true; else if (l === 'p') rejouer = true;
+        else { ctx.err(T.erreurs.option('umask', `-${l}`)); ctx.err('umask: usage: umask [-p] [-S] [mode]'); ctx.code = 2; return; }
+      }
+    }
+    if (args[0] === '--') args.shift();
+    const actuel = h.umask.lire();
+    if (args.length === 0) {
+      const texte = symbolique ? umaskSymbolique(actuel) : umaskOctal(actuel);
+      ctx.out(`${rejouer ? `umask ${symbolique ? '-S ' : ''}` : ''}${texte}\n`); return;
+    }
+    const v = analyserUmask(args[0], actuel);
+    if (v === null || (/^[0-7]+$/.test(args[0]) && parseInt(args[0], 8) > 0o7777)) {
+      ctx.err(T.erreurs.autre('umask', /^[0-9]+$/.test(args[0]) ? `${args[0]}: octal number out of range` : `\`${args[0].replace(/^[ugoa]*/, '')[0] ?? args[0]}': invalid symbolic mode ${/^[ugoa]*[-+=]/.test(args[0]) ? 'character' : 'operator'}`)); ctx.code = 1; return;
+    }
+    h.umask.ecrire(v);
   }
   /** `caller [N]` : la ligne, la fonction et le fichier d'où la fonction courante a été appelée (N : le Nᵉ appel au-dessus) ; 1 hors fonction. */
   function callerCmd(ctx) {

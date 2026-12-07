@@ -20,11 +20,13 @@ function unaire(op, v, h) {
     case '-e': return h.type(v) !== null;
     case '-f': return h.type(v) === 'fichier';
     case '-d': return h.type(v) === 'dossier';
-    case '-r': case '-w': return h.type(v) !== null;
-    case '-x': return h.type(v) === 'dossier';
+    case '-r': return h.droit ? h.droit(v, 4) : h.type(v) !== null;
+    case '-w': return h.droit ? h.droit(v, 2) : h.type(v) !== null;
+    case '-x': return h.droit ? h.droit(v, 1) : h.type(v) === 'dossier';
+    case '-L': case '-h': return h.lien ? h.lien(v) : false;
     case '-s': return h.type(v) === 'fichier' && h.taille(v) > 0;
     case '-v': return h.variable ? h.variable(v) : false;
-    default: return false; // -L -h -b -c -p -S -t : rien de tel sur le disque virtuel
+    default: return false; // -b -c -p -S -t : rien de tel sur le disque virtuel
   }
 }
 
@@ -41,7 +43,10 @@ function binaire(op, a, b, h, citeB = true) {
     case '-le': return entier(a) <= entier(b);
     case '-gt': return entier(a) > entier(b);
     case '-ge': return entier(a) >= entier(b);
-    default: return false; // -nt -ot -ef : pas de dates comparables ici
+    case '-ef': return h.meme ? h.meme(a, b) : false;
+    case '-nt': { const x = h.modif ? h.modif(a) : null; const y = h.modif ? h.modif(b) : null; return x !== null && (y === null || x > y); }
+    case '-ot': { const x = h.modif ? h.modif(a) : null; const y = h.modif ? h.modif(b) : null; return y !== null && (x === null || x < y); }
+    default: return false;
   }
 }
 

@@ -178,7 +178,8 @@ test('scripts : sh fichier, ./fichier, source, arguments, eval, alias, type', as
     '/p/lib.sh': 'ajouter() { echo $(($1 + $2)); }\nconstante=42\n',
   });
   assert.equal(await sortie(m, 'x=orig; sh s.sh a b; echo $x'), 'args: 2 a b s.sh\norig\n');
-  assert.equal(await sortie(m, './s.sh u v'), 'args: 2 u v ./s.sh\n');
+  assert.equal((await m.lancer('./s.sh u v')).code, 126, 'sans le droit d\'exécution : Permission denied');
+  assert.equal(await sortie(m, 'chmod +x s.sh; ./s.sh u v'), 'args: 2 u v ./s.sh\n');
   assert.equal(await sortie(m, 'source lib.sh; ajouter 2 3; echo $constante; . lib.sh'), '5\n42\n');
   assert.equal(await sortie(m, 'eval "y=5; echo \\$y"'), '5\n');
   assert.equal(await sortie(m, 'alias ll="ls -1"; ll; type ll'), 'lib.sh\ns.sh\nll est un alias pour « ls -1 »\n');

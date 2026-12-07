@@ -69,7 +69,7 @@ export function creerAides(outils) {
     if (['sh', 'bash'].includes(ext)) return '1;32';
     return null;
   };
-  const colorierNom = (actif, nom, estDossier) => { const c = actif ? nomsParCategorie(nom, estDossier) : null; return c ? `\u001b[${c}m${nom}\u001b[0m` : nom; };
+  const colorierNom = (actif, nom, estDossier, genre = null) => { const c = actif ? (genre === 'lien' ? '1;36' : genre === 'orphelin' ? '40;31;01' : genre === 'exec' ? '1;32' : nomsParCategorie(nom, estDossier)) : null; return c ? `\u001b[${c}m${nom}\u001b[0m` : nom; };
 
   const comparerNoms = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
