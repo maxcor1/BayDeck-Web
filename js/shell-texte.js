@@ -86,7 +86,7 @@ const octetEchappe = (v) => { const o = v & 255; return o < 128 ? String.fromCha
 
 /** Recompose les octets marqués par `octetEchappe` en caractères UTF-8 (`\303\251` donne é). Un octet invalide donne U+FFFD, comme `$'…'`. */
 export function fusionnerOctets(texte) {
-  return texte.replace(/[\uDC80-\uDCFF]+/g, (m) => new TextDecoder().decode(Uint8Array.from(m, (c) => c.charCodeAt(0) - 0xDC00)));
+  return texte.replace(/[\uDC80-\uDCFF]+/g, (m) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(Uint8Array.from(m, (c) => c.charCodeAt(0) - 0xDC00)));
 }
 
 /**

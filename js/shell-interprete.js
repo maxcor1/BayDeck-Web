@@ -762,9 +762,9 @@ export function creerInterprete(h) {
         if (texte === DEV_NULL) { entree = { texte: '', pos: 0 }; continue; }
         const c = h.chemin(texte);
         if (!h.existe(c) || h.type(c) === 'dossier') { throw new ErreurExec(h.type(c) === 'dossier' ? T.erreurs.estDossier('', texte).replace(/^ ?: ?/, '') : T.erreurs.introuvable('', texte).replace(/^ ?: ?/, '')); }
-        const lu = decoder(h.lireOctets(c));
+        const octets = h.lireOctets(c); const lu = decoder(octets);
         if (lu.binaire) throw new ErreurExec(T.erreurs.binaire('', texte).replace(/^ ?: ?/, ''));
-        entree = { texte: lu.texte, pos: 0 }; continue;
+        entree = { texte: lu.texte, pos: 0, taille: octets.length }; continue; // `taille` : la commande sait que c'est un fichier (largeur des colonnes de `wc`)
       }
       if (r.op === '<&') continue;
       if (r.op === '>&' && /^(\d|-)$/.test(texte)) {

@@ -6,6 +6,7 @@ import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
 import { decoder } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte } from './shell-texte.js';
+import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
 import { creerCommandesFichiers } from './shell-commandes-fichiers.js';
 import { creerCommandesArchives } from './shell-commandes-archives.js';
 import { creerCommandeNode } from './shell-commande-node.js';
@@ -240,19 +241,31 @@ export function creerShell(optionsShell) {
     async cp(ctx) { await copier('cp', ctx, false); },
     async mv(ctx) { await copier('mv', ctx, true); },
     wc(ctx) {
-      const o = options('wc', ctx.args, ['l', 'w', 'c', 'm', 'L'], [], ctx);
-      if (!o) return;
-      const choix = ['l', 'w', 'c'].filter((k) => o.opts.has(k) || o.opts.has('m') && k === 'c');
-      const colonnes = choix.length === 0 ? ['l', 'w', 'c'] : choix;
-      const ents = entrees('wc', o.reste, ctx);
-      const compter = (t) => ({ l: (t.match(/\n/g) ?? []).length, w: (t.trim() === '' ? 0 : t.trim().split(/\s+/).length), c: new TextEncoder().encode(t).length });
-      const lignes = ents.map((e) => ({ nom: e.nom === '-' ? '' : e.nom, ...compter(e.texte) }));
-      const total = lignes.reduce((t, r) => ({ l: t.l + r.l, w: t.w + r.w, c: t.c + r.c }), { l: 0, w: 0, c: 0 });
-      // Largeur des nombres comme GNU wc : 1 pour un seul nombre d'une seule source, 7 pour l'entrée standard, sinon les chiffres du plus grand total d'octets
-      const largeur = colonnes.length === 1 && lignes.length === 1 ? 1 : (o.reste.length === 0 ? 7 : Math.max(1, String(total.c).length));
-      const ecrire = (r, nom) => ctx.out(`${colonnes.map((k) => String(r[k]).padStart(largeur)).join(' ')}${nom ? ` ${nom}` : ''}\n`);
-      lignes.forEach((r) => ecrire(r, r.nom));
-      if (lignes.length > 1) ecrire(total, 'total');
+      const o = analyserOptionsWc(ctx.args);
+      if (o.erreur) { ctx.err(T.erreurs.option('wc', o.erreur)); ctx.code = 1; return; } // GNU wc : code 1
+      const operandes = o.fichiers.length === 0 ? ['-'] : o.fichiers;
+      const lignes = []; const tailles = []; const decodeur = new TextDecoder('utf-8', { ignoreBOM: true }); // ignoreBOM : un U+FEFF du début est un caractère à compter
+      for (const arg of operandes) {
+        if (arg === '-') {
+          if (ctx.stdin === null && o.fichiers.length === 0) return; // pas d'entrée standard : rien à compter
+          const texte = ctx.stdin ?? '';
+          tailles.push(ctx.entree?.taille ?? null); // fichier redirigé : sa taille ; tube ou here-document : null
+          lignes.push({ nom: o.fichiers.length === 0 ? '' : '-', compte: compterTexte(texte) });
+          continue;
+        }
+        if (arg === '/dev/null') { tailles.push(null); lignes.push({ nom: arg, compte: compterTexte('') }); continue; } // un périphérique : zéro partout, largeur 7
+        const c = chemin(arg);
+        if (!existe(c)) { ctx.err(T.erreurs.introuvable('wc', montrer(arg))); ctx.code = 1; tailles.push(undefined); continue; }
+        if (type(c) === 'dossier') { // GNU wc : le message, puis une ligne de zéros
+          ctx.err(T.erreurs.estDossier('wc', montrer(arg))); ctx.code = 1; tailles.push(null);
+          lignes.push({ nom: arg, compte: { l: 0, w: 0, m: 0, c: 0, L: 0 } });
+          continue;
+        }
+        const octets = lireOctets(c);
+        tailles.push(octets.length);
+        lignes.push({ nom: arg, compte: compterTexte(decodeur.decode(octets), octets.length) });
+      }
+      ctx.out(formaterWc({ colonnes: o.colonnes, total: o.total, lignes, tailles, nbOperandes: operandes.length }));
     },
     stat(ctx) {
       if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }

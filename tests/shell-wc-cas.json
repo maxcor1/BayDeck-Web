@@ -1,0 +1,1282 @@
+[
+ {
+  "src": "printf 'a b\\nc\\n' | wc",
+  "sortie": "      2       3       6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -l",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -w",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -c",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -m",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -L",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc' | wc",
+  "sortie": "      1       3       5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '' | wc",
+  "sortie": "      0       0       0\n",
+  "code": 0
+ },
+ {
+  "src": "printf '' | wc -L",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\n\\n' | wc",
+  "sortie": "      2       0       2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '  a   b  \\n' | wc -w",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | wc -L",
+  "sortie": "9\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\tab\\n' | wc -L",
+  "sortie": "10\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abcdefgh\\tx\\n' | wc -L",
+  "sortie": "17\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab\\ncdefg\\nxyz' | wc -L",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'caf\\xc3\\xa9' | wc",
+  "sortie": "      1       1       6\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'caf\\xc3\\xa9' | wc -m",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'caf\\xc3\\xa9' | wc -c",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'caf\\xc3\\xa9' | wc -L",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xe6\\x97\\xa5\\xe6\\x9c\\xac' | wc -m",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xe6\\x97\\xa5\\xe6\\x9c\\xac' | wc -c",
+  "sortie": "7\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xe6\\x97\\xa5\\xe6\\x9c\\xac' | wc -L",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'a\\xe6\\x97\\xa5b' | wc -L",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xe2\\x82\\xac uro' | wc -mcw",
+  "sortie": "      2       6       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'e\\xcc\\x81' | wc -mL",
+  "sortie": "      3       1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xf0\\x9f\\x98\\x80' | wc -mcL",
+  "sortie": "      2       5       2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -cmlwL",
+  "sortie": "      2       3       6       6       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -Lwcl",
+  "sortie": "      2       3       6       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -lc",
+  "sortie": "      2       6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -cl",
+  "sortie": "      2       6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -l -w",
+  "sortie": "      2       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -mc",
+  "sortie": "      6       6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --lines",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --words",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --bytes",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --chars",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --max-line-length",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --lines --words",
+  "sortie": "      2       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --li",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --ch",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --m; echo code=$?",
+  "sortie": "3\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc --foo; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -z; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' | wc -5; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc f1",
+  "sortie": "2 3 6 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc -l f1",
+  "sortie": "2 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc -m f1",
+  "sortie": "6 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc -L f1",
+  "sortie": "3 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc -lc f1",
+  "sortie": "2 6 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'xyz\\n' > f2; wc f1 f2",
+  "sortie": " 2  3  6 f1\n 1  1  4 f2\n 3  4 10 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'xyz\\n' > f2; wc -l f1 f2",
+  "sortie": " 2 f1\n 1 f2\n 3 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'xyz\\n' > f2; wc -c f1 f2",
+  "sortie": " 6 f1\n 4 f2\n10 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'xyz\\n' > f2; wc -L f1 f2",
+  "sortie": " 3 f1\n 3 f2\n 3 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'xyz\\n' > f2; wc -m f1 f2",
+  "sortie": " 6 f1\n 4 f2\n10 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'xyz\\n' > f2; wc -lw f1 f2",
+  "sortie": " 2  3 f1\n 1  1 f2\n 3  4 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'xyz\\n' > f2; wc -mL f1 f2",
+  "sortie": " 6  3 f1\n 4  3 f2\n10  3 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf '%s\\n' $'caf\\xc3\\xa9\\xe6\\x97\\xa5' > f2; wc -m f1 f2",
+  "sortie": " 6 f1\n 6 f2\n12 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf '%s\\n' $'caf\\xc3\\xa9\\xe6\\x97\\xa5' > f2; wc -L f1 f2",
+  "sortie": " 3 f1\n 6 f2\n 6 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf '%s\\n' $'caf\\xc3\\xa9\\xe6\\x97\\xa5' > f2; wc f1 f2",
+  "sortie": " 2  3  6 f1\n 1  1  9 f2\n 3  4 15 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'q\\n' | wc f1 -",
+  "sortie": "      2       3       6 f1\n      1       1       2 -\n      3       4       8 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; printf 'q\\n' | wc - f1",
+  "sortie": "      1       1       2 -\n      2       3       6 f1\n      3       4       8 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'q\\n' | wc -",
+  "sortie": "      1       1       2 -\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'q\\n' | wc -l -",
+  "sortie": "1 -\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc f1 absent; echo code=$?",
+  "sortie": "2 3 6 f1\n2 3 6 total\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc absent f1; echo code=$?",
+  "sortie": "2 3 6 f1\n2 3 6 total\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "wc absent; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc -l f1 absent f1; echo code=$?",
+  "sortie": " 2 f1\n 2 f1\n 4 total\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; wc d; echo code=$?",
+  "sortie": "      0       0       0 d\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "mkdir d; printf 'x\\n' > f1; wc f1 d; echo code=$?",
+  "sortie": "      1       1       2 f1\n      0       0       0 d\n      1       1       2 total\ncode=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc f1 f1 f1",
+  "sortie": " 2  3  6 f1\n 2  3  6 f1\n 2  3  6 f1\n 6  9 18 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc -- f1",
+  "sortie": "2 3 6 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' > ./-l; wc -- -l",
+  "sortie": "1 1 2 -l\n",
+  "code": 0
+ },
+ {
+  "src": ": > vide; wc vide",
+  "sortie": "0 0 0 vide\n",
+  "code": 0
+ },
+ {
+  "src": ": > vide; : > vide2; wc vide vide2",
+  "sortie": "0 0 0 vide\n0 0 0 vide2\n0 0 0 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc < f1",
+  "sortie": "2 3 6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; wc -l < f1",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\nc\\n' > f1; cat f1 | wc -c",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\xc2\\xa0b c\\n' | wc -w",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'a\\xc2\\xa0b c' | wc -w",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'a\\xe3\\x80\\x80b c' | wc -w",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'a\\xe2\\x80\\x83b c' | wc -w",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'a\\xe2\\x80\\xafb c' | wc -w",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\vb\\fc\\rd\\n' | wc -w",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\rb\\n' | wc -L",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\fb\\n' | wc -L",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\x01b\\n' | wc -L",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab\\x08c\\n' | wc -L",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 12 | wc",
+  "sortie": "     12      12      27\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 12 | wc -l",
+  "sortie": "12\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 1000 > g; wc g",
+  "sortie": "1000 1000 3893 g\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 1000 > g; seq 1 5 > h; wc g h",
+  "sortie": "1000 1000 3893 g\n   5    5   10 h\n1005 1005 3903 total\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 1000 > g; seq 1 5 > h; wc -l g h",
+  "sortie": "1000 g\n   5 h\n1005 total\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 1000 > g; seq 1 5 > h; wc -w g h",
+  "sortie": "1000 g\n   5 h\n1005 total\n",
+  "code": 0
+ },
+ {
+  "src": "echo hello world | wc -w",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "echo | wc",
+  "sortie": "      1       0       1\n",
+  "code": 0
+ },
+ {
+  "src": "echo -n | wc",
+  "sortie": "      0       0       0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | wc -l -l",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' | wc -ll",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b c\\n' > f1; wc -w f1 < /dev/null",
+  "sortie": "3 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0a\\x0a\\x0a\\x08\\U00000378\\x41\\U00001680\\x0a' | wc -w",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00003000\\U000000e9\\U00004e2d\\U000000ad' | wc -c",
+  "sortie": "10\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000300\\U000020ac\\U00000085' | wc -w",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x09\\U0010ffff\\U00004e2d\\U000020ac\\U0000ac00\\x41\\U0000202f\\U00000378\\U0001f600' | wc -m",
+  "sortie": "9\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000ad\\U0000202f\\U0010ffff\\U00001100\\U0000200b\\U00000085\\U0000200b\\U00002060\\x01\\x41' | wc -m",
+  "sortie": "10\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00002060\\U00000301\\x20\\x41\\x0a\\x01\\U00001680\\U00002007\\U0010ffff\\U0000202f\\x0a\\x20' | wc -w",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0a\\U00002060\\x09\\U000000a0\\U00002003\\U000000a0\\x0a\\U000000e9\\U00001680\\U00002060\\U0000202f\\U00002060\\U000000ad\\x0c' | wc -lwmcL",
+  "sortie": "      2       2      14      30      11\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0010ffff\\x08\\U00003042\\U000000e9\\U00002028\\x08\\U00001680\\x08\\U0000200b\\x20\\x0b\\U00000300' | wc ",
+  "sortie": "      0       4      25\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000ad\\U00003000\\U00001680' | wc -lwmcL",
+  "sortie": "      0       1       3       8       4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x01\\U0000feff\\x09\\x0c\\U00001100\\x01\\U00001100\\U000020ac\\x0d\\U00000378\\x09\\x20\\U0000feff' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000202f\\x0a\\U000000a0' | wc -l",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000feff\\U00002007' | wc -lwmcL",
+  "sortie": "      0       1       2       6       1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00002003\\x0d\\U00000300\\U0010ffff\\U00002060\\U00000085\\U0000ff21\\U00000085\\x41\\U00002007\\x0a\\U00003042\\U000000a0' | wc -mL",
+  "sortie": "     13       4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000ad\\U0000202f\\x41\\U000000ad\\U00003000' | wc -m",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00001680\\U0000ac00\\U00000085\\x09\\x0a\\U00002028\\U0001f600\\x7f\\U00000378\\x0a\\U00002028\\x0a' | wc ",
+  "sortie": "      3       2      25\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000202f\\x0c\\U000003b1\\U0000ff21\\x62\\U0000200b\\U000003b1\\x01\\U000000a0\\x0c\\U000003b1' | wc -c",
+  "sortie": "21\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00002003\\U00000300\\U00002028' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0a\\U00001680\\U0000ff21' | wc -wL",
+  "sortie": "      1       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0010ffff\\x08\\x0b\\U0001f600\\U000000ad\\U00002003\\U00000085\\U000000ad\\U0000202f\\U00000378\\U0000feff' | wc ",
+  "sortie": "      0       4      27\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0a\\U0000202f\\x0b\\U0000ff21\\x0a\\x0a\\x41\\x20' | wc ",
+  "sortie": "      3       2      12\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x7f\\U00002007\\U000000a0\\U00001680\\U000000ad\\x09\\x7f\\U000003b1' | wc -m",
+  "sortie": "8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x41\\x0d\\U00003000\\U00003000\\U000000a0' | wc -L",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000300\\U0000ff21\\U00000301\\U000000ad\\x0b\\x0d\\U0000202f\\x08' | wc -c",
+  "sortie": "15\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0001f600\\U000000a0\\x20\\U000000ad\\U0000200b\\U0010ffff\\U0010ffff\\x0b\\U00001680\\x0c\\U0001f1e6\\U00004e2d\\U00001100' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000ad\\U00002003\\x09' | wc -lwmcL",
+  "sortie": "      0       1       3       6       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0001f1e6\\U00002007\\U0001f600\\x09\\x0c\\U00004e2d\\U0000ff21\\U0010ffff\\U000003b1\\x0b\\U000000a0\\U00004e2d' | wc -lwmcL",
+  "sortie": "      0       4      12      31       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000ad\\x0a\\U0000ff21\\U00002060\\x41\\U0001f600\\U0000ff21\\x0c\\x0b\\U00002003' | wc -mL",
+  "sortie": "     10       7\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000ff21\\U0010ffff\\x20\\U000003b1\\x0b\\U0000200b\\U00002007\\U00001680\\U00002007\\U0000202f\\U00001100\\U0001f1e6\\U000000a0' | wc -wL",
+  "sortie": "      4      12\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0001f1e6\\U0000feff\\x08\\x0c\\U0000feff\\U0000ff21\\U0010ffff\\x0a\\U00002028\\U00002007\\x08\\x09' | wc -l",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000a0\\U00001100\\U0000200b\\x09\\U00002007\\U000003b1\\U00001680\\U00000085\\U00000300\\U00004e2d\\U00000378\\U00000085\\U0000202f' | wc -L",
+  "sortie": "14\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000ff21\\x20\\U00003042\\U00000301\\U00000085\\U0000feff' | wc -wL",
+  "sortie": "      2       5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0001f600\\x7f\\U0000202f\\U00004e2d\\U000000a0\\x09\\U00002003' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000301\\U000003b1\\U00002028\\U0010ffff\\U00003042\\U00000301\\U0000200b\\x08\\x62' | wc -wL",
+  "sortie": "      2       4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x08\\x0b\\U00002028\\U000020ac\\x41\\U00002007\\x62\\U0000ff21\\U000003b1\\U000003b1\\U000000ad\\U00001680\\U0001f1e6\\x41' | wc -mL",
+  "sortie": "     14      12\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000378\\U00000085\\U0010ffff\\U0000feff\\U0001f1e6\\x41\\U0000ff21\\U00000378\\U00000085' | wc -wL",
+  "sortie": "      1       4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00003042\\U00003000\\U00003000\\U00000300\\x0d\\U0000ff21\\U00000085\\x20\\x0a\\x01\\U000000ad\\x0a\\x20\\U0001f600' | wc -m",
+  "sortie": "14\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000301\\x09\\U0010ffff\\U0000ff21\\U00004e2d\\U0000ac00' | wc ",
+  "sortie": "      0       2      16\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000020ac\\U00002060\\U0000200b\\x20\\U00002060\\x0b\\U00000378\\U00000378\\U00002003\\x01\\x0c\\U000000a0' | wc -wL",
+  "sortie": "      4       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000200b' | wc -wL",
+  "sortie": "      1       0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x20\\x20\\U0000200b\\x0d\\U00000301' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000300\\U00001680\\U0000202f' | wc ",
+  "sortie": "      0       1       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x7f\\U00000300\\U000000a0\\U00003000\\U00001100\\x0a\\x01\\U00000301\\U000003b1\\U00001680' | wc -m",
+  "sortie": "10\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0b\\U0001f600\\U00001680\\U000000ad\\x7f\\x09\\x20\\U000020ac\\U00002028\\U0000200b\\x20\\x41' | wc -c",
+  "sortie": "24\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0010ffff' | wc -c",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x20' | wc -m",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x62\\x0a\\x09\\x0a\\U00000300\\U00002007' | wc ",
+  "sortie": "      2       2       9\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0d\\x0a\\x08\\U000020ac\\x01\\U000000a0\\x0d\\x08\\x0a\\U0000feff\\U00004e2d\\x0c' | wc ",
+  "sortie": "      2       3      19\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x09\\x09\\U00000085\\U00001680\\U00000301\\U0000200b\\U00000085\\U00001680\\U0010ffff\\U0000200b\\U000000e9\\U0000202f\\U00000085' | wc -mL",
+  "sortie": "     13      20\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000378\\U00002060\\U0000feff\\x20\\U00000301\\U00003000\\x01\\x0c\\x62\\U00000300\\U00000301' | wc -w",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0b\\x62' | wc -w",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000a0\\U0000ff21\\U0000202f\\x41\\x0d' | wc -lwmcL",
+  "sortie": "      0       2       5      10       5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000301\\U0000ac00\\x41\\U00002003\\U00001680\\U0000200b' | wc ",
+  "sortie": "      0       2      15\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000ff21\\U00002003\\x09\\x20\\U00002028\\U000000e9\\x20\\U0000200b' | wc -m",
+  "sortie": "8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x20\\U00002060\\U00001680\\x20\\x20\\U00004e2d\\x0b\\U000003b1\\U00002003' | wc -mL",
+  "sortie": "      9       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000202f' | wc ",
+  "sortie": "      0       0       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000300\\U000000e9\\x0a\\x20\\U0010ffff' | wc -c",
+  "sortie": "10\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000301' | wc -L",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000020ac\\x0d\\U0001f1e6\\U0000202f\\U0000ac00\\x0a\\U0010ffff\\x09\\U0000200b\\U000000e9\\x41\\U00003042\\U0001f1e6' | wc -l",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00001680\\U00000378\\U0001f600\\U00001100\\U000000ad\\x0b\\U00003042\\U00002060\\x20\\U0000ac00\\U00002028' | wc -wL",
+  "sortie": "      3      11\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0010ffff\\x62\\U000003b1\\U00002060\\x62\\U0000202f\\U00003000' | wc -m",
+  "sortie": "7\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000300\\x01\\U00001680\\x0b\\x0a\\x20\\x08\\U00003042\\U00003042\\U0000200b\\U00000300\\U00000301\\x0b' | wc -l",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x09' | wc -wL",
+  "sortie": "      0       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000378\\U000020ac\\U00003000\\U0001f1e6' | wc -c",
+  "sortie": "12\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000085\\x41\\x09\\x20\\U00001100\\x09\\x62\\U0001f600\\U000020ac\\U00000301\\U000003b1\\U00000378\\x0a' | wc -lwmcL",
+  "sortie": "      1       3      13      24      21\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000003b1' | wc -m",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0001f1e6\\U00000378\\U00000378\\U00002060\\x41' | wc -mL",
+  "sortie": "      5       2\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x01\\U00000085\\U0000200b\\U0001f600\\U00000378\\U000020ac\\x20\\U000000ad' | wc ",
+  "sortie": "      0       2      18\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x09\\x41\\U00000378\\U0001f1e6\\x0a\\U000000e9' | wc ",
+  "sortie": "      1       2      11\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000003b1\\x62\\x20\\U000003b1' | wc -m",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00002003\\U0000202f\\U0000ff21\\U00002003\\x0b\\x09\\x0d\\x0c\\U000020ac\\U00000378\\U000020ac\\U000000ad\\U0000ac00' | wc -mL",
+  "sortie": "     13       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00001100\\x0b\\U00002003\\U000000a0\\U0000ac00\\U00003042\\U00001100\\U000000ad\\x20\\x0a\\U00002060' | wc -m",
+  "sortie": "11\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x08\\U00001680\\x0a\\U00004e2d\\U00002028\\U00002060\\U0001f1e6' | wc ",
+  "sortie": "      1       3      18\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0d\\U0000ff21\\x08\\U00001100\\U0000200b\\U00003000\\U000000ad\\U000000e9\\U00004e2d' | wc -lwmcL",
+  "sortie": "      0       2       9      21      10\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x62\\U00002007\\U0000200b\\U0000202f\\x09\\U000003b1\\x0d\\U0000200b\\x0d\\U0000ac00\\U00004e2d\\U00002003\\U00000378\\x0a' | wc -w",
+  "sortie": "6\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0a\\U00001680\\x0b\\U00000301\\x20\\x09\\U00004e2d\\U00000378\\x20\\U00004e2d\\x08\\x20' | wc -L",
+  "sortie": "14\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0001f1e6' | wc -wL",
+  "sortie": "      1       1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0d\\x62\\x09\\U00003042\\U00000300\\x0d\\x0c\\x20\\x0a\\U00002028\\x0a\\U000000e9\\U00002060\\x62' | wc -mL",
+  "sortie": "     14      10\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00004e2d\\x0c\\U000000a0' | wc -lwmcL",
+  "sortie": "      0       1       3       6       2\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000085\\U00001680' | wc -wL",
+  "sortie": "      1       1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00001100\\x41\\x20\\U00001680\\U000020ac\\U00003000\\U00003042\\U00001100\\U00000378\\U0000feff\\U00001100\\x62\\x62' | wc -m",
+  "sortie": "13\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000a0\\x20\\U0010ffff\\x0d\\x0a' | wc -w",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00004e2d\\x0a\\x41\\U0000ff21\\U0000200b\\U00001100\\x20' | wc -c",
+  "sortie": "15\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000301\\U00002028\\x09\\U00001680\\U000000ad\\U00004e2d\\x20\\U000003b1\\U0001f1e6\\U00002060\\U0000202f' | wc -mL",
+  "sortie": "     11      16\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x20' | wc ",
+  "sortie": "      0       0       1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000ac00\\x41\\x62\\U0000202f\\U00000378\\x0b\\x0a\\x41\\U00002007\\x0d' | wc -wL",
+  "sortie": "      3       5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00001680\\U00000378\\U000020ac' | wc -w",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000feff\\U00000301\\U000003b1\\U00000085\\U0000ac00\\U00000085\\U00001100\\x7f\\U00003042\\x20\\U000003b1\\x41\\U0010ffff\\x0c' | wc -c",
+  "sortie": "30\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00003000\\x0a\\U0001f1e6' | wc -m",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0b\\x41\\U0000202f\\U00000378\\x41\\x0a\\U000000a0\\U0000ff21\\U000000a0\\U0001f1e6\\U00000300\\x0a\\U000000a0\\U000000e9' | wc -c",
+  "sortie": "27\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00001100\\U0000ac00\\x08\\U00002028\\U00000378\\U0000feff\\U00003000\\U00002003' | wc -wL",
+  "sortie": "      2       7\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0001f1e6\\x0c\\x09\\U00000378\\U00003042\\x62\\U0001f1e6\\U00001680\\U0010ffff' | wc -m",
+  "sortie": "9\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x20\\U00004e2d' | wc -L",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000a0\\U0000ff21\\x0b\\U000000e9\\U0000ff21\\U00001680\\U0000ac00\\U0010ffff\\U00000378\\x41\\x20\\x20\\x20' | wc -m",
+  "sortie": "13\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00003000\\U00002007\\x08\\U0000200b\\x20\\U00000300\\x0b\\x08\\x62\\U0000202f\\U00000300\\U00002028\\x20' | wc -m",
+  "sortie": "13\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000200b\\U0001f1e6\\U0010ffff\\U00002028\\U00001100\\U0001f600\\x41\\x08' | wc -c",
+  "sortie": "23\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000ac00\\U00002028\\x01\\U00002003\\U0000ff21\\U00001100\\x0a' | wc ",
+  "sortie": "      1       3      17\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0c\\x0a' | wc -w",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x41\\U000003b1\\U0010ffff\\U0000200b\\U0010ffff\\U00000301\\U000000a0\\U0001f1e6\\U00001680\\U0010ffff\\U00002060\\x08\\x0a\\U00004e2d' | wc -mL",
+  "sortie": "     14       5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x41\\x08\\x0c\\x0a' | wc -l",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x09\\x20\\x0c\\U0010ffff\\U00003042\\U00002007\\U000000ad\\U00002028\\U00002060\\U000003b1\\U0001f600\\U0000ff21\\U000020ac\\U0001f600' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00004e2d\\x01\\x09\\U0001f1e6\\U00002060\\U000000e9\\U0001f1e6\\U00003042\\U000003b1\\x20' | wc -lwmcL",
+  "sortie": "      0       3      10      24      15\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x20\\U0010ffff\\U00001100\\U00003042' | wc -mL",
+  "sortie": "      4       5\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000020ac\\x20\\U00002060\\U0000feff\\U00000085\\U00003042' | wc -L",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x09' | wc -wL",
+  "sortie": "      0       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000e9\\U0001f1e6\\x0d\\U00001100\\U0000ff21\\U000000a0\\x7f\\U0000feff\\U00002007\\U00001100\\U00002028' | wc -m",
+  "sortie": "11\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U000000e9\\x0c\\U0000feff\\U0000ff21' | wc -c",
+  "sortie": "9\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00003000\\U00002003\\U00002007\\U000000e9\\x20\\x7f\\x09\\U00001100\\x0d' | wc -c",
+  "sortie": "18\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000200b\\U000000a0\\U0000202f\\x20\\x41' | wc -lwmcL",
+  "sortie": "      0       2       5      10       4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00002003\\x0b\\U00002060\\U0001f1e6\\x20\\x0a\\x7f\\x01\\U00001680' | wc -w",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x08\\U000000ad\\x20\\U0001f600\\U00002028\\U00000300' | wc ",
+  "sortie": "      0       3      13\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00001680\\U00002007\\U000000ad\\U00002007\\U00002060\\U0000feff\\U00003000\\U00000301\\U00000301\\x0b\\U00004e2d\\x0a\\U0010ffff\\x0a' | wc -c",
+  "sortie": "34\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U0000ac00\\U000003b1\\x0a\\U00004e2d' | wc -mL",
+  "sortie": "      4       3\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000301\\x01\\U0000200b\\U000000a0\\U00003000' | wc -w",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x08' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0c\\x09\\U00002007\\U00000085\\U0001f1e6\\U00002007\\U00004e2d' | wc -m",
+  "sortie": "7\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x08\\x7f\\U00002007\\x0b' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x0a\\U00001680\\U00002007\\x20' | wc -m",
+  "sortie": "4\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00000085\\U0000feff\\U000020ac\\U0000200b\\x7f\\U0000ac00\\U0000ff21\\U000003b1' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\x7f\\x01\\x08\\U0000ff21' | wc -l",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "printf \"%s\" $'\\U00002028\\U0000feff\\x09\\U00000085' | wc -mL",
+  "sortie": "      4       8\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total=auto f1",
+  "sortie": "1 2 4 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total=auto f1 f2",
+  "sortie": "1 2 4 f1\n1 1 2 f2\n2 3 6 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total=always f1",
+  "sortie": "1 2 4 f1\n1 2 4 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total=always f1 f2",
+  "sortie": "1 2 4 f1\n1 1 2 f2\n2 3 6 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total=only f1",
+  "sortie": "1 2 4\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total=only f1 f2",
+  "sortie": "2 3 6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total=never f1 f2",
+  "sortie": "1 2 4 f1\n1 1 2 f2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --total only f1 f2",
+  "sortie": "2 3 6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; printf 'x\\n' > f2; wc --tot=only -l f1 f2",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --total=zz f1; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --total f1; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --lines=3 f1; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --l f1",
+  "sortie": "1 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --b f1",
+  "sortie": "4 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --w f1",
+  "sortie": "2 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --c f1",
+  "sortie": "4 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --ma f1",
+  "sortie": "3 f1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc --x f1; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' > f1; wc -- --lines; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "wc -; echo code=$?",
+  "sortie": "      0       0       0 -\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\0b c\\n' > bin; wc bin",
+  "sortie": "1 2 6 bin\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\0b c\\n' > bin; wc -c bin",
+  "sortie": "6 bin\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\n' > f1; wc f1 f1 f1 f1",
+  "sortie": "1 1 2 f1\n1 1 2 f1\n1 1 2 f1\n1 1 2 f1\n4 4 8 total\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; wc g",
+  "sortie": "100000 100000 588895 g\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; printf 'x\\n' > h; wc g h",
+  "sortie": "100000 100000 588895 g\n     1      1      2 h\n100001 100001 588897 total\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; wc -l g",
+  "sortie": "100000 g\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; wc -l g g",
+  "sortie": " 100000 g\n 100000 g\n 200000 total\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; wc < g",
+  "sortie": "100000 100000 588895\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; wc -l < g",
+  "sortie": "100000\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; wc - < g",
+  "sortie": "100000 100000 588895 -\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; seq 1 5 | wc - g",
+  "sortie": "      5       5      10 -\n 100000  100000  588895 g\n 100005  100005  588905 total\n",
+  "code": 0
+ },
+ {
+  "src": "seq 1 100000 > g; mkdir d; wc g d",
+  "sortie": " 100000  100000  588895 g\n      0       0       0 d\n 100000  100000  588895 total\n",
+  "code": 1
+ },
+ {
+  "src": "printf 'x\\n' > f1; wc f1 - < f1",
+  "sortie": "1 1 2 f1\n1 1 2 -\n2 2 4 total\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f1; printf 'b\\n' > f2; cat f1 f2 | wc",
+  "sortie": "      2       2       4\n",
+  "code": 0
+ },
+ {
+  "src": "for f in /dev/null; do wc $f; done",
+  "sortie": "      0       0       0 /dev/null\n",
+  "code": 0
+ },
+ {
+  "src": "wc < /dev/null",
+  "sortie": "      0       0       0\n",
+  "code": 0
+ },
+ {
+  "src": "wc -l < /dev/null",
+  "sortie": "0\n",
+  "code": 0
+ }
+]

@@ -67,7 +67,7 @@ export function decoderAnsiC(t) {
     if (d === 'c' && i + 2 < t.length) { const o = t.charCodeAt(i + 2) & 31; if (o === 0) coupe = true; else octets.push(o); i += 3; continue; }
     ajouter(`\\${d}`); i += 2;
   }
-  return new TextDecoder().decode(new Uint8Array(octets));
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(octets)); // ignoreBOM : garder un U+FEFF du début, comme bash
 }
 
 function fermer(src, depart, ouvre, ferme) {

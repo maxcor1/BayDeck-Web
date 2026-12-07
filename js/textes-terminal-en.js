@@ -246,7 +246,7 @@ export const terminalEn = {
       mv: 'mv source… destination: moves or renames',
       head: 'head [-n N] [-c N] [file…]: the first N lines (10 by default; -n -N: all but the last N)',
       tail: 'tail [-n N | -n +N] [-c N] [file…]: the last N lines (10 by default)',
-      wc: 'wc [-l] [-w] [-c] [file…]: counts lines, words, bytes',
+      wc: 'wc [-lwcmL] [--total=auto|always|only|never] [file…]: counts lines (-l), words (-w), bytes (-c), characters (-m), and the longest line (-L)',
       grep: 'grep [-invclLrEFPowxqsH] [-A N] [-B N] [-C N] [-m N] [-e pattern] pattern [file…]: searches text (--color, --include=…)',
       awk: 'awk [-F sep] [-v var=val] [-f prog] \'pattern { action }\' [file…]: processes lines split into fields ($1 $2… NF NR), print, printf, arrays, functions, sub gsub match split substr…',
       find: 'find [path…] [tests] [actions]: finds files (-name -iname -path -type -size -empty -newer -mtime -mindepth -maxdepth, ! -a -o ( ), -print -print0 -printf -delete -prune -exec cmd {} ; or +)',
