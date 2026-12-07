@@ -9288,6 +9288,17 @@ function decoder(octets, limite = LIMITE_EDITION) {
   return { binaire: false, texte: normalise, finDeLigne, mixte: types > 1, bom };
 }
 
+/**
+ * Lit les octets d'un fichier comme le fait le terminal : le texte EXACT, sans rien changer (le BOM reste un U+FEFF, `\r\n` et `\r` restent
+ * tels quels), comme un vrai bash. Même refus que `decoder` pour le binaire, l'UTF-8 invalide et les fichiers trop gros.
+ * @returns { binaire: true, raison } ou { binaire: false, texte }
+ */
+function decoderBrut(octets, limite = LIMITE_EDITION) {
+  if (octets.length > limite) return { binaire: true, raison: 'trop-gros', taille: octets.length };
+  for (let i = 0, n = Math.min(octets.length, 8192); i < n; i++) if (octets[i] === 0) return { binaire: true, raison: 'binaire' };
+  try { return { binaire: false, texte: decodeurStrict.decode(octets) }; } catch { return { binaire: true, raison: 'encodage' }; }
+}
+
 /** Remet les fins de ligne d'origine (et le BOM) et code en UTF-8. */
 function encoder(texte, { finDeLigne = 'lf', bom = false } = {}) {
   const corps = encodeur.encode(finDeLigne === 'crlf' ? texte.replace(/\n/g, '\r\n') : texte);
@@ -9490,7 +9501,7 @@ function entree(texte, debut, fin, unite, langue = null) {
 function appliquer(texte, r) {
   return texte.slice(0, r.de) + r.par + texte.slice(r.a);
 }
-return { LIMITE_EDITION, decoder, encoder, positionCurseur, nombreDeLignes, debutDeLigne, finDeLigneDe, detecterIndentation, indentationDeLigne, indenter, desindenter, BALISES_VIDES, nomDeBalise, baliseOuverte, continuationListe, entree, appliquer };
+return { LIMITE_EDITION, decoder, decoderBrut, encoder, positionCurseur, nombreDeLignes, debutDeLigne, finDeLigneDe, detecterIndentation, indentationDeLigne, indenter, desindenter, BALISES_VIDES, nomDeBalise, baliseOuverte, continuationListe, entree, appliquer };
 };
 __defs['js/edition.js'] = () => {
 // Fonctions pures d'édition (comme dans les éditeurs de code) : commenter une ligne, dupliquer, déplacer, supprimer une ligne,
@@ -18253,6 +18264,7 @@ function regexPosix(motif, { etendu = false, insensible = false, global = false,
           const f = motif.indexOf(':]', j + 2);
           if (f > 0) { const nom = motif.slice(j + 2, f); if (!(nom in CLASSES)) throw erreur('classe'); classe += CLASSES[nom]; j = f + 2; continue; }
         }
+        if (motif[j] === '\\' && 'ntrfv'.includes(motif[j + 1] ?? ' ')) { classe += `\\${motif[j + 1]}`; j += 2; continue; } // `[\r]` : GNU sed lit ces échappements aussi dans les crochets
         if (motif[j] === '\\' || motif[j] === '[') { classe += `\\${motif[j]}`; j++; continue; }
         classe += motif[j]; j++;
       }
@@ -18271,8 +18283,7 @@ function regexPosix(motif, { etendu = false, insensible = false, global = false,
       else if (d === '>') sortie += '\\b(?<=\\w)';
       else if ('wWsSbB'.includes(d)) sortie += `\\${d}`;
       else if (/[1-9]/.test(d)) sortie += `\\${d}`;
-      else if (d === 'n') sortie += '\\n';
-      else if (d === 't') sortie += '\\t';
+      else if ('ntrfv'.includes(d)) sortie += `\\${d}`; // les échappements de GNU sed : \n \t \r \f \v
       else sortie += echapper(d);
       debutPossible = false; continue;
     }
@@ -18568,7 +18579,7 @@ function remplacement(ins, m, groupes) {
     else if (c === '\\' && i + 1 < r.length) {
       const d = r[++i];
       if (/\d/.test(d)) sortie += groupes[Number(d)] ?? (d === '0' ? m : '');
-      else if (d === 'n') sortie += '\n'; else if (d === 't') sortie += '\t';
+      else if (d === 'n') sortie += '\n'; else if (d === 't') sortie += '\t'; else if (d === 'r') sortie += '\r'; else if (d === 'f') sortie += '\f'; else if (d === 'v') sortie += '\v';
       else sortie += d;
     } else sortie += c;
   }
@@ -19000,7 +19011,7 @@ __defs['js/shell-commandes-texte.js'] = () => {
 // l'écran (dernière commande d'un tube, sans redirection) : seulement alors on ajoute des couleurs, comme les vrais programmes.
 
 const { regexPosix, echappements, formaterPrintf, tr: trTexte, analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, formaterDate, lireDate, calendrier, ErreurTexte } = __m('js/shell-texte.js');
-const { decoder } = __m('js/texte.js');
+const { decoderBrut } = __m('js/texte.js');
 const { nomDe } = __m('js/disque.js');
 const { creerAides } = __m('js/shell-aides.js');
 
@@ -19069,7 +19080,7 @@ function creerCommandesTexte(o) {
             if (inclure && !inclure.test(nom)) continue;
             if (exclure && exclure.test(nom)) continue;
             if (exclureDossier && rel.split('/').slice(0, -1).some((d) => exclureDossier.test(d))) continue;
-            const lu = decoder(f.contenu, 50 * 1024 * 1024);
+            const lu = decoderBrut(f.contenu, 50 * 1024 * 1024);
             if (lu.binaire && !op.opts.has('a')) continue;
             sources.push({ nom: reste.length === 0 || arg === '.' ? rel : `${arg.replace(/\/$/, '')}/${rel}`, texte: lu.binaire ? new TextDecoder().decode(f.contenu) : lu.texte });
           }
@@ -19606,7 +19617,7 @@ __defs['js/shell-commandes-fichiers.js'] = () => {
 // Mêmes conventions que shell-commandes-texte.js (`ctx.tty` : couleurs seulement quand la sortie va à l'écran).
 
 const { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr: trTexte, formaterDate, echappements } = __m('js/shell-texte.js');
-const { decoder } = __m('js/texte.js');
+const { decoder, decoderBrut } = __m('js/texte.js');
 const { nomDe, parent, joindre, ErreurDisque } = __m('js/disque.js');
 const { creerAides } = __m('js/shell-aides.js');
 
@@ -19869,7 +19880,7 @@ function creerCommandesFichiers(o) {
         if (!op.opts.has('N')) { ctx.err(T.erreurs.introuvable('diff', absentA ? nomA : nomB)); ctx.code = 2; return; }
       }
       const octA = absentA ? new Uint8Array() : lireOctets(cA); const octB = absentB ? new Uint8Array() : lireOctets(cB);
-      const luA = decoder(octA, 50 * 1024 * 1024); const luB = decoder(octB, 50 * 1024 * 1024);
+      const luA = decoderBrut(octA, 50 * 1024 * 1024); const luB = decoderBrut(octB, 50 * 1024 * 1024);
       if (luA.binaire || luB.binaire) {
         const egaux = octA.length === octB.length && octA.every((x, k) => x === octB[k]);
         if (!egaux) { different = true; ctx.out(`${T.diff.binaires(nomA, nomB)}\n`); }
@@ -19970,7 +19981,7 @@ function creerCommandesFichiers(o) {
       const c = chemin(f);
       try {
         if (type(c) === 'dossier') throw new ErreurDisque('dossier', c, { chemin: c });
-        const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder().decode(lireOctets(c)) : '';
+        const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(lireOctets(c)) : '';
         await disque.ecrire(c, avant + texte);
       } catch (e) { erreurDisque('tee', ctx, e, f); }
     }
@@ -20625,14 +20636,14 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false, regex 
       const dernier = parts.at(-1);
       if (c === '(' && (extProf > 0 || (i > depart && '@?*+!'.includes(src[i - 1]) && dernier?.t === 'lit' && dernier.q === 'n' && dernier.s.endsWith(src[i - 1])))) { extProf++; lit(c, 'n'); i++; continue; }
       if (extProf > 0 && c === ')') { extProf--; lit(c, 'n'); i++; continue; }
-      if (extProf > 0 && (' \t\r\n|&;<>'.includes(c))) { lit(c, 'n'); i++; continue; }
+      if (extProf > 0 && (' \t\n|&;<>'.includes(c))) { lit(c, 'n'); i++; continue; }
     }
     if (mode === 'cmd') {
       if (regex) { // l'opérande de « =~ » : les parenthèses font partie du motif, seuls un blanc ou « ; » hors parenthèses le terminent
         if (c === '(') prof++; else if (c === ')') { if (prof === 0) break; prof--; }
-        else if (prof === 0 && ' \t\r\n;'.includes(c)) break;
-        if (' \t\r\n'.includes(c) && prof > 0) { lit(c, 'n'); i++; continue; }
-      } else if (' \t\r\n'.includes(c)) break;
+        else if (prof === 0 && ' \t\n;'.includes(c)) break;
+        if (' \t\n'.includes(c) && prof > 0) { lit(c, 'n'); i++; continue; }
+      } else if (' \t\n'.includes(c)) break;
       if (regex) { /* pas d'autre séparateur */ } else if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
         const f = fermerProc(src, i + 2);
         parts.push({ t: 'proc', sens: c, ast: analyserInterne(src.slice(i + 2, f)), q: 'n' });
@@ -20749,7 +20760,7 @@ function lexer(src) {
   while (i < n) {
     poserPositions(); debutTour = i;
     const c = src[i];
-    if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+    if (c === ' ' || c === '\t') { i++; continue; }
     if (c === '\\' && src[i + 1] === '\n') { i += 2; ligne++; continue; }
     if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
     if (c === '\n') { jetons.push({ k: 'op', v: '\n', ligne }); i++; ligne++; if (heredocs.length > 0) lireHeredocs(); continue; }
@@ -21515,7 +21526,7 @@ const { motifEtendu, aGroupeEtendu } = __m('js/shell-motif.js');
 const { evaluerArith, ErreurArith } = __m('js/shell-arith.js');
 const { evaluerTest, evaluerCondition, ErreurTest } = __m('js/shell-test.js');
 const { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, ErreurTexte } = __m('js/shell-texte.js');
-const { decoder } = __m('js/texte.js');
+const { decoderBrut } = __m('js/texte.js');
 const { ErreurDisque } = __m('js/disque.js');
 
 const LIMITE_SORTIE = 1_000_000;
@@ -21869,7 +21880,17 @@ function creerInterprete(h) {
   // ---------------------------------------------------------------------------------------- développements
   function sansFinDeLigne(t) { return t.replace(/\n+$/, ''); }
 
+  /** `$(< fichier)` : un seul « < » et aucune commande, comme `$(cat fichier)` en plus rapide. */
+  const estLectureSeule = (ast) => {
+    const c = ast?.t === 'seq' && ast.cmds.length === 1 ? ast.cmds[0] : null;
+    return c?.t === 'simple' && c.affectations.length === 0 && c.mots.length === 0 && c.redirs.length === 1 && c.redirs[0].op === '<' && (c.redirs[0].fd ?? 0) === 0;
+  };
   async function substitution(ast, io) {
+    if (estLectureSeule(ast)) { // on la traite comme `command cat < fichier`
+      const mot = (s) => [{ t: 'lit', s, q: 'n' }];
+      const c = ast.cmds[0];
+      ast = { ...ast, cmds: [{ ...c, mots: [mot('command'), mot('cat')] }] };
+    }
     let tampon = '';
     const io2 = { entree: io.entree, out: (s) => { tampon += s; }, err: io.err, tty: false };
     const code = await sousShell(() => exec(ast, io2));
@@ -21900,7 +21921,7 @@ function creerInterprete(h) {
     const lot = fantomesOuverts.splice(marque).map((f) => ({ ast: f.ast, octets: h.fermerFantome(f.chemin) })); // tous libérés d'abord, dans l'ordre de création
     for (const f of lot) {
       if (!f.ast) continue;
-      const lu = decoder(f.octets);
+      const lu = decoderBrut(f.octets);
       const io2 = { entree: { texte: lu.binaire ? '' : lu.texte, pos: 0 }, out: io.out, err: io.err, tty: false };
       await sousShell(() => exec(f.ast, io2));
     }
@@ -22267,7 +22288,7 @@ function creerInterprete(h) {
         if (texte === DEV_NULL) { entree = { texte: '', pos: 0 }; continue; }
         const c = h.chemin(texte);
         if (!h.existe(c) || h.type(c) === 'dossier') { throw new ErreurExec(h.type(c) === 'dossier' ? T.erreurs.estDossier('', texte).replace(/^ ?: ?/, '') : T.erreurs.introuvable('', texte).replace(/^ ?: ?/, '')); }
-        const octets = h.lireOctets(c); const lu = decoder(octets);
+        const octets = h.lireOctets(c); const lu = decoderBrut(octets);
         if (lu.binaire) throw new ErreurExec(T.erreurs.binaire('', texte).replace(/^ ?: ?/, ''));
         entree = { texte: lu.texte, pos: 0, taille: octets.length }; continue; // `taille` : la commande sait que c'est un fichier (largeur des colonnes de `wc`)
       }
@@ -22299,7 +22320,7 @@ function creerInterprete(h) {
     const fin = async () => {
       for (const d of fichiers.values()) {
         try {
-          const existant = d.ajout && h.type(d.chemin) === 'fichier' ? new TextDecoder().decode(h.lireOctets(d.chemin)) : '';
+          const existant = d.ajout && h.type(d.chemin) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(h.lireOctets(d.chemin)) : ''; // ignoreBOM : le BOM du fichier reste
           if (h.type(d.chemin) === 'dossier') throw new ErreurDisque('dossier', d.chemin, { chemin: d.chemin });
           await h.disque.ecrire(d.chemin, existant + d.tampon);
         } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); echecs.push(d.arg); }
@@ -22867,7 +22888,7 @@ function creerInterprete(h) {
       const c = h.chemin(nom);
       if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
       if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
-      const lu = decoder(h.lireOctets(c));
+      const lu = decoderBrut(h.lireOctets(c));
       if (!lu.binaire && (/^#!\s*\S*\/?(env\s+)?(ba)?sh\b/.test(lu.texte) || /\.sh$/.test(nom))) return lancerScript(lu.texte, nom, argv.slice(1), io, true);
       io.err(`${T.erreurs.autre(nom, T.script.nonExecutable)}\n`); return 126;
     }
@@ -23359,7 +23380,7 @@ function creerInterprete(h) {
     const c = h.chemin(ctx.args[0]);
     if (!h.existe(c)) { ctx.err(T.erreurs.introuvable(nom, ctx.args[0])); ctx.code = 1; return; }
     if (h.type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(nom, ctx.args[0])); ctx.code = 1; return; }
-    const lu = decoder(h.lireOctets(c));
+    const lu = decoderBrut(h.lireOctets(c));
     if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, ctx.args[0])); ctx.code = 1; return; }
     const avant = enScript; enScript = true;
     pileAppels.push({ nom: 'source', ligne: ligneCourante, fichier: ctx.args[0] }); const avantFichier = fichierCourant; fichierCourant = ctx.args[0]; majPile();
@@ -23385,7 +23406,7 @@ function creerInterprete(h) {
         const c = h.chemin(f);
         if (!h.existe(c)) { ctx.err(T.erreurs.introuvable(nom, f)); ctx.code = 127; return; }
         if (h.type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(nom, f)); ctx.code = 126; return; }
-        const lu = decoder(h.lireOctets(c));
+        const lu = decoderBrut(h.lireOctets(c));
         if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, f)); ctx.code = 126; return; }
         texte = lu.texte; deFichier = true;
       }
@@ -23695,7 +23716,7 @@ __defs['js/shell-commandes-archives.js'] = () => {
 const { gzip, gunzip, infoGzip, estGzip, creerTar, lireTar, ErreurArchive } = __m('js/archives.js');
 const { creerZip, lireZip } = __m('js/zip.js');
 const { globVersRegex } = __m('js/shell-interprete.js');
-const { decoder } = __m('js/texte.js');
+const { decoderBrut } = __m('js/texte.js');
 const { LIMITES } = __m('js/disque.js');
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -23724,7 +23745,7 @@ function creerCommandesArchives(o) {
   }
   /** Un texte pour la sortie standard à partir d'octets ; null (message écrit) si c'est du binaire. */
   function texteOuRefus(cmd, octets, nom, ctx) {
-    const lu = decoder(octets, LIMITES.octetsTotal);
+    const lu = decoderBrut(octets, LIMITES.octetsTotal);
     if (lu.binaire) { erreur(ctx, cmd, `${nom} : ${A.binaireSortie}`); ctx.code = Math.max(ctx.code, cmd === 'tar' ? 2 : 1); return null; }
     return lu.texte;
   }
@@ -25792,7 +25813,7 @@ __defs['js/shell.js'] = () => {
 // JavaScript. Fonctions sans page web, testées avec `node --test`. Les messages viennent d'un objet de textes (voir textes-terminal-*.js).
 
 const { normaliser, parent, nomDe, joindre, ErreurDisque } = __m('js/disque.js');
-const { decoder } = __m('js/texte.js');
+const { decoderBrut } = __m('js/texte.js');
 const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { analyserOptionsCat, catTexte } = __m('js/shell-texte.js');
 const { analyserOptionsWc, compterTexte, formaterWc } = __m('js/shell-wc.js');
@@ -25889,7 +25910,7 @@ function creerShell(optionsShell) {
     const c = chemin(arg);
     if (!existe(c)) { sortie.err(T.erreurs.introuvable(nomCmd, montrer(arg))); return null; }
     if (type(c) === 'dossier') { sortie.err(T.erreurs.estDossier(nomCmd, montrer(arg))); return null; }
-    const lu = decoder(lireOctets(c), 50 * 1024 * 1024);
+    const lu = decoderBrut(lireOctets(c), 50 * 1024 * 1024);
     if (lu.binaire) { sortie.err(lu.raison === 'trop-gros' ? T.erreurs.autre(nomCmd, `${montrer(arg)} : trop gros`) : T.erreurs.binaire(nomCmd, montrer(arg))); return null; }
     return lu.texte;
   }

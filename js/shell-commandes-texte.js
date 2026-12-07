@@ -7,7 +7,7 @@ import {
   regexPosix, echappements, formaterPrintf, tr as trTexte, analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff,
   formaterDate, lireDate, calendrier, ErreurTexte,
 } from './shell-texte.js';
-import { decoder } from './texte.js';
+import { decoderBrut } from './texte.js';
 import { nomDe } from './disque.js';
 import { creerAides } from './shell-aides.js';
 
@@ -76,7 +76,7 @@ export function creerCommandesTexte(o) {
             if (inclure && !inclure.test(nom)) continue;
             if (exclure && exclure.test(nom)) continue;
             if (exclureDossier && rel.split('/').slice(0, -1).some((d) => exclureDossier.test(d))) continue;
-            const lu = decoder(f.contenu, 50 * 1024 * 1024);
+            const lu = decoderBrut(f.contenu, 50 * 1024 * 1024);
             if (lu.binaire && !op.opts.has('a')) continue;
             sources.push({ nom: reste.length === 0 || arg === '.' ? rel : `${arg.replace(/\/$/, '')}/${rel}`, texte: lu.binaire ? new TextDecoder().decode(f.contenu) : lu.texte });
           }

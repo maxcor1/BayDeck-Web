@@ -3,7 +3,7 @@
 // JavaScript. Fonctions sans page web, testées avec `node --test`. Les messages viennent d'un objet de textes (voir textes-terminal-*.js).
 
 import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
-import { decoder } from './texte.js';
+import { decoderBrut } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte } from './shell-texte.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
@@ -100,7 +100,7 @@ export function creerShell(optionsShell) {
     const c = chemin(arg);
     if (!existe(c)) { sortie.err(T.erreurs.introuvable(nomCmd, montrer(arg))); return null; }
     if (type(c) === 'dossier') { sortie.err(T.erreurs.estDossier(nomCmd, montrer(arg))); return null; }
-    const lu = decoder(lireOctets(c), 50 * 1024 * 1024);
+    const lu = decoderBrut(lireOctets(c), 50 * 1024 * 1024);
     if (lu.binaire) { sortie.err(lu.raison === 'trop-gros' ? T.erreurs.autre(nomCmd, `${montrer(arg)} : trop gros`) : T.erreurs.binaire(nomCmd, montrer(arg))); return null; }
     return lu.texte;
   }

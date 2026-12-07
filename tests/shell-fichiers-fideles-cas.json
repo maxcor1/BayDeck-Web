@@ -1,0 +1,407 @@
+[
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; cat -A f",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; wc -c f; cat f | wc -c",
+  "sortie": "6 f\n6\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; cat < f | cat -A",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; grep -c $'\\r' f",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; sed 's/\\r//' f | cat -A",
+  "sortie": "a$\nb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; head -1 f | cat -A",
+  "sortie": "a^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; sort f | cat -A",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; while read -r l; do printf '%s|' \"$l\" | cat -A; done < f",
+  "sortie": "a^M|b^M|",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' > f; x=$(cat f); echo \"${#x}\"",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\rb\\n' > f; cat -A f",
+  "sortie": "a^Mb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; cat -A f",
+  "sortie": "M-oM-;M-?a$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; wc -c f",
+  "sortie": "5 f\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; cat f | wc -c",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; echo b >> f; wc -c f; cat -A f",
+  "sortie": "7 f\nM-oM-;M-?a$\nb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; cat < f | wc -c",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; grep -c a f",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; head -1 f | wc -c",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; cp f g; wc -c g",
+  "sortie": "5 g\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; x=$(< f); echo \"${#x}\"",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; read -r x < f; echo \"${#x}\"",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xef\\xbb\\xbfa\\n' > f; echo b | tee -a f > /dev/null; cat -A f",
+  "sortie": "M-oM-;M-?a$\nb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' > f; printf 'b\\r\\n' >> f; cat -A f",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; cat f f | wc -c",
+  "sortie": "12\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; tail -1 f | cat -A",
+  "sortie": "b^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; grep a f | cat -A",
+  "sortie": "a^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; grep 'a$' f; echo code=$?",
+  "sortie": "code=1\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; tr -d '\\r' < f | cat -A",
+  "sortie": "a$\nb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; cut -c1 f | cat -A",
+  "sortie": "a$\nb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; uniq f | cat -A",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; cp f g; cat -A g",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; printf 'a\\nb\\n' > g; diff f g | cat -A; echo code=$?",
+  "sortie": "1,2c1,2$\n< a^M$\n< b^M$\n---$\n> a$\n> b$\ncode=0\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; mapfile -t arr < f; echo \"${#arr[0]}\"",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; for l in $(cat f); do echo \"${#l}\"; done",
+  "sortie": "2\n2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; echo $(cat f) | cat -A",
+  "sortie": "a^M b^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; echo \"$(cat f)\" | cat -A",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; awk '{ print length($0) }' f",
+  "sortie": "2\n2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; sed -n '1p' f | cat -A",
+  "sortie": "a^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; sed 's/b$/X/' f | cat -A",
+  "sortie": "a^M$\nb^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; sort -r f | cat -A",
+  "sortie": "b^M$\na^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; wc -l -c f",
+  "sortie": "2 6 f\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\nb\\r\\n' > f; cat -n f | cat -A",
+  "sortie": "     1^Ia^M$\n     2^Ib^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\r\\n' > f; read -r x y < f; echo \"${#y}\"",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' > f; while IFS= read -r l; do echo \"${#l}\"; done < f",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "printf '#!/bin/bash\\necho hi\\r\\n' > s.sh; bash s.sh 2>&1 | cat -A",
+  "sortie": "hi^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\n' > f; cat < f | cat -A",
+  "sortie": "x^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\n' > f; paste f f | cat -A",
+  "sortie": "x^M^Ix^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'x\\r\\n' > f; cat -e f",
+  "sortie": "x^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab\\n' > f; x=$(< f); echo \"[$x]\"",
+  "sortie": "[ab]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab\\n' > f; x=$(<f); echo \"[$x]\"",
+  "sortie": "[ab]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab\\n' > f; echo \"$(< f)\"",
+  "sortie": "ab\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\rb\\n' | sed 's/\\r/X/'",
+  "sortie": "aXb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\n' | sed 's/\\t/X/'",
+  "sortie": "aXb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\rb\\n' | sed 's/[\\r]/X/'",
+  "sortie": "aXb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' | sed 's/$/X/'",
+  "sortie": "a\rX\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo hi\\r\\n' > s.sh; bash s.sh 2>&1 | cat -A",
+  "sortie": "hi^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo hi\\r\\n' > s.sh; source s.sh 2>&1 | cat -A",
+  "sortie": "hi^M$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo hi\\r\\n' | bash 2>&1 | cat -A",
+  "sortie": "hi^M$\n",
+  "code": 0
+ },
+ {
+  "src": "echo $'echo a\\r'; eval $'echo a\\r' | cat -A",
+  "sortie": "echo a\r\na^M$\n",
+  "code": 0
+ },
+ {
+  "src": "x=$'a\\r'; echo \"$x\" | cat -A",
+  "sortie": "a^M$\n",
+  "code": 0
+ },
+ {
+  "src": "eval $'echo a\\rb' | cat -A",
+  "sortie": "a^Mb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb\\n' | sed 'N;s/[\\n]/X/'",
+  "sortie": "aXb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\\\nb\\n' | sed 's/[\\n]/X/g'",
+  "sortie": "a\\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\tb\\\\tc\\n' | sed 's/[\\t]/X/g'",
+  "sortie": "aXb\\tc\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\fb\\vc\\n' | sed 's/\\f/F/;s/\\v/V/'",
+  "sortie": "aFbVc\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | sed 's/ /\\r/' | cat -A",
+  "sortie": "a^Mb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | sed 's/ /\\f/' | cat -A",
+  "sortie": "a^Lb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a b\\n' | sed 's/ /\\v/' | cat -A",
+  "sortie": "a^Kb$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' | sed 's/\\r$//' | cat -A",
+  "sortie": "a$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' | sed -E 's/\\r$//' | cat -A",
+  "sortie": "a$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' | sed 's/[\\r\\n]//g' | cat -A",
+  "sortie": "a$\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'abc\\n' | sed 's/[\\r]/X/g'",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\\\r\\n' | sed 's/[\\r]/X/g'",
+  "sortie": "a\\r\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'ab\\n\\n\\n' > f; echo \"[$(< f)]\"",
+  "sortie": "[ab]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\nb\\n' > f; for l in $(< f); do echo \"<$l>\"; done",
+  "sortie": "<a>\n<b>\n",
+  "code": 0
+ },
+ {
+  "src": "x=$(< absent); echo \"[$x] $?\"",
+  "sortie": "[] 1\n",
+  "code": 0
+ },
+ {
+  "src": "f=g; printf 'q\\n' > g; echo \"$(< $f)\"",
+  "sortie": "q\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'q\\n' > g; echo \"$(< g) $(< g)\"",
+  "sortie": "q q\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\r\\n' > f; x=$(< f); echo \"${#x}\"",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "cat() { echo F; }; printf 'a\\n' > f; echo \"$(< f)\"",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f; x=$(< f > h); echo \"[$x]\"; cat h",
+  "sortie": "[]\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\n' > f; x=$(: < f); echo \"[$x]\"",
+  "sortie": "[]\n",
+  "code": 0
+ }
+]

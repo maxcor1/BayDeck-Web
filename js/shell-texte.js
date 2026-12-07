@@ -37,6 +37,7 @@ export function regexPosix(motif, { etendu = false, insensible = false, global =
           const f = motif.indexOf(':]', j + 2);
           if (f > 0) { const nom = motif.slice(j + 2, f); if (!(nom in CLASSES)) throw erreur('classe'); classe += CLASSES[nom]; j = f + 2; continue; }
         }
+        if (motif[j] === '\\' && 'ntrfv'.includes(motif[j + 1] ?? ' ')) { classe += `\\${motif[j + 1]}`; j += 2; continue; } // `[\r]` : GNU sed lit ces échappements aussi dans les crochets
         if (motif[j] === '\\' || motif[j] === '[') { classe += `\\${motif[j]}`; j++; continue; }
         classe += motif[j]; j++;
       }
@@ -55,8 +56,7 @@ export function regexPosix(motif, { etendu = false, insensible = false, global =
       else if (d === '>') sortie += '\\b(?<=\\w)';
       else if ('wWsSbB'.includes(d)) sortie += `\\${d}`;
       else if (/[1-9]/.test(d)) sortie += `\\${d}`;
-      else if (d === 'n') sortie += '\\n';
-      else if (d === 't') sortie += '\\t';
+      else if ('ntrfv'.includes(d)) sortie += `\\${d}`; // les échappements de GNU sed : \n \t \r \f \v
       else sortie += echapper(d);
       debutPossible = false; continue;
     }
@@ -352,7 +352,7 @@ function remplacement(ins, m, groupes) {
     else if (c === '\\' && i + 1 < r.length) {
       const d = r[++i];
       if (/\d/.test(d)) sortie += groupes[Number(d)] ?? (d === '0' ? m : '');
-      else if (d === 'n') sortie += '\n'; else if (d === 't') sortie += '\t';
+      else if (d === 'n') sortie += '\n'; else if (d === 't') sortie += '\t'; else if (d === 'r') sortie += '\r'; else if (d === 'f') sortie += '\f'; else if (d === 'v') sortie += '\v';
       else sortie += d;
     } else sortie += c;
   }

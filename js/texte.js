@@ -34,6 +34,17 @@ export function decoder(octets, limite = LIMITE_EDITION) {
   return { binaire: false, texte: normalise, finDeLigne, mixte: types > 1, bom };
 }
 
+/**
+ * Lit les octets d'un fichier comme le fait le terminal : le texte EXACT, sans rien changer (le BOM reste un U+FEFF, `\r\n` et `\r` restent
+ * tels quels), comme un vrai bash. Même refus que `decoder` pour le binaire, l'UTF-8 invalide et les fichiers trop gros.
+ * @returns { binaire: true, raison } ou { binaire: false, texte }
+ */
+export function decoderBrut(octets, limite = LIMITE_EDITION) {
+  if (octets.length > limite) return { binaire: true, raison: 'trop-gros', taille: octets.length };
+  for (let i = 0, n = Math.min(octets.length, 8192); i < n; i++) if (octets[i] === 0) return { binaire: true, raison: 'binaire' };
+  try { return { binaire: false, texte: decodeurStrict.decode(octets) }; } catch { return { binaire: true, raison: 'encodage' }; }
+}
+
 /** Remet les fins de ligne d'origine (et le BOM) et code en UTF-8. */
 export function encoder(texte, { finDeLigne = 'lf', bom = false } = {}) {
   const corps = encodeur.encode(finDeLigne === 'crlf' ? texte.replace(/\n/g, '\r\n') : texte);

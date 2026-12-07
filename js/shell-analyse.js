@@ -211,14 +211,14 @@ function lireMot(src, depart, mode, { heredoc = false, condition = false, regex 
       const dernier = parts.at(-1);
       if (c === '(' && (extProf > 0 || (i > depart && '@?*+!'.includes(src[i - 1]) && dernier?.t === 'lit' && dernier.q === 'n' && dernier.s.endsWith(src[i - 1])))) { extProf++; lit(c, 'n'); i++; continue; }
       if (extProf > 0 && c === ')') { extProf--; lit(c, 'n'); i++; continue; }
-      if (extProf > 0 && (' \t\r\n|&;<>'.includes(c))) { lit(c, 'n'); i++; continue; }
+      if (extProf > 0 && (' \t\n|&;<>'.includes(c))) { lit(c, 'n'); i++; continue; }
     }
     if (mode === 'cmd') {
       if (regex) { // l'opérande de « =~ » : les parenthèses font partie du motif, seuls un blanc ou « ; » hors parenthèses le terminent
         if (c === '(') prof++; else if (c === ')') { if (prof === 0) break; prof--; }
-        else if (prof === 0 && ' \t\r\n;'.includes(c)) break;
-        if (' \t\r\n'.includes(c) && prof > 0) { lit(c, 'n'); i++; continue; }
-      } else if (' \t\r\n'.includes(c)) break;
+        else if (prof === 0 && ' \t\n;'.includes(c)) break;
+        if (' \t\n'.includes(c) && prof > 0) { lit(c, 'n'); i++; continue; }
+      } else if (' \t\n'.includes(c)) break;
       if (regex) { /* pas d'autre séparateur */ } else if (!condition && (c === '<' || c === '>') && src[i + 1] === '(') { // « <(cmd) » et « >(cmd) » : un chemin vers la sortie (ou l'entrée) de cmd
         const f = fermerProc(src, i + 2);
         parts.push({ t: 'proc', sens: c, ast: analyserInterne(src.slice(i + 2, f)), q: 'n' });
@@ -335,7 +335,7 @@ function lexer(src) {
   while (i < n) {
     poserPositions(); debutTour = i;
     const c = src[i];
-    if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+    if (c === ' ' || c === '\t') { i++; continue; }
     if (c === '\\' && src[i + 1] === '\n') { i += 2; ligne++; continue; }
     if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
     if (c === '\n') { jetons.push({ k: 'op', v: '\n', ligne }); i++; ligne++; if (heredocs.length > 0) lireHeredocs(); continue; }

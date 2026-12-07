@@ -6,7 +6,7 @@
 import { gzip, gunzip, infoGzip, estGzip, creerTar, lireTar, ErreurArchive } from './archives.js';
 import { creerZip, lireZip } from './zip.js';
 import { globVersRegex } from './shell-interprete.js';
-import { decoder } from './texte.js';
+import { decoderBrut } from './texte.js';
 import { LIMITES } from './disque.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -35,7 +35,7 @@ export function creerCommandesArchives(o) {
   }
   /** Un texte pour la sortie standard à partir d'octets ; null (message écrit) si c'est du binaire. */
   function texteOuRefus(cmd, octets, nom, ctx) {
-    const lu = decoder(octets, LIMITES.octetsTotal);
+    const lu = decoderBrut(octets, LIMITES.octetsTotal);
     if (lu.binaire) { erreur(ctx, cmd, `${nom} : ${A.binaireSortie}`); ctx.code = Math.max(ctx.code, cmd === 'tar' ? 2 : 1); return null; }
     return lu.texte;
   }

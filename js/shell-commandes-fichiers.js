@@ -3,7 +3,7 @@
 // Mêmes conventions que shell-commandes-texte.js (`ctx.tty` : couleurs seulement quand la sortie va à l'écran).
 
 import { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr as trTexte, formaterDate, echappements } from './shell-texte.js';
-import { decoder } from './texte.js';
+import { decoder, decoderBrut } from './texte.js';
 import { nomDe, parent, joindre, ErreurDisque } from './disque.js';
 import { creerAides } from './shell-aides.js';
 
@@ -266,7 +266,7 @@ export function creerCommandesFichiers(o) {
         if (!op.opts.has('N')) { ctx.err(T.erreurs.introuvable('diff', absentA ? nomA : nomB)); ctx.code = 2; return; }
       }
       const octA = absentA ? new Uint8Array() : lireOctets(cA); const octB = absentB ? new Uint8Array() : lireOctets(cB);
-      const luA = decoder(octA, 50 * 1024 * 1024); const luB = decoder(octB, 50 * 1024 * 1024);
+      const luA = decoderBrut(octA, 50 * 1024 * 1024); const luB = decoderBrut(octB, 50 * 1024 * 1024);
       if (luA.binaire || luB.binaire) {
         const egaux = octA.length === octB.length && octA.every((x, k) => x === octB[k]);
         if (!egaux) { different = true; ctx.out(`${T.diff.binaires(nomA, nomB)}\n`); }
@@ -367,7 +367,7 @@ export function creerCommandesFichiers(o) {
       const c = chemin(f);
       try {
         if (type(c) === 'dossier') throw new ErreurDisque('dossier', c, { chemin: c });
-        const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder().decode(lireOctets(c)) : '';
+        const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(lireOctets(c)) : '';
         await disque.ecrire(c, avant + texte);
       } catch (e) { erreurDisque('tee', ctx, e, f); }
     }

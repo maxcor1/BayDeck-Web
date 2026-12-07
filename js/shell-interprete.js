@@ -10,7 +10,7 @@ import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { evaluerArith, ErreurArith } from './shell-arith.js';
 import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
 import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, ErreurTexte } from './shell-texte.js';
-import { decoder } from './texte.js';
+import { decoderBrut } from './texte.js';
 import { ErreurDisque } from './disque.js';
 
 export const LIMITE_SORTIE = 1_000_000;
@@ -364,7 +364,17 @@ export function creerInterprete(h) {
   // ---------------------------------------------------------------------------------------- développements
   function sansFinDeLigne(t) { return t.replace(/\n+$/, ''); }
 
+  /** `$(< fichier)` : un seul « < » et aucune commande, comme `$(cat fichier)` en plus rapide. */
+  const estLectureSeule = (ast) => {
+    const c = ast?.t === 'seq' && ast.cmds.length === 1 ? ast.cmds[0] : null;
+    return c?.t === 'simple' && c.affectations.length === 0 && c.mots.length === 0 && c.redirs.length === 1 && c.redirs[0].op === '<' && (c.redirs[0].fd ?? 0) === 0;
+  };
   async function substitution(ast, io) {
+    if (estLectureSeule(ast)) { // on la traite comme `command cat < fichier`
+      const mot = (s) => [{ t: 'lit', s, q: 'n' }];
+      const c = ast.cmds[0];
+      ast = { ...ast, cmds: [{ ...c, mots: [mot('command'), mot('cat')] }] };
+    }
     let tampon = '';
     const io2 = { entree: io.entree, out: (s) => { tampon += s; }, err: io.err, tty: false };
     const code = await sousShell(() => exec(ast, io2));
@@ -395,7 +405,7 @@ export function creerInterprete(h) {
     const lot = fantomesOuverts.splice(marque).map((f) => ({ ast: f.ast, octets: h.fermerFantome(f.chemin) })); // tous libérés d'abord, dans l'ordre de création
     for (const f of lot) {
       if (!f.ast) continue;
-      const lu = decoder(f.octets);
+      const lu = decoderBrut(f.octets);
       const io2 = { entree: { texte: lu.binaire ? '' : lu.texte, pos: 0 }, out: io.out, err: io.err, tty: false };
       await sousShell(() => exec(f.ast, io2));
     }
@@ -762,7 +772,7 @@ export function creerInterprete(h) {
         if (texte === DEV_NULL) { entree = { texte: '', pos: 0 }; continue; }
         const c = h.chemin(texte);
         if (!h.existe(c) || h.type(c) === 'dossier') { throw new ErreurExec(h.type(c) === 'dossier' ? T.erreurs.estDossier('', texte).replace(/^ ?: ?/, '') : T.erreurs.introuvable('', texte).replace(/^ ?: ?/, '')); }
-        const octets = h.lireOctets(c); const lu = decoder(octets);
+        const octets = h.lireOctets(c); const lu = decoderBrut(octets);
         if (lu.binaire) throw new ErreurExec(T.erreurs.binaire('', texte).replace(/^ ?: ?/, ''));
         entree = { texte: lu.texte, pos: 0, taille: octets.length }; continue; // `taille` : la commande sait que c'est un fichier (largeur des colonnes de `wc`)
       }
@@ -794,7 +804,7 @@ export function creerInterprete(h) {
     const fin = async () => {
       for (const d of fichiers.values()) {
         try {
-          const existant = d.ajout && h.type(d.chemin) === 'fichier' ? new TextDecoder().decode(h.lireOctets(d.chemin)) : '';
+          const existant = d.ajout && h.type(d.chemin) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(h.lireOctets(d.chemin)) : ''; // ignoreBOM : le BOM du fichier reste
           if (h.type(d.chemin) === 'dossier') throw new ErreurDisque('dossier', d.chemin, { chemin: d.chemin });
           await h.disque.ecrire(d.chemin, existant + d.tampon);
         } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); echecs.push(d.arg); }
@@ -1362,7 +1372,7 @@ export function creerInterprete(h) {
       const c = h.chemin(nom);
       if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
       if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
-      const lu = decoder(h.lireOctets(c));
+      const lu = decoderBrut(h.lireOctets(c));
       if (!lu.binaire && (/^#!\s*\S*\/?(env\s+)?(ba)?sh\b/.test(lu.texte) || /\.sh$/.test(nom))) return lancerScript(lu.texte, nom, argv.slice(1), io, true);
       io.err(`${T.erreurs.autre(nom, T.script.nonExecutable)}\n`); return 126;
     }
@@ -1854,7 +1864,7 @@ export function creerInterprete(h) {
     const c = h.chemin(ctx.args[0]);
     if (!h.existe(c)) { ctx.err(T.erreurs.introuvable(nom, ctx.args[0])); ctx.code = 1; return; }
     if (h.type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(nom, ctx.args[0])); ctx.code = 1; return; }
-    const lu = decoder(h.lireOctets(c));
+    const lu = decoderBrut(h.lireOctets(c));
     if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, ctx.args[0])); ctx.code = 1; return; }
     const avant = enScript; enScript = true;
     pileAppels.push({ nom: 'source', ligne: ligneCourante, fichier: ctx.args[0] }); const avantFichier = fichierCourant; fichierCourant = ctx.args[0]; majPile();
@@ -1880,7 +1890,7 @@ export function creerInterprete(h) {
         const c = h.chemin(f);
         if (!h.existe(c)) { ctx.err(T.erreurs.introuvable(nom, f)); ctx.code = 127; return; }
         if (h.type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(nom, f)); ctx.code = 126; return; }
-        const lu = decoder(h.lireOctets(c));
+        const lu = decoderBrut(h.lireOctets(c));
         if (lu.binaire) { ctx.err(T.erreurs.binaire(nom, f)); ctx.code = 126; return; }
         texte = lu.texte; deFichier = true;
       }
