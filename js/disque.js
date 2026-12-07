@@ -217,6 +217,16 @@ export class Disque {
   }
 
   /** Ce que dit `lstat` : le dernier nom n'est pas suivi. `lien` : vrai pour un lien symbolique ; `cible` : le texte du lien. */
+  /** Le numéro d'inode (celui du lien lui-même, pas de sa cible) : celui des liens durs s'il y en a, sinon un nombre stable tiré du chemin. */
+  inode(chemin) {
+    const c = this.#reel(chemin, false);
+    const n = this.noeuds.get(c);
+    if (n?.ino !== undefined) return n.ino;
+    let h = 2166136261;
+    for (let i = 0; i < c.length; i++) { h ^= c.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return 100000 + (h % 9000000);
+  }
+
   infoLien(chemin) {
     const c = this.#reel(chemin, false);
     if (c === '/') return { ...this.info('/'), lien: false, cible: null };
@@ -249,6 +259,17 @@ export class Disque {
     n.mode = mode;
     const memes = n.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => x !== n && x.ino === n.ino);
     for (const [k, x] of memes) x.mode = mode; // les liens durs partagent les droits
+    await this.#sauver([c, ...memes.map(([k]) => k)], []);
+  }
+
+  /** `touch` : fixe la date de modification (en millisecondes). `suivre` faux : le lien lui-même. */
+  async definirDate(chemin, ms, suivre = true) {
+    const c = this.#reel(chemin, suivre);
+    const n = c === '/' ? null : this.noeuds.get(c);
+    if (!n) throw new ErreurDisque(c === '/' ? 'racine' : 'introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    n.modifie = ms;
+    const memes = n.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => x !== n && x.ino === n.ino);
+    for (const [, x] of memes) x.modifie = ms; // les liens durs partagent la date
     await this.#sauver([c, ...memes.map(([k]) => k)], []);
   }
 

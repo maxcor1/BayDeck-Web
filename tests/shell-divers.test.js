@@ -7,6 +7,8 @@ import { Disque } from '../js/disque.js';
 import { creerShell } from '../js/shell.js';
 import { terminalEn } from '../js/textes-terminal-en.js';
 
+process.env.TZ = 'UTC'; // les cas de `touch -d/-t` ont été relevés en UTC (les dates sans fuseau sont lues dans celui du processus)
+
 const sortie = (r) => r.segments.filter((s) => s.flux === 'sortie').map((s) => s.texte).join('');
 const dossier = new URL('./', import.meta.url);
 for (const f of readdirSync(dossier).filter((n) => /^shell-divers-.*-cas\.json$/.test(n)).sort()) {

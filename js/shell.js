@@ -5,7 +5,8 @@
 import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
 import { decoderBrut } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
-import { analyserOptionsCat, catTexte } from './shell-texte.js';
+import { analyserOptionsCat, catTexte, lireDate } from './shell-texte.js';
+import { analyserOptionsTouch, lireStampTouch } from './shell-touch.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
 import { analyserOptionsOd, formaterOd, chainesOd } from './shell-od.js';
 import { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } from './shell-mktemp.js';
@@ -278,12 +279,34 @@ export function creerShell(optionsShell) {
       }
     },
     async touch(ctx) {
-      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('touch', 'fichier')); ctx.code = 1; return; }
-      for (const arg of ctx.args) {
+      const o = analyserOptionsTouch(ctx.args);
+      const aide = () => ctx.err(T.erreurs.autre('touch', "Try 'touch --help' for more information."));
+      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('touch', o.option) : T.erreurs.autre('touch', o.erreur)); aide(); ctx.code = 1; return; }
+      if (o.fichiers.length === 0) { ctx.err(T.erreurs.autre('touch', 'missing file operand')); aide(); ctx.code = 1; return; }
+      if ([o.date, o.stamp, o.ref].filter((x) => x !== null).length > 1 && !(o.ref !== null && o.date !== null && o.stamp === null)) { ctx.err(T.erreurs.autre('touch', 'cannot specify times from more than one source')); aide(); ctx.code = 1; return; }
+      const maint = new Date(maintenant());
+      let ms = null; // null : « maintenant »
+      if (o.stamp !== null) { const d = lireStampTouch(o.stamp, maint); if (d === null) { ctx.err(T.erreurs.autre('touch', `invalid date format ‘${o.stamp}’`)); ctx.code = 1; return; } ms = d.getTime(); }
+      else if (o.ref !== null) {
+        const cr = chemin(o.ref);
+        if (!existe(cr)) { ctx.err(T.erreurs.autre('touch', `failed to get attributes of ${citerNom(o.ref)}: No such file or directory`)); ctx.code = 1; return; }
+        ms = disque.info(cr).modifie;
+      }
+      if (o.date !== null) { const d = lireDate(o.date, new Date(ms ?? maint)); if (d === null) { ctx.err(T.erreurs.autre('touch', `invalid date format ‘${o.date}’`)); ctx.code = 1; return; } ms = d.getTime(); }
+      for (const arg of o.fichiers) {
         const c = chemin(arg);
         try {
-          if (type(c) === 'dossier') continue;
-          await disque.ecrire(c, existe(c) ? lireOctets(c) : new Uint8Array());
+          const lien = infoLien(c);
+          if (!existe(c) && !(lien?.lien && !o.suivre)) {
+            if (!o.creer) continue;
+            await disque.ecrire(c, new Uint8Array());
+            if (ms !== null && !(o.acces && !o.modif)) await disque.definirDate(c, ms);
+            continue;
+          }
+          if (o.acces && !o.modif) continue; // pas de date d'accès dans ce disque
+          if (ms !== null) await disque.definirDate(c, ms, o.suivre);
+          else if (type(c) === 'dossier') await disque.definirDate(c, Math.max(maint.getTime(), (disque.info(c).modifie ?? 0)), o.suivre);
+          else await disque.ecrire(c, lireOctets(c));
         } catch (e) { erreurDisque('touch', ctx, e, arg); }
       }
     },

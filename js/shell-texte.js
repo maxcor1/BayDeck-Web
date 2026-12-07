@@ -228,7 +228,14 @@ export function ensembleTr(spec) {
 }
 
 /** `tr` : { supprimer, compresser, complementer } ; set2 vide avec `supprimer` ; set2 plus court : son dernier signe est répété. */
-export function tr(texte, set1, set2, { supprimer = false, compresser = false, complementer = false } = {}) {
+export function tr(texte, set1, set2, options = {}) {
+  // Comme GNU tr, qui travaille octet par octet : « é » compte pour deux signes (« tr é e » donne « ee »). On passe donc par des chaînes d'octets.
+  const enOctets = (s) => { let r = ''; for (const o of new TextEncoder().encode(s)) r += String.fromCharCode(o); return r; };
+  const sortie = trOctets(enOctets(texte), enOctets(set1), set2 === null ? null : enOctets(set2), options);
+  return new TextDecoder().decode(Uint8Array.from(sortie, (c) => c.charCodeAt(0)));
+}
+
+function trOctets(texte, set1, set2, { supprimer = false, compresser = false, complementer = false } = {}) {
   let a = ensembleTr(set1);
   const b = set2 === null ? [] : ensembleTr(set2);
   const dans = (c) => (complementer ? !a.includes(c) : a.includes(c));

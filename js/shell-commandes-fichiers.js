@@ -75,7 +75,7 @@ export function creerCommandesFichiers(o) {
   function ls(ctx) {
     const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', dereference: 'L', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
     if (!L) return;
-    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L'], [], ctx);
+    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L', 'i'], [], ctx);
     if (!op) return;
     const couleur = couleurActive(L.speciales, ctx);
     const long = op.opts.has('l');
@@ -125,7 +125,11 @@ export function creerCommandesFichiers(o) {
     };
     const afficher = (liste, avecTotal) => {
       if (liste.length === 0) return;
-      if (!long) { ctx.out(parLigne ? liste.map((e) => `${nomAffiche(e)}\n`).join('') : `${liste.map((e) => nomAffiche(e)).join('  ')}\n`); return; }
+      // -i : le numéro d'inode devant chaque nom, aligné à droite sur le plus large
+      const inodes = op.opts.has('i') ? liste.map((e) => { try { return String(disque.inode(e.chemin ?? '/')); } catch { return '0'; } }) : null;
+      const wi = inodes === null ? 0 : Math.max(...inodes.map((x) => x.length));
+      const devant = (k) => (inodes === null ? '' : `${inodes[k].padStart(wi)} `);
+      if (!long) { ctx.out(parLigne ? liste.map((e, k) => `${devant(k)}${nomAffiche(e)}\n`).join('') : `${liste.map((e, k) => `${devant(k)}${nomAffiche(e)}`).join('  ')}\n`); return; }
       const lignes = liste.map((e) => {
         const dossier = e.type === 'dossier';
         const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
@@ -139,7 +143,7 @@ export function creerCommandesFichiers(o) {
         const blocs = liste.reduce((s, e) => s + Math.max(4, Math.ceil(e.taille / 4096) * 4), 0);
         ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
       }
-      for (const l of lignes) ctx.out(`${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
+      for (const [k, l] of lignes.entries()) ctx.out(`${devant(k)}${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
     };
     const parcourir = (arg, c, profondeur, titre) => {
       if (titre) ctx.out(`${arg}:\n`);
@@ -516,12 +520,14 @@ export function creerCommandesFichiers(o) {
   }
 
   function file(ctx) {
-    const op = options('file', ctx.args, ['b'], [], ctx);
+    const op = options('file', ctx.args, ['b', 'L', 'h'], [], ctx);
     if (!op) return;
     if (op.reste.length === 0) { ctx.err(T.erreurs.manque('file', 'fichier')); ctx.code = 1; return; }
     for (const arg of op.reste) {
       const c = chemin(arg);
       const dire = (d) => ctx.out(`${op.opts.has('b') ? '' : `${arg}: `}${d}\n`);
+      const li = op.opts.has('L') ? null : infoLienDe(c); // sans -L, un lien est décrit lui-même
+      if (li?.lien) { dire(existe(c) || !li.cible ? `symbolic link to ${li.cible}` : `broken symbolic link to ${li.cible}`); continue; }
       if (!existe(c)) { ctx.err(T.erreurs.introuvable('file', arg)); ctx.code = 1; continue; }
       if (type(c) === 'dossier') { dire('directory'); continue; }
       const b = lireOctets(c);

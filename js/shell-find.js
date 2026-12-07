@@ -5,6 +5,7 @@
 
 import { decoderAnsiC } from './shell-analyse.js';
 import { analyserMode, appliquerMode, droitsTexte } from './shell-chmod.js';
+import { formaterDate } from './shell-texte.js';
 
 const TAILLE_DOSSIER = 4096;
 const MAX_LOT_OCTETS = 100_000; // « -exec … + » : taille maximale d'une commande (le vrai find découpe aussi)
@@ -37,7 +38,7 @@ const comparer = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** `o` : les outils du shell (voir shell.js) + `lancer(argv, io)` : exécute une commande et rend son code ; `cwd()`. */
 export function creerFind(o) {
-  const { T, disque, chemin, existe, type, maintenant, erreurDisque, lancer, cwd } = o;
+  const { T, disque, chemin, existe, type, maintenant, erreurDisque, lancer, cwd, env, langue } = o;
 
   async function find(ctx) {
     const args = [...ctx.args];
@@ -132,6 +133,7 @@ export function creerFind(o) {
         case '-prune': return test((f) => { f.elaguer = true; return true; });
         case '-quit': return action(() => { throw ARRET; }); // une action : pas d'affichage implicite (comme GNU find)
         case '-print': return action((f) => { ctx.out(`${f.disp}\n`); return true; });
+        case '-ls': return action((f) => { ctx.out(`${ligneLs(f)}\n`); return true; });
         case '-print0': return action((f) => { ctx.out(`${f.disp}\0`); return true; });
         case '-printf': { const fmt = decoderAnsiC(argument(a)); return action((f) => { ctx.out(formater(fmt, f)); return true; }); }
         case '-delete': profondeurD = true; return action((f) => supprimerNoeud(f));
@@ -208,6 +210,17 @@ export function creerFind(o) {
       if (f.t === 'dossier' && disque.lister(f.abs).length > 0) { ctx.err(T.erreurs.nonVide('find', f.disp)); ctx.code = 1; return false; }
       return disque.supprimer(f.abs).then(() => true, (e) => { erreurDisque('find', ctx, e, f.disp); return false; });
     }
+    /** `-ls` : « inode blocs droits liens utilisateur groupe taille date nom », comme `ls -dils`. */
+    function ligneLs(f) {
+      const info = disque.infoLien(f.abs);
+      const blocs = f.t === 'dossier' ? 4 : Math.ceil(info.taille / 4096) * 4;
+      const user = env?.get('USER') ?? 'dev';
+      const d = new Date(info.modifie || 0); const maint = maintenant();
+      const recent = maint - d >= -3600_000 && maint - d < 182.5 * 86400_000;
+      const date = formaterDate(d, recent ? (langue === 'fr' ? '%e %b %H:%M' : '%b %e %H:%M') : (langue === 'fr' ? '%e %b  %Y' : '%b %e  %Y'), { langue });
+      const nom = f.t === 'lien' ? `${f.disp} -> ${f.cible}` : f.disp;
+      return `${String(disque.inode(f.abs)).padStart(9)} ${String(blocs).padStart(6)} ${f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : '-'}${droitsTexte(f.mode)} ${String(info.liens ?? 1).padStart(3)} ${user.padEnd(8)} ${user.padEnd(8)} ${String(f.t === 'dossier' ? TAILLE_DOSSIER : info.taille).padStart(8)} ${date} ${nom}`;
+    }
     function formater(fmt, f) {
       let s = '';
       for (let i = 0; i < fmt.length; i++) {
@@ -224,6 +237,12 @@ export function creerFind(o) {
         else if (c === 'M') s += `${f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : '-'}${droitsTexte(f.mode)}`;
         else if (c === 'l') s += f.cible ?? '';
         else if (c === 'd') s += String(f.prof);
+        else if (c === 'i') s += String(disque.inode(f.abs));
+        else if (c === 'n') s += String(disque.infoLien(f.abs).liens ?? 1);
+        else if (c === 'u' || c === 'g') s += env?.get('USER') ?? 'dev';
+        else if (c === 'U' || c === 'G') s += '1000';
+        else if (c === 'k') s += String(f.t === 'dossier' ? 4 : Math.ceil(disque.infoLien(f.abs).taille / 4096) * 4);
+        else if (c === 'b') s += String(f.t === 'dossier' ? 8 : Math.ceil(disque.infoLien(f.abs).taille / 4096) * 8);
         else s += `%${c ?? ''}`;
       }
       return s;

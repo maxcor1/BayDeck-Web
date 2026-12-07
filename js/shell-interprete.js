@@ -423,6 +423,10 @@ export function creerInterprete(h) {
     if (estLectureSeule(ast)) { // on la traite comme `command cat < fichier`
       const mot = (s) => [{ t: 'lit', s, q: 'n' }];
       const c = ast.cmds[0];
+      const cible = await developperTexteDe(c.redirs[0].cible ?? [], io);
+      if (cible !== DEV_NULL && h.existe(h.chemin(cible)) && h.type(h.chemin(cible)) === 'dossier') { // un dossier : l'erreur est dite mais le code reste 0, comme bash
+        io.err(`${T.erreurs.estDossier('', cible).replace(/^ ?: ?/, '')}\n`); vars.set('?', '0'); codeSub = 0; return '';
+      }
       ast = { ...ast, cmds: [{ ...c, mots: [mot('command'), mot('cat')] }] };
     }
     let tampon = '';

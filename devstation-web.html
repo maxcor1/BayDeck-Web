@@ -7590,6 +7590,16 @@ class Disque {
   }
 
   /** Ce que dit `lstat` : le dernier nom n'est pas suivi. `lien` : vrai pour un lien symbolique ; `cible` : le texte du lien. */
+  /** Le numéro d'inode (celui du lien lui-même, pas de sa cible) : celui des liens durs s'il y en a, sinon un nombre stable tiré du chemin. */
+  inode(chemin) {
+    const c = this.#reel(chemin, false);
+    const n = this.noeuds.get(c);
+    if (n?.ino !== undefined) return n.ino;
+    let h = 2166136261;
+    for (let i = 0; i < c.length; i++) { h ^= c.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return 100000 + (h % 9000000);
+  }
+
   infoLien(chemin) {
     const c = this.#reel(chemin, false);
     if (c === '/') return { ...this.info('/'), lien: false, cible: null };
@@ -7622,6 +7632,17 @@ class Disque {
     n.mode = mode;
     const memes = n.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => x !== n && x.ino === n.ino);
     for (const [k, x] of memes) x.mode = mode; // les liens durs partagent les droits
+    await this.#sauver([c, ...memes.map(([k]) => k)], []);
+  }
+
+  /** `touch` : fixe la date de modification (en millisecondes). `suivre` faux : le lien lui-même. */
+  async definirDate(chemin, ms, suivre = true) {
+    const c = this.#reel(chemin, suivre);
+    const n = c === '/' ? null : this.noeuds.get(c);
+    if (!n) throw new ErreurDisque(c === '/' ? 'racine' : 'introuvable', `introuvable : ${normaliser(chemin)}`, { chemin: normaliser(chemin) });
+    n.modifie = ms;
+    const memes = n.ino === undefined ? [] : [...this.noeuds].filter(([k, x]) => x !== n && x.ino === n.ino);
+    for (const [, x] of memes) x.modifie = ms; // les liens durs partagent la date
     await this.#sauver([c, ...memes.map(([k]) => k)], []);
   }
 
@@ -18616,7 +18637,14 @@ function ensembleTr(spec) {
 }
 
 /** `tr` : { supprimer, compresser, complementer } ; set2 vide avec `supprimer` ; set2 plus court : son dernier signe est répété. */
-function tr(texte, set1, set2, { supprimer = false, compresser = false, complementer = false } = {}) {
+function tr(texte, set1, set2, options = {}) {
+  // Comme GNU tr, qui travaille octet par octet : « é » compte pour deux signes (« tr é e » donne « ee »). On passe donc par des chaînes d'octets.
+  const enOctets = (s) => { let r = ''; for (const o of new TextEncoder().encode(s)) r += String.fromCharCode(o); return r; };
+  const sortie = trOctets(enOctets(texte), enOctets(set1), set2 === null ? null : enOctets(set2), options);
+  return new TextDecoder().decode(Uint8Array.from(sortie, (c) => c.charCodeAt(0)));
+}
+
+function trOctets(texte, set1, set2, { supprimer = false, compresser = false, complementer = false } = {}) {
   let a = ensembleTr(set1);
   const b = set2 === null ? [] : ensembleTr(set2);
   const dans = (c) => (complementer ? !a.includes(c) : a.includes(c));
@@ -19554,6 +19582,68 @@ function creerCommandesTexte(o) {
   };
 }
 return { creerCommandesTexte };
+};
+__defs['js/shell-touch.js'] = () => {
+// `touch` comme GNU coreutils 9.12 : lecture des options (-a -m -c -h -f, -d, -t, -r et leurs noms longs) et des dates (-d : voir lireDate ; -t [[CC]YY]MMJJhhmm[.ss]).
+// Pas de date d'accès dans le disque simulé : `-a` seul ne change rien, tout le reste fixe la date de modification.
+
+const LONGUES = { 'no-create': 'c', date: 'd', reference: 'r', time: 'time', 'no-dereference': 'h' };
+
+/** « [[CC]YY]MMJJhhmm[.ss] » → Date locale, ou `null`. Un an sur 2 chiffres : 69 à 99 → 19xx, 00 à 68 → 20xx. */
+function lireStampTouch(texte, maintenant) {
+  const m = /^(\d{8}|\d{10}|\d{12})(?:\.(\d{2}))?$/.exec(texte);
+  if (!m) return null;
+  const c = m[1]; const sec = m[2] === undefined ? 0 : Number(m[2]);
+  let an = maintenant.getFullYear(); let reste = c;
+  if (c.length === 10) { const y = Number(c.slice(0, 2)); an = y >= 69 ? 1900 + y : 2000 + y; reste = c.slice(2); } else if (c.length === 12) { an = Number(c.slice(0, 4)); reste = c.slice(4); }
+  const [mo, j, h, mi] = [0, 2, 4, 6].map((k) => Number(reste.slice(k, k + 2)));
+  if (mo < 1 || mo > 12 || j < 1 || j > 31 || h > 23 || mi > 59 || sec > 61) return null;
+  const d = new Date(an, mo - 1, j, h, mi, Math.min(sec, 59));
+  return d.getMonth() === mo - 1 ? d : null;
+}
+
+/**
+ * Lit les arguments de `touch`. Retourne `{ erreur, option?, aide? }` ou `{ acces, modif, creer, suivre, date (texte), stamp, ref, fichiers }`.
+ * (`aide` : ajouter la ligne « Try 'touch --help' for more information. ».)
+ */
+function analyserOptionsTouch(args) {
+  const o = { acces: false, modif: false, creer: true, suivre: true, date: null, stamp: null, ref: null, fichiers: [] };
+  let fin = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (fin || a === '-' || a[0] !== '-') { o.fichiers.push(a); continue; }
+    if (a === '--') { fin = true; continue; }
+    if (a.startsWith('--')) {
+      const [nom, ...reste] = a.slice(2).split('=');
+      const candidats = nom in LONGUES ? [nom] : Object.keys(LONGUES).filter((n) => n.startsWith(nom));
+      if (nom === '' || candidats.length !== 1) return { erreur: `unrecognized option '${a}'`, option: a, aide: true };
+      const cle = LONGUES[candidats[0]];
+      if (cle === 'd' || cle === 'r' || cle === 'time') {
+        const v = reste.length ? reste.join('=') : args[++i];
+        if (v === undefined) return { erreur: `option '--${candidats[0]}' requires an argument`, option: a, aide: true };
+        if (cle === 'd') o.date = v; else if (cle === 'r') o.ref = v;
+        else if (['atime', 'access', 'use'].includes(v)) o.acces = true; else if (['mtime', 'modify'].includes(v)) o.modif = true;
+        else return { erreur: `invalid argument ‘${v}’ for ‘--time’\nValid arguments are:\n  - ‘atime’, ‘access’, ‘use’\n  - ‘mtime’, ‘modify’`, aide: true };
+        continue;
+      }
+      if (reste.length) return { erreur: `option '--${candidats[0]}' doesn't allow an argument`, option: a, aide: true };
+      if (cle === 'c') o.creer = false; else if (cle === 'h') o.suivre = false;
+      continue;
+    }
+    for (let k = 1; k < a.length; k++) {
+      const c = a[k];
+      if (c === 'a') o.acces = true; else if (c === 'm') o.modif = true; else if (c === 'c') o.creer = false; else if (c === 'h') o.suivre = false; else if (c === 'f') continue;
+      else if (c === 'd' || c === 't' || c === 'r') {
+        const v = a.slice(k + 1) || args[++i];
+        if (v === undefined) return { erreur: `option requires an argument -- '${c}'`, option: `-${c}`, aide: true };
+        if (c === 'd') o.date = v; else if (c === 't') o.stamp = v; else o.ref = v;
+        break;
+      } else return { erreur: `invalid option -- '${c}'`, option: `-${c}`, aide: true };
+    }
+  }
+  return o;
+}
+return { lireStampTouch, analyserOptionsTouch };
 };
 __defs['js/shell-largeur.js'] = () => {
 // Tables de largeur et d'espaces des caractères, relevées dans la bibliothèque C du système (glibc, locale C.UTF-8) : ce sont celles
@@ -20554,7 +20644,7 @@ function creerCommandesFichiers(o) {
   function ls(ctx) {
     const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', dereference: 'L', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
     if (!L) return;
-    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L'], [], ctx);
+    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L', 'i'], [], ctx);
     if (!op) return;
     const couleur = couleurActive(L.speciales, ctx);
     const long = op.opts.has('l');
@@ -20604,7 +20694,11 @@ function creerCommandesFichiers(o) {
     };
     const afficher = (liste, avecTotal) => {
       if (liste.length === 0) return;
-      if (!long) { ctx.out(parLigne ? liste.map((e) => `${nomAffiche(e)}\n`).join('') : `${liste.map((e) => nomAffiche(e)).join('  ')}\n`); return; }
+      // -i : le numéro d'inode devant chaque nom, aligné à droite sur le plus large
+      const inodes = op.opts.has('i') ? liste.map((e) => { try { return String(disque.inode(e.chemin ?? '/')); } catch { return '0'; } }) : null;
+      const wi = inodes === null ? 0 : Math.max(...inodes.map((x) => x.length));
+      const devant = (k) => (inodes === null ? '' : `${inodes[k].padStart(wi)} `);
+      if (!long) { ctx.out(parLigne ? liste.map((e, k) => `${devant(k)}${nomAffiche(e)}\n`).join('') : `${liste.map((e, k) => `${devant(k)}${nomAffiche(e)}`).join('  ')}\n`); return; }
       const lignes = liste.map((e) => {
         const dossier = e.type === 'dossier';
         const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
@@ -20618,7 +20712,7 @@ function creerCommandesFichiers(o) {
         const blocs = liste.reduce((s, e) => s + Math.max(4, Math.ceil(e.taille / 4096) * 4), 0);
         ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
       }
-      for (const l of lignes) ctx.out(`${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
+      for (const [k, l] of lignes.entries()) ctx.out(`${devant(k)}${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
     };
     const parcourir = (arg, c, profondeur, titre) => {
       if (titre) ctx.out(`${arg}:\n`);
@@ -20995,12 +21089,14 @@ function creerCommandesFichiers(o) {
   }
 
   function file(ctx) {
-    const op = options('file', ctx.args, ['b'], [], ctx);
+    const op = options('file', ctx.args, ['b', 'L', 'h'], [], ctx);
     if (!op) return;
     if (op.reste.length === 0) { ctx.err(T.erreurs.manque('file', 'fichier')); ctx.code = 1; return; }
     for (const arg of op.reste) {
       const c = chemin(arg);
       const dire = (d) => ctx.out(`${op.opts.has('b') ? '' : `${arg}: `}${d}\n`);
+      const li = op.opts.has('L') ? null : infoLienDe(c); // sans -L, un lien est décrit lui-même
+      if (li?.lien) { dire(existe(c) || !li.cible ? `symbolic link to ${li.cible}` : `broken symbolic link to ${li.cible}`); continue; }
       if (!existe(c)) { ctx.err(T.erreurs.introuvable('file', arg)); ctx.code = 1; continue; }
       if (type(c) === 'dossier') { dire('directory'); continue; }
       const b = lireOctets(c);
@@ -23169,6 +23265,10 @@ function creerInterprete(h) {
     if (estLectureSeule(ast)) { // on la traite comme `command cat < fichier`
       const mot = (s) => [{ t: 'lit', s, q: 'n' }];
       const c = ast.cmds[0];
+      const cible = await developperTexteDe(c.redirs[0].cible ?? [], io);
+      if (cible !== DEV_NULL && h.existe(h.chemin(cible)) && h.type(h.chemin(cible)) === 'dossier') { // un dossier : l'erreur est dite mais le code reste 0, comme bash
+        io.err(`${T.erreurs.estDossier('', cible).replace(/^ ?: ?/, '')}\n`); vars.set('?', '0'); codeSub = 0; return '';
+      }
       ast = { ...ast, cmds: [{ ...c, mots: [mot('command'), mot('cat')] }] };
     }
     let tampon = '';
@@ -25758,6 +25858,7 @@ __defs['js/shell-find.js'] = () => {
 
 const { decoderAnsiC } = __m('js/shell-analyse.js');
 const { analyserMode, appliquerMode, droitsTexte } = __m('js/shell-chmod.js');
+const { formaterDate } = __m('js/shell-texte.js');
 
 const TAILLE_DOSSIER = 4096;
 const MAX_LOT_OCTETS = 100_000; // « -exec … + » : taille maximale d'une commande (le vrai find découpe aussi)
@@ -25790,7 +25891,7 @@ const comparer = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** `o` : les outils du shell (voir shell.js) + `lancer(argv, io)` : exécute une commande et rend son code ; `cwd()`. */
 function creerFind(o) {
-  const { T, disque, chemin, existe, type, maintenant, erreurDisque, lancer, cwd } = o;
+  const { T, disque, chemin, existe, type, maintenant, erreurDisque, lancer, cwd, env, langue } = o;
 
   async function find(ctx) {
     const args = [...ctx.args];
@@ -25885,6 +25986,7 @@ function creerFind(o) {
         case '-prune': return test((f) => { f.elaguer = true; return true; });
         case '-quit': return action(() => { throw ARRET; }); // une action : pas d'affichage implicite (comme GNU find)
         case '-print': return action((f) => { ctx.out(`${f.disp}\n`); return true; });
+        case '-ls': return action((f) => { ctx.out(`${ligneLs(f)}\n`); return true; });
         case '-print0': return action((f) => { ctx.out(`${f.disp}\0`); return true; });
         case '-printf': { const fmt = decoderAnsiC(argument(a)); return action((f) => { ctx.out(formater(fmt, f)); return true; }); }
         case '-delete': profondeurD = true; return action((f) => supprimerNoeud(f));
@@ -25961,6 +26063,17 @@ function creerFind(o) {
       if (f.t === 'dossier' && disque.lister(f.abs).length > 0) { ctx.err(T.erreurs.nonVide('find', f.disp)); ctx.code = 1; return false; }
       return disque.supprimer(f.abs).then(() => true, (e) => { erreurDisque('find', ctx, e, f.disp); return false; });
     }
+    /** `-ls` : « inode blocs droits liens utilisateur groupe taille date nom », comme `ls -dils`. */
+    function ligneLs(f) {
+      const info = disque.infoLien(f.abs);
+      const blocs = f.t === 'dossier' ? 4 : Math.ceil(info.taille / 4096) * 4;
+      const user = env?.get('USER') ?? 'dev';
+      const d = new Date(info.modifie || 0); const maint = maintenant();
+      const recent = maint - d >= -3600_000 && maint - d < 182.5 * 86400_000;
+      const date = formaterDate(d, recent ? (langue === 'fr' ? '%e %b %H:%M' : '%b %e %H:%M') : (langue === 'fr' ? '%e %b  %Y' : '%b %e  %Y'), { langue });
+      const nom = f.t === 'lien' ? `${f.disp} -> ${f.cible}` : f.disp;
+      return `${String(disque.inode(f.abs)).padStart(9)} ${String(blocs).padStart(6)} ${f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : '-'}${droitsTexte(f.mode)} ${String(info.liens ?? 1).padStart(3)} ${user.padEnd(8)} ${user.padEnd(8)} ${String(f.t === 'dossier' ? TAILLE_DOSSIER : info.taille).padStart(8)} ${date} ${nom}`;
+    }
     function formater(fmt, f) {
       let s = '';
       for (let i = 0; i < fmt.length; i++) {
@@ -25977,6 +26090,12 @@ function creerFind(o) {
         else if (c === 'M') s += `${f.t === 'dossier' ? 'd' : f.t === 'lien' ? 'l' : '-'}${droitsTexte(f.mode)}`;
         else if (c === 'l') s += f.cible ?? '';
         else if (c === 'd') s += String(f.prof);
+        else if (c === 'i') s += String(disque.inode(f.abs));
+        else if (c === 'n') s += String(disque.infoLien(f.abs).liens ?? 1);
+        else if (c === 'u' || c === 'g') s += env?.get('USER') ?? 'dev';
+        else if (c === 'U' || c === 'G') s += '1000';
+        else if (c === 'k') s += String(f.t === 'dossier' ? 4 : Math.ceil(disque.infoLien(f.abs).taille / 4096) * 4);
+        else if (c === 'b') s += String(f.t === 'dossier' ? 8 : Math.ceil(disque.infoLien(f.abs).taille / 4096) * 8);
         else s += `%${c ?? ''}`;
       }
       return s;
@@ -27290,7 +27409,8 @@ __defs['js/shell.js'] = () => {
 const { normaliser, parent, nomDe, joindre, ErreurDisque } = __m('js/disque.js');
 const { decoderBrut } = __m('js/texte.js');
 const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
-const { analyserOptionsCat, catTexte } = __m('js/shell-texte.js');
+const { analyserOptionsCat, catTexte, lireDate } = __m('js/shell-texte.js');
+const { analyserOptionsTouch, lireStampTouch } = __m('js/shell-touch.js');
 const { analyserOptionsWc, compterTexte, formaterWc } = __m('js/shell-wc.js');
 const { analyserOptionsOd, formaterOd, chainesOd } = __m('js/shell-od.js');
 const { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } = __m('js/shell-mktemp.js');
@@ -27563,12 +27683,34 @@ function creerShell(optionsShell) {
       }
     },
     async touch(ctx) {
-      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('touch', 'fichier')); ctx.code = 1; return; }
-      for (const arg of ctx.args) {
+      const o = analyserOptionsTouch(ctx.args);
+      const aide = () => ctx.err(T.erreurs.autre('touch', "Try 'touch --help' for more information."));
+      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('touch', o.option) : T.erreurs.autre('touch', o.erreur)); aide(); ctx.code = 1; return; }
+      if (o.fichiers.length === 0) { ctx.err(T.erreurs.autre('touch', 'missing file operand')); aide(); ctx.code = 1; return; }
+      if ([o.date, o.stamp, o.ref].filter((x) => x !== null).length > 1 && !(o.ref !== null && o.date !== null && o.stamp === null)) { ctx.err(T.erreurs.autre('touch', 'cannot specify times from more than one source')); aide(); ctx.code = 1; return; }
+      const maint = new Date(maintenant());
+      let ms = null; // null : « maintenant »
+      if (o.stamp !== null) { const d = lireStampTouch(o.stamp, maint); if (d === null) { ctx.err(T.erreurs.autre('touch', `invalid date format ‘${o.stamp}’`)); ctx.code = 1; return; } ms = d.getTime(); }
+      else if (o.ref !== null) {
+        const cr = chemin(o.ref);
+        if (!existe(cr)) { ctx.err(T.erreurs.autre('touch', `failed to get attributes of ${citerNom(o.ref)}: No such file or directory`)); ctx.code = 1; return; }
+        ms = disque.info(cr).modifie;
+      }
+      if (o.date !== null) { const d = lireDate(o.date, new Date(ms ?? maint)); if (d === null) { ctx.err(T.erreurs.autre('touch', `invalid date format ‘${o.date}’`)); ctx.code = 1; return; } ms = d.getTime(); }
+      for (const arg of o.fichiers) {
         const c = chemin(arg);
         try {
-          if (type(c) === 'dossier') continue;
-          await disque.ecrire(c, existe(c) ? lireOctets(c) : new Uint8Array());
+          const lien = infoLien(c);
+          if (!existe(c) && !(lien?.lien && !o.suivre)) {
+            if (!o.creer) continue;
+            await disque.ecrire(c, new Uint8Array());
+            if (ms !== null && !(o.acces && !o.modif)) await disque.definirDate(c, ms);
+            continue;
+          }
+          if (o.acces && !o.modif) continue; // pas de date d'accès dans ce disque
+          if (ms !== null) await disque.definirDate(c, ms, o.suivre);
+          else if (type(c) === 'dossier') await disque.definirDate(c, Math.max(maint.getTime(), (disque.info(c).modifie ?? 0)), o.suivre);
+          else await disque.ecrire(c, lireOctets(c));
         } catch (e) { erreurDisque('touch', ctx, e, arg); }
       }
     },
