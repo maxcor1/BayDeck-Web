@@ -103,7 +103,6 @@ export const terminalEn = {
     refInvalide: (n) => `“${n}”: invalid variable name for name reference`,
     refCirculaire: (n) => `${n}: nameref variable self references not allowed`,
     aliasInconnu: (n) => `${n}: not found`,
-    signalNonPris: (s) => `${s}: only EXIT is supported`,
     indiceInvalide: (i) => `${i}: bad array subscript`,
     sousNegative: (n) => `${n}: substring expression < 0`,
     optionInvalide: (p, c) => `${p}: illegal option -- ${c}`,

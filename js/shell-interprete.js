@@ -168,6 +168,8 @@ export function creerInterprete(h) {
   let dansPiegeErr = false;
   const PID_SHELL = '1000';
   let pidBash = PID_SHELL; let compteurPid = 1000; // BASHPID : le numéro du shell en cours (un sous-shell en reçoit un nouveau) ; « $$ » reste celui du shell principal
+  let commandeCourante = ''; let dansPiegeDebug = false; let ligneDebug = 0; let sauterDebug = false; let poseDebug = { f: 0, s: 0 }; // poseDebug : profondeur (fonctions, sous-shells) où le piège DEBUG a été posé ; sauterDebug : l'étage de tube dont DEBUG vient de partir dans le père
+  // BASH_COMMAND ; le piège DEBUG en cours ; la ligne de la commande qu'il surveille (LINENO dans le piège)
   const delais = []; // les `timeout` en cours, du plus extérieur au plus intérieur : { fin } (ms depuis 1970)
   let pas = 0; let interrompu = false; let sortieTotale = 0; const surInterruptions = new Set();
   let enCondition = 0; let echecTolere = false; let codeSub = null; let ligneCourante = 0;
@@ -194,7 +196,8 @@ export function creerInterprete(h) {
       case '-': return [...'abefhkmnptuvxBCHP'].filter((l) => setoOn(LETTRES_SET[l])).join('');
       case 'RANDOM': return String(Math.floor(Math.random() * 32768));
       case 'SECONDS': return String(Math.floor((Date.now() - debut) / 1000));
-      case 'LINENO': return String(ligneCourante);
+      case 'LINENO': return String(dansPiegeDebug ? ligneDebug : ligneCourante);
+      case 'BASH_COMMAND': return commandeCourante;
       default: break;
     }
     if (/^[1-9][0-9]*$/.test(nom)) return params.args[Number(nom) - 1];
@@ -324,7 +327,7 @@ export function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ sous-shell
   function photo() {
-    return { entiers: new Set(entiers), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
+    return { poseDebug: { ...poseDebug }, entiers: new Set(entiers), casse: new Map(casse), refs: new Map([...refs].map(([k, r]) => [k, new Ref(r.cible)])), vars: new Map(vars), tabs: new Map([...tabs].map(([k, v]) => [k, v.copie()])), exportes: new Set(exportes), fonctions: new Map(fonctions), alias: new Map(alias), portees: portees.map(copiePortee), params, getoptsSp, options: { ...options, shopt: { ...options.shopt }, autres: { ...options.autres } }, dossier: h.dossier(), lectureSeule: new Set(lectureSeule), pieges: new Map(pieges), pile: pileAppels.map((x) => ({ ...x })) };
   }
   function restaurer(p) {
     vars.clear(); for (const [k, v] of p.vars) vars.set(k, v);
@@ -336,7 +339,7 @@ export function creerInterprete(h) {
     fonctions.clear(); for (const [k, v] of p.fonctions) fonctions.set(k, v);
     alias.clear(); for (const [k, v] of p.alias) alias.set(k, v);
     lectureSeule.clear(); for (const k of p.lectureSeule) lectureSeule.add(k);
-    pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v);
+    pieges.clear(); for (const [k, v] of p.pieges) pieges.set(k, v); poseDebug = p.poseDebug;
     pileAppels.length = 0; for (const x of p.pile) pileAppels.push(x);
     portees = p.portees; params = p.params; options = p.options; getoptsSp = p.getoptsSp;
     h.fixerDossier(p.dossier);
@@ -853,7 +856,7 @@ export function creerInterprete(h) {
       case 'et': case 'ou': return etOu(n, io);
       case 'pipe': return tube(n, io);
       case 'simple': return fixerPipe(await simple(n, io));
-      case 'fond': return lancerFond(n, io);
+      case 'fond': if (n.cmd.t === 'simple') await avantCommande(n.cmd.texte, io); return lancerFond(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
       case 'pour': return avecRedirs(n.redirs, io, (i) => pour(n, i));
       case 'select': return avecRedirs(n.redirs, io, (i) => selectCmd(n, i));
@@ -863,8 +866,8 @@ export function creerInterprete(h) {
       case 'groupe': return avecRedirs(n.redirs, io, (i) => exec(n.corps, i));
       case 'sous': return fixerPipe(await avecRedirs(n.redirs, io, (i) => sousShell(() => exec(n.corps, i), i)));
       case 'fonction': fonctions.set(n.nom, n.corps); fichiersFonctions.set(n.nom, fichierCourant ?? params.nom); return 0;
-      case 'arith': return fixerPipe(await avecRedirs(n.redirs, io, async (i) => { ligneCourante = n.ligne; return (await calculerDev(n.expr, i)) !== 0 ? 0 : 1; }));
-      case 'cond': return fixerPipe(await avecRedirs(n.redirs, io, (i) => condition(n, i)));
+      case 'arith': return fixerPipe(await avecRedirs(n.redirs, io, async (i) => { ligneCourante = n.ligne; if (!(await avantCommande(n.texte, i))) return 0; return (await calculerDev(n.expr, i)) !== 0 ? 0 : 1; }));
+      case 'cond': return fixerPipe(await avecRedirs(n.redirs, io, async (i) => ((await avantCommande(n.texte, i)) ? condition(n, i) : 0)));
       default: throw new ErreurExec(`nœud inconnu : ${n.t}`);
     }
   }
@@ -911,7 +914,11 @@ export function creerInterprete(h) {
       const dernier = k === n.cmds.length - 1;
       let tampon = '';
       const ioK = { entree, tty: dernier ? io.tty : false, out: dernier ? io.out : (s) => { tampon += s; }, err: io.err };
-      codes.push(n.cmds.length === 1 ? await exec(n.cmds[k], ioK) : await sousShell(() => exec(n.cmds[k], ioK), ioK));
+      if (n.cmds.length === 1) codes.push(await exec(n.cmds[k], ioK));
+      else { // bash lance DEBUG dans le père, avant chaque commande SIMPLE d'un tube (rien pour un groupe ou un sous-shell), et il écrit à l'écran, pas dans le tube
+        if (n.cmds[k].t === 'simple') { await verifier(); await avantCommande(n.cmds[k].texte, io); sauterDebug = true; }
+        codes.push(await sousShell(() => exec(n.cmds[k], ioK), ioK));
+      }
       if (!dernier) entree = { texte: tampon, pos: 0 };
     }
     if (n.cmds.length > 1 || !COMPOSEES.has(n.cmds[0].t)) dernierPipe = [...codes];
@@ -944,6 +951,7 @@ export function creerInterprete(h) {
     let code = 0;
     for (const v of items) {
       await verifier();
+      if (!(await avantCommande(n.texte, io))) break;
       affecter(n.nom, v);
       const r = await corpsDeBoucle(n.corps, io);
       code = r.code; vars.set('?', String(code));
@@ -1171,6 +1179,7 @@ export function creerInterprete(h) {
     let code = 0; let menu = true;
     for (;;) {
       await verifier();
+      if (!(await avantCommande(n.texte, io))) return 0;
       let choix = null;
       for (;;) { // une question : le menu (au besoin), l'invite, une ligne
         if (menu) afficherMenu();
@@ -1194,15 +1203,17 @@ export function creerInterprete(h) {
   }
   async function pourArith(n, io) {
     ligneCourante = 0;
-    if (n.init.trim() !== '') await calculerDev(n.init, io);
+    const texteDe = (x) => `((${x.trimStart() || '1'}))`; // bash écrit « ((1)) » pour une partie vide
+    if (await avantCommande(texteDe(n.init), io)) { if (n.init.trim() !== '') await calculerDev(n.init, io); }
     let code = 0;
     for (;;) {
       await verifier();
+      if (!(await avantCommande(texteDe(n.cond), io))) break;
       if (n.cond.trim() !== '' && (await calculerDev(n.cond, io)) === 0) break;
       const r = await corpsDeBoucle(n.corps, io);
       code = r.code;
       if (r.stop) break;
-      if (n.pas.trim() !== '') await calculerDev(n.pas, io);
+      if (await avantCommande(texteDe(n.pas), io)) { if (n.pas.trim() !== '') await calculerDev(n.pas, io); }
     }
     return code;
   }
@@ -1220,6 +1231,7 @@ export function creerInterprete(h) {
   }
 
   async function cas(n, io) {
+    if (!(await avantCommande(n.texte, io))) return 0;
     const valeur = await developperTexteDe(n.mot, io);
     let code = 0; let suite = false; // suite : « ;& » a demandé d'exécuter la branche suivante sans tester son motif
     for (const b of n.branches) {
@@ -1331,6 +1343,22 @@ export function creerInterprete(h) {
   }
 
   // -------------------------------------------------------------------------------------- commandes simples
+  /**
+   * Avant une commande (texte tel que bash l'écrit) : retient BASH_COMMAND et lance le piège DEBUG ; `false` si « shopt -s extdebug » et que le piège a échoué (la commande est alors sautée).
+   * DEBUG ne s'applique ni dans une fonction ou un « source » (sauf « set -T »), ni dans un sous-shell, une substitution ou un autre script, ni dans le piège lui-même.
+   */
+  async function avantCommande(texte, io) {
+    if (texte === undefined || dansPiegeDebug) return true;
+    commandeCourante = texte;
+    if (sauterDebug) { sauterDebug = false; return true; }
+    const action = pieges.get('DEBUG');
+    if (!action) return true;
+    if (!setoOn('functrace') && (niveauSub > poseDebug.s || pileAppels.length > poseDebug.f)) return true;
+    const avant = vars.get('?'); const ligne = ligneCourante; let code = 0;
+    dansPiegeDebug = true; ligneDebug = ligne;
+    try { code = await executerTexte(action, io); } finally { dansPiegeDebug = false; vars.set('?', avant ?? '0'); ligneCourante = ligne; }
+    return !(code !== 0 && shoptOn('extdebug'));
+  }
   async function simple(n, io) {
     const marque = fantomesOuverts.length;
     try { return await simpleInterne(n, io); } finally { if (fantomesOuverts.length > marque) await fermerFantomes(marque, io); }
@@ -1338,6 +1366,7 @@ export function creerInterprete(h) {
   async function simpleInterne(n, io) {
     await verifier();
     ligneCourante = n.ligne;
+    if (!(await avantCommande(n.texte, io))) return 0;
     echecTolere = false;
     codeSub = null;
     // « declare -A m=([a]=1) » : les littéraux de tableau sont développés ici, la commande reçoit seulement le nom
@@ -1407,11 +1436,11 @@ export function creerInterprete(h) {
     pileAppels.push({ nom, ligne: ligneCourante, fichier: fichiersFonctions.get(nom) ?? fichierCourant ?? params.nom }); majPile(); niveauErr++;
     try {
       let code;
+      if (setoOn('functrace') && pieges.has('DEBUG')) await avantCommande(commandeCourante, io); // avec « set -T » : DEBUG aussi à l'entrée de la fonction (BASH_COMMAND reste l'appel)
       try { code = await exec(corps, io); } catch (e) { if (e instanceof Retour) code = e.code; else throw e; }
       return await piegeRetour(code, io);
     } finally { portees.pop(); if (portee.casseAvant) for (const [k, v] of portee.casseAvant) { if (v === undefined) casse.delete(k); else casse.set(k, v); } params = ancien; profFonctions--; niveauErr--; pileAppels.pop(); majPile(); }
   }
-  /** FUNCNAME et BASH_LINENO : la pile des appels, le plus récent en premier, terminée par « main » (et 0). Absents hors d'un appel. */
   /** La pile d'appels, du plus récent au plus ancien, avec « main » en bas pour un script lancé par `bash fichier` : ce que lit `caller`. */
   let pileInterne = { noms: [], lignes: [], fichiers: [] };
   function majPile() {
@@ -1470,7 +1499,7 @@ export function creerInterprete(h) {
   /** Un script lancé dans son propre sous-shell : `exit` ne le quitte que lui, et son piège EXIT s'exécute à la fin. */
   async function lancerScript(texte, nom, args, io, fichier = false) {
     return sousShell(async () => {
-      pieges.delete('EXIT');
+      pieges.delete('EXIT'); pieges.delete('DEBUG'); // un autre bash n'hérite pas du piège DEBUG
       const avant = enScript; enScript = true; const avantFichier = enFichier; const avantRacine = racineFichier; const avantCourant = fichierCourant; enFichier = fichier; if (fichier) { racineFichier = nom; fichierCourant = null; } majPile();
       let code;
       try { code = await executerTexte(texte, io, { nom, args }); } catch (e) { if (e instanceof Sortie) code = e.code; else throw e; } finally { enScript = avant; enFichier = avantFichier; racineFichier = avantRacine; fichierCourant = avantCourant; majPile(); }
@@ -1828,8 +1857,8 @@ export function creerInterprete(h) {
     for (const spec of specs) {
       const cle = clePiege(spec);
       if (cle === null) { ctx.err(T.erreurs.signalSpec('trap', spec)); ctx.code = 1; continue; }
-      if (cle === 'DEBUG') { ctx.err(T.erreurs.autre('trap', T.script.signalNonPris(spec))); ctx.code = 1; continue; }
       if (action === '-') pieges.delete(cle); else pieges.set(cle, action);
+      if (cle === 'DEBUG') poseDebug = { f: pileAppels.length, s: niveauSub };
       if (cle === 'RETURN') piegeRetourAppel = pileAppels.at(-1) ?? null;
     }
   }

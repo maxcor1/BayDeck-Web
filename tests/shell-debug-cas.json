@@ -1,0 +1,432 @@
+[
+ {
+  "src": "echo   a    b; echo \"$BASH_COMMAND\"",
+  "sortie": "a b\necho \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "echo a >/dev/null; echo \"$BASH_COMMAND\"",
+  "sortie": "echo \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "echo a; echo \"$BASH_COMMAND\"",
+  "sortie": "a\necho \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "x=$BASH_COMMAND; echo \"$x\"",
+  "sortie": "x=$BASH_COMMAND\n",
+  "code": 0
+ },
+ {
+  "src": "echo \"[$BASH_COMMAND]\" | cat",
+  "sortie": "[echo \"[$BASH_COMMAND]\"]\n",
+  "code": 0
+ },
+ {
+  "src": "f() { echo \"$BASH_COMMAND\"; }; f; echo \"$BASH_COMMAND\"",
+  "sortie": "echo \"$BASH_COMMAND\"\necho \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "if true; then echo \"$BASH_COMMAND\"; fi",
+  "sortie": "echo \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "for i in 1 2; do echo \"$BASH_COMMAND\"; done",
+  "sortie": "echo \"$BASH_COMMAND\"\necho \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "echo $(echo \"$BASH_COMMAND\")",
+  "sortie": "echo \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "x=$(echo \"$BASH_COMMAND\"); echo \"$x\"",
+  "sortie": "echo \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "echo a; (( 1  +  1 )); echo \"$BASH_COMMAND\"",
+  "sortie": "a\necho \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "[[   a  ==  a  ]]; echo \"$BASH_COMMAND\"",
+  "sortie": "echo \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"dbg: $BASH_COMMAND\"' DEBUG; echo a; echo b",
+  "sortie": "dbg: echo a\na\ndbg: echo b\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; echo a; for i in 1 2; do echo $i; done",
+  "sortie": "dbg\na\ndbg\ndbg\n1\ndbg\ndbg\n2\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; f() { echo in; }; f",
+  "sortie": "dbg\nin\n",
+  "code": 0
+ },
+ {
+  "src": "set -T; trap 'echo dbg' DEBUG; f() { echo in; }; f",
+  "sortie": "dbg\ndbg\ndbg\nin\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; if true; then echo x; fi; (( 1 + 1 )); [[ a == a ]]; x=1",
+  "sortie": "[true]\n[echo x]\nx\n[(( 1 + 1 ))]\n[[[ a == a ]]]\n[x=1]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; trap -p DEBUG; trap - DEBUG; echo done; trap -p DEBUG",
+  "sortie": "dbg\ntrap -- 'echo dbg' DEBUG\ndbg\ndone\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; echo a | cat; echo b && echo c",
+  "sortie": "dbg\ndbg\na\ndbg\nb\ndbg\nc\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo $LINENO' DEBUG; echo a\necho b",
+  "sortie": "1\na\n2\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo d; false' DEBUG; echo a; echo \"c=$?\"",
+  "sortie": "d\na\nd\nc=0\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extdebug; trap 'echo d; false' DEBUG; echo a",
+  "sortie": "d\n",
+  "code": 0
+ },
+ {
+  "src": "shopt -s extdebug; trap 'echo d; false' DEBUG; echo a; echo b",
+  "sortie": "d\nd\n",
+  "code": 0
+ },
+ {
+  "src": "trap \"\" DEBUG; echo a",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; x=$(echo in); echo \"$x\"",
+  "sortie": "dbg\ndbg\nin\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; eval \"echo e1; echo e2\"",
+  "sortie": "dbg\ndbg\ne1\ndbg\ne2\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; while false; do :; done; echo end",
+  "sortie": "dbg\ndbg\nend\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; case a in a) echo m;; esac",
+  "sortie": "dbg\ndbg\nm\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; echo a; trap - DEBUG",
+  "sortie": "dbg\na\ndbg\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; for i in 1 2; do echo $i; done",
+  "sortie": "[for i in 1 2]\n[echo $i]\n1\n[for i in 1 2]\n[echo $i]\n2\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; case a in a) echo m;; esac",
+  "sortie": "[case a in ]\n[echo m]\nm\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; for ((i=0;i<2;i++)); do :; done",
+  "sortie": "[((i=0))]\n[((i<2))]\n[:]\n[((i++))]\n[((i<2))]\n[:]\n[((i++))]\n[((i<2))]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; for (( i = 0 ; i < 1 ; i ++ )); do :; done",
+  "sortie": "[((i = 0 ))]\n[((i < 1 ))]\n[:]\n[((i ++ ))]\n[((i < 1 ))]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; for (( ; ; )); do break; done",
+  "sortie": "[((1))]\n[((1))]\n[break]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; while false; do :; done",
+  "sortie": "[false]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; f() { echo in; }; f",
+  "sortie": "[f]\nin\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; { echo a; }; ( echo b )",
+  "sortie": "[echo a]\na\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo a && echo b || echo c",
+  "sortie": "[echo a]\na\n[echo b]\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; ! false; x=1 echo y",
+  "sortie": "[false]\n[x=1 echo y]\ny\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo a >/dev/null",
+  "sortie": "[echo a > /dev/null]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo a; trap - DEBUG; echo b",
+  "sortie": "[echo a]\na\n[trap - DEBUG]\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo a 2>&1 >/dev/null; echo a>>/dev/null; cat </dev/null; echo a 1>&2 2>/dev/null; echo a &>/dev/null; echo a >&2 2>/dev/null; cat <<< hi",
+  "sortie": "[echo a 2>&1 > /dev/null]\n[echo a >> /dev/null]\n[cat < /dev/null]\n[echo a 1>&2 2> /dev/null]\n[echo a &> /dev/null]\n[echo a 1>&2 2> /dev/null]\n[cat <<< hi]\nhi\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo \"a  b\"   'c'  $x$(echo q) ; (( 1  +  1 )); [[   a  ==  a  &&  -n b ]]",
+  "sortie": "[echo \"a  b\" 'c' $x$(echo q)]\na  b c q\n[(( 1  +  1 ))]\n[[[ a == a && -n b ]]]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; a=(1 2); a[1]=x; declare -A m=([a]=1); : $(( 1+2 )) ${a[@]} \"${a[1]}\"; echo a;echo b|cat",
+  "sortie": "[a=(1 2)]\n[a[1]=x]\n[declare -A m=([a]=1)]\n[: $(( 1+2 )) ${a[@]} \"${a[1]}\"]\n[echo a]\na\n[echo b]\n[cat]\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; if true; then :; fi; until true; do :; done; f() { :; }; function g { :; }; g; unset -f f",
+  "sortie": "[true]\n[:]\n[true]\n[g]\n[unset -f f]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; >f echo a; echo a  >f  b",
+  "sortie": "[echo a > f]\n[echo a b > f]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; case   \"$x\"   in  a|b) :;; esac",
+  "sortie": "[case \"$x\" in ]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; x=$(( 1 + 2 )) y=\"a b\"",
+  "sortie": "[x=$(( 1 + 2 )) y=\"a b\"]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; cat <<EOF\nx\nEOF\necho z",
+  "sortie": "[cat <<EOF\nx\nEOF\n]\nx\n[echo z]\nz\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; for i in; do :; done; for i in \"a  b\"   $x; do :; done",
+  "sortie": "[for i in \"a  b\" $x]\n[:]\n",
+  "code": 0
+ },
+ {
+  "src": "set -- p q; trap 'echo \"[$BASH_COMMAND]\"' DEBUG; for i; do :; done",
+  "sortie": "[for i in \"$@\"]\n[:]\n[for i in \"$@\"]\n[:]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; select x in a b; do break; done <<< 1",
+  "sortie": "[select x in a b]\n[break]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"n=$?\"' DEBUG; false; true",
+  "sortie": "n=0\nn=1\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG\nf() { echo in1; echo in2; }\nf\necho end",
+  "sortie": "dbg\nin1\nin2\ndbg\nend\n",
+  "code": 0
+ },
+ {
+  "src": "set -T; trap 'echo \"[$BASH_COMMAND]\"' DEBUG; f() { echo in1; echo in2; }; f",
+  "sortie": "[f]\n[f]\n[echo in1]\nin1\n[echo in2]\nin2\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; ( echo sub ); echo out",
+  "sortie": "sub\ndbg\nout\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; echo a | cat | cat",
+  "sortie": "dbg\ndbg\ndbg\na\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo a | cat | tr a b",
+  "sortie": "[echo a]\n[cat]\n[tr a b]\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'x=$((x+1))' DEBUG; echo a; echo b; echo \"x=$x\"",
+  "sortie": "a\nb\nx=3\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; echo a; trap 'echo two' DEBUG; echo b",
+  "sortie": "dbg\na\ndbg\ntwo\nb\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo s1\\necho s2\\n' > s.sh; trap 'echo dbg' DEBUG; source ./s.sh",
+  "sortie": "dbg\ns1\ns2\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'echo s1\\n' > s.sh; trap 'echo dbg' DEBUG; bash s.sh",
+  "sortie": "dbg\ns1\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; read x <<< hi; echo \"$x\"",
+  "sortie": "dbg\ndbg\nhi\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; { echo a; echo b; } | cat",
+  "sortie": "dbg\na\nb\n",
+  "code": 0
+ },
+ {
+  "src": "set -o functrace; trap 'echo \"[$BASH_COMMAND]\"' DEBUG; f() { echo in; }; f; echo out",
+  "sortie": "[f]\n[f]\n[echo in]\nin\n[echo out]\nout\n",
+  "code": 0
+ },
+ {
+  "src": "set -T; trap 'echo \"[$BASH_COMMAND]\"' DEBUG; g() { echo g; }; f() { g; echo f; }; f",
+  "sortie": "[f]\n[f]\n[g]\n[g]\n[echo g]\ng\n[echo f]\nf\n",
+  "code": 0
+ },
+ {
+  "src": "set -T; trap 'echo \"[$BASH_COMMAND]\"' DEBUG; x=$(echo q); echo \"$x\"",
+  "sortie": "[x=$(echo q)]\n[echo \"$x\"]\n[echo q]\nq\n",
+  "code": 0
+ },
+ {
+  "src": "set -T; trap 'echo \"[$BASH_COMMAND]\"' DEBUG; ( echo s ); echo e",
+  "sortie": "[echo s]\ns\n[echo e]\ne\n",
+  "code": 0
+ },
+ {
+  "src": "set -T; trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo a | cat",
+  "sortie": "[echo a]\n[cat]\na\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; eval 'echo e1; echo e2'",
+  "sortie": "[eval 'echo e1; echo e2']\n[echo e1]\ne1\n[echo e2]\ne2\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; true && echo a; false || echo b",
+  "sortie": "[true]\n[echo a]\na\n[false]\n[echo b]\nb\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; if true; then echo x; elif false; then echo y; fi",
+  "sortie": "[true]\n[echo x]\nx\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; until false; do echo u; break; done",
+  "sortie": "[false]\n[echo u]\nu\n[break]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; i=0; while [ $i -lt 2 ]; do i=$((i+1)); done",
+  "sortie": "[i=0]\n[[ $i -lt 2 ]]\n[i=$((i+1))]\n[[ $i -lt 2 ]]\n[i=$((i+1))]\n[[ $i -lt 2 ]]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; [[ -n a && -z \"\" ]]; [[ a == b ]] || echo no",
+  "sortie": "[[[ -n a && -z \"\" ]]]\n[[[ a == b ]]]\n[echo no]\nno\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; declare -i n=1; n+=2; local_x=5; unset n",
+  "sortie": "[declare -i n=1]\n[n+=2]\n[local_x=5]\n[unset n]\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; cat <<-EOF\n\ttab\n\tEOF\necho z",
+  "sortie": "[cat <<-EOF\ntab\nEOF\n]\ntab\n[echo z]\nz\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo 'q  \"x\"' \"a'b\" a\\ b",
+  "sortie": "[echo 'q  \"x\"' \"a'b\" a\\ b]\nq  \"x\" a'b a b\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo a ; echo b ;; echo c",
+  "sortie": "",
+  "code": 2
+ },
+ {
+  "src": "trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo $((1+2)) ${x:-d} $(echo q) `echo q`",
+  "sortie": "[echo $((1+2)) ${x:-d} $(echo q) `echo q`]\n3 d q q\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo \"$BASH_COMMAND\"' DEBUG\necho a\necho b",
+  "sortie": "echo a\na\necho b\nb\n",
+  "code": 0
+ },
+ {
+  "src": "echo \"$BASH_COMMAND\"; echo \"$BASH_COMMAND\" | cat",
+  "sortie": "echo \"$BASH_COMMAND\"\necho \"$BASH_COMMAND\"\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo [$BASH_COMMAND]' DEBUG; trap 'echo two' DEBUG; trap",
+  "sortie": "[trap 'echo two' DEBUG]\ntwo\ntrap -- 'echo two' DEBUG\n",
+  "code": 0
+ },
+ {
+  "src": "trap 'echo dbg' DEBUG; set +o functrace; shopt -s extdebug; shopt -u extdebug; echo x",
+  "sortie": "dbg\ndbg\ndbg\ndbg\nx\n",
+  "code": 0
+ },
+ {
+  "src": "f() { trap 'echo \"[$BASH_COMMAND]\"' DEBUG; echo in; }; f; echo out",
+  "sortie": "[echo in]\nin\n[echo out]\nout\n",
+  "code": 0
+ },
+ {
+  "src": "f() { local x=1; echo \"$BASH_COMMAND\"; echo \"$LINENO\"; }; f",
+  "sortie": "echo \"$BASH_COMMAND\"\n1\n",
+  "code": 0
+ }
+]

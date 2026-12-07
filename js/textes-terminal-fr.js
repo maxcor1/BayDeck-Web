@@ -103,7 +103,6 @@ export const terminalFr = {
     refInvalide: (n) => `« ${n} » : nom de variable invalide pour une référence de nom`,
     refCirculaire: (n) => `${n} : une référence de nom ne peut pas se désigner elle-même`,
     aliasInconnu: (n) => `${n} : introuvable`,
-    signalNonPris: (s) => `${s} : seul EXIT est pris en charge`,
     indiceInvalide: (i) => `${i} : indice de tableau incorrect`,
     sousNegative: (n) => `${n} : expression de sous-chaîne négative`,
     optionInvalide: (p, c) => `${p} : option invalide -- ${c}`,

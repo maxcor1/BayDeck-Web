@@ -326,6 +326,7 @@ function lexer(src) {
         corps += `${h.strip ? l.replace(/^\t+/, '') : l}\n`;
         if (f >= n) echec('heredoc', h.delim, true);
       }
+      h.jeton.brutCorps = corps; h.jeton.delimBrut = h.delim;
       h.jeton.corps = h.cite ? [{ t: 'lit', s: corps, q: 's' }] : lireMot(corps, 0, 'dq', { heredoc: true }).parts;
     }
     heredocs.length = 0;
@@ -446,6 +447,25 @@ function analyserJetons(jetons, src) {
     while (pk() !== undefined && pk().k === 'redir') redirs.push(jetonRedir(jetons[p++]));
     return redirs;
   }
+  /** Le texte d'une commande comme bash l'écrit dans BASH_COMMAND : mots à une seule espace d'écart, redirections à la fin (« > fichier », « 2>&1 »). `de` : l'indice du premier jeton. */
+  function texteCommande(de) {
+    let mots = ''; const redirs = [];
+    for (let q = de; q < p; q++) {
+      const j = jetons[q];
+      if (j.k === 'redir') { redirs.push(texteRedir(j)); continue; }
+      const brut = src.slice(j.d, j.f).trim();
+      mots += mots === '' ? brut : (jetons[q - 1] && jetons[q - 1].k !== 'redir' && jetons[q - 1].f === j.d ? brut : ` ${brut}`);
+    }
+    return [mots, ...redirs].filter((x) => x !== '').join(' ');
+  }
+  function texteRedir(j) {
+    const m = /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)\s*([\s\S]*)$/.exec(src.slice(j.d, j.f).trim());
+    if (!m) return src.slice(j.d, j.f).trim();
+    const [, fd, op, reste] = m;
+    if (op === '>&' || op === '<&') return `${fd || (op === '>&' ? '1' : '0')}${op}${reste}`;
+    if (op === '<<' || op === '<<-') return `${fd}${op}${reste}\n${j.brutCorps ?? ''}${j.delimBrut ?? reste}\n`;
+    return `${fd}${op} ${reste}`;
+  }
   const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne });
 
   function commande() {
@@ -460,7 +480,7 @@ function analyserJetons(jetons, src) {
       }
       return inattendu();
     }
-    if (t.k === 'arith') { p++; return { t: 'arith', expr: t.expr, redirs: redirections(), ligne: t.ligne }; }
+    if (t.k === 'arith') { p++; return { t: 'arith', expr: t.expr, redirs: redirections(), ligne: t.ligne, texte: `((${t.expr}))` }; }
     if (t.k === 'redir') return simple();
     switch (t.brut) {
       case 'if': return si();
@@ -517,21 +537,21 @@ function analyserJetons(jetons, src) {
       if (estOp(pk(), ';')) p++;
       sauterLignes(); attendreMot('do');
       const corps = listeNonVide(new Set(['done'])); attendreMot('done');
-      return { t: 'pourArith', init, cond, pas, corps, redirs: redirections() };
+      return { t: 'pourArith', init, cond, pas, corps, redirs: redirections() }; // les textes de BASH_COMMAND sont fabriqués à l'exécution
     }
     if (t === undefined) echec('syntaxe', '', true);
     if (t.k !== 'mot' || t.brut === null || !/^[A-Za-z_]\w*$/.test(t.brut)) inattendu();
     p++;
-    let mots = null;
+    let mots = null; const brutMots = [];
     sauterLignes();
     if (estMot(pk(), 'in')) {
       p++; mots = [];
-      while (pk() !== undefined && pk().k === 'mot') mots.push(jetons[p++].parts);
+      while (pk() !== undefined && pk().k === 'mot') { brutMots.push(src.slice(pk().d, pk().f).trim()); mots.push(jetons[p++].parts); }
     }
     if (estOp(pk(), ';') || estOp(pk(), '\n')) { while (estOp(pk(), ';') || estOp(pk(), '\n')) p++; } else if (pk() !== undefined && !estMot(pk(), 'do')) inattendu();
     attendreMot('do');
     const corps = listeNonVide(new Set(['done'])); attendreMot('done');
-    return { t: genre, nom: t.brut, mots, corps, redirs: redirections() };
+    return { t: genre, nom: t.brut, mots, corps, redirs: redirections(), texte: `${genre === 'select' ? 'select' : 'for'} ${t.brut}${mots === null ? ' in "$@"' : ` in ${brutMots.join(' ')}`}`.replace(/ $/, '') };
   }
 
   function tantque() {
@@ -568,11 +588,11 @@ function analyserJetons(jetons, src) {
       if (estOp(pk(), fin) && pk()) { p++; sauterLignes(); } else if (!estMot(pk(), 'esac')) { if (pk() === undefined) echec('syntaxe', '', true); inattendu(); }
     }
     p++;
-    return { t: 'cas', mot: m.parts, branches, redirs: redirections() };
+    return { t: 'cas', mot: m.parts, branches, redirs: redirections(), texte: `case ${src.slice(m.d, m.f).trim()} in ` };
   }
 
   function condition() {
-    const ligne = pk().ligne; p++;
+    const ligne = pk().ligne; const p0 = p; p++;
     const items = [];
     for (;;) {
       const t = pk();
@@ -583,12 +603,13 @@ function analyserJetons(jetons, src) {
       items.push({ parts: t.parts, op: t.brut !== null && ['&&', '||', '(', ')', '!'].includes(t.brut) ? t.brut : null });
       p++;
     }
-    return { t: 'cond', items, redirs: redirections(), ligne };
+    const texte = `[[ ${jetons.slice(p0 + 1, p - 1).map((j) => src.slice(j.d, j.f).trim()).join(' ')} ]]`;
+    return { t: 'cond', items, redirs: redirections(), ligne, texte };
   }
 
   function simple() {
     const affectations = []; const mots = []; const redirs = [];
-    const ligne = pk().ligne;
+    const ligne = pk().ligne; const p0 = p;
     for (;;) {
       const t = pk();
       if (t === undefined) break;
@@ -605,7 +626,7 @@ function analyserJetons(jetons, src) {
       mots.push(t.parts); p++;
     }
     if (affectations.length === 0 && mots.length === 0 && redirs.length === 0) inattendu();
-    return { t: 'simple', affectations, mots, redirs, ligne };
+    return { t: 'simple', affectations, mots, redirs, ligne, texte: texteCommande(p0) };
   }
 
   /** Coupe un mot « <clé>]=<valeur> » : `depart` = position (dans parts[0].s) de la clé. Retourne { cle: parts, valeur: parts, ajout } ou null. */

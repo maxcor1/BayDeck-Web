@@ -26,13 +26,12 @@ cas.forEach((c, i) => {
   });
 });
 
-test('trap : erreurs claires en anglais et en français (signal inconnu, option inconnue, DEBUG)', async () => {
+test('trap : erreurs claires en anglais et en français (signal inconnu, option inconnue)', async () => {
   const en = await monde(terminalEn); const fr = await monde(terminalFr);
-  const a = await en.lancer('trap x NOPE; echo "c=$?"; trap -x; echo "c=$?"; trap "echo d" DEBUG; echo "c=$?"');
-  assert.equal(a.sortie, 'c=1\nc=2\nc=1\n');
+  const a = await en.lancer('trap x NOPE; echo "c=$?"; trap -x; echo "c=$?"');
+  assert.equal(a.sortie, 'c=1\nc=2\n');
   assert.match(a.erreur, /trap: NOPE: invalid signal specification/);
   assert.match(a.erreur, /trap: usage: trap \[-Plp\]/);
-  assert.match(a.erreur, /only EXIT is supported/);
   const b = await fr.lancer('trap x NOPE');
   assert.match(b.erreur, /spécification de signal invalide/);
   en.sh.fermer(); fr.sh.fermer();
