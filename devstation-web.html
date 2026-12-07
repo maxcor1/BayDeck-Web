@@ -18297,8 +18297,21 @@ function regexPosix(motif, { etendu = false, insensible = false, global = false,
 }
 
 // ------------------------------------------------------------------------------------------------------- échappements
-/** Les séquences d'échappement de `echo -e` et du format de `printf` (\n, \t, \\, \0NNN, \xHH, \uHHHH, \c : fin de la sortie). */
-function echappements(texte, { arret = true } = {}) {
+/** Un octet produit par `\NNN` ou `\xHH` : tel quel en dessous de 128, sinon un marqueur (U+DC80…U+DCFF) que `fusionnerOctets` recompose en UTF-8. */
+const octetEchappe = (v) => { const o = v & 255; return o < 128 ? String.fromCharCode(o) : String.fromCharCode(0xDC00 + o); }; // \400 = 0 : seuls les 8 derniers bits comptent, comme dans bash
+
+/** Recompose les octets marqués par `octetEchappe` en caractères UTF-8 (`\303\251` donne é). Un octet invalide donne U+FFFD, comme `$'…'`. */
+function fusionnerOctets(texte) {
+  return texte.replace(/[\uDC80-\uDCFF]+/g, (m) => new TextDecoder().decode(Uint8Array.from(m, (c) => c.charCodeAt(0) - 0xDC00)));
+}
+
+/**
+ * Les séquences d'échappement de `echo -e` et du format de `printf` (\n, \t, \\, \0NNN, \xHH, \uHHHH, \c : fin de la sortie).
+ * `\NNN` et `\xHH` sont des OCTETS comme dans bash : plusieurs octets de suite forment un caractère UTF-8. `brut` : garder les octets marqués
+ * (l'appelant les fusionne lui-même, quand le texte est assemblé en plusieurs morceaux). `echo` : les règles de `echo -e`, qui ne connaît pas
+ * `\NNN` sans zéro initial (`\0NNN` seulement) : `echo -e '\303'` affiche `\303`.
+ */
+function echappements(texte, { arret = true, brut = false, echo = false } = {}) {
   let sortie = ''; let fin = false;
   for (let i = 0; i < texte.length; i++) {
     const c = texte[i];
@@ -18308,13 +18321,13 @@ function echappements(texte, { arret = true } = {}) {
     else if (d === 'a') sortie += '\u0007'; else if (d === 'b') sortie += '\b'; else if (d === 'f') sortie += '\f'; else if (d === 'v') sortie += '\v';
     else if (d === 'e' || d === 'E') sortie += '\u001b'; else if (d === '"') sortie += '"'; else if (d === "'") sortie += "'";
     else if (d === 'c' && arret) { fin = true; break; }
-    else if (d === '0') { const m = /^[0-7]{0,3}/.exec(texte.slice(i + 1)); sortie += String.fromCharCode(m[0] === '' ? 0 : parseInt(m[0], 8)); i += m[0].length; }
-    else if (d >= '1' && d <= '7') { const m = /^[0-7]{1,3}/.exec(texte.slice(i)); sortie += String.fromCharCode(parseInt(m[0], 8)); i += m[0].length - 1; }
-    else if (d === 'x') { const m = /^[0-9a-fA-F]{1,2}/.exec(texte.slice(i + 1)); if (m) { sortie += String.fromCharCode(parseInt(m[0], 16)); i += m[0].length; } else sortie += '\\x'; }
+    else if (d === '0') { const m = /^[0-7]{0,3}/.exec(texte.slice(i + 1)); sortie += octetEchappe(m[0] === '' ? 0 : parseInt(m[0], 8)); i += m[0].length; }
+    else if (d >= '1' && d <= '7' && !echo) { const m = /^[0-7]{1,3}/.exec(texte.slice(i)); sortie += octetEchappe(parseInt(m[0], 8)); i += m[0].length - 1; }
+    else if (d === 'x') { const m = /^[0-9a-fA-F]{1,2}/.exec(texte.slice(i + 1)); if (m) { sortie += octetEchappe(parseInt(m[0], 16)); i += m[0].length; } else sortie += '\\x'; }
     else if (d === 'u') { const m = /^[0-9a-fA-F]{1,4}/.exec(texte.slice(i + 1)); if (m) { sortie += String.fromCharCode(parseInt(m[0], 16)); i += m[0].length; } else sortie += '\\u'; }
     else sortie += `\\${d}`;
   }
-  return { texte: sortie, fin };
+  return { texte: brut ? sortie : fusionnerOctets(sortie), fin };
 }
 
 /** Vrai si le texte contient un caractère de contrôle (ou DEL) : bash le cite alors en « $'…' ». */
@@ -18351,9 +18364,9 @@ function formaterPrintf(format, valeurs, { maintenant = () => new Date() } = {})
     const re = /%(?:([-+ #0]*)(\*|\d+)?(?:\.(\*|\d+)?)?([sdiuxXofeEgGcbq%]|\([^)]*\)T)|(.?))|\\(?:[0-7]{1,3}|x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|c|.)/gs;
     let dernier = 0; let consomme = 0; let m;
     while ((m = re.exec(format)) !== null) {
-      sortie += echappements(format.slice(dernier, m.index), { arret: false }).texte;
+      sortie += echappements(format.slice(dernier, m.index), { arret: false, brut: true }).texte;
       dernier = m.index + m[0].length;
-      if (m[0][0] === '\\') { const e = echappements(m[0]); sortie += e.texte; if (e.fin) { arret = true; return consomme; } continue; }
+      if (m[0][0] === '\\') { const e = echappements(m[0], { brut: true }); sortie += e.texte; if (e.fin) { arret = true; return consomme; } continue; }
       const [, drap = '', larg, prec, spec] = m;
       if (spec === undefined) { sortie += m[0]; continue; }
       if (spec === '%') { sortie += '%'; continue; }
@@ -18364,7 +18377,7 @@ function formaterPrintf(format, valeurs, { maintenant = () => new Date() } = {})
       const v = prend();
       let t;
       if (spec === 's') { t = v ?? ''; if (precision !== null) t = t.slice(0, precision); }
-      else if (spec === 'b') { const e = echappements(v ?? ''); t = e.texte; if (e.fin) arret = true; }
+      else if (spec === 'b') { const e = echappements(v ?? '', { brut: true }); t = e.texte; if (e.fin) arret = true; }
       else if (spec === 'q') t = citerBarre(v ?? '');
       else if (spec.length > 1) { // %(format)T : une date (secondes depuis 1970 ; -1 ou rien : maintenant)
         const sec = v === undefined ? -1 : numero(v);
@@ -18393,12 +18406,12 @@ function formaterPrintf(format, valeurs, { maintenant = () => new Date() } = {})
       }
       sortie += gauche ? t.padEnd(largeur) : t.padStart(largeur);
     }
-    sortie += echappements(format.slice(dernier), { arret: false }).texte.replace(/\0$/, '');
+    sortie += echappements(format.slice(dernier), { arret: false, brut: true }).texte.replace(/\0$/, '');
     return consomme;
   };
   let c = tour();
   while (!arret && k < valeurs.length && c > 0) c = tour();
-  return sortie;
+  return fusionnerOctets(sortie);
 }
 
 // ----------------------------------------------------------------------------------------------------------------- tr
@@ -18898,7 +18911,7 @@ function catTexte(texte, o) {
   });
   return sortie.join('');
 }
-return { ErreurTexte, regexPosix, echappements, citerSimple, citerBarre, formaterPrintf, ensembleTr, tr, analyserSed, executerSed, operationsDiff, diffNormal, diffUnifie, nomsJours, nomsMois, formaterDate, lireDate, calendrier, analyserOptionsCat, catTexte };
+return { ErreurTexte, regexPosix, fusionnerOctets, echappements, citerSimple, citerBarre, formaterPrintf, ensembleTr, tr, analyserSed, executerSed, operationsDiff, diffNormal, diffUnifie, nomsJours, nomsMois, formaterDate, lireDate, calendrier, analyserOptionsCat, catTexte };
 };
 __defs['js/shell-aides.js'] = () => {
 // Outils communs aux commandes du shell simulé : couleurs ANSI, lecture des options longues (« --ignore-case »),
@@ -19277,7 +19290,7 @@ function creerCommandesTexte(o) {
       args = args.slice(1);
     }
     let texte = args.join(' ');
-    if (esc) { const r = echappements(texte); texte = r.texte; if (r.fin) nl = false; }
+    if (esc) { const r = echappements(texte, { echo: true }); texte = r.texte; if (r.fin) nl = false; }
     ctx.out(texte + (nl ? '\n' : ''));
   }
 

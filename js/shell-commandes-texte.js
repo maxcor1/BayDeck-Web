@@ -297,7 +297,7 @@ export function creerCommandesTexte(o) {
       args = args.slice(1);
     }
     let texte = args.join(' ');
-    if (esc) { const r = echappements(texte); texte = r.texte; if (r.fin) nl = false; }
+    if (esc) { const r = echappements(texte, { echo: true }); texte = r.texte; if (r.fin) nl = false; }
     ctx.out(texte + (nl ? '\n' : ''));
   }
 

@@ -1,0 +1,302 @@
+[
+ {
+  "src": "printf '\\303\\251\\n'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xc3\\xa9\\n'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'caf\\303\\251 \\342\\202\\254\\n'",
+  "sortie": "café €\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\346\\227\\245\\346\\234\\254\\n'",
+  "sortie": "日本\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xe6\\x97\\xa5\\xe6\\x9c\\xac\\n'",
+  "sortie": "日本\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' | wc -c",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' | cat -v",
+  "sortie": "M-CM-)\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xc3\\xa9\\n' | cat -v",
+  "sortie": "M-CM-)\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' '\\0303\\0251'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' '\\303\\251'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' '\\xc3\\xa9'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' 'caf\\0303\\0251'",
+  "sortie": "café\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' \"$(printf '\\303\\251')\"",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "v=$(printf '\\303\\251'); echo \"${#v}\"",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\xc3\\xa9'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\0303\\0251'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\303\\251'",
+  "sortie": "\\303\\251\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e 'caf\\xc3\\xa9 \\xe2\\x82\\xac'",
+  "sortie": "café €\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\xc3\\xa9' | wc -c",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "v='\\303\\251'; echo \"${v@E}\"",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "v='\\xc3\\xa9'; echo \"${v@E}\"",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "echo $'\\xc3\\xa9' | wc -c",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'é\\n'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'é\\n' | wc -c",
+  "sortie": "3\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e 'é'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xc3\\xa9\\xc3\\xa9\\n'",
+  "sortie": "éé\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251|\\303\\251\\n'",
+  "sortie": "é|é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251%s\\n' x",
+  "sortie": "éx\n",
+  "code": 0
+ },
+ {
+  "src": "printf 'a\\303\\251b\\n'",
+  "sortie": "aéb\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\101\\102\\n'",
+  "sortie": "AB\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\x41\\x42\\n'",
+  "sortie": "AB\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\0101\\n'",
+  "sortie": "\b1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\1\\n' | cat -v",
+  "sortie": "^A\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\177\\n' | cat -v",
+  "sortie": "^?\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\x7f\\n' | cat -v",
+  "sortie": "^?\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\0101\\x41'",
+  "sortie": "AA\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' a b | while read -r l; do printf '%s\\303\\251\\n' \"$l\"; done",
+  "sortie": "aé\nbé\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' > f; cat f; wc -c f; cat -A f",
+  "sortie": "é\n3 f\nM-CM-)$\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' > f; cat -n f",
+  "sortie": "     1\té\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' | sed 's/é/X/'",
+  "sortie": "X\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' | grep -c é",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' | awk '{ print length($0) }'",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' | cut -c1",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\303\\251\\n' | rev",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\1'| cat -v",
+  "sortie": "\\1\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\101'",
+  "sortie": "\\101\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\0101'",
+  "sortie": "A\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e 'a\\0b' | cat -v",
+  "sortie": "a^@b\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\x41\\x4'",
+  "sortie": "A\u0004\n",
+  "code": 0
+ },
+ {
+  "src": "echo -e '\\xZ'",
+  "sortie": "\\xZ\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' '\\101'",
+  "sortie": "A\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' '\\0101'",
+  "sortie": "A\n",
+  "code": 0
+ },
+ {
+  "src": "printf '%b\\n' 'a\\x'",
+  "sortie": "a\\x\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\101\\x42\\0103\\n'",
+  "sortie": "AB\b3\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\e[0m' | cat -v",
+  "sortie": "^[[0m",
+  "code": 0
+ },
+ {
+  "src": "printf '%s\\n' $'\\xc3\\xa9'",
+  "sortie": "é\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\x'; echo",
+  "sortie": "\\x\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\xz\\n'",
+  "sortie": "\\xz\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\400\\n' | cat -v",
+  "sortie": "^@\n",
+  "code": 0
+ },
+ {
+  "src": "printf '\\0777\\n' | cat -v",
+  "sortie": "?7\n",
+  "code": 0
+ }
+]
