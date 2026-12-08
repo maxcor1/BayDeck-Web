@@ -56,6 +56,8 @@ class ErreurGlob extends ErreurExec {}
 
 /** Les options de « shopt » avec leur valeur au départ (celles d'un `bash -c`), et celles de « set -o ». */
 const SHOPT_DEFAUT = Object.fromEntries(('array_expand_once assoc_expand_once autocd bash_source_fullpath cdable_vars cdspell checkhash checkjobs checkwinsize:1 cmdhist:1 compat31 compat32 compat40 compat41 compat42 compat43 compat44 complete_fullquote:1 direxpand dirspell dotglob execfail expand_aliases extdebug extglob extquote:1 failglob force_fignore:1 globasciiranges:1 globskipdots:1 globstar gnu_errfmt histappend histreedit histverify hostcomplete:1 huponexit inherit_errexit interactive_comments:1 lastpipe lithist localvar_inherit localvar_unset login_shell mailwarn no_empty_cmd_completion nocaseglob nocasematch noexpand_translation nullglob patsub_replacement:1 progcomp:1 progcomp_alias promptvars:1 restricted_shell shift_verbose sourcepath:1 varredir_close xpg_echo').split(' ').map((x) => { const [n, v] = x.split(':'); return [n, v === '1']; }));
+/** Variables que bash définit toujours (valeurs de la machine de référence) ; une affectation les remplace. */
+const VARIABLES_DE_BASH = { OSTYPE: 'linux-gnu', HOSTTYPE: 'x86_64', MACHTYPE: 'x86_64-pc-linux-gnu', SHLVL: '1' };
 const SETO_DEFAUT = Object.fromEntries(('allexport braceexpand:1 emacs errexit errtrace functrace hashall:1 histexpand history ignoreeof interactive-comments:1 keyword monitor noclobber noexec noglob nolog notify nounset onecmd physical pipefail posix privileged verbose vi xtrace').split(' ').map((x) => { const [n, v] = x.split(':'); return [n, v === '1']; }));
 /** Les lettres de « set -x » et le nom d'option qu'elles activent. */
 const LETTRES_SET = { a: 'allexport', B: 'braceexpand', b: 'notify', C: 'noclobber', e: 'errexit', E: 'errtrace', f: 'noglob', h: 'hashall', H: 'histexpand', k: 'keyword', m: 'monitor', n: 'noexec', p: 'privileged', P: 'physical', t: 'onecmd', T: 'functrace', u: 'nounset', v: 'verbose', x: 'xtrace' };
@@ -201,6 +203,7 @@ export function creerInterprete(h) {
       case 'BASHPID': return pidBash;
       case 'PIPESTATUS': return String(dernierPipe[0] ?? '');
       case 'BASH_VERSION': return '5.3.20(1)-release';
+      case 'BASH_VERSINFO': return '5';
       case '!': return dernierPid === null ? '' : String(dernierPid);
       case '-': return [...'abefhkmnptuvxBCHP'].filter((l) => setoOn(LETTRES_SET[l])).join('');
       case 'RANDOM': return String(Math.floor(Math.random() * 32768));
@@ -217,7 +220,7 @@ export function creerInterprete(h) {
     for (let i = portees.length - 1; i >= 0; i--) if (portees[i].has(nom)) { const v = portees[i].get(nom); return v instanceof Tab ? v.premier() : v instanceof Ref ? undefined : v; }
     const t = tabs.get(nom);
     if (t) return t.premier();
-    return vars.get(nom);
+    return vars.get(nom) ?? VARIABLES_DE_BASH[nom];
   }
   // ---- références de nom
   /** La référence visible sous ce nom (locale si le nom est local à une fonction), ou null. */
@@ -748,6 +751,7 @@ export function creerInterprete(h) {
     return resultat;
   }
   function motsAccolades(mot) {
+    if (!setoOn('braceexpand')) return [mot]; // « set +B »
     if (!mot.some((p) => p.t === 'lit' && p.q === 'n' && p.s.includes('{'))) return [mot];
     let sortie = [[]];
     for (const p of mot) {
@@ -919,6 +923,7 @@ export function creerInterprete(h) {
   async function seq(n, io, haut = false) {
     let code = 0; let saut = false;
     for (let k = 0; k < n.cmds.length; k++) {
+      if (options.autres.noexec === true) break; // « set -n » : les commandes suivantes sont lues mais pas lancées (même « set +n »)
       if (saut && n.nl?.[k] !== true) continue;
       saut = false;
       echecTolere = false;
@@ -960,7 +965,8 @@ export function creerInterprete(h) {
       if (n.cmds.length === 1) codes.push(await exec(n.cmds[k], ioK));
       else { // bash lance DEBUG dans le père, avant chaque commande SIMPLE d'un tube (rien pour un groupe ou un sous-shell), et il écrit à l'écran, pas dans le tube
         if (n.cmds[k].t === 'simple') { await verifier(); await avantCommande(n.cmds[k].texte, io); sauterDebug = true; }
-        codes.push(await sousShell(() => exec(n.cmds[k], ioK), ioK));
+        if (dernier && shoptOn('lastpipe')) codes.push(await exec(n.cmds[k], ioK)); // « shopt -s lastpipe » : la dernière commande tourne dans le shell lui-même
+        else codes.push(await sousShell(() => exec(n.cmds[k], ioK), ioK));
       }
       if (!dernier) entree = { texte: tampon, pos: 0 };
     }
@@ -1451,7 +1457,7 @@ export function creerInterprete(h) {
   async function lancerArgv(argv, io, { sansFonctions = false, dejaAlias = new Set() } = {}) {
     const nom = argv[0];
     // alias : remplacé une fois (pas de boucle)
-    if (!sansFonctions && alias.has(nom) && !dejaAlias.has(nom)) {
+    if (!sansFonctions && alias.has(nom) && !dejaAlias.has(nom) && options.shopt.expand_aliases !== false) { // le terminal est interactif : les alias marchent sauf « shopt -u expand_aliases »
       const r = analyserScript(alias.get(nom));
       const unique = r.ast?.cmds.length === 1 && r.ast.cmds[0].t === 'simple' ? r.ast.cmds[0] : null;
       if (unique && unique.mots.length > 0) {

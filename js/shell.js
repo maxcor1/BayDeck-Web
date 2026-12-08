@@ -217,6 +217,31 @@ export function creerShell(optionsShell) {
     return `  File: ${f('N')}\n  Size: ${f('s').padEnd(10)}\tBlocks: ${f('b').padEnd(10)} IO Block: ${f('o').padEnd(6)} ${f('F')}\nDevice: 0,0\tInode: ${f('i').padEnd(10)}  Links: ${f('h')}\nAccess: (${mode.toString(8).padStart(4, '0')}/${f('A')})  Uid: (${f('u').padStart(5)}/${f('U').padStart(8)})   Gid: (${f('g').padStart(5)}/${f('G').padStart(8)})\nAccess: ${f('x')}\nModify: ${f('y')}\nChange: ${f('z')}\n Birth: ${f('w')}\n`;
   }
 
+  let pile = []; // pushd / popd / dirs : les dossiers sous le dossier courant
+  /** Change de dossier (cd, pushd, popd) : les mêmes contrôles ; retourne `false` après avoir écrit l'erreur. */
+  function allerA(nomCmd, cible, ctx, physique) {
+    const c = chemin(cible);
+    if (!existe(c)) { ctx.err(T.erreurs.introuvable(nomCmd, cible)); ctx.code = 1; return false; }
+    if (type(c) !== 'dossier') { ctx.err(T.erreurs.pasDossier(nomCmd, cible)); ctx.code = 1; return false; }
+    if (!droit(c, 1)) { ctx.err(T.erreurs.refuse(nomCmd, cible)); ctx.code = 1; return false; }
+    precedent = cwd; cwd = physique ? disque.cheminReel(c) : c; env.set('PWD', cwd); env.set('OLDPWD', precedent);
+    return true;
+  }
+  /** « +N » : le Nième depuis le haut (0 = le dossier courant), « -N » : depuis le bas ; `null` hors de la pile. */
+  const indiceDePile = (texte, taille) => { const n = Number(texte.slice(1)); const k = texte[0] === '+' ? n : taille - 1 - n; return k >= 0 && k < taille ? k : null; };
+  /** Le dossier avec « ~ » pour le dossier personnel (sauf avec -l). */
+  function abregerDossier(d, long) {
+    const home = env.get('HOME');
+    if (long || !home || home === '/') return d;
+    return d === home ? '~' : d.startsWith(`${home}/`) ? `~${d.slice(home.length)}` : d;
+  }
+  function ecrirePile(ctx, { long = false, colonne = false, numero = false }) {
+    const liste = [cwd, ...pile].map((d) => abregerDossier(d, long));
+    if (numero) ctx.out(liste.map((d, k) => `${String(k).padStart(2)}  ${d}\n`).join(''));
+    else if (colonne) ctx.out(liste.map((d) => `${d}\n`).join(''));
+    else ctx.out(`${liste.join(' ')}\n`);
+  }
+
   const nombreOk = (v) => /^\d+$/.test(v) ? Number(v) : null;
 
   /** Tous les fichiers sous un dossier (récursif), triés. */
@@ -246,12 +271,57 @@ export function creerShell(optionsShell) {
       let cible = args[0];
       if (cible === undefined) cible = env.get('HOME') ?? '/';
       else if (cible === '-') cible = precedent;
-      const c = chemin(cible);
-      if (!existe(c)) { ctx.err(T.erreurs.introuvable('cd', cible)); ctx.code = 1; return; }
-      if (type(c) !== 'dossier') { ctx.err(T.erreurs.pasDossier('cd', cible)); ctx.code = 1; return; }
-      if (!droit(c, 1)) { ctx.err(T.erreurs.refuse('cd', cible)); ctx.code = 1; return; }
-      precedent = cwd; cwd = physique ? disque.cheminReel(c) : c; env.set('PWD', cwd);
+      if (allerA('cd', cible, ctx, physique) && args[0] === '-') ctx.out(`${cwd}\n`); // « cd - » écrit le dossier où l'on arrive
     },
+    /** `dirs [-clpv] [+N | -N]` : la pile des dossiers (le dossier courant d'abord). */
+    dirs(ctx) {
+      let long = false; let colonne = false; let numero = false; let indice = null;
+      for (const a of ctx.args) {
+        if (/^[+-]\d+$/.test(a)) { indice = a; continue; }
+        if (!/^-[clpv]+$/.test(a)) { ctx.err(T.erreurs.autre('dirs', `${a}: invalid option`)); ctx.code = 2; return; }
+        for (const c of a.slice(1)) { if (c === 'c') pile = []; else if (c === 'l') long = true; else if (c === 'p') colonne = true; else numero = true; }
+      }
+      if (ctx.args.includes('-c') && indice === null && !ctx.args.some((a) => /^-[lpv]+$/.test(a))) return;
+      const liste = [cwd, ...pile];
+      if (indice !== null) {
+        const k = indiceDePile(indice, liste.length);
+        if (k === null) { ctx.err(T.erreurs.autre('dirs', `${indice.slice(1)}: directory stack index out of range`)); ctx.code = 1; return; }
+        ctx.out(`${abregerDossier(liste[k], long)}\n`); return;
+      }
+      ecrirePile(ctx, { long, colonne, numero });
+    },
+    pushd(ctx) {
+      let args = [...ctx.args]; let sansCd = false;
+      while (args[0] === '-n') { sansCd = true; args.shift(); }
+      if (args[0] === '--') args.shift();
+      if (args.length > 1) { ctx.err(T.erreurs.autre('pushd', 'too many arguments')); ctx.code = 1; return; }
+      if (args[0] !== undefined && /^-[^\d]/.test(args[0])) { ctx.err(T.erreurs.autre('pushd', `${args[0]}: invalid number`)); ctx.err(T.erreurs.autre('pushd', 'usage: pushd [-n] [+N | -N | dir]')); ctx.code = 2; return; }
+      if (args.length === 0 && sansCd) return; // « pushd -n » seul : rien à faire
+      if (args.length === 0 || /^[+-]\d+$/.test(args[0])) {
+        const liste = [cwd, ...pile];
+        if (liste.length === 1) { ctx.err(T.erreurs.autre('pushd', args.length === 0 ? 'no other directory' : 'directory stack empty')); ctx.code = 1; return; }
+        const k = args.length === 0 ? 1 : indiceDePile(args[0], liste.length);
+        if (k === null) { ctx.err(T.erreurs.autre('pushd', `${args[0].slice(1)}: directory stack index out of range`)); ctx.code = 1; return; }
+        const tourne = [...liste.slice(k), ...liste.slice(0, k)];
+        if (!sansCd && !allerA('pushd', tourne[0], ctx, false)) return;
+        pile = sansCd ? liste.slice(1) : tourne.slice(1);
+      } else if (sansCd) pile.unshift(chemin(args[0]));
+      else { const ancien = cwd; if (!allerA('pushd', args[0], ctx, false)) return; pile.unshift(ancien); }
+      ecrirePile(ctx, {});
+    },
+    popd(ctx) {
+      let args = [...ctx.args]; let sansCd = false;
+      while (args[0] === '-n') { sansCd = true; args.shift(); }
+      if (args[0] === '--') args.shift();
+      if (args[0] !== undefined && !/^[+-]\d+$/.test(args[0])) { ctx.err(T.erreurs.autre('popd', `${args[0]}: invalid argument`)); ctx.err(T.erreurs.autre('popd', 'usage: popd [-n] [+N | -N]')); ctx.code = 2; return; }
+      if (pile.length === 0) { ctx.err(T.erreurs.autre('popd', 'directory stack empty')); ctx.code = 1; return; }
+      const liste = [cwd, ...pile];
+      const k = args[0] === undefined ? 0 : indiceDePile(args[0], liste.length);
+      if (k === null) { ctx.err(T.erreurs.autre('popd', `${args[0].slice(1)}: directory stack index out of range`)); ctx.code = 1; return; }
+      if (k === 0 && !sansCd) { if (!allerA('popd', pile[0], ctx, false)) return; pile.shift(); } else pile.splice(Math.max(k - 1, 0), 1);
+      ecrirePile(ctx, {});
+    },
+    times(ctx) { ctx.out('0m0.000s 0m0.000s\n0m0.000s 0m0.000s\n'); },
     cat(ctx) {
       const o = analyserOptionsCat(ctx.args);
       if (o.erreur) { ctx.err(T.erreurs.option('cat', o.erreur)); ctx.code = 1; return; } // GNU cat : code 1
