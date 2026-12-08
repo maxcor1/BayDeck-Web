@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 
 const COMMANDES = ['ls', 'cat', 'mkdir', 'touch', 'rm', 'rmdir', 'cp', 'mv', 'head', 'tail', 'mktemp', 'timeout', 'yes', 'od', 'wc', 'grep', 'awk', 'find', 'sort', 'uniq', 'cut', 'sed', 'tr', 'diff',
   'tac', 'rev', 'nl', 'paste', 'comm', 'cmp', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'chmod', 'ln', 'readlink',
-  'printenv', 'stat', 'du', 'basename', 'dirname', 'date', 'whoami', 'env', 'sleep', 'expr', 'xargs'];
+  'printenv', 'stat', 'du', 'basename', 'dirname', 'date', 'whoami', 'env', 'sleep', 'expr', 'xargs', 'expand', 'unexpand', 'join', 'factor', 'cksum', 'sum', 'base32'];
 const env = { ...process.env, LC_ALL: 'C.UTF-8' };
 const lignes = [];
 for (const c of COMMANDES) {

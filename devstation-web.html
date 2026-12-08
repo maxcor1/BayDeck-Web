@@ -4434,6 +4434,13 @@ const terminalFr = {
       paste: 'paste [-s] [-d liste] fichier… : assemble des fichiers colonne par colonne',
       comm: 'comm [-123] fichier1 fichier2 : compare deux fichiers triés',
       cmp: 'cmp [-bls] [-i saut] [-n octets] fichier1 [fichier2] : compare deux fichiers octet par octet',
+      expand: 'expand [-i] [-t liste] [fichier]... : remplace les tabulations par des espaces',
+      unexpand: 'unexpand [-a] [-t liste] [fichier]... : remplace des espaces par des tabulations',
+      join: 'join [option]... fichier1 fichier2 : joint les lignes de deux fichiers triés sur un champ commun',
+      factor: 'factor [-h] [nombre]... : affiche les facteurs premiers',
+      cksum: 'cksum [fichier]... : somme de contrôle CRC et taille',
+      sum: 'sum [-rs] [fichier]... : somme de contrôle BSD ou System V et nombre de blocs',
+      base32: 'base32 [-d] [-i] [-w colonnes] [fichier] : encode ou décode en base32',
       tee: 'tee [-a] fichier… : copie l’entrée dans des fichiers et à l’écran',
       seq: 'seq [-w] [-s sép] [début [pas]] fin : affiche une suite de nombres',
       cal: 'cal [[mois] année] : affiche le calendrier',
@@ -6036,6 +6043,13 @@ const terminalEn = {
       paste: 'paste [-s] [-d list] file…: merges files column by column',
       comm: 'comm [-123] file1 file2: compares two sorted files',
       cmp: 'cmp [-bls] [-i skip] [-n bytes] file1 [file2]: compares two files byte by byte',
+      expand: 'expand [-i] [-t list] [file]...: converts tabs to spaces',
+      unexpand: 'unexpand [-a] [-t list] [file]...: converts spaces to tabs',
+      join: 'join [option]... file1 file2: joins the lines of two sorted files on a common field',
+      factor: 'factor [-h] [number]...: prints the prime factors',
+      cksum: 'cksum [file]...: CRC checksum and size',
+      sum: 'sum [-rs] [file]...: BSD or System V checksum and block count',
+      base32: 'base32 [-d] [-i] [-w cols] [file]: encodes or decodes base32',
       tee: 'tee [-a] file…: copies the input to files and to the screen',
       seq: 'seq [-w] [-s sep] [first [step]] last: prints a sequence of numbers',
       cal: 'cal [[month] year]: shows the calendar',
@@ -19778,6 +19792,371 @@ function comparerCmp(d1, d2, o, nom1, nom2) {
 }
 return { tailleCmp, analyserOptionsCmp, comparerCmp };
 };
+__defs['js/shell-outils-gnu.js'] = () => {
+// Petites commandes de GNU coreutils absentes ailleurs : expand, unexpand, join, factor, cksum, sum, base32.
+// Les options, les messages d'erreur (en anglais, comme GNU) et les codes sont ceux de coreutils 9.12 ; chaque commande a été comparée au vrai outil.
+// (--help et --version : voir js/textes-gnu-aide.js.)
+
+/**
+ * Lit des options à la façon de getopt_long. `courtes` : { x: 'cle' | 'cle:' } (avec « : » l'option prend une valeur) ;
+ * `longues` : { nom: 'cle' | 'cle:' | 'cle?' (valeur facultative, collée par « = ») }. Les noms longs peuvent être abrégés.
+ * Retourne `{ o: { cle: valeur }, reste }` ou `{ erreur }` (message GNU sans le préfixe « cmd: »).
+ */
+function lireOptions(args, { courtes = {}, longues = {}, nombres = false, repetees = [] }) {
+  const poser = (o, cle, val) => { if (repetees.includes(cle)) (o[cle] ??= []).push(val); else o[cle] = val; };
+  const o = {}; const reste = []; let fin = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (fin || a === '-' || a[0] !== '-') { reste.push(a); continue; }
+    if (a === '--') { fin = true; continue; }
+    if (a.startsWith('--')) {
+      const [nom, ...v] = a.slice(2).split('=');
+      const noms = Object.keys(longues);
+      const c = noms.includes(nom) ? [nom] : noms.filter((n) => n.startsWith(nom));
+      const cles = new Set(c.map((n) => longues[n]));
+      if (nom === '' || cles.size !== 1) return { erreur: c.length > 1 ? `option '${a}' is ambiguous` : `unrecognized option '${a}'`, aide: true };
+      const spec = longues[c[0]]; const cle = spec.replace(/[:?]$/, '');
+      if (spec.endsWith(':')) {
+        const val = v.length ? v.join('=') : args[++i];
+        if (val === undefined) return { erreur: `option '--${c[0]}' requires an argument`, aide: true };
+        poser(o, cle, val);
+      } else if (spec.endsWith('?')) o[cle] = v.length ? v.join('=') : true;
+      else { if (v.length) return { erreur: `option '--${c[0]}' doesn't allow an argument`, aide: true }; o[cle] = true; }
+      continue;
+    }
+    if (nombres && /^-\d+$/.test(a)) { o.nombre = a.slice(1); continue; }
+    for (let k = 1; k < a.length; k++) {
+      const spec = courtes[a[k]];
+      if (spec === undefined) return { erreur: `invalid option -- '${a[k]}'`, aide: true };
+      if (spec.endsWith(':')) {
+        const val = a.slice(k + 1) || args[++i];
+        if (val === undefined) return { erreur: `option requires an argument -- '${a[k]}'`, aide: true };
+        poser(o, spec.slice(0, -1), val); break;
+      }
+      o[spec] = true;
+    }
+  }
+  return { o, reste };
+}
+
+// ------------------------------------------------------------------------------------------------ expand / unexpand
+/** « 4 », « 4,8 », « 3,/5 », « 3,+5 » → `{ liste, mode, pas }` (liste : les arrêts ; mode : ce qui suit le dernier : 'rien', 'multiple' ou 'relatif') ou `{ erreur }`. */
+function lireTabulations(texte) {
+  const morceaux = texte.split(/[,\s]+/).filter((x) => x !== '');
+  const liste = []; let mode = 'rien'; let pas = 0; let dernier = 0;
+  for (let k = 0; k < morceaux.length; k++) {
+    let m = morceaux[k]; let marque = '';
+    if (m[0] === '/' || m[0] === '+') { marque = m[0]; m = m.slice(1); }
+    if (!/^\d+$/.test(m)) { const i = [...m].findIndex((c) => !/\d/.test(c)); return { erreur: `tab size contains invalid character(s): ‘${m.slice(i < 0 ? 0 : i)}’` }; }
+    const n = Number(m);
+    if (marque !== '' && k !== morceaux.length - 1) return { erreur: `'${marque}' specifier only allowed with the last value` };
+    if (n === 0) return { erreur: 'tab size cannot be 0' };
+    if (marque !== '') { mode = marque === '/' ? 'multiple' : 'relatif'; pas = n; break; }
+    if (n <= dernier) return { erreur: 'tab sizes must be ascending' };
+    liste.push(n); dernier = n;
+  }
+  if (liste.length === 1 && mode === 'rien') return { liste: [], mode: 'multiple', pas: liste[0] }; // « 4 » : tous les 4
+  return { liste, mode, pas };
+}
+/** Le prochain arrêt strictement après `col`, ou `null` (plus d'arrêt). */
+function arretSuivant(t, col) {
+  for (const s of t.liste) if (s > col) return s;
+  if (t.mode === 'multiple') return (Math.floor(col / t.pas) + 1) * t.pas;
+  if (t.mode === 'relatif') { const base = t.liste.at(-1) ?? 0; return base + (Math.floor((col - base) / t.pas) + 1) * t.pas; }
+  return null;
+}
+
+/** `expand` : les tabulations deviennent des espaces. `initial` : seulement avant le premier caractère non blanc. */
+function developperTabs(texte, t, initial) {
+  let sortie = '';
+  for (const ligne of texte.split('\n')) {
+    let col = 0; let convertir = true; let r = '';
+    for (const c of ligne) {
+      if (c === '\t' && convertir) {
+        const s = arretSuivant(t, col);
+        const n = s === null ? 1 : s - col;
+        r += ' '.repeat(n); col += n;
+      } else {
+        if (c === '\b') col = Math.max(0, col - 1); else col++;
+        if (initial && c !== ' ' && c !== '\t') convertir = false;
+        r += c;
+      }
+    }
+    sortie += `${r}\n`;
+  }
+  return sortie.slice(0, -1);
+}
+
+/** `unexpand` : les blancs deviennent des tabulations. `tout` faux : seulement les blancs du début de ligne. */
+function reduireTabs(texte, t, tout) {
+  let sortie = '';
+  for (const ligne of texte.split('\n')) {
+    const cars = [...ligne]; let r = ''; let col = 0; let i = 0; let debut = true;
+    while (i < cars.length) {
+      const c = cars[i];
+      if ((c === ' ' || c === '\t') && (tout || debut)) {
+        // un paquet de blancs, de la colonne `col` à `fin`
+        let fin = col; let j = i;
+        while (j < cars.length && (cars[j] === ' ' || cars[j] === '\t')) {
+          if (cars[j] === '\t') { const s = arretSuivant(t, fin); fin = s === null ? fin + 1 : s; } else fin++;
+          j++;
+        }
+        const longueur = j - i;
+        const arrets = []; for (let s = arretSuivant(t, col); s !== null && s <= fin; s = arretSuivant(t, s)) arrets.push(s);
+        const seulEspace = longueur === 1 && cars[i] === ' ';
+        if (arrets.length === 0 || (seulEspace && arrets.length === 1 && arrets[0] === fin)) { // un seul espace qui finit sur un arrêt reste un espace
+          r += cars.slice(i, j).join('');
+        } else {
+          r += '\t'.repeat(arrets.length) + ' '.repeat(fin - arrets.at(-1));
+        }
+        col = fin; i = j; continue;
+      }
+      if (c === '\b') col = Math.max(0, col - 1); else col++;
+      if (c !== ' ' && c !== '\t') debut = false;
+      r += c; i++;
+    }
+    sortie += `${r}\n`;
+  }
+  return sortie.slice(0, -1);
+}
+
+// ------------------------------------------------------------------------------------------------ factor
+const PREMIERS_PETITS = (() => { const c = new Uint8Array(100_001); const p = []; for (let i = 2; i <= 100_000; i++) { if (c[i]) continue; p.push(BigInt(i)); for (let j = i * i; j <= 100_000; j += i) c[j] = 1; } return p; })();
+const puissMod = (b, e, m) => { let r = 1n; b %= m; while (e > 0n) { if (e & 1n) r = (r * b) % m; b = (b * b) % m; e >>= 1n; } return r; };
+function estPremier(n) {
+  if (n < 2n) return false;
+  for (const p of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) { if (n === p) return true; if (n % p === 0n) return false; }
+  let d = n - 1n; let s = 0; while ((d & 1n) === 0n) { d >>= 1n; s++; }
+  for (const a of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) {
+    let x = puissMod(a, d, n);
+    if (x === 1n || x === n - 1n) continue;
+    let compose = true;
+    for (let r = 1; r < s; r++) { x = (x * x) % n; if (x === n - 1n) { compose = false; break; } }
+    if (compose) return false;
+  }
+  return true;
+}
+const pgcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+/** Un diviseur non trivial de `n` (composé) par la méthode rho de Pollard (Brent), ou `null` si le plafond d'essais est atteint. */
+function diviseurRho(n) {
+  for (let c = 1n; c < 8n; c++) {
+    let x = 2n; let y = 2n; let d = 1n; let essais = 0;
+    while (d === 1n && essais < 300_000) { x = (x * x + c) % n; y = (y * y + c) % n; y = (y * y + c) % n; d = pgcd(x > y ? x - y : y - x, n); essais++; }
+    if (d !== 1n && d !== n) return d;
+  }
+  return null;
+}
+/** Les facteurs premiers de `n` (BigInt ≥ 2), triés. */
+function facteursPremiers(n) {
+  const r = [];
+  for (const p of PREMIERS_PETITS) { if (p * p > n) break; while (n % p === 0n) { r.push(p); n /= p; } }
+  const pile = n > 1n ? [n] : [];
+  while (pile.length > 0) {
+    const m = pile.pop();
+    if (m === 1n) continue;
+    if (estPremier(m)) { r.push(m); continue; }
+    const d = diviseurRho(m);
+    if (d === null) { r.push(m); continue; }
+    pile.push(d, m / d);
+  }
+  return r.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+/** Une ligne de `factor` : « 12: 2 2 3 » (ou « 12: 2^2 3 » avec les exposants). */
+function ligneFactor(n, exposants) {
+  if (n < 2n) return `${n}:`;
+  const f = facteursPremiers(n);
+  if (!exposants) return `${n}: ${f.join(' ')}`;
+  const groupes = []; for (const p of f) { const g = groupes.at(-1); if (g && g[0] === p) g[1]++; else groupes.push([p, 1]); }
+  return `${n}: ${groupes.map(([p, e]) => (e > 1 ? `${p}^${e}` : `${p}`)).join(' ')}`;
+}
+
+// ------------------------------------------------------------------------------------------------ cksum / sum / base32
+const TABLE_CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i << 24; for (let k = 0; k < 8; k++) c = c & 0x80000000 ? (c << 1) ^ 0x04c11db7 : c << 1; t[i] = c >>> 0; } return t; })();
+/** `cksum` : le CRC de POSIX (polynôme 0x04C11DB7, suivi de la longueur). */
+function crcPosix(octets) {
+  let crc = 0;
+  for (const b of octets) crc = ((crc << 8) ^ TABLE_CRC[((crc >>> 24) ^ b) & 255]) >>> 0;
+  for (let n = octets.length; n > 0; n = Math.floor(n / 256)) crc = ((crc << 8) ^ TABLE_CRC[((crc >>> 24) ^ (n & 255)) & 255]) >>> 0;
+  return (~crc) >>> 0;
+}
+/** `sum` : somme de contrôle BSD (par défaut) ou System V (`sysv`), et nombre de blocs (1024 ou 512 octets). */
+function sommeSum(octets, sysv) {
+  if (sysv) {
+    let s = 0; for (const b of octets) s += b;
+    const r = (s & 0xffff) + ((s % 0x100000000) >>> 16); const c = (r & 0xffff) + (r >>> 16);
+    return { somme: c & 0xffff, blocs: Math.ceil(octets.length / 512) };
+  }
+  let c = 0; for (const b of octets) { c = (c >> 1) + ((c & 1) << 15); c = (c + b) & 0xffff; }
+  return { somme: c, blocs: Math.ceil(octets.length / 1024) };
+}
+const ALPHA32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function encoderBase32(octets) {
+  let s = ''; let bits = 0; let valeur = 0;
+  for (const b of octets) { valeur = (valeur << 8) | b; bits += 8; while (bits >= 5) { s += ALPHA32[(valeur >>> (bits - 5)) & 31]; bits -= 5; } valeur &= (1 << bits) - 1; }
+  if (bits > 0) s += ALPHA32[(valeur << (5 - bits)) & 31];
+  while (s.length % 8 !== 0) s += '=';
+  return s;
+}
+/**
+ * Décode du base32 comme GNU : bloc par bloc de 8 caractères. Retourne `{ octets, complet }` : `complet` faux quand l'entrée est invalide (GNU écrit alors
+ * ce qu'il a décodé avant l'erreur, puis « invalid input »). `ignorer` : les caractères hors alphabet sont sautés (-i).
+ */
+function decoderBase32(texte, ignorer) {
+  let t = texte.replace(/\n/g, '');
+  if (ignorer) t = t.replace(/[^A-Z2-7=]/g, '');
+  const sortie = [];
+  // décode des caractères de l'alphabet : retourne [nombre de caractères lus, bits restants non nuls ?]
+  const decoder = (s) => {
+    let bits = 0; let valeur = 0; let lus = 0;
+    for (const c of s) {
+      const v = ALPHA32.indexOf(c);
+      if (v < 0) break;
+      valeur = (valeur << 5) | v; bits += 5; lus++;
+      if (bits >= 8) { sortie.push((valeur >>> (bits - 8)) & 255); bits -= 8; valeur &= (1 << bits) - 1; }
+    }
+    return { lus, restes: valeur !== 0 };
+  };
+  for (let i = 0; i < t.length; i += 8) {
+    const bloc = t.slice(i, i + 8);
+    const rembourrage = /=/.test(bloc);
+    if (rembourrage) {
+      if (bloc.length < 8) return { octets: Uint8Array.from(sortie), complet: false };
+      const m = /^([A-Z2-7]*)(=*)(.*)$/.exec(bloc);
+      const r = decoder(m[1]); // les octets du début du bloc sont écrits même si la suite est invalide
+      const valide = m[3] === '' && [[2, 6], [4, 4], [5, 3], [7, 1]].some(([d, p]) => m[1].length === d && m[2].length === p) && !r.restes;
+      if (!valide) return { octets: Uint8Array.from(sortie), complet: false };
+      continue;
+    }
+    const r = decoder(bloc);
+    if (r.lus < bloc.length) return { octets: Uint8Array.from(sortie), complet: false };
+    if (bloc.length < 8 && (r.restes || ![2, 4, 5, 7].includes(bloc.length))) return { octets: Uint8Array.from(sortie), complet: false };
+  }
+  return { octets: Uint8Array.from(sortie), complet: true };
+}
+
+// ------------------------------------------------------------------------------------------------ join
+/**
+ * `join` : jointure de deux fichiers triés sur un champ. `o` : { j1, j2, sep (null : blancs), a1, a2, v1, v2, e, format (null | 'auto' | [{ f, n }]),
+ * ignorerCasse, header, check ('defaut' | 'oui' | 'non'), z }. Retourne { flux, code } ; `noms` : les noms des fichiers pour les messages.
+ */
+function joindreFichiers(t1, t2, o, noms) {
+  const fin = o.z ? '\0' : '\n';
+  const lignesDe = (t) => { const l = t.split(fin); if (l.at(-1) === '') l.pop(); return l; };
+  const decoupe = (l) => {
+    if (o.ligneEntiere) return [l];
+    if (o.sep !== null) return l.split(o.sep);
+    const blancs = o.z ? '[ \\t\\n]' : '[ \\t]'; // avec -z, le saut de ligne est un blanc comme les autres
+    const nu = l.replace(new RegExp(`^${blancs}+|${blancs}+$`, 'g'), '');
+    return nu === '' ? [] : nu.split(new RegExp(`${blancs}+`));
+  };
+  const cle = (r, j) => { const v = r.f[j - 1] ?? ''; return o.ignorerCasse ? v.toUpperCase() : v; };
+  const f1 = lignesDe(t1).map((l) => ({ l, f: decoupe(l) })); const f2 = lignesDe(t2).map((l) => ({ l, f: decoupe(l) }));
+  const ofs = o.sep ?? ' ';
+  const sortie = []; const flux = []; let code = 0; // flux : les écritures dans l'ordre, ['out' | 'err', texte]
+  const vider = () => { for (const l of sortie.splice(0)) flux.push(['out', l + fin]); };
+  const avertir = (m) => { vider(); flux.push(['err', m]); };
+  const autre = (r, j) => r.f.filter((_, k) => k !== j - 1);
+  let format = o.format;
+  if (format === 'auto') {
+    const n1 = f1[0]?.f.length ?? 0; const n2 = f2[0]?.f.length ?? 0;
+    format = [{ f: 0, n: 0 }];
+    for (let k = 1; k <= n1; k++) if (k !== o.j1) format.push({ f: 1, n: k });
+    for (let k = 1; k <= n2; k++) if (k !== o.j2) format.push({ f: 2, n: k });
+  }
+  const valeur = (v) => (v === undefined || v === '' ? o.e : v);
+  const formater = (r1, r2) => {
+    if (format === null) return [r1 ? (r1.f[o.j1 - 1] ?? '') : (r2.f[o.j2 - 1] ?? ''), ...(r1 ? autre(r1, o.j1) : []), ...(r2 ? autre(r2, o.j2) : [])].join(ofs);
+    return format.map((s) => (s.f === 0 ? valeur(r1 ? r1.f[o.j1 - 1] : r2.f[o.j2 - 1]) : valeur((s.f === 1 ? r1 : r2)?.f[s.n - 1]))).join(ofs);
+  };
+  if (o.header) {
+    const h1 = f1.shift() ?? null; const h2 = f2.shift() ?? null;
+    if (h1 || h2) sortie.push(formater(h1, h2));
+  }
+  const decalage = o.header ? 1 : 0;
+  let vuNonAppaire = false; const prevenu = [false, false]; let desordre = false;
+  const verifier = (k, lignes, i) => { // la ligne `i` vient d'être lue
+    if (i === 0 || o.check === 'non' || !(o.check === 'oui' || vuNonAppaire) || prevenu[k]) return;
+    const j = k === 0 ? o.j1 : o.j2;
+    if (cle(lignes[i], j) < cle(lignes[i - 1], j)) {
+      prevenu[k] = true; desordre = true;
+      avertir(`${noms[k]}:${i + 1 + decalage}: is not sorted: ${lignes[i].l}`);
+      if (o.check === 'oui') throw new Error('arret');
+    }
+  };
+  const seul = (k, r) => { // une ligne sans correspondance
+    if (k === 0 ? (o.a1 || o.v1) : (o.a2 || o.v2)) sortie.push(formater(k === 0 ? r : null, k === 1 ? r : null));
+  };
+  try {
+    // Comme GNU join : chaque fichier a une « ligne courante » ; une ligne lue est vérifiée (ordre) au moment de sa lecture, seulement si une ligne sans
+    // correspondance a déjà été vue (ou avec --check-order). Un groupe de clés égales ne se forme que lorsque les deux clés sont égales.
+    const etat = [{ lignes: f1, i: 0, j: o.j1 }, { lignes: f2, i: 0, j: o.j2 }];
+    const lire = (k) => { const e = etat[k]; e.i++; if (e.i < e.lignes.length) verifier(k, e.lignes, e.i); };
+    const courant = (k) => etat[k].lignes[etat[k].i];
+    const groupe = (k, cleGroupe) => { const g = []; while (etat[k].i < etat[k].lignes.length && cle(courant(k), etat[k].j) === cleGroupe) { g.push(courant(k)); lire(k); } return g; };
+    while (etat[0].i < f1.length && etat[1].i < f2.length) {
+      const k1 = cle(courant(0), o.j1); const k2 = cle(courant(1), o.j2);
+      if (k1 < k2) { seul(0, courant(0)); lire(0); vuNonAppaire = true; }
+      else if (k1 > k2) { seul(1, courant(1)); lire(1); vuNonAppaire = true; }
+      else {
+        const g1 = groupe(0, k1); const g2 = groupe(1, k2);
+        if (!o.v1 && !o.v2) for (const a of g1) for (const b of g2) sortie.push(formater(a, b));
+      }
+    }
+    for (const k of [0, 1]) {
+      if (etat[k].i >= etat[k].lignes.length) continue;
+      vuNonAppaire = true;
+      while (etat[k].i < etat[k].lignes.length) { seul(k, courant(k)); lire(k); }
+    }
+    if (desordre) { avertir('input is not in sorted order'); code = 1; }
+  } catch (e) { if (e.message !== 'arret') throw e; code = 1; }
+  vider();
+  return { flux, code };
+}
+
+/** Lit les options de `join` ; retourne `{ erreur, aide? }` ou `{ o, f1, f2 }`. */
+function analyserOptionsJoin(args) {
+  const lu = lireOptions(args, {
+    courtes: { a: 'a:', v: 'v:', e: 'e:', i: 'i', j: 'j:', o: 'o:', t: 't:', z: 'z', 1: '1:', 2: '2:' },
+    longues: { 'ignore-case': 'i', header: 'header', 'check-order': 'oui', 'nocheck-order': 'non', 'zero-terminated': 'z' },
+    repetees: ['a', 'v'],
+  });
+  if (lu.erreur) return lu;
+  const { o: g, reste } = lu;
+  const o = { j1: 1, j2: 1, sep: null, ligneEntiere: false, a1: false, a2: false, v1: false, v2: false, e: '', format: null, ignorerCasse: g.i === true, header: g.header === true, check: g.oui ? 'oui' : g.non ? 'non' : 'defaut', z: g.z === true };
+  for (const [c, liste] of [['a', g.a ?? []], ['v', g.v ?? []]]) {
+    for (const v of liste) { if (v !== '1' && v !== '2') return { erreur: `invalid file number: ‘${v}’` }; o[`${c}${v}`] = true; }
+  }
+  const champ = (v) => (/^\d+$/.test(v) && Number(v) > 0 ? Number(v) : null);
+  for (const [cleOpt, noms] of [['j', ['j1', 'j2']], ['1', ['j1']], ['2', ['j2']]]) {
+    if (g[cleOpt] === undefined) continue;
+    const n = champ(g[cleOpt]);
+    if (n === null) return { erreur: `invalid field number: ‘${g[cleOpt]}’` };
+    for (const nom of noms) o[nom] = n;
+  }
+  if (g.t === '') o.ligneEntiere = true; // « -t '' » : la ligne entière est un seul champ
+  else if (g.t !== undefined) { if (g.t === '\\0') o.sep = '\0'; else if ([...g.t].length !== 1) return { erreur: `multi-character tab ‘${g.t}’` }; else o.sep = g.t; }
+  if (g.e !== undefined) o.e = g.e;
+  if (g.o !== undefined) {
+    if (g.o === 'auto') o.format = 'auto';
+    else {
+      o.format = [];
+      for (const item of g.o.split(/[,\s]+/).filter((x) => x !== '')) {
+        if (item === '0') { o.format.push({ f: 0, n: 0 }); continue; }
+        const m = /^([12])\.(.*)$/.exec(item);
+        if (!m) return { erreur: `invalid file number in field spec: ‘${item}’` };
+        if (champ(m[2]) === null) return { erreur: `invalid field number: ‘${m[2]}’` };
+        o.format.push({ f: Number(m[1]), n: champ(m[2]) });
+      }
+    }
+  }
+  if (reste.length === 0) return { erreur: 'missing operand', aide: true };
+  if (reste.length === 1) return { erreur: `missing operand after ‘${reste[0]}’`, aide: true };
+  if (reste.length > 2) return { erreur: `extra operand '${reste[2]}'`, aide: true };
+  if (reste[0] === '-' && reste[1] === '-') return { erreur: 'both files cannot be standard input' };
+  return { o, f1: reste[0], f2: reste[1] };
+}
+return { lireOptions, lireTabulations, developperTabs, reduireTabs, facteursPremiers, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin };
+};
 __defs['js/shell-largeur.js'] = () => {
 // Tables de largeur et d'espaces des caractères, relevées dans la bibliothèque C du système (glibc, locale C.UTF-8) : ce sont celles
 // que le vrai `wc` utilise pour `wc -L` (largeur d'affichage) et `wc -w` (mots). Chaque table est une suite « début, fin, début, fin… »
@@ -21186,7 +21565,7 @@ function creerCommandesFichiers(o) {
       let bin = ''; for (let i = 0; i < e.octets.length; i += 0x8000) bin += String.fromCharCode(...e.octets.subarray(i, i + 0x8000));
       const b = btoa(bin);
       if (b === '') continue;
-      ctx.out(`${w === 0 ? b : b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`);
+      ctx.out(w === 0 ? b : `${b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`); // -w0 : pas de saut de ligne final, comme GNU
     }
   }
 
@@ -22970,6 +23349,13 @@ const AIDE_GNU = {
   sleep: { aide: "Usage: sleep NUMBER[SUFFIX]...\n  or:  sleep OPTION\nPause for NUMBER seconds, where NUMBER is an integer or floating-point.\nSUFFIX may be 's','m','h', or 'd', for seconds, minutes, hours, days.\nWith multiple arguments, pause for the sum of their values.\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sleep#sleep--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sleep#sleep--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/sleep>\nor available locally via: info '(coreutils) sleep invocation'\n", version: "sleep (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Jim Meyering and Paul Eggert.\n" },
   expr: { aide: "Usage: expr EXPRESSION\n  or:  expr OPTION\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/expr#expr--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/expr#expr--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nPrint the value of EXPRESSION to standard output.  A blank line below\nseparates increasing precedence groups.  EXPRESSION may be:\n\n  ARG1 | ARG2       ARG1 if it is neither null nor 0, otherwise ARG2\n\n  ARG1 & ARG2       ARG1 if neither argument is null or 0, otherwise 0\n\n  ARG1 < ARG2       ARG1 is less than ARG2\n  ARG1 <= ARG2      ARG1 is less than or equal to ARG2\n  ARG1 = ARG2       ARG1 is equal to ARG2\n  ARG1 != ARG2      ARG1 is unequal to ARG2\n  ARG1 >= ARG2      ARG1 is greater than or equal to ARG2\n  ARG1 > ARG2       ARG1 is greater than ARG2\n\n  ARG1 + ARG2       arithmetic sum of ARG1 and ARG2\n  ARG1 - ARG2       arithmetic difference of ARG1 and ARG2\n\n  ARG1 * ARG2       arithmetic product of ARG1 and ARG2\n  ARG1 / ARG2       arithmetic quotient of ARG1 divided by ARG2\n  ARG1 % ARG2       arithmetic remainder of ARG1 divided by ARG2\n\n  STRING : REGEXP   anchored pattern match of REGEXP in STRING\n\n  match STRING REGEXP        same as STRING : REGEXP\n  substr STRING POS LENGTH   substring of STRING, POS counted from 1\n  index STRING CHARS         index in STRING where any CHARS is found, or 0\n  length STRING              length of STRING\n  + TOKEN                    interpret TOKEN as a string, even if it is a\n                               keyword like 'match' or an operator like '/'\n\n  ( EXPRESSION )             value of EXPRESSION\n\nBeware that many operators need to be escaped or quoted for shells.\nComparisons are arithmetic if both ARGs are numbers, else lexicographical.\nPattern matches return the string matched between \\( and \\) or null; if\n\\( and \\) are not used, they return the number of characters matched or 0.\n\nExit status is 0 if EXPRESSION is neither null nor 0, 1 if EXPRESSION is null\nor 0, 2 if EXPRESSION is syntactically invalid, and 3 if an error occurred.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/expr>\nor available locally via: info '(coreutils) expr invocation'\n", version: "expr (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Mike Parker, James Youngman, and Paul Eggert.\n" },
   xargs: { aide: "Usage: xargs [OPTION]... [COMMAND [INITIAL-ARGS]...]\nRun COMMAND with arguments INITIAL-ARGS and more arguments read from input.\n\nMandatory and optional arguments to long options are also\nmandatory or optional for the corresponding short option.\n  -0, --null                   items are separated by a null, not whitespace;\n                                 disables quote and backslash processing and\n                                 logical EOF processing\n  -a, --arg-file=FILE          read arguments from FILE, not standard input\n  -d, --delimiter=CHARACTER    items in input stream are separated by CHARACTER,\n                                 not by whitespace; disables quote and backslash\n                                 processing and logical EOF processing\n  -E END                       set logical EOF string; if END occurs as a line\n                                 of input, the rest of the input is ignored\n                                 (ignored if -0 or -d was specified)\n  -e, --eof[=END]              equivalent to -E END if END is specified;\n                                 otherwise, there is no end-of-file string\n  -I R                         same as --replace=R\n  -i, --replace[=R]            replace R in INITIAL-ARGS with names read\n                                 from standard input, split at newlines;\n                                 if R is unspecified, assume {}\n  -L, --max-lines=MAX-LINES    use at most MAX-LINES non-blank input lines per\n                                 command line\n  -l[MAX-LINES]                similar to -L but defaults to at most one non-\n                                 blank input line if MAX-LINES is not specified\n  -n, --max-args=MAX-ARGS      use at most MAX-ARGS arguments per command line\n  -o, --open-tty               Reopen standard input as /dev/tty in the child\n                                 process before executing the command; useful to\n                                 run an interactive application.\n  -P, --max-procs=MAX-PROCS    run at most MAX-PROCS processes at a time\n  -p, --interactive            prompt before running commands\n      --process-slot-var=VAR   set environment variable VAR in child processes\n  -r, --no-run-if-empty        if there are no arguments, then do not run COMMAND;\n                                 if this option is not given, COMMAND will be\n                                 run at least once\n  -s, --max-chars=MAX-CHARS    limit length of command line to MAX-CHARS\n      --show-limits            show limits on command-line length\n  -t, --verbose                print commands before executing them\n  -x, --exit                   exit if the size (see -s) is exceeded\n      --help                   display this help and exit\n      --version                output version information and exit\n\nIf COMMAND is omitted, the default is 'echo'.\n\nPlease see also the documentation at https:\/\/www.gnu.org/software/findutils/.\nYou can report (and track progress on fixing) bugs in the \"xargs\"\nprogram via the GNU findutils bug-reporting page at\nhttps:\/\/savannah.gnu.org/bugs/?group=findutils or, if\nyou have no web access, by sending email to <bug-findutils@gnu.org>.\n", version: "xargs (GNU findutils) 4.11.0-modified\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Eric B. Decker, James Youngman, Bernhard Voelker,\nand Kevin Dalley.\n" },
+  expand: { aide: "Usage: expand [OPTION]... [FILE]...\nConvert tabs in each FILE to spaces, writing to standard output.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#expand-i\u001b\\\u001b[1m-i, --initial\u001b[0m\u001b]8;;\u001b\\\n         do not convert tabs after non blanks\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#expand-t\u001b\\\u001b[1m-t, --tabs=N\u001b[0m\u001b]8;;\u001b\\\n         have tabs N characters apart, not 8\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#expand-t\u001b\\\u001b[1m-t, --tabs=LIST\u001b[0m\u001b]8;;\u001b\\\n         use comma separated list of tab positions.\n         The last specified position can be prefixed with '/'\n         to specify a tab size to use after the last\n         explicitly specified tab stop.  Also a prefix of '+'\n         can be used to align remaining tab stops relative to\n         the last specified tab stop instead of the first column\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/expand#expand--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/expand#expand--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/expand>\nor available locally via: info '(coreutils) expand invocation'\n", version: "expand (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
+  unexpand: { aide: "Usage: unexpand [OPTION]... [FILE]...\nConvert blanks in each FILE to tabs, writing to standard output.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#unexpand-a\u001b\\\u001b[1m-a, --all\u001b[0m\u001b]8;;\u001b\\\n         convert all blanks, instead of just initial blanks\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#unexpand--first-only\u001b\\\u001b[1m--first-only\u001b[0m\u001b]8;;\u001b\\\n         convert only leading sequences of blanks (overrides -a)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#unexpand-t\u001b\\\u001b[1m-t, --tabs=N\u001b[0m\u001b]8;;\u001b\\\n         have tabs N characters apart instead of 8 (enables -a)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#unexpand-t\u001b\\\u001b[1m-t, --tabs=LIST\u001b[0m\u001b]8;;\u001b\\\n         use comma separated list of tab positions.\n         The last specified position can be prefixed with '/'\n         to specify a tab size to use after the last\n         explicitly specified tab stop.  Also a prefix of '+'\n         can be used to align remaining tab stops relative to\n         the last specified tab stop instead of the first column\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/unexpand#unexpand--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/unexpand#unexpand--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/unexpand>\nor available locally via: info '(coreutils) unexpand invocation'\n", version: "unexpand (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
+  join: { aide: "Usage: join [OPTION]... FILE1 FILE2\nFor each pair of input lines with identical join fields, write a line to\nstandard output.  The default join field is the first, delimited by blanks.\n\nWhen FILE1 or FILE2 (not both) is -, read standard input.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-a\u001b\\\u001b[1m-a FILENUM\u001b[0m\u001b]8;;\u001b\\\n         also print unpairable lines from file FILENUM,\n         where FILENUM is 1 or 2, corresponding to FILE1 or FILE2\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-e\u001b\\\u001b[1m-e STRING\u001b[0m\u001b]8;;\u001b\\\n         replace missing (empty) input fields with STRING;\n         I.e., missing fields specified with '-12jo' options\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-i\u001b\\\u001b[1m-i, --ignore-case\u001b[0m\u001b]8;;\u001b\\\n         ignore differences in case when comparing fields\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-j\u001b\\\u001b[1m-j FIELD\u001b[0m\u001b]8;;\u001b\\\n         equivalent to '-1 FIELD -2 FIELD'\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-o\u001b\\\u001b[1m-o FORMAT\u001b[0m\u001b]8;;\u001b\\\n         obey FORMAT while constructing output line\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-t\u001b\\\u001b[1m-t CHAR\u001b[0m\u001b]8;;\u001b\\\n         use CHAR as input and output field separator\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-v\u001b\\\u001b[1m-v FILENUM\u001b[0m\u001b]8;;\u001b\\\n         like -a FILENUM, but suppress joined output lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-1\u001b\\\u001b[1m-1 FIELD\u001b[0m\u001b]8;;\u001b\\\n         join on this FIELD of file 1\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-2\u001b\\\u001b[1m-2 FIELD\u001b[0m\u001b]8;;\u001b\\\n         join on this FIELD of file 2\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join--check-order\u001b\\\u001b[1m--check-order\u001b[0m\u001b]8;;\u001b\\\n         check that the input is correctly sorted, even\n         if all input lines are pairable\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join--nocheck-order\u001b\\\u001b[1m--nocheck-order\u001b[0m\u001b]8;;\u001b\\\n         do not check that the input is correctly sorted\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join--header\u001b\\\u001b[1m--header\u001b[0m\u001b]8;;\u001b\\\n         treat the first line in each file as field headers,\n         print them without trying to pair them\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#join-z\u001b\\\u001b[1m-z, --zero-terminated\u001b[0m\u001b]8;;\u001b\\\n         line delimiter is NUL, not newline\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/join#join--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/join#join--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nUnless -t CHAR is given, leading blanks separate fields and are ignored,\nelse fields are separated by CHAR.  Any FIELD is a field number counted\nfrom 1.  FORMAT is one or more comma or blank separated specifications,\neach being 'FILENUM.FIELD' or '0'.  Default FORMAT outputs the join field,\nthe remaining fields from FILE1, the remaining fields from FILE2, all\nseparated by CHAR.  If FORMAT is the keyword 'auto', then the first\nline of each file determines the number of fields output for each line.\n\nImportant: FILE1 and FILE2 must be sorted on the join fields.\nE.g., use \"sort -k 1b,1\" if 'join' has no options,\nor use \"join -t ''\" if 'sort' has no options.\nComparisons honor the rules specified by 'LC_COLLATE'.\nIf the input is not sorted and some lines cannot be joined, a\nwarning message will be given.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/join>\nor available locally via: info '(coreutils) join invocation'\n", version: "join (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Mike Haertel.\n" },
+  factor: { aide: "Usage: factor [OPTION] [NUMBER]...\nPrint the prime factors of each specified integer NUMBER.  If none\nare specified on the command line, read them from standard input.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#factor-h\u001b\\\u001b[1m-h, --exponents\u001b[0m\u001b]8;;\u001b\\\n         print repeated factors in form p^e unless e is 1\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/factor#factor--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/factor#factor--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/factor>\nor available locally via: info '(coreutils) factor invocation'\n", version: "factor (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Paul Rubin, Torbjörn Granlund, and Niels Möller.\n" },
+  cksum: { aide: "Usage: cksum [OPTION]... [FILE]...\nPrint or verify checksums.\nBy default use the 32 bit CRC algorithm.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-a\u001b\\\u001b[1m-a, --algorithm=TYPE\u001b[0m\u001b]8;;\u001b\\\n         select the digest type to use.  See DIGEST below\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--base64\u001b\\\u001b[1m--base64\u001b[0m\u001b]8;;\u001b\\\n         emit base64-encoded digests, not hexadecimal\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-c\u001b\\\u001b[1m-c, --check\u001b[0m\u001b]8;;\u001b\\\n         read checksums from the FILEs and check them\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-l\u001b\\\u001b[1m-l, --length=BITS\u001b[0m\u001b]8;;\u001b\\\n         digest length in bits; must not exceed the max size\n         and must be a multiple of 8 for blake2b;\n         must be 224, 256, 384, or 512 for sha2 or sha3\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--raw\u001b\\\u001b[1m--raw\u001b[0m\u001b]8;;\u001b\\\n         emit a raw binary digest, not hexadecimal\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--tag\u001b\\\u001b[1m--tag\u001b[0m\u001b]8;;\u001b\\\n         create a BSD-style checksum (the default)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--untagged\u001b\\\u001b[1m--untagged\u001b[0m\u001b]8;;\u001b\\\n         create a reversed style checksum, without digest type\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-z\u001b\\\u001b[1m-z, --zero\u001b[0m\u001b]8;;\u001b\\\n         end each output line with NUL, not newline,\n         and disable file name escaping\n\nThe following five options are useful only when verifying checksums:\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--ignore-missing\u001b\\\u001b[1m--ignore-missing\u001b[0m\u001b]8;;\u001b\\\n         don't fail or report status for missing files\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--quiet\u001b\\\u001b[1m--quiet\u001b[0m\u001b]8;;\u001b\\\n         don't print OK for each successfully verified file\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--status\u001b\\\u001b[1m--status\u001b[0m\u001b]8;;\u001b\\\n         don't output anything, status code shows success\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--strict\u001b\\\u001b[1m--strict\u001b[0m\u001b]8;;\u001b\\\n         exit non-zero for improperly formatted checksum lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-w\u001b\\\u001b[1m-w, --warn\u001b[0m\u001b]8;;\u001b\\\n         warn about improperly formatted checksum lines\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--debug\u001b\\\u001b[1m--debug\u001b[0m\u001b]8;;\u001b\\\n         indicate which implementation used\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nDIGEST determines the digest algorithm and default output format:\n  sysv      (equivalent to sum -s)\n  bsd       (equivalent to sum -r)\n  crc       (equivalent to cksum)\n  crc32b    (only available through cksum)\n  md5       (equivalent to md5sum)\n  sha1      (equivalent to sha1sum)\n  sha2      (equivalent to sha{224,256,384,512}sum)\n  sha3      (only available through cksum)\n  blake2b   (equivalent to b2sum)\n  sm3       (only available through cksum)\n\nWhen checking, the input should be a former output of this program,\nor equivalent standalone program.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/cksum>\nor available locally via: info '(coreutils) cksum invocation'\n", version: "cksum (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Pádraig Brady and Q. Frank Xia.\n" },
+  sum: { aide: "Usage: sum [OPTION]... [FILE]...\nPrint or check BSD (16-bit) checksums.\nLegacy interface to the cksum(1) utility.\n\nWith no FILE, or when FILE is -, read standard input.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#sum-r\u001b\\\u001b[1m-r\u001b[0m\u001b]8;;\u001b\\\n         use BSD sum algorithm (the default), use 1K blocks\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#sum-s\u001b\\\u001b[1m-s, --sysv\u001b[0m\u001b]8;;\u001b\\\n         use System V sum algorithm, use 512 bytes blocks\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sum#sum--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sum#sum--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/sum>\nor available locally via: info '(coreutils) sum invocation'\n", version: "sum (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Kayvan Aghaiepour and David MacKenzie.\n" },
+  base32: { aide: "Usage: base32 [OPTION]... [FILE]\nBase32 encode or decode FILE, or standard input, to standard output.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#base32-d\u001b\\\u001b[1m-d, --decode\u001b[0m\u001b]8;;\u001b\\\n         decode data\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#base32-i\u001b\\\u001b[1m-i, --ignore-garbage\u001b[0m\u001b]8;;\u001b\\\n         when decoding, ignore non-alphabet characters\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#base32-w\u001b\\\u001b[1m-w, --wrap=COLS\u001b[0m\u001b]8;;\u001b\\\n         wrap encoded lines after COLS character (default 76).\n         Use 0 to disable line wrapping\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/base32#base32--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/base32#base32--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe data are encoded as described for the base32 alphabet in RFC 4648.\nWhen decoding, the input may contain newlines in addition to the bytes of\nthe formal base32 alphabet.  Use --ignore-garbage to attempt to recover\nfrom any other non-alphabet bytes in the encoded stream.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/base32>\nor available locally via: info '(coreutils) base32 invocation'\n", version: "base32 (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Simon Josefsson.\n" },
 };
 return { AIDE_GNU };
 };
@@ -27561,6 +27947,7 @@ const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { analyserOptionsCat, catTexte, lireDate, formaterDate } = __m('js/shell-texte.js');
 const { analyserOptionsTouch, lireStampTouch } = __m('js/shell-touch.js');
 const { analyserOptionsCmp, comparerCmp } = __m('js/shell-cmp.js');
+const { lireOptions, lireTabulations, developperTabs, reduireTabs, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin } = __m('js/shell-outils-gnu.js');
 const { analyserOptionsWc, compterTexte, formaterWc } = __m('js/shell-wc.js');
 const { analyserOptionsOd, formaterOd, chainesOd } = __m('js/shell-od.js');
 const { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } = __m('js/shell-mktemp.js');
@@ -27729,6 +28116,57 @@ function creerShell(optionsShell) {
       } else reste.push(a);
     }
     return { opts, valeurs, reste };
+  }
+
+  /** Les erreurs d'options de style GNU : « cmd: message » puis, si besoin, la ligne « Try … ». */
+  function erreurGnu(ctx, nomCmd, e) {
+    ctx.err(T.erreurs.autre(nomCmd, e.erreur));
+    if (e.aide) ctx.err(`Try '${nomCmd} --help' for more information.`);
+    ctx.code = nomCmd === 'join' ? 1 : (ctx.code || 1);
+  }
+  /** Le contenu d'un fichier (octets) pour une commande de style GNU ; `-` : l'entrée standard ; `null` après avoir écrit l'erreur GNU. */
+  function octetsGnu(ctx, nomCmd, nom, lecture = false) { // `lecture` : « read error » pour un dossier (join, base32), sinon « nom: Is a directory »
+    if (nom === '-') return new TextEncoder().encode(ctx.stdin ?? '');
+    if (nom === '/dev/null') return new Uint8Array();
+    const c = chemin(nom);
+    if (!existe(c)) { ctx.err(T.erreurs.autre(nomCmd, `${nom}: No such file or directory`)); return null; }
+    if (type(c) === 'dossier') { ctx.err(T.erreurs.autre(nomCmd, lecture ? 'read error: Is a directory' : `${nom}: Is a directory`)); return null; }
+    return lireOctets(c);
+  }
+  /** `expand` et `unexpand`. */
+  function tabulations(ctx, nomCmd) {
+    const unex = nomCmd === 'unexpand';
+    const lu = lireOptions(ctx.args, unex
+      ? { courtes: { a: 'tout', t: 'tabs:' }, longues: { all: 'tout', 'first-only': 'premier', tabs: 'tabs:' }, nombres: true }
+      : { courtes: { i: 'initial', t: 'tabs:' }, longues: { initial: 'initial', tabs: 'tabs:' }, nombres: true });
+    if (lu.erreur) { erreurGnu(ctx, nomCmd, lu); ctx.code = 1; return; }
+    const brut = lu.o.tabs ?? lu.o.nombre;
+    const tab = brut === undefined ? { liste: [], mode: 'multiple', pas: 8 } : lireTabulations(brut);
+    if (tab.erreur) { ctx.err(T.erreurs.autre(nomCmd, tab.erreur)); ctx.code = 1; return; }
+    const tout = unex && (lu.o.tout === true || (lu.o.tabs !== undefined && lu.o.premier !== true));
+    for (const nom of lu.reste.length ? lu.reste : ['-']) {
+      const octets = octetsGnu(ctx, nomCmd, nom);
+      if (octets === null) { ctx.code = 1; continue; }
+      const texte = new TextDecoder().decode(octets);
+      if (texte === '') continue;
+      ctx.out(unex ? reduireTabs(texte, tab, tout) : developperTabs(texte, tab, lu.o.initial === true));
+    }
+  }
+  /** `cksum` (CRC de POSIX) et `sum` (BSD, ou System V avec -s). */
+  function sommesPosix(ctx, nomCmd) {
+    const lu = lireOptions(ctx.args, nomCmd === 'sum' ? { courtes: { r: 'bsd', s: 'sysv' }, longues: { 'sysv': 'sysv' } } : { courtes: {}, longues: {} });
+    if (lu.erreur) { erreurGnu(ctx, nomCmd, lu); ctx.code = 1; return; }
+    const fichiers = lu.reste.length ? lu.reste : ['-'];
+    for (const nom of fichiers) {
+      const octets = octetsGnu(ctx, nomCmd, nom);
+      if (octets === null) { ctx.code = 1; continue; }
+      const nomAffiche = lu.reste.length === 0 ? '' : ` ${nom}`;
+      if (nomCmd === 'cksum') ctx.out(`${crcPosix(octets)} ${octets.length}${lu.reste.length === 0 ? '' : ` ${nom}`}\n`);
+      else {
+        const r = sommeSum(octets, lu.o.sysv === true);
+        ctx.out(lu.o.sysv === true ? `${r.somme} ${r.blocs}${nomAffiche}\n` : `${String(r.somme).padStart(5, '0')} ${String(r.blocs).padStart(5)}${nomAffiche}\n`);
+      }
+    }
   }
 
   const erreurDisque = (nomCmd, ctx, e, arg) => {
@@ -28058,6 +28496,45 @@ function creerShell(optionsShell) {
       if (r.sortie) ctx.out(r.sortie);
       if (r.erreur) ctx.err(T.erreurs.autre('cmp', r.erreur));
       ctx.code = r.code;
+    },
+    expand(ctx) { return tabulations(ctx, 'expand'); },
+    unexpand(ctx) { return tabulations(ctx, 'unexpand'); },
+    join(ctx) {
+      const o = analyserOptionsJoin(ctx.args);
+      if (o.erreur) { erreurGnu(ctx, 'join', o); return; }
+      const t1 = octetsGnu(ctx, 'join', o.f1, true); const t2 = t1 === null ? null : octetsGnu(ctx, 'join', o.f2, true);
+      if (t1 === null || t2 === null) { ctx.code = 1; return; }
+      const r = joindreFichiers(new TextDecoder().decode(t1), new TextDecoder().decode(t2), o.o, [o.f1, o.f2]);
+      for (const [genre, texte] of r.flux) { if (genre === 'out') ctx.out(texte); else ctx.err(T.erreurs.autre('join', texte)); }
+      ctx.code = r.code;
+    },
+    factor(ctx) {
+      const lu = lireOptions(ctx.args, { courtes: { h: 'exposants' }, longues: { exponents: 'exposants' } });
+      if (lu.erreur) { erreurGnu(ctx, 'factor', lu); ctx.code = 1; return; }
+      const nombres = lu.reste.length > 0 ? lu.reste : (ctx.stdin ?? '').split(/\s+/).filter((x) => x !== '');
+      for (const n of nombres) {
+        if (!/^\+?\d+$/.test(n)) { ctx.err(T.erreurs.autre('factor', `‘${n}’ is not a valid positive integer`)); ctx.code = 1; continue; }
+        ctx.out(`${ligneFactor(BigInt(n.replace(/^\+/, '')), lu.o.exposants === true)}\n`);
+      }
+    },
+    cksum(ctx) { return sommesPosix(ctx, 'cksum'); },
+    sum(ctx) { return sommesPosix(ctx, 'sum'); },
+    base32(ctx) {
+      const lu = lireOptions(ctx.args, { courtes: { d: 'd', i: 'i', w: 'w:' }, longues: { decode: 'd', 'ignore-garbage': 'i', wrap: 'w:' } });
+      if (lu.erreur) { erreurGnu(ctx, 'base32', lu); ctx.code = 1; return; }
+      const w = lu.o.w === undefined ? 76 : /^\d+$/.test(lu.o.w) ? Number(lu.o.w) : null;
+      if (w === null) { ctx.err(T.erreurs.autre('base32', `invalid wrap size: ‘${lu.o.w}’`)); ctx.code = 1; return; }
+      if (lu.reste.length > 1) { ctx.err(T.erreurs.autre('base32', `extra operand ‘${lu.reste[1]}’`)); ctx.err("Try 'base32 --help' for more information."); ctx.code = 1; return; }
+      const octets = lu.reste.length === 0 || lu.reste[0] === '-' ? new TextEncoder().encode(ctx.stdin ?? '') : octetsGnu(ctx, 'base32', lu.reste[0], true);
+      if (octets === null) { ctx.code = 1; return; }
+      if (lu.o.d) {
+        const r = decoderBase32(new TextDecoder().decode(octets), lu.o.i === true);
+        ctx.out(new TextDecoder().decode(r.octets));
+        if (!r.complet) { ctx.err(T.erreurs.autre('base32', 'invalid input')); ctx.code = 1; }
+        return;
+      }
+      const b = encoderBase32(octets);
+      if (b !== '') ctx.out(w === 0 ? b : `${b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`);
     },
     od(ctx) {
       const o = analyserOptionsOd(ctx.args);

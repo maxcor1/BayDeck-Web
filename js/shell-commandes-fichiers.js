@@ -484,7 +484,7 @@ export function creerCommandesFichiers(o) {
       let bin = ''; for (let i = 0; i < e.octets.length; i += 0x8000) bin += String.fromCharCode(...e.octets.subarray(i, i + 0x8000));
       const b = btoa(bin);
       if (b === '') continue;
-      ctx.out(`${w === 0 ? b : b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`);
+      ctx.out(w === 0 ? b : `${b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`); // -w0 : pas de saut de ligne final, comme GNU
     }
   }
 

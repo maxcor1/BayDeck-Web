@@ -1,0 +1,797 @@
+[
+ {
+  "src": "{ printf 'a\\tb\\tc\\n' | expand; printf 'a\\tb\\n' | expand -t 4; printf 'a\\tb\\tc\\td\\n' | expand -t 4,10; printf 'a\\tb\\tc\\td\\n' | expand -t 3,/5; printf 'a\\tb\\tc\\td\\n' | expand -t 3,+5\n} | cat",
+  "sortie": "a       b       c\na   b\na   b     c d\na  b c    d\na  b    c    d\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\tx\\ty\\n' | expand -i; printf 'x\\ty\\tz\\n' | expand -i; printf 'a\\tb\\n' | expand -4; printf 'ab\\bc\\td\\n' | expand | od -c\n} | cat",
+  "sortie": "        x\ty\nx\ty\tz\na   b\n0000000   a   b  \\b   c                           d  \\n\n0000014\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a\\tb\\n' | expand -t 0; echo $?; printf 'a\\tb\\n' | expand -t 4,2; echo $?; printf 'a\\tb\\n' | expand -t x; echo $?; printf 'a\\tb\\n' | expand -t '4 8'; echo $?; printf 'a\\tb\\n' | expand -t 4,8 -i; printf '\\ta\\n' | expand --tabs=2; printf 'a\\tb\\n' | expand -t /4; printf 'a\\tb\\n' | expand -t +4; printf 'abc\\tdef\\n' | expand -t 2\n} | cat",
+  "sortie": "1\n1\n1\na   b\n0\na\tb\n  a\na   b\na   b\nabc def\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a\\tb' | expand | od -c; printf '' | expand; printf '\\n\\n' | expand | od -c; printf 'a\\n\\tb\\n' > ex1; expand ex1 ex1; expand nofile; echo $?; expand -z 2>&1; echo $?; mkdir dd; expand dd; echo $?\n} | cat",
+  "sortie": "0000000   a                               b\n0000011\n0000000  \\n  \\n\n0000002\na\n        b\na\n        b\n1\nexpand: invalid option -- 'z'\nTry 'expand --help' for more information.\n1\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        x        y\\n' | unexpand | od -c; printf '       x\\n' | unexpand | od -c; printf '   \\tx\\n' | unexpand | od -c; printf '        \\tx\\n' | unexpand | od -c\n} | cat",
+  "sortie": "0000000  \\t   x                                   y  \\n\n0000014\n0000000                               x  \\n\n0000011\n0000000  \\t   x  \\n\n0000003\n0000000  \\t  \\t   x  \\n\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a       b\\n' | unexpand -a | od -c; printf 'abcdefg b\\n' | unexpand -a | od -c; printf 'abcdef  b\\n' | unexpand -a | od -c; printf 'abcdefg  b\\n' | unexpand -a | od -c; printf 'a   b       c\\n' | unexpand -a | od -c; printf 'a \\tb\\n' | unexpand -a | od -c; printf 'a  \\t  b\\n' | unexpand -a | od -c; printf '                x\\n' | unexpand -a | od -c\n} | cat",
+  "sortie": "0000000   a  \\t   b  \\n\n0000004\n0000000   a   b   c   d   e   f   g       b  \\n\n0000012\n0000000   a   b   c   d   e   f  \\t   b  \\n\n0000011\n0000000   a   b   c   d   e   f   g  \\t       b  \\n\n0000013\n0000000   a               b  \\t                   c  \\n\n0000014\n0000000   a  \\t   b  \\n\n0000004\n0000000   a  \\t           b  \\n\n0000006\n0000000  \\t  \\t   x  \\n\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a   b\\n' | unexpand -t 4 | od -c; printf 'a   b       c\\n' | unexpand -t 4,8 | od -c; printf 'a        b          c\\n' | unexpand -t 3,9 | od -c; printf 'ab  x\\n' | unexpand --tabs=2 | od -c; printf '  x  y\\n' | unexpand -t 2 --first-only | od -c; printf 'a  b\\n' | unexpand -t 0; echo $?; printf 'a  b\\n' | unexpand -t 4,2; echo $?; printf 'a  b\\n' | unexpand -t x; echo $?\n} | cat",
+  "sortie": "0000000   a  \\t   b  \\n\n0000004\n0000000   a  \\t   b  \\t                   c  \\n\n0000012\n0000000   a  \\t  \\t   b                                           c  \\n\n0000020\n0000000   a   b  \\t   x  \\n\n0000005\n0000000  \\t   x           y  \\n\n0000006\n1\n1\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ factor 0 1 2 12 97 100 1234567890 18446744073709551615; factor -h 360; factor --exponents 360 1024 7; echo 12 15 | factor; printf '7\\n\\n8\\n' | factor; factor 99999999999999999999; factor abc; echo $?; factor 12 abc 15; echo $?\n} | cat",
+  "sortie": "0:\n1:\n2: 2\n12: 2 2 3\n97: 97\n100: 2 2 5 5\n1234567890: 2 3 3 5 3607 3803\n18446744073709551615: 3 5 17 257 641 65537 6700417\n360: 2^3 3^2 5\n360: 2^3 3^2 5\n1024: 2^10\n7: 7\n12: 2 2 3\n15: 3 5\n7: 7\n8: 2 2 2\n99999999999999999999: 3 3 11 41 101 271 3541 9091 27961\n1\n12: 2 2 3\n15: 3 5\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ factor -5; echo $?; factor -x 2>&1; echo $?; factor +12; factor 007; factor 1000000007 600851475143 9007199254740993 4294967297; factor 0x10; echo $?\n} | cat",
+  "sortie": "1\nfactor: invalid option -- 'x'\nTry 'factor --help' for more information.\n1\n12: 2 2 3\n7: 7\n1000000007: 1000000007\n600851475143: 71 839 1471 6857\n9007199254740993: 3 107 28059810762433\n4294967297: 641 6700417\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello\\n' | cksum; printf '' | cksum; printf 'hello' | cksum; printf 'abc' > t; cksum t t; cksum nofile; echo $?; cksum /dev/null; seq 1 1000 > s; cksum s\n} | cat",
+  "sortie": "3015617425 6\n4294967295 0\n3287646509 5\n1219131554 3 t\n1219131554 3 t\n1\n4294967295 0 /dev/null\n1830648734 3893 s\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello\\n' | sum; printf 'hello\\n' | sum -s; printf 'hello\\n' > h; sum h h; sum -r h; sum -s h; seq 1 5000 > s; sum s; sum -s s; sum nofile; echo $?; printf 'hello\\n' | sum -\n} | cat",
+  "sortie": "36979     1\n542 1\n36979     1 h\n36979     1 h\n36979     1 h\n542 1 h\n38880    24 s\n51344 47 s\n1\n36979     1 -\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello\\n' | base32; printf 'hello world 12345\\n' | base32 -w 10; printf 'NBSWY3DPEB3W64TMMQQQ====\\n' | base32 -d; printf 'hello\\n' | base32 -w0; printf 'a' | base32; printf 'ab' | base32; printf 'abc' | base32; printf 'abcd' | base32; printf 'abcde' | base32; printf 'abcdef' | base32; printf '' | base32; echo \"[$?]\"\n} | cat",
+  "sortie": "NBSWY3DPBI======\nNBSWY3DPEB\n3W64TMMQQD\nCMRTGQ2QU=\n==\nhello world!NBSWY3DPBI======ME======\nMFRA====\nMFRGG===\nMFRGGZA=\nMFRGGZDF\nMFRGGZDFMY======\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'nbswy3dp\\n' | base32 -d; echo $?; printf 'NBSWY3DP\\n' | base32 -d; echo; printf 'NBSWY3DPBI======\\n' | base32 -d; printf 'NB!SWY3DP\\n' | base32 -d -i; echo; printf 'MFRGG===\\n' | base32 -d; echo; printf 'MFRGG\\n' | base32 -d; echo $?; base32 nofile; echo $?; printf 'a' | base32 -w x; echo $?\n} | cat",
+  "sortie": "1\nhello\nhello\nhello\nabc\nabc0\n1\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 1\\nb 2\\nc 3\\nc 33\\ne 5\\n' > j1; printf 'a x\\nc y\\nc yy\\nd z\\ne w\\n' > j2; join j1 j2; echo ---; join -a1 j1 j2; echo ---; join -a2 j1 j2; echo ---; join -a1 -a2 j1 j2; echo ---; join -v1 j1 j2; join -v2 j1 j2; join -v1 -v2 j1 j2\n} | cat",
+  "sortie": "a 1 x\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\n---\na 1 x\nb 2\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\n---\na 1 x\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\nd z\ne 5 w\n---\na 1 x\nb 2\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\nd z\ne 5 w\n---\nb 2\nd z\nb 2\nd z\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 1\\nb 2\\nc 3\\nc 33\\ne 5\\n' > j1; printf 'a x\\nc y\\nc yy\\nd z\\ne w\\n' > j2; join -o 1.1,2.2,1.2 j1 j2; join -o 0,1.2 j1 j2; join -a1 -e X -o 1.1,2.2 j1 j2; join -e X -a1 j1 j2; join -o auto j1 j2; join -a1 -o auto j1 j2; join -a2 -e '-' -o 0,1.2,2.2 j1 j2\n} | cat",
+  "sortie": "a x 1\nc y 3\nc yy 3\nc y 33\nc yy 33\ne w 5\na 1\nc 3\nc 3\nc 33\nc 33\ne 5\na x\nb X\nc y\nc yy\nc y\nc yy\ne w\na 1 x\nb 2\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\na 1 x\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\na 1 x\nb 2 \nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\na 1 x\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\nd - z\ne 5 w\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a,1\\nb,2\\n' > j3; printf '1,a\\n3,b\\n' > j4; join -t, -1 1 -2 2 j3 j4; join -t, -j1 -o 1.2,2.1 j3 j4; join -t, -2 2 j3 j4; join -t, -a1 -a2 -j1 j3 j4\n} | cat",
+  "sortie": "a,1,1\nb,2,3\na,1,1\nb,2,3\n1,a\n3,b\na,1\nb,2\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 1\\nb 2\\nc 3\\nc 33\\ne 5\\n' > j1; printf 'a x\\nc y\\nc yy\\nd z\\ne w\\n' > j2; join -j 2 j1 j2; echo $?; join -1 2 -2 1 j1 j2; echo $?; join -i j1 j2; printf 'A 1\\nb 2\\n' > j5; printf 'a x\\nB y\\n' > j6; join j5 j6; echo $?; join -i j5 j6; join --ignore-case j5 j6\n} | cat",
+  "sortie": "1\n0\na 1 x\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\n1\nA 1 x\nb 2 y\nA 1 x\nb 2 y\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 1\\nb 2\\nc 3\\nc 33\\ne 5\\n' > j1; printf 'a x\\nc y\\nc yy\\nd z\\ne w\\n' > j2; join - j1 < j2; join --header j1 j2; printf 'k v\\na 1\\n' > h1; printf 'k w\\na 2\\n' > h2; join --header h1 h2; join j1 nofile; echo $?; join j1; echo $?; join; echo $?; join j1 j2 j2; echo $?; join - - < j1; echo $?\n} | cat",
+  "sortie": "a x 1\nc y 3\nc y 33\nc yy 3\nc yy 33\ne w 5\na 1 x\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\nk v w\na 1 2\n1\n1\n1\n1\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b 1\\na 2\\n' > uns; printf 'a 1\\nb 2\\nc 3\\nc 33\\ne 5\\n' > j1; join uns j1; echo $?; join --check-order uns j1; echo $?; join --nocheck-order uns j1; echo $?; printf '  a   1\\n' > sp1; printf 'a\\t2\\n' > sp2; join sp1 sp2; join -t ' ' sp1 sp2; echo $?; printf 'x\\n' > one; join one one\n} | cat",
+  "sortie": "b 1 2\n1\n1\nb 1 2\n0\na 1 2\n0\nx\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 1\\nb 2\\n' > p; printf 'a 9\\nb 8\\n' > q; join -v 3 p q; echo $?; join -a 3 p q; echo $?; join -j 0 p q; echo $?; join -1 x p q; echo $?; join -o 3.1 p q; echo $?; join -o x p q; echo $?; join -o 1.0 p q; echo $?; join -t ab p q; echo $?; join -z p q | od -c | head -2; join -q p q 2>&1; echo $?; join --foo p q 2>&1; echo $?\n} | cat",
+  "sortie": "1\n1\n1\n1\n1\n1\n1\n1\n0000000   a       1       b       2       9       b       8  \\0\n0000016\njoin: invalid option -- 'q'\nTry 'join --help' for more information.\n1\njoin: unrecognized option '--foo'\nTry 'join --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 1 2\\n' > t1; printf 'a 9\\n' > t2; join -o auto t1 t2; join -a 1 -o auto t1 t2; join -a1 -o auto t1 t2; join -o 1.1,2.1 t1 t2; join -o '1.1 2.2' t1 t2; join -o 0 -t ' ' t1 t2; printf '\\n' > em; join em em | od -c; printf 'a\\n' > e1; join e1 em | od -c; join -a1 e1 em\n} | cat",
+  "sortie": "a 1 2 9\na 1 2 9\na 1 2 9\na a\na 9\na\n0000000  \\n\n0000001\n0000000\na\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello\\n' | base64 -w0; echo '|'; printf 'hello\\n' | base64 -w 4; printf 'aGVsbG8K' | base64 -d; printf 'hello world hello world hello world hello world hello world hello world\\n' | base64\n} | cat",
+  "sortie": "aGVsbG8K|\naGVs\nbG8K\nhello\naGVsbG8gd29ybGQgaGVsbG8gd29ybGQgaGVsbG8gd29ybGQgaGVsbG8gd29ybGQgaGVsbG8gd29y\nbGQgaGVsbG8gd29ybGQK\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'd 7\\nc 1\\n' > fa; printf 'B 1\\nb 8\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'B 5\\nA 3\\n' > fa; printf 'd 2\\na 4\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e,3\\ne,3\\n' > fa; printf 'A,8\\na,8\\n' > fb; join -o 0,1.2,2.2 -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'd 0\\na 8\\n' > fa; printf 'B 7\\ne 1\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'B 0\\nd 7\\n' > fa; printf 'a 4\\nb 4\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'A,3\\nb,8\\n' > fa; printf 'e,1\\nc,6\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'B,0\\nd,3\\n' > fa; printf 'e,8\\nd,6\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'c,5\\nA,1\\n' > fa; printf 'a,4\\nA,5\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e 4\\nc 5\\n' > fa; printf 'd 5\\ne 3\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a,3\\nc,3\\n' > fa; printf 'B,1\\nB,2\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'B,7\\nc,7\\n' > fa; printf 'e,0\\nB,6\\n' > fb; join -o 0,1.2,2.2 -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 0\\nA 7\\n' > fa; printf 'd 6\\nA 3\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b 4\\ne 0\\n' > fa; printf 'A 0\\nB 4\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e 5\\nd 4\\n' > fa; printf 'A 6\\nd 0\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'd,1\\na,5\\n' > fa; printf 'c,4\\ne,6\\n' > fb; join -o 0,1.2,2.2 -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b 1\\nc 3\\n' > fa; printf 'A 0\\nd 5\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'A 3\\na 5\\n' > fa; printf 'c 1\\na 6\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'c 3\\nd 2\\n' > fa; printf 'a 4\\nA 3\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'c 5\\ne 5\\n' > fa; printf 'a 2\\nB 0\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e 2\\nA 0\\n' > fa; printf 'e 3\\nb 8\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'c 6\\nb 8\\n' > fa; printf 'a 0\\nb 4\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'c 0\\nB 2\\n' > fa; printf 'B 7\\nB 4\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'B 1\\nA 0\\n' > fa; printf 'A 0\\nb 2\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'd 5\\nB 4\\n' > fa; printf 'd 3\\na 6\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b,3\\nd,1\\n' > fa; printf 'B,5\\nB,2\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b,2\\nB,3\\n' > fa; printf 'B,2\\nB,5\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a 1\\nA 6\\n' > fa; printf 'd 2\\nc 8\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'd 6\\ne 7\\n' > fa; printf 'B 7\\nB 0\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'B 7\\nA 0\\n' > fa; printf 'A 1\\nd 5\\n' > fb; join -o 0,1.2,2.2 -2 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'c 2\\nB 6\\n' > fa; printf 'c 0\\ne 2\\n' > fb; join -o 0,1.2,2.2 -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b,5\\ne,0\\n' > fa; printf 'A,5\\nc,0\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b,7\\nd,2\\n' > fa; printf 'b,3\\nA,2\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'b,4\\na,6\\n' > fa; printf 'B,5\\nB,1\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'd,8\\nc,2\\n' > fa; printf 'a,1\\nA,7\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e 4\\nA 1\\n' > fa; printf 'A 6\\na 2\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'B 6\\nb 2\\n' > fa; printf 'e 7\\nd 3\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e 1\\nb 8\\n' > fa; printf 'e 2\\na 2\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e,8\\nB,5\\n' > fa; printf 'a,7\\nB,7\\n' > fb; join -o 0,1.2,2.2 -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'A,4\\nA,2\\n' > fa; printf 'b,5\\nb,1\\n' > fb; join -1 2 -t, fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'e 6\\nb 1\\n' > fa; printf 'd 8\\nd 5\\n' > fb; join -1 2 fa fb; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '            adef        \\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                   a   d   e   f\n0000020                                  \\n\n0000031\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '            adef        \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t                   a   d   e   f                            \n0000020      \\n\n0000022\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t    \\t\\n        adef\\t\\ta\\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                  \\n            \n0000020                       a   d   e   f                            \n0000040       a  \\n\n0000043\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t    \\t\\n        adef\\t\\ta\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t  \\n  \\t   a   d   e   f  \\t  \\t   a  \\n\n0000014\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def          def\\na\\t          a\\t\\n' | expand -t 4,+3 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f                                           d   e   f\n0000020  \\n   a                                                       a\n0000040      \\n\n0000042\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def          def\\na\\t          a\\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f                                           d   e   f\n0000020  \\n   a  \\t                                           a  \\t  \\n\n0000040\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def        def  \\n                a  \\n' | expand -t 4,+3 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f                                   d   e   f        \n0000020  \\n                                                            \n0000040       a          \\n\n0000045\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def        def  \\n                a  \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f                                   d   e   f        \n0000020  \\n  \\t  \\t   a          \\n\n0000027\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defa\\n        defdef\\t\\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   a  \\n                                   d   e   f\n0000020   d   e   f      \\n\n0000025\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defa\\n        defdef\\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   a  \\n  \\t   d   e   f   d   e   f  \\t  \\n\n0000016\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'adef\\n' | expand -t 1 | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   d   e   f  \\n\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'adef\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   d   e   f  \\n\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          a  adef\\n' | expand -t 1 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                           a           a   d   e\n0000020   f  \\n\n0000022\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          a  adef\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t           a           a   d   e   f  \\n\n0000013\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'adef        defdefa\\n                \\t\\tdef\\t\\n' | expand -t 4,+3 | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   d   e   f                                   d   e   f   d\n0000020   e   f   a  \\n                                                \n0000040                                           d   e   f            \n0000060  \\n\n0000061\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'adef        defdefa\\n                \\t\\tdef\\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   d   e   f                                   d   e   f   d\n0000020   e   f   a  \\n  \\t  \\t  \\t  \\t   d   e   f  \\t  \\n\n0000035\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t\\t              \\n  def def  def\\na        \\ta    \\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                                \n0000020                          \\n           d   e   f       d   e   f\n0000040           d   e   f  \\n   a                                    \n0000060           a                  \\n\n0000070\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t\\t              \\n  def def  def\\na        \\ta    \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t  \\t                          \\n           d   e   f    \n0000020   d   e   f           d   e   f  \\n   a                        \n0000040          \\t   a                  \\n\n0000051\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t    def\\n  def\\n' | expand -t 1 | od -c | head -5\n} | cat",
+  "sortie": "0000000                       d   e   f  \\n           d   e   f  \\n\n0000017\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t    def\\n  def\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t                   d   e   f  \\n           d   e   f  \\n\n0000017\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t        def  \\n\\t        \\ndef\\t\\n' | expand -t 4,+3 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                   d   e   f    \n0000020      \\n                                                  \\n   d\n0000040   e   f      \\n\n0000044\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t        def  \\n\\t        \\ndef\\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t   d   e   f          \\n  \\t  \\t  \\n   d   e   f  \\t  \\n\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t        adef  \\t\\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                               a   d   e   f    \n0000020          \\n\n0000023\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t        adef  \\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t   a   d   e   f          \\t  \\n\n0000012\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a\\taa  \\t\\n  def\\t        \\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000   a           a   a                  \\n           d   e   f    \n0000020                                              \\n\n0000034\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a\\taa  \\t\\n  def\\t        \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a  \\t   a   a          \\t  \\n           d   e   f  \\t        \n0000020                          \\n\n0000027\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          def  def\\t\\n' | expand  | od -c | head -5\n} | cat",
+  "sortie": "0000000                                           d   e   f           d\n0000020   e   f                          \\n\n0000031\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          def  def\\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t           d   e   f           d   e   f  \\t  \\n\n0000015\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defa\\n' | expand -t 1 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   a  \\n\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defa\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   a  \\n\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def\\t\\n          \\t        def        \\n    \\t        \\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f      \\n                                            \n0000020                                       d   e   f                \n0000040                  \\n                                            \n0000060                      \\n\n0000066\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def\\t\\n          \\t        def        \\n    \\t        \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f  \\t  \\n  \\t  \\t  \\t   d   e   f                    \n0000020              \\n  \\t  \\t  \\n\n0000027\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def  \\n' | expand -t 2,/4 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f          \\n\n0000006\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def  \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f          \\n\n0000006\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\ta\\t  a  \\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000               a                               a          \\n\n0000017\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\ta\\t  a  \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t   a  \\t           a          \\n\n0000011\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          \\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                          \\n\n0000013\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t          \\n\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\tdef\\n' | expand -t 2,/4 | od -c | head -5\n} | cat",
+  "sortie": "0000000           d   e   f  \\n\n0000006\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\tdef\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t   d   e   f  \\n\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '  aadef\\na  \\tdef\\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000           a   a   d   e   f  \\n   a               d   e   f  \\n\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '  aadef\\na  \\tdef\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000           a   a   d   e   f  \\n   a          \\t   d   e   f  \\n\n0000020\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'aaaa  \\t\\n' | expand -t 4,+3 | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   a   a   a              \\n\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'aaaa  \\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   a   a   a          \\t  \\n\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        \\t\\n  a\\ta\\n' | expand -t 2,/4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                  \\n           a\n0000020       a  \\n\n0000023\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        \\t\\n  a\\ta\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t  \\n           a  \\t   a  \\n\n0000011\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          \\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                          \\n\n0000013\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t          \\n\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\tdef\\n        a\\n' | expand -t 4,+3 | od -c | head -5\n} | cat",
+  "sortie": "0000000                   d   e   f  \\n                                \n0000020   a  \\n\n0000022\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\tdef\\n        a\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t   d   e   f  \\n  \\t   a  \\n\n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a        é        aa\\n\\t\\t\\n  a\\t\\ta  \\n' | expand -t 2,/4 | od -c | head -5\n} | cat",
+  "sortie": "0000000   a                                 303 251                    \n0000020               a   a  \\n                  \\n           a        \n0000040               a          \\n\n0000047\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a        é        aa\\n\\t\\t\\n  a\\t\\ta  \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a                                 303 251                    \n0000020               a   a  \\n  \\t  \\t  \\n           a  \\t  \\t   a    \n0000040      \\n\n0000042\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          \\n\\t\\t        def\\n          \\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                          \\n                    \n0000020                                                   d   e   f  \\n\n0000040                                          \\n\n0000053\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '          \\n\\t\\t        def\\n          \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t          \\n  \\t  \\t  \\t   d   e   f  \\n  \\t          \\n\n0000017\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t\\t        \\t\\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                                \n0000020          \\n\n0000023\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t\\t        \\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t  \\t  \\t  \\n\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def        \\t        \\n        a\\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f                                                    \n0000020                  \\n                                   a  \\n\n0000037\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'def        \\t        \\n        a\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f                                  \\t                \n0000020                  \\n  \\t   a  \\n\n0000030\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '                \\n' | expand  | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                                \n0000020  \\n\n0000021\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '                \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t  \\n\n0000003\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '            \\t\\nadef          \\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                                \n0000020  \\n   a   d   e   f                                          \\n\n0000040\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '            \\t\\nadef          \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t  \\n   a   d   e   f                                    \n0000020      \\n\n0000022\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defdef        a\\naa  \\t\\n\\t\\t\\t\\t\\t\\t\\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   d   e   f                                   a  \\n\n0000020   a   a                              \\n                        \n0000040                              \\n\n0000050\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defdef        a\\naa  \\t\\n\\t\\t\\t\\t\\t\\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   d   e   f                                   a  \\n\n0000020   a   a          \\t  \\n  \\t  \\t  \\t  \\t  \\t  \\t  \\n\n0000035\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t        \\n        \\t    \\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                  \\n            \n0000020                                                      \\n\n0000036\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\t        \\n        \\t    \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t  \\n  \\t  \\t                  \\n\n0000012\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        a        adefdef\\n\\t      \\n' | expand -3 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                   a                            \n0000020       a   d   e   f   d   e   f  \\n                            \n0000040          \\n\n0000043\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        a        adefdef\\n\\t      \\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t   a                                   a   d   e   f   d   e\n0000020   f  \\n  \\t                          \\n\n0000032\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'aa\\n  a\\n' | expand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   a  \\n           a  \\n\n0000007\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'aa\\n  a\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a   a  \\n           a  \\n\n0000007\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        a\\ta\\t  \\n\\tdef        a\\n' | expand  | od -c | head -5\n} | cat",
+  "sortie": "0000000                                   a                            \n0000020   a                                      \\n                    \n0000040               d   e   f                                   a  \\n\n0000060\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        a\\ta\\t  \\n\\tdef        a\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t   a  \\t   a  \\t          \\n  \\t   d   e   f                \n0000020                   a  \\n\n0000026\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        a          def\\t\\ndefdef  defadef\\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                   a                            \n0000020               d   e   f          \\n   d   e   f   d   e   f    \n0000040       d   e   f   a   d   e   f  \\n\n0000051\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '        a          def\\t\\ndefdef  defadef\\n' | unexpand -a | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t   a  \\t               d   e   f  \\t  \\n   d   e   f   d   e\n0000020   f  \\t   d   e   f   a   d   e   f  \\n\n0000032\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defdef        def        def\\ndef\\t\\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   d   e   f                                   d   e\n0000020   f                                   d   e   f  \\n   d   e   f\n0000040                          \\n\n0000047\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'defdef        def        def\\ndef\\t\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   d   e   f   d   e   f                                   d   e\n0000020   f                                   d   e   f  \\n   d   e   f\n0000040  \\t  \\n\n0000042\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '  \\t        a  \\t\\ndef  \\ndefa\\n' | expand -t 4 | od -c | head -5\n} | cat",
+  "sortie": "0000000                                                   a            \n0000020  \\n   d   e   f          \\n   d   e   f   a  \\n\n0000034\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '  \\t        a  \\t\\ndef  \\ndefa\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000  \\t  \\t   a          \\t  \\n   d   e   f          \\n   d   e   f\n0000020   a  \\n\n0000022\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a        \\n  def        def\\n' | expand -t 3,9 | od -c | head -5\n} | cat",
+  "sortie": "0000000   a                                  \\n           d   e   f    \n0000020                               d   e   f  \\n\n0000033\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a        \\n  def        def\\n' | unexpand  | od -c | head -5\n} | cat",
+  "sortie": "0000000   a                                  \\n           d   e   f    \n0000020                               d   e   f  \\n\n0000033\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'a\\tb\\n' | expand -t 0; echo $?; printf 'a\\tb\\n' | expand -t 4,2; echo $?; printf 'a\\tb\\n' | expand -t x; echo $?; printf 'a\\tb\\n' | expand -t '4 8'; echo $?; printf 'a\\tb\\n' | expand -t 4,8 -i; printf '\\ta\\n' | expand --tabs=2; printf 'a\\tb\\n' | expand -t /4; printf 'a\\tb\\n' | expand -t +4; printf 'abc\\tdef\\n' | expand -t 2 ) 2>&1\n} | cat",
+  "sortie": "expand: tab size cannot be 0\n1\nexpand: tab sizes must be ascending\n1\nexpand: tab size contains invalid character(s): ‘x’\n1\na   b\n0\na\tb\n  a\na   b\na   b\nabc def\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'a\\tb' | expand | od -c; printf '' | expand; printf '\\n\\n' | expand | od -c; printf 'a\\n\\tb\\n' > ex1; expand ex1 ex1; expand nofile; echo $?; expand -z 2>&1; echo $?; mkdir dd; expand dd; echo $? ) 2>&1\n} | cat",
+  "sortie": "0000000   a                               b\n0000011\n0000000  \\n  \\n\n0000002\na\n        b\na\n        b\nexpand: nofile: No such file or directory\n1\nexpand: invalid option -- 'z'\nTry 'expand --help' for more information.\n1\nexpand: dd: Is a directory\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'a   b\\n' | unexpand -t 4 | od -c; printf 'a   b       c\\n' | unexpand -t 4,8 | od -c; printf 'a        b          c\\n' | unexpand -t 3,9 | od -c; printf 'ab  x\\n' | unexpand --tabs=2 | od -c; printf '  x  y\\n' | unexpand -t 2 --first-only | od -c; printf 'a  b\\n' | unexpand -t 0; echo $?; printf 'a  b\\n' | unexpand -t 4,2; echo $?; printf 'a  b\\n' | unexpand -t x; echo $? ) 2>&1\n} | cat",
+  "sortie": "0000000   a  \\t   b  \\n\n0000004\n0000000   a  \\t   b  \\t                   c  \\n\n0000012\n0000000   a  \\t  \\t   b                                           c  \\n\n0000020\n0000000   a   b  \\t   x  \\n\n0000005\n0000000  \\t   x           y  \\n\n0000006\nunexpand: tab size cannot be 0\n1\nunexpand: tab sizes must be ascending\n1\nunexpand: tab size contains invalid character(s): ‘x’\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( factor 0 1 2 12 97 100 1234567890 18446744073709551615; factor -h 360; factor --exponents 360 1024 7; echo 12 15 | factor; printf '7\\n\\n8\\n' | factor; factor 99999999999999999999; factor abc; echo $?; factor 12 abc 15; echo $? ) 2>&1\n} | cat",
+  "sortie": "0:\n1:\n2: 2\n12: 2 2 3\n97: 97\n100: 2 2 5 5\n1234567890: 2 3 3 5 3607 3803\n18446744073709551615: 3 5 17 257 641 65537 6700417\n360: 2^3 3^2 5\n360: 2^3 3^2 5\n1024: 2^10\n7: 7\n12: 2 2 3\n15: 3 5\n7: 7\n8: 2 2 2\n99999999999999999999: 3 3 11 41 101 271 3541 9091 27961\nfactor: ‘abc’ is not a valid positive integer\n1\nfactor: ‘abc’ is not a valid positive integer\n12: 2 2 3\n15: 3 5\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( factor -5; echo $?; factor -x 2>&1; echo $?; factor +12; factor 007; factor 1000000007 600851475143 9007199254740993 4294967297; factor 0x10; echo $? ) 2>&1\n} | cat",
+  "sortie": "factor: invalid option -- '5'\nTry 'factor --help' for more information.\n1\nfactor: invalid option -- 'x'\nTry 'factor --help' for more information.\n1\n12: 2 2 3\n7: 7\n1000000007: 1000000007\n600851475143: 71 839 1471 6857\n9007199254740993: 3 107 28059810762433\n4294967297: 641 6700417\nfactor: ‘0x10’ is not a valid positive integer\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'hello\\n' | cksum; printf '' | cksum; printf 'hello' | cksum; printf 'abc' > t; cksum t t; cksum nofile; echo $?; cksum /dev/null; seq 1 1000 > s; cksum s ) 2>&1\n} | cat",
+  "sortie": "3015617425 6\n4294967295 0\n3287646509 5\n1219131554 3 t\n1219131554 3 t\ncksum: nofile: No such file or directory\n1\n4294967295 0 /dev/null\n1830648734 3893 s\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'hello\\n' | sum; printf 'hello\\n' | sum -s; printf 'hello\\n' > h; sum h h; sum -r h; sum -s h; seq 1 5000 > s; sum s; sum -s s; sum nofile; echo $?; printf 'hello\\n' | sum - ) 2>&1\n} | cat",
+  "sortie": "36979     1\n542 1\n36979     1 h\n36979     1 h\n36979     1 h\n542 1 h\n38880    24 s\n51344 47 s\nsum: nofile: No such file or directory\n1\n36979     1 -\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'nbswy3dp\\n' | base32 -d; echo $?; printf 'NBSWY3DP\\n' | base32 -d; echo; printf 'NBSWY3DPBI======\\n' | base32 -d; printf 'NB!SWY3DP\\n' | base32 -d -i; echo; printf 'MFRGG===\\n' | base32 -d; echo; printf 'MFRGG\\n' | base32 -d; echo $?; base32 nofile; echo $?; printf 'a' | base32 -w x; echo $? ) 2>&1\n} | cat",
+  "sortie": "base32: invalid input\n1\nhello\nhello\nhello\nabc\nabc0\nbase32: nofile: No such file or directory\n1\nbase32: invalid wrap size: ‘x’\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'a 1\\nb 2\\nc 3\\nc 33\\ne 5\\n' > j1; printf 'a x\\nc y\\nc yy\\nd z\\ne w\\n' > j2; join -j 2 j1 j2; echo $?; join -1 2 -2 1 j1 j2; echo $?; join -i j1 j2; printf 'A 1\\nb 2\\n' > j5; printf 'a x\\nB y\\n' > j6; join j5 j6; echo $?; join -i j5 j6; join --ignore-case j5 j6 ) 2>&1\n} | cat",
+  "sortie": "join: j2:5: is not sorted: e w\njoin: input is not in sorted order\n1\n0\na 1 x\nc 3 y\nc 3 yy\nc 33 y\nc 33 yy\ne 5 w\njoin: j6:2: is not sorted: B y\njoin: input is not in sorted order\n1\nA 1 x\nb 2 y\nA 1 x\nb 2 y\n",
+  "code": 0
+ },
+ {
+  "src": "{ ( printf 'a 1\\nb 2\\n' > p; printf 'a 9\\nb 8\\n' > q; join -v 3 p q; echo $?; join -a 3 p q; echo $?; join -j 0 p q; echo $?; join -1 x p q; echo $?; join -o 3.1 p q; echo $?; join -o x p q; echo $?; join -o 1.0 p q; echo $?; join -t ab p q; echo $?; join -z p q | od -c | head -2; join -q p q 2>&1; echo $?; join --foo p q 2>&1; echo $? ) 2>&1\n} | cat",
+  "sortie": "join: invalid file number: ‘3’\n1\njoin: invalid file number: ‘3’\n1\njoin: invalid field number: ‘0’\n1\njoin: invalid field number: ‘x’\n1\njoin: invalid file number in field spec: ‘3.1’\n1\njoin: invalid file number in field spec: ‘x’\n1\njoin: invalid field number: ‘0’\n1\njoin: multi-character tab ‘ab’\n1\n0000000   a       1       b       2       9       b       8  \\0\n0000016\njoin: invalid option -- 'q'\nTry 'join --help' for more information.\n1\njoin: unrecognized option '--foo'\nTry 'join --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ factor 1 2>&1 -h\n} | cat",
+  "sortie": "1:\n",
+  "code": 0
+ },
+ {
+  "src": "{ expand -t 4,2 2>&1; unexpand -t 0 2>&1; expand --foo 2>&1; expand -t 2>&1; join --check 2>&1; join --nocheck 2>&1 x y; echo $?\n} | cat",
+  "sortie": "expand: tab sizes must be ascending\nunexpand: tab size cannot be 0\nexpand: unrecognized option '--foo'\nTry 'expand --help' for more information.\nexpand: option requires an argument -- 't'\nTry 'expand --help' for more information.\njoin: missing operand\nTry 'join --help' for more information.\njoin: x: No such file or directory\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b\\n' > f1; join f1 f1 f1 2>&1; join -t '' f1 f1 2>&1; echo $?; join -v 1 f1 f1 2>&1; echo $?\n} | cat",
+  "sortie": "join: extra operand 'f1'\nTry 'join --help' for more information.\na b\n0\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ cksum -x 2>&1; echo $?; sum -x 2>&1; echo $?; base32 --foo 2>&1; echo $?; base32 a b 2>&1; echo $?; factor --foo 2>&1; echo $?\n} | cat",
+  "sortie": "cksum: invalid option -- 'x'\nTry 'cksum --help' for more information.\n1\nsum: invalid option -- 'x'\nTry 'sum --help' for more information.\n1\nbase32: unrecognized option '--foo'\nTry 'base32 --help' for more information.\n1\nbase32: extra operand ‘b’\nTry 'base32 --help' for more information.\n1\nfactor: unrecognized option '--foo'\nTry 'factor --help' for more information.\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir dd; cksum dd 2>&1; sum dd 2>&1; join dd dd 2>&1; echo $?; base32 dd 2>&1; echo $?\n} | cat",
+  "sortie": "cksum: dd: Is a directory\nsum: dd: Is a directory\njoin: read error: Is a directory\n1\nbase32: read error: Is a directory\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ for s in MFRG MFR MF M MFRGG MFRGGZ MFRGGZD MFRGGZDF MFRA==== MFRA MFRA=== MFRGG=== MFRGG==== MFRG==== MFRA=A== MFA MFAA MA MAAA A AA AAA AAAAAA MFRGGZDFMFRA MFRGGZDFMFRG MFRGGZDF======== nbswy3dp NB MFR1GG MFRGG\\=; do printf '%s: ' $s; printf '%s\\n' $s | base32 -d 2>/dev/null > o.txt; c=$?; od -An -c o.txt | tr -s ' ' | tr -d '\\n'; echo \"[$c]\"; done\n} | cat",
+  "sortie": "MFRG:  a b[1]\nMFR:  a[1]\nMF:  a[1]\nM: [1]\nMFRGG:  a b c[0]\nMFRGGZ:  a b c[1]\nMFRGGZD:  a b c d[1]\nMFRGGZDF:  a b c d e[0]\nMFRA====:  a b[0]\nMFRA:  a b[0]\nMFRA===: [1]\nMFRGG===:  a b c[0]\nMFRGG====:  a b c[1]\nMFRG====:  a b[1]\nMFRA=A==:  a b[1]\nMFA:  a[1]\nMFAA:  a @[0]\nMA:  `[0]\nMAAA:  ` \\0[0]\nA: [1]\nAA:  \\0[0]\nAAA:  \\0[1]\nAAAAAA:  \\0 \\0 \\0[1]\nMFRGGZDFMFRA:  a b c d e a b[0]\nMFRGGZDFMFRG:  a b c d e a b[1]\nMFRGGZDF========:  a b c d e[1]\nnbswy3dp: [1]\nNB:  h[1]\nMFR1GG:  a[1]\nMFRGG=: [1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'MFRG\\nGZDF\\n' | base32 -d; echo \"[$?]\"; printf 'MFRGGZDF\\nMFRG\\n' | base32 -d; echo \"[$?]\"; printf 'NB SW\\nY3DP\\n' | base32 -d; echo \"[$?]\"; printf 'NB!SWY3DP\\n' | base32 -d -i; echo \"[$?]\"; printf 'NB!SWY3DP\\n' | base32 -d; echo \"[$?]\"\n} | cat",
+  "sortie": "abcde[0]\nabcdeab[1]\nh[1]\nhello[0]\nh[1]\n",
+  "code": 0
+ }
+]

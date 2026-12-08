@@ -8,6 +8,7 @@ import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte, lireDate, formaterDate } from './shell-texte.js';
 import { analyserOptionsTouch, lireStampTouch } from './shell-touch.js';
 import { analyserOptionsCmp, comparerCmp } from './shell-cmp.js';
+import { lireOptions, lireTabulations, developperTabs, reduireTabs, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin } from './shell-outils-gnu.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
 import { analyserOptionsOd, formaterOd, chainesOd } from './shell-od.js';
 import { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } from './shell-mktemp.js';
@@ -176,6 +177,57 @@ export function creerShell(optionsShell) {
       } else reste.push(a);
     }
     return { opts, valeurs, reste };
+  }
+
+  /** Les erreurs d'options de style GNU : « cmd: message » puis, si besoin, la ligne « Try … ». */
+  function erreurGnu(ctx, nomCmd, e) {
+    ctx.err(T.erreurs.autre(nomCmd, e.erreur));
+    if (e.aide) ctx.err(`Try '${nomCmd} --help' for more information.`);
+    ctx.code = nomCmd === 'join' ? 1 : (ctx.code || 1);
+  }
+  /** Le contenu d'un fichier (octets) pour une commande de style GNU ; `-` : l'entrée standard ; `null` après avoir écrit l'erreur GNU. */
+  function octetsGnu(ctx, nomCmd, nom, lecture = false) { // `lecture` : « read error » pour un dossier (join, base32), sinon « nom: Is a directory »
+    if (nom === '-') return new TextEncoder().encode(ctx.stdin ?? '');
+    if (nom === '/dev/null') return new Uint8Array();
+    const c = chemin(nom);
+    if (!existe(c)) { ctx.err(T.erreurs.autre(nomCmd, `${nom}: No such file or directory`)); return null; }
+    if (type(c) === 'dossier') { ctx.err(T.erreurs.autre(nomCmd, lecture ? 'read error: Is a directory' : `${nom}: Is a directory`)); return null; }
+    return lireOctets(c);
+  }
+  /** `expand` et `unexpand`. */
+  function tabulations(ctx, nomCmd) {
+    const unex = nomCmd === 'unexpand';
+    const lu = lireOptions(ctx.args, unex
+      ? { courtes: { a: 'tout', t: 'tabs:' }, longues: { all: 'tout', 'first-only': 'premier', tabs: 'tabs:' }, nombres: true }
+      : { courtes: { i: 'initial', t: 'tabs:' }, longues: { initial: 'initial', tabs: 'tabs:' }, nombres: true });
+    if (lu.erreur) { erreurGnu(ctx, nomCmd, lu); ctx.code = 1; return; }
+    const brut = lu.o.tabs ?? lu.o.nombre;
+    const tab = brut === undefined ? { liste: [], mode: 'multiple', pas: 8 } : lireTabulations(brut);
+    if (tab.erreur) { ctx.err(T.erreurs.autre(nomCmd, tab.erreur)); ctx.code = 1; return; }
+    const tout = unex && (lu.o.tout === true || (lu.o.tabs !== undefined && lu.o.premier !== true));
+    for (const nom of lu.reste.length ? lu.reste : ['-']) {
+      const octets = octetsGnu(ctx, nomCmd, nom);
+      if (octets === null) { ctx.code = 1; continue; }
+      const texte = new TextDecoder().decode(octets);
+      if (texte === '') continue;
+      ctx.out(unex ? reduireTabs(texte, tab, tout) : developperTabs(texte, tab, lu.o.initial === true));
+    }
+  }
+  /** `cksum` (CRC de POSIX) et `sum` (BSD, ou System V avec -s). */
+  function sommesPosix(ctx, nomCmd) {
+    const lu = lireOptions(ctx.args, nomCmd === 'sum' ? { courtes: { r: 'bsd', s: 'sysv' }, longues: { 'sysv': 'sysv' } } : { courtes: {}, longues: {} });
+    if (lu.erreur) { erreurGnu(ctx, nomCmd, lu); ctx.code = 1; return; }
+    const fichiers = lu.reste.length ? lu.reste : ['-'];
+    for (const nom of fichiers) {
+      const octets = octetsGnu(ctx, nomCmd, nom);
+      if (octets === null) { ctx.code = 1; continue; }
+      const nomAffiche = lu.reste.length === 0 ? '' : ` ${nom}`;
+      if (nomCmd === 'cksum') ctx.out(`${crcPosix(octets)} ${octets.length}${lu.reste.length === 0 ? '' : ` ${nom}`}\n`);
+      else {
+        const r = sommeSum(octets, lu.o.sysv === true);
+        ctx.out(lu.o.sysv === true ? `${r.somme} ${r.blocs}${nomAffiche}\n` : `${String(r.somme).padStart(5, '0')} ${String(r.blocs).padStart(5)}${nomAffiche}\n`);
+      }
+    }
   }
 
   const erreurDisque = (nomCmd, ctx, e, arg) => {
@@ -505,6 +557,45 @@ export function creerShell(optionsShell) {
       if (r.sortie) ctx.out(r.sortie);
       if (r.erreur) ctx.err(T.erreurs.autre('cmp', r.erreur));
       ctx.code = r.code;
+    },
+    expand(ctx) { return tabulations(ctx, 'expand'); },
+    unexpand(ctx) { return tabulations(ctx, 'unexpand'); },
+    join(ctx) {
+      const o = analyserOptionsJoin(ctx.args);
+      if (o.erreur) { erreurGnu(ctx, 'join', o); return; }
+      const t1 = octetsGnu(ctx, 'join', o.f1, true); const t2 = t1 === null ? null : octetsGnu(ctx, 'join', o.f2, true);
+      if (t1 === null || t2 === null) { ctx.code = 1; return; }
+      const r = joindreFichiers(new TextDecoder().decode(t1), new TextDecoder().decode(t2), o.o, [o.f1, o.f2]);
+      for (const [genre, texte] of r.flux) { if (genre === 'out') ctx.out(texte); else ctx.err(T.erreurs.autre('join', texte)); }
+      ctx.code = r.code;
+    },
+    factor(ctx) {
+      const lu = lireOptions(ctx.args, { courtes: { h: 'exposants' }, longues: { exponents: 'exposants' } });
+      if (lu.erreur) { erreurGnu(ctx, 'factor', lu); ctx.code = 1; return; }
+      const nombres = lu.reste.length > 0 ? lu.reste : (ctx.stdin ?? '').split(/\s+/).filter((x) => x !== '');
+      for (const n of nombres) {
+        if (!/^\+?\d+$/.test(n)) { ctx.err(T.erreurs.autre('factor', `‘${n}’ is not a valid positive integer`)); ctx.code = 1; continue; }
+        ctx.out(`${ligneFactor(BigInt(n.replace(/^\+/, '')), lu.o.exposants === true)}\n`);
+      }
+    },
+    cksum(ctx) { return sommesPosix(ctx, 'cksum'); },
+    sum(ctx) { return sommesPosix(ctx, 'sum'); },
+    base32(ctx) {
+      const lu = lireOptions(ctx.args, { courtes: { d: 'd', i: 'i', w: 'w:' }, longues: { decode: 'd', 'ignore-garbage': 'i', wrap: 'w:' } });
+      if (lu.erreur) { erreurGnu(ctx, 'base32', lu); ctx.code = 1; return; }
+      const w = lu.o.w === undefined ? 76 : /^\d+$/.test(lu.o.w) ? Number(lu.o.w) : null;
+      if (w === null) { ctx.err(T.erreurs.autre('base32', `invalid wrap size: ‘${lu.o.w}’`)); ctx.code = 1; return; }
+      if (lu.reste.length > 1) { ctx.err(T.erreurs.autre('base32', `extra operand ‘${lu.reste[1]}’`)); ctx.err("Try 'base32 --help' for more information."); ctx.code = 1; return; }
+      const octets = lu.reste.length === 0 || lu.reste[0] === '-' ? new TextEncoder().encode(ctx.stdin ?? '') : octetsGnu(ctx, 'base32', lu.reste[0], true);
+      if (octets === null) { ctx.code = 1; return; }
+      if (lu.o.d) {
+        const r = decoderBase32(new TextDecoder().decode(octets), lu.o.i === true);
+        ctx.out(new TextDecoder().decode(r.octets));
+        if (!r.complet) { ctx.err(T.erreurs.autre('base32', 'invalid input')); ctx.code = 1; }
+        return;
+      }
+      const b = encoderBase32(octets);
+      if (b !== '') ctx.out(w === 0 ? b : `${b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`);
     },
     od(ctx) {
       const o = analyserOptionsOd(ctx.args);
