@@ -471,24 +471,6 @@ export function creerCommandesFichiers(o) {
     }
   }
 
-  function base64(ctx) {
-    const op = options('base64', ctx.args, ['d'], ['w'], ctx);
-    if (!op) return;
-    const w = op.valeurs.w === undefined ? 76 : nombreOk(op.valeurs.w);
-    if (w === null) { ctx.err(T.erreurs.nombre('base64', op.valeurs.w)); ctx.code = 1; return; }
-    for (const e of entreesOctets('base64', op.reste, ctx)) {
-      if (op.opts.has('d')) {
-        const t = new TextDecoder().decode(e.octets).replace(/\s+/g, '');
-        try { const bin = atob(t); ctx.out(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))); } catch { ctx.err(T.erreurs.invalide('base64')); ctx.code = 1; }
-        continue;
-      }
-      let bin = ''; for (let i = 0; i < e.octets.length; i += 0x8000) bin += String.fromCharCode(...e.octets.subarray(i, i + 0x8000));
-      const b = btoa(bin);
-      if (b === '') continue;
-      ctx.out(w === 0 ? b : `${b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`); // -w0 : pas de saut de ligne final, comme GNU
-    }
-  }
-
   function uname(ctx) {
     const op = options('uname', ctx.args, ['a', 's', 'n', 'r', 'm', 'o'], [], ctx);
     if (!op) return;
@@ -563,6 +545,6 @@ export function creerCommandesFichiers(o) {
   }
 
   return {
-    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, printenv, xxd,
+    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, uname, which, file, printenv, xxd,
   };
 }

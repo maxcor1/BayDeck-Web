@@ -1,0 +1,52 @@
+[
+ {
+  "src": "{ printf 'a b\\nb c\\nc a\\nd d\\ne f\\n' | tsort; echo \"[$?]\"; printf 'z y\\nb a\\n' | tsort; printf 'a b\\na c\\nb d\\nc d\\n' | tsort; printf 'b a\\nc a\\nd a\\n' | tsort; printf '1 2\\n2 10\\n' | tsort\n} | cat",
+  "sortie": "d\ne\nf\na\nb\nc\n[1]\nb\nz\na\ny\na\nc\nb\nd\nb\nc\nd\na\n1\n2\n10\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b c\\n' | tsort; echo \"[$?]\"; printf 'a b c' | tsort; echo \"[$?]\"; printf 'x\\n' | tsort; echo \"[$?]\"; printf '' | tsort; echo \"[$?]\"; tsort nofile; echo \"[$?]\"; mkdir dd; tsort dd; echo \"[$?]\"; tsort a b; echo \"[$?]\"; printf 'a b\\n' | tsort -w; echo \"[$?]\"; printf 'a b\\n' > f1; tsort f1; tsort - < f1; tsort -z f1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\n[0]\n[1]\n[1]\n[1]\na\nb\n[0]\na\nb\na\nb\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b\\nb c\\nc d\\nd b\\n' | tsort; echo \"[$?]\"; printf 'a b\\nb a\\nc d\\nd c\\n' | tsort; echo \"[$?]\"; printf 'a b\\nb c\\nc a\\nc d\\nd c\\n' | tsort; echo \"[$?]\"; printf 'x y\\ny z\\nz x\\nw x\\n' | tsort; echo \"[$?]\"; printf 'a b\\nb c\\nc b\\nc a\\n' | tsort; echo \"[$?]\"\n} | cat",
+  "sortie": "a\nb\nc\nd\n[1]\na\nb\nc\nd\n[1]\nd\na\nb\nc\n[1]\nw\nx\ny\nz\n[1]\na\nb\nc\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'k a\\na k\\nk b\\nb k\\n' | tsort; echo \"[$?]\"; printf 'a b\\nb c\\nc a\\nb a\\n' | tsort; echo \"[$?]\"; printf 'A a\\na B\\nB A\\n' | tsort; echo \"[$?]\"; printf 'a a\\n' | tsort; echo \"[$?]\"; printf 'a b\\nb c\\nc d\\nd e\\ne a\\n' | tsort; echo \"[$?]\"; printf 'a b\\r\\nb c\\r\\n' | tsort | od -c | head -3; printf 'é a\\na z\\n' | tsort\n} | cat",
+  "sortie": "a\nb\nk\n[1]\na\nb\nc\n[1]\nA\na\nB\n[1]\na\n[0]\na\nb\nc\nd\ne\n[1]\n0000000   a  \\n   b  \\n   b  \\r  \\n   c  \\r  \\n\n0000012\né\na\nz\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a b\\nb c\\nc a\\nx y\\ny x\\nm n\\nn o\\no m\\n' | tsort; echo \"[$?]\"; printf '1 2\\n2 3\\n3 1\\n3 4\\n4 5\\n5 3\\n' | tsort; echo \"[$?]\"; printf 'a b\\nb c\\nc d\\nd a\\na c\\nc a\\n' | tsort; echo \"[$?]\"; printf 'q w\\nw e\\ne r\\nr w\\nw q\\n' | tsort; echo \"[$?]\"\n} | cat",
+  "sortie": "a\nb\nc\nm\nn\no\nx\ny\n[1]\n4\n5\n1\n2\n3\n[1]\na\nb\nc\nd\n[1]\nq\ne\nr\nw\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\ndefg\\n\\thij\\tk\\n' > t1; printf 'x\\001\\002yzw\\001abc' > hi; printf 'abcd\\x7fefgh\\x1fijkl\\r\\nmnop\\f\\vqrst' > ws; strings t1; strings -n 3 t1 hi; strings -n 2 -t d -f hi t1; strings -o t1; strings -t x t1; strings -w t1; strings -w ws | od -c | head -4; strings ws; strings -s '|' t1; echo; strings -s '' t1 | od -c | head -2; strings --bytes=3 t1; strings -5 t1; strings -n4 t1\n} | cat",
+  "sortie": "defg\n\thij\tk\nabc\ndefg\n\thij\tk\nyzw\nabc\nhi:       3 yzw\nhi:       7 abc\nt1:       0 abc\nt1:       4 defg\nt1:       9 \thij\tk\n      4 defg\n     11 \thij\tk\n      4 defg\n      9 \thij\tk\nabc\ndefg\n\thij\tk\n\n0000000   a   b   c   d  \\n   e   f   g   h  \\n   i   j   k   l  \\r  \\n\n0000020   m   n   o   p  \\f  \\v   q   r   s   t  \\n\n0000033\nabcd\nefgh\nijkl\nmnop\nqrst\ndefg|\thij\tk|\n0000000   d   e   f   g  \\t   h   i   j  \\t   k\n0000012\nabc\ndefg\n\thij\tk\n\thij\tk\ndefg\n\thij\tk\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a\\0b\\0c\\0d\\0e\\0\\0\\0' > l16; printf '\\0a\\0b\\0c\\0d\\0e\\0\\0' > b16; strings -e l l16; strings -e b b16; strings -e L l16; strings -e B b16; strings -e l -t d l16; strings -e b -t x -n 2 b16; printf 'x\\0a\\0b\\0c\\0d\\0' > l17; strings -e l l17; strings -e l -t d l17; printf 'a\\0\\0\\0b\\0\\0\\0c\\0\\0\\0d\\0\\0\\0e' > l32; strings -e L l32; strings -e L -t d l32; printf '\\0\\0\\0a\\0\\0\\0b\\0\\0\\0c\\0\\0\\0d' > b32; strings -e B b32 -t d\n} | cat",
+  "sortie": "abcde\nabcde\n      0 abcde\n      0 abcde\nxabcd\n      0 xabcd\nabcd\n      0 abcd\n      0 abcd\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcd\\nefgh' | strings -f; printf 'abcd\\nefgh' | strings -f -t x -; strings nofile; echo \"[$?]\"; mkdir dd; strings dd; echo \"[$?]\"; printf 'abcdef\\n' > a1; strings a1 nofile a1; echo \"[$?]\"; strings -n 0 a1; echo \"[$?]\"; strings -n x a1; echo \"[$?]\"; strings -n -1 a1; echo \"[$?]\"; strings -n 0x4 a1; strings -n 010 a1; strings -n ' 3' a1; strings -n +3 a1; strings -n 99999999999 a1; echo \"[$?]\"; strings -n 4294967295 a1; strings -n 4294967296 a1; strings -n 2147483648 a1; echo \"[$?]\"\n} | cat",
+  "sortie": "{standard input}: abcd\n{standard input}: efgh\n[1]\n[1]\nabcdef\nabcdef\n[1]\n[1]\n[1]\n[1]\nabcdef\nabcdef\nabcdef\n[1]\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef\\n' > a1; strings -z a1 2>&1 | head -2; echo \"[$?]\"; strings -t q a1 2>&1 | head -2; strings -e z a1 2>&1 | head -2; strings --nonsense a1 2>&1 | head -2; strings -n 2>&1 | head -2; strings -n 3 -n 4 a1; strings -tx -td a1; strings --enc=l a1; strings -T binary a1; strings -d a1; strings -a a1; strings --all a1; strings -U x a1; strings --unicode=hex a1; strings --unicode=bad a1; echo \"[$?]\"; strings -f -f a1; printf 'abcd' | strings; echo \"[$?]\"; strings < a1; echo \"[$?]\"\n} | cat",
+  "sortie": "strings: invalid option -- 'z'\nUsage: strings [option(s)] [file(s)]\n[0]\nUsage: strings [option(s)] [file(s)]\n Display printable strings in [file(s)] (stdin by default)\nUsage: strings [option(s)] [file(s)]\n Display printable strings in [file(s)] (stdin by default)\nstrings: unrecognized option '--nonsense'\nUsage: strings [option(s)] [file(s)]\nstrings: option requires an argument -- 'n'\nUsage: strings [option(s)] [file(s)]\nabcdef\n      0 abcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef\n[1]\na1: abcdef\nabcd\n[0]\nabcdef\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'ab\\0abcd\\0hello world\\n\\x01\\x02xyz1234\\x03\\x04end' > bin; strings bin; strings -n 2 bin; strings -n 3 -t x bin; strings -t o bin; strings -f bin; strings -w bin | od -c | head -3; strings -s '|' bin; echo; printf 'abc' | strings -n 3; printf 'abc' | strings -n 4; echo \"[$?]\"; printf '\\x7fabcd\\x7f' | strings -e S | od -c | head -2; printf 'ab\\xc3\\xa9cd' | strings -e S | od -c | head -2\n} | cat",
+  "sortie": "abcd\nhello world\nxyz1234\nab\nabcd\nhello world\nxyz1234\nend\n      3 abcd\n      8 hello world\n     16 xyz1234\n     1f end\n      3 abcd\n     10 hello world\n     26 xyz1234\nbin: abcd\nbin: hello world\nbin: xyz1234\n0000000   a   b   c   d  \\n   h   e   l   l   o       w   o   r   l   d\n0000020  \\n  \\n   x   y   z   1   2   3   4  \\n\n0000032\nabcd|hello world|xyz1234|\nabc\n[0]\n0000000   a   b   c   d  \\n\n0000005\n0000000   a   b 303 251   c   d  \\n\n0000007\n",
+  "code": 0
+ }
+]

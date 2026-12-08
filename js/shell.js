@@ -9,6 +9,7 @@ import { analyserOptionsCat, catTexte, lireDate, formaterDate } from './shell-te
 import { analyserOptionsTouch, lireStampTouch } from './shell-touch.js';
 import { analyserOptionsCmp, comparerCmp } from './shell-cmp.js';
 import { creerCommandesGnu } from './shell-commandes-gnu.js';
+import { creerCommandesGnuTexte } from './shell-commandes-gnu-texte.js';
 import { comparateurNoms } from './shell-aides.js';
 import { lireOptions, lireTabulations, developperTabs, reduireTabs, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin } from './shell-outils-gnu.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
@@ -690,7 +691,7 @@ export function creerShell(optionsShell) {
     lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils), creerCommandesGnuTexte(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {

@@ -1,0 +1,17 @@
+[
+ {
+  "src": "{ seq 1 5 > n5; shuf n5 | sort | tr '\\n' ' '; echo; shuf -n 2 n5 | wc -l; shuf -n 0 n5; echo \"[$?]\"; shuf -n 0 nofile; echo \"[$?]\"; shuf -n 9 n5 | wc -l; shuf -e a b c | sort | tr '\\n' ' '; echo; shuf -e | wc -c; shuf -i 1-5 | sort | tr '\\n' ' '; echo; shuf -i 3-3; shuf -i 5-4 | wc -c; shuf -i 4-5 -n 1 | wc -l; shuf -i1-3 | sort | tr '\\n' ' '; echo; shuf -n 1 -n 2 n5 | wc -l; shuf -n 2 -n 5 n5 | wc -l; shuf -n 99999999999999999999 n5 | wc -l; shuf -e a -r -n 4; shuf -r -n 3 -i 7-7\n} | cat",
+  "sortie": "1 2 3 4 5 \n2\n[0]\n[0]\n5\na b c \n0\n1 2 3 4 5 \n3\n0\n1\n1 2 3 \n1\n2\n5\na\na\na\na\n7\n7\n7\n",
+  "code": 0
+ },
+ {
+  "src": "{ shuf -n -1 n5; echo \"[$?]\"; shuf -n x n5; echo \"[$?]\"; shuf -i 5-1; echo \"[$?]\"; shuf -i 1-; echo \"[$?]\"; shuf -i x; echo \"[$?]\"; shuf -i -1-3; echo \"[$?]\"; shuf -i 1-3 -i 4-5; echo \"[$?]\"; shuf -i 1-3 n5; echo \"[$?]\"; shuf -i 1-3 -e a; echo \"[$?]\"; shuf n5 n5; echo \"[$?]\"; shuf nofile; echo \"[$?]\"; mkdir dd; shuf dd; echo \"[$?]\"; shuf -o; echo \"[$?]\"; shuf --foo; echo \"[$?]\"; shuf -r < /dev/null; echo \"[$?]\"; shuf -r -n 0 < /dev/null; echo \"[$?]\"; shuf -o a -o b n5; echo \"[$?]\"; shuf --random-source=nofile n5; echo \"[$?]\"; shuf -ni 1-3; echo \"[$?]\"; shuf -i 1-18446744073709551616; echo \"[$?]\"; shuf -i 18446744073709551615-18446744073709551615; shuf -i 0-0\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[0]\n[1]\n[1]\n[1]\n[1]\n18446744073709551615\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 5 > n5; shuf -o out n5; sort out | tr '\\n' ' '; echo; shuf --output=out2 -e x y; sort out2 | tr '\\n' ' '; echo; shuf -z n5 | tr '\\0' '|' | tr -d '\\n'; echo; printf 'a\\0b\\0c' | shuf -z | tr '\\0' '|'| fold -w 100 | sort | head -1 | wc -c; printf 'x' | shuf | od -c | head -1; printf 'a\\nb' | shuf | sort | od -c | head -1; echo hello | shuf; printf '' | shuf | wc -c; printf '\\n\\n' | shuf | od -c | head -1; shuf --echo a b | sort | tr '\\n' ' '; echo; shuf --input-range=1-3 --head-count=1 | wc -l; shuf --ran=n5 n5 | sort | tr '\\n' ' '; echo; shuf --random-source=n5 -n 2 n5 | wc -l; cat n5 | shuf - | wc -l\n} | cat",
+  "sortie": "1 2 3 4 5 \nx y \n12345|\n7\n0000000   x  \\n\n0000000   a  \\n   b  \\n\nhello\n0\n0000000  \\n  \\n\na b \n1\n1 2 3 4 5 \n2\n5\n",
+  "code": 0
+ }
+]

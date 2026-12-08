@@ -19,7 +19,7 @@ export function lireOptions(args, { courtes = {}, longues = {}, nombres = false,
       const noms = Object.keys(longues);
       const c = noms.includes(nom) ? [nom] : noms.filter((n) => n.startsWith(nom));
       const cles = new Set(c.map((n) => longues[n]));
-      if (nom === '' || cles.size !== 1) return { erreur: c.length > 1 ? `option '${a}' is ambiguous` : `unrecognized option '${a}'`, aide: true };
+      if (nom === '' || cles.size !== 1) return { erreur: cles.size > 1 ? `option '--${nom}' is ambiguous; possibilities: ${c.map((n) => `'--${n}'`).join(' ')}` : `unrecognized option '${a}'`, aide: true };
       const spec = longues[c[0]]; const cle = spec.replace(/[:?]$/, '');
       if (spec.endsWith(':')) {
         const val = v.length ? v.join('=') : args[++i];

@@ -26,8 +26,9 @@ const ALGOS = {
   b2sum: { etiquette: 'BLAKE2b', hex: 128, variable: true, calcul: async (b, bits) => blake2b(b, bits / 8) },
 };
 
-export function creerCommandesGnu(o) {
-  const { T, chemin, existe, type, lireOctets, disque, env } = o;
+/** Les petits outils que partagent les commandes GNU : écrire une erreur « cmd: message », la ligne « Try… », lire un fichier en octets. */
+export function outilsLecture(o) {
+  const { T, chemin, existe, type, lireOctets } = o;
   const err = (ctx, cmd, m) => ctx.err(T.erreurs.autre(cmd, m));
   const essayer = (ctx, cmd) => ctx.err(`Try '${cmd} --help' for more information.`);
   const texteDisque = (e) => (e instanceof ErreurDisque ? ({ introuvable: 'No such file or directory', existe: 'File exists', dossier: 'Is a directory', fichier: 'Not a directory', refuse: 'Permission denied', boucle: 'Too many levels of symbolic links' }[e.code] ?? e.message) : String(e?.message ?? e));
@@ -40,6 +41,12 @@ export function creerCommandesGnu(o) {
     if (type(c) === 'dossier') { err(ctx, cmd, `${citer(nom)}: Is a directory`); return null; }
     return lireOctets(c);
   }
+  return { err, essayer, texteDisque, octets };
+}
+
+export function creerCommandesGnu(o) {
+  const { T, chemin, existe, type, lireOctets, disque, env } = o;
+  const { err, essayer, texteDisque, octets } = outilsLecture(o);
 
   // ===================================================================================================== sommes de contrôle
   const plurielLigne = (n) => (n === 1 ? `${n} line is improperly formatted` : `${n} lines are improperly formatted`);

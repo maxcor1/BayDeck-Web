@@ -231,7 +231,7 @@ test('base64, sommes de contrôle, md5', async () => {
   assert.equal(await sortie(m, 'echo Qm9uam91cg== | base64 -d'), 'Bonjour');
   assert.equal(await sortie(m, 'echo -n "é" | base64'), 'w6k=\n');
   assert.equal(await sortie(m, 'base64 -w 4 t.txt'), 'YWJj\n');
-  assert.match((await m.lancer('echo "!!" | base64 -d')).erreur, /entrée invalide/);
+  assert.match((await m.lancer('echo "!!" | base64 -d')).erreur, /base64 ?: invalid input/);
   assert.equal(md5(new Uint8Array()), 'd41d8cd98f00b204e9800998ecf8427e');
   assert.equal(md5(new TextEncoder().encode('abc')), '900150983cd24fb0d6963f7d28e17f72');
   assert.equal(md5(new TextEncoder().encode('The quick brown fox jumps over the lazy dog')), '9e107d9d372bb6826bd81d3542a419d6');
@@ -310,7 +310,7 @@ test('« - » désigne l’entrée standard dans les commandes de texte', async 
 
 test('toutes les nouvelles commandes ont une aide dans les deux langues', async () => {
   const m = await monde();
-  for (const cmd of ['sha224sum', 'sha384sum', 'b2sum', 'egrep', 'fgrep', 'split', 'truncate', 'link', 'unlink', 'nproc', 'arch', 'logname', 'chmod', 'ln', 'readlink', 'umask', 'realpath', 'sed', 'tr', 'diff', 'tac', 'rev', 'nl', 'paste', 'comm', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'printenv', 'xxd']) {
+  for (const cmd of ['tsort', 'strings', 'basenc', 'fmt', 'csplit', 'shuf', 'sha224sum', 'sha384sum', 'b2sum', 'egrep', 'fgrep', 'split', 'truncate', 'link', 'unlink', 'nproc', 'arch', 'logname', 'chmod', 'ln', 'readlink', 'umask', 'realpath', 'sed', 'tr', 'diff', 'tac', 'rev', 'nl', 'paste', 'comm', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'printenv', 'xxd']) {
     assert.ok(terminalFr.aide.commandes[cmd], `aide FR : ${cmd}`);
     assert.ok(terminalEn.aide.commandes[cmd], `aide EN : ${cmd}`);
     assert.equal((await m.lancer(`type ${cmd}`)).code, 0, `${cmd} est une commande`);

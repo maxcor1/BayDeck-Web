@@ -1,0 +1,37 @@
+[
+ {
+  "src": "{ for e in base64 base64url base32 base32hex base16 base2msbf base2lsbf base58; do printf '%s: ' $e; printf 'Hello, world!\\n' | basenc --$e | tr '\\n' '|'; echo; done; printf 'Hello' | basenc --z85; echo \"[$?]\"; printf 'Hell' | basenc --z85; echo; printf 'Hello, wo' | basenc --z85; echo \"[$?]\"; printf '' | basenc --base64; echo \"[$?]\"\n} | cat",
+  "sortie": "base64: SGVsbG8sIHdvcmxkIQo=|\nbase64url: SGVsbG8sIHdvcmxkIQo=|\nbase32: JBSWY3DPFQQHO33SNRSCCCQ=|\nbase32hex: 91IMOR3F5GG7ERRIDHI222G=|\nbase16: 48656C6C6F2C20776F726C64210A|\nbase2msbf: 0100100001100101011011000110110001101111001011000010000001110111011011110111|001001101100011001000010000100001010|\nbase2lsbf: 0001001010100110001101100011011011110110001101000000010011101110111101100100|111000110110001001101000010001010000|\nbase58: TcgsE5e9XLTU27sSXdb|\n[1]\nnm=QN\n\n[1]\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ for e in base64 base64url base32 base32hex base16 base2msbf base2lsbf base58 z85; do printf 'Hell' | basenc --$e | basenc --$e -d; echo \"[$?]\"; done; printf 'abcdefghijklmnopqrstuvwxyz0123456789' | basenc --base64 -w 10; printf 'abc' | basenc --base2msbf -w 5; printf 'abcdefghij' | basenc --base16 -w 4; printf 'abcdefghij' | basenc --base32 -w 0; echo; printf 'abcdefghij' | basenc --base58 -w 4\n} | cat",
+  "sortie": "Hell[0]\nHell[0]\nHell[0]\nHell[0]\nHell[0]\nHell[0]\nHell[0]\nHell[0]\nHell[0]\nYWJjZGVmZ2\nhpamtsbW5v\ncHFyc3R1dn\nd4eXowMTIz\nNDU2Nzg5\n01100\n00101\n10001\n00110\n0011\n6162\n6364\n6566\n6768\n696A\nMFRGGZDFMZTWQ2LK\n6ULD\nKkKF\n2ZSz\nsB\n",
+  "code": 0
+ },
+ {
+  "src": "{ basenc; echo \"[$?]\"; basenc --base99 </dev/null; echo \"[$?]\"; basenc --ba </dev/null; echo \"[$?]\"; basenc --base </dev/null; echo \"[$?]\"; basenc --base64 a b; echo \"[$?]\"; basenc --base64 nofile; echo \"[$?]\"; mkdir dd; basenc --base64 dd; echo \"[$?]\"; basenc --base64 -w x </dev/null; echo \"[$?]\"; basenc --base64 -w -1 </dev/null; echo \"[$?]\"; basenc --base64 -w '' </dev/null; echo \"[$?]\"; basenc -z; echo \"[$?]\"; basenc --base64 --base32 </dev/null; echo \"[$?]\"; basenc --decode --base64 </dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[0]\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdefghij' | basenc --base64 -w ' 5'; printf 'abcdefghij' | basenc --base64 -w +4; printf 'abcdefghij' | basenc --base64 -w 99999999999999999999; echo \"[$?]\"; printf 'abcdefghij' | basenc --base64 -w 0x10; echo \"[$?]\"; printf 'abcdefghij' | basenc --base64 --wrap=4; printf 'abcdefghij' | basenc --base64 --wrap 4; printf 'abcdefghij' | basenc --base64 --wr=4; printf 'abcdefghij' | basenc --base64 -w4; printf 'abcdefghij' | basenc --base64 -w 1000\n} | cat",
+  "sortie": "YWJjZ\nGVmZ2\nhpag=\n=\nYWJj\nZGVm\nZ2hp\nag==\nYWJjZGVmZ2hpag==[0]\n[1]\nYWJj\nZGVm\nZ2hp\nag==\nYWJj\nZGVm\nZ2hp\nag==\nYWJj\nZGVm\nZ2hp\nag==\nYWJj\nZGVm\nZ2hp\nag==\nYWJjZGVmZ2hpag==\n",
+  "code": 0
+ },
+ {
+  "src": "{ t(){ printf '%s' \"$2\" | basenc --$1 -d; echo \"[$?]\"; }; for s in A AB ABC ABCD ABCDE 'AB==' 'QQ==' 'QQ=' 'QUJD' 'QUJDRA==' 'QUJDRA=' $'QU\\nJD' 'QU JD' 'QQ==QQ==' 'SGVsbG8' 'SGVsbG9' '=' 'ABCD===='; do t base64 \"$s\"; done; printf 'QU!JD' | basenc --base64 -d -i; echo \"[$?]\"; printf 'QU!JD' | basenc --base64 --decode --ignore-garbage; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n\u0000[1]\n\u0000\u0010[1]\n\u0000\u0010�[0]\n\u0000\u0010�[1]\n\u0000[1]\nA[0]\nA[1]\nABC[0]\nABCD[0]\nABCD[1]\nABC[0]\nA[1]\nAA[0]\nHello[0]\nHello[1]\n[1]\n\u0000\u0010�[1]\nABC[0]\nABC[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ t(){ printf '%s' \"$2\" | basenc --$1 -d; echo \"[$?]\"; }; for s in 4 48 486 4865 48656c6c6f 48656C6c6F 48G5 '4 8' ab; do t base16 \"$s\"; done; for s in 01000001 0100000 010000011 '0100 0001' 0100000101000010; do t base2msbf \"$s\"; done; for s in nm=QN nm=Q nm=QNN 'nm=QN\"' '%nSc0' '%nSc1' 'nm=QNnm=QN'; do t z85 \"$s\"; done; for s in 2NEpo7TZRRrLZSi2U 11 0OIl 'abc def' 1 '' JxF12TrwUP45BMd; do t base58 \"$s\"; done; printf 'abc def' | basenc --base58 -di; echo \"[$?]\"; t base32 JBSWY3DP; t base32 JBSWY3DPEE======; t base32 JBSWY3D; t base32 JBSWY3DPEE; t base32hex 91JPRV3F; t base32hex 91JPRV3F41======\n} | cat",
+  "sortie": "[1]\nH[0]\nH[1]\nHe[0]\nHello[0]\nHello[0]\nH[1]\n[1]\n�[0]\nA[0]\n[1]\nA[1]\n[1]\nAB[0]\nHell[0]\n[1]\nHell[1]\nHell[1]\n����[0]\n[1]\nHellHell[0]\nHello World![0]\n\u0000\u0000[0]\n[1]\n[1]\n\u0000[0]\n[0]\nHello World[0]\n\u0005\"^��[0]\nHello[0]\nHello![0]\nHell[1]\nHello![0]\nHg��o[0]\nHg��o [1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' | base64; printf 'abc' | base64 -w 2; printf 'abc' | base64 --wrap=2; printf 'YWJj\\n' | base64 -d; printf 'YWJj\\n' | base64 --decode; printf 'YW!Jj\\n' | base64 -d; echo \"[$?]\"; printf 'YW!Jj\\n' | base64 -di; echo \"[$?]\"; base64 nofile; echo \"[$?]\"; mkdir dd; base64 dd; echo \"[$?]\"; base64 a b; echo \"[$?]\"; base64 --foo; echo \"[$?]\"; base64 -w x </dev/null; echo \"[$?]\"; printf '' | base64; echo \"[$?]\"; printf '' | base64 -d; echo \"[$?]\"; printf '\\n' | base64 -d; echo \"[$?]\"; printf 'abc\\n' | base64 -d; echo \"[$?]\"; printf 'abc' > f1; base64 f1; base64 - < f1; printf 'abcdefgh' | base64 -w 3 | od -c | head -3; base64 --ig </dev/null; base64 --ignore </dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "YWJj\nYW\nJj\nYW\nJj\nabcabca[1]\nabc[0]\n[1]\n[1]\n[1]\n[1]\n[1]\n[0]\n[0]\n[0]\ni�[0]\nYWJj\nYWJj\n0000000   Y   W   J  \\n   j   Z   G  \\n   V   m   Z  \\n   2   g   =  \\n\n0000020\n[0]\n",
+  "code": 0
+ }
+]
