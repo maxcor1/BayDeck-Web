@@ -358,7 +358,7 @@ function lexer(src) {
     }
     // redirections : n> n>> n< n>&m &> &>> << <<- <<<  (« <( » et « >( » sont des substitutions de processus : des mots)
     // « {fd}> fichier » : bash choisit un descripteur libre (10 ou plus) et le met dans la variable `fd`
-    const vf = c === '{' ? /^\{([A-Za-z_][A-Za-z_0-9]*)\}(?=[<>])(?!<\(|>\()/.exec(src.slice(i, i + 80)) : null;
+    const vf = c === '{' ? /^\{([A-Za-z_][A-Za-z_0-9]*(?:\[[^\]{}]*\])?)\}(?=[<>])(?!<\(|>\()/.exec(src.slice(i, i + 80)) : null;
     const r = vf ? /^()(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)/.exec(src.slice(i + vf[0].length, i + vf[0].length + 8)) : (c === '<' || c === '>') && src[i + 1] === '(' ? null : /^(\d*)(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
     if (r) {
       i += r[0].length + (vf ? vf[0].length : 0);
@@ -482,6 +482,19 @@ function analyserJetons(jetons, src) {
   }
   const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, forcer: t.forcer === true, varfd: t.varfd ?? null, texte: texteRedir(t) });
 
+  /** « coproc [NOM] commande » : NOM n'existe que si une commande composée ({ }, ( ), if, while…) suit ; « coproc nom arg » est une commande simple (nom est la commande). */
+  function coproc() {
+    const debut = pk().d; p++;
+    const s = pk();
+    if (s === undefined) echec('syntaxe', '', true);
+    if (s.k === 'op' && s.v !== '(') inattendu();
+    const compose = (x) => x !== undefined && ((x.k === 'op' && x.v === '(') || x.k === 'arith' || (x.k === 'mot' && ['{', 'if', 'for', 'while', 'until', 'case', 'select', '[['].includes(x.brut)));
+    let nom = null;
+    if (s.k === 'mot' && s.brut !== null && !compose(s) && compose(jetons[p + 1])) { nom = s.brut; p++; }
+    const cmd = commande();
+    return { t: 'coproc', nom, cmd, texte: src.slice(debut, jetons[p - 1].f).trim(), redirs: [] };
+  }
+
   function commande() {
     const t = pk();
     if (t === undefined) echec('syntaxe', '', true);
@@ -504,6 +517,7 @@ function analyserJetons(jetons, src) {
       case 'case': return cas();
       case '{': { p++; const corps = listeNonVide(new Set(['}'])); attendreMot('}'); return { t: 'groupe', corps, redirs: redirections() }; }
       case 'function': return fonctionMotCle();
+      case 'coproc': return coproc();
       case '[[': return condition();
       case 'then': case 'fi': case 'else': case 'elif': case 'do': case 'done': case 'esac': case '}': case 'in': return inattendu();
       default: break;

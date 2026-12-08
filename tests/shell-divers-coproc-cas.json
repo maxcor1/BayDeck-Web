@@ -1,0 +1,92 @@
+[
+ {
+  "src": "{ coproc cat; echo hi >&${COPROC[1]}; read -u ${COPROC[0]} l; echo \"[$l]\"; echo \"${COPROC[@]}\" | tr -d 0-9; [ -n \"$COPROC_PID\" ] && echo pid\n} | cat",
+  "sortie": "[hi]\n \npid\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc MY { echo a; echo b; }; read -u ${MY[0]} x; read -u ${MY[0]} y; echo \"$x$y\"; wait $MY_PID; echo rc=$?\n} | cat",
+  "sortie": "ab\nrc=0\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc tr a-z A-Z; echo hello >&${COPROC[1]}; exec {COPROC[1]}>&-; cat <&${COPROC[0]}\n} | cat",
+  "sortie": "HELLO\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc FOO (echo sub; exit 3); read -u ${FOO[0]} v; echo $v; wait $FOO_PID; echo $?\n} | cat",
+  "sortie": "sub\n3\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc echo hi; read -u ${COPROC[0]} v; echo $v\n} | cat",
+  "sortie": "hi\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc { echo x; }; read -u ${COPROC[0]} v; echo $v; declare -p COPROC | tr -d 0-9\n} | cat",
+  "sortie": "x\ndeclare -a COPROC=([]=\"\" []=\"\")\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc A { cat; }; coproc B { cat; }; echo \"$?\"\n} | cat",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc cat; kill $COPROC_PID; wait $COPROC_PID; echo \"rc=$?\"; echo \"[${COPROC[*]}]\"\n} | cat",
+  "sortie": "rc=143\n[]\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc FOO echo hi; echo $?\n} | cat",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc 1x { echo hi; }; echo $?\n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc cat; echo \"${COPROC[@]}\" | tr -d 0-9; jobs | tr -d 0-9\n} | cat",
+  "sortie": " \n[]+  Running                    coproc cat &\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc { while read l; do echo \"got $l\"; done; }; echo one >&${COPROC[1]}; echo two >&${COPROC[1]}; exec {COPROC[1]}>&-; mapfile -t arr <&${COPROC[0]}; printf '%s\\n' \"${arr[@]}\"\n} | cat",
+  "sortie": "got one\ngot two\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc { echo out; echo err >&2; }; read -u ${COPROC[0]} v; echo \"[$v]\"\n} | cat",
+  "sortie": "[out]\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc cat; echo one >&${COPROC[1]}; exec {COPROC[1]}>&-; wait $COPROC_PID; echo \"rc=$?\"; echo \"[${COPROC[*]}]\"\n} | cat",
+  "sortie": "rc=0\n[]\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc cat; echo \"$COPROC_PID\" | tr -d 0-9 | wc -c; echo $! | tr -d 0-9 | wc -c\n} | cat",
+  "sortie": "1\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ f() { coproc X { echo in-f; }; read -u ${X[0]} v; echo $v; }; f; echo \"[${X[*]}]\"\n} | cat",
+  "sortie": "in-f\n[63 60]\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc X { echo a; }; coproc Y { echo b; }; read -u ${X[0]} p; read -u ${Y[0]} q; echo $p$q\n} | cat",
+  "sortie": "ab\n",
+  "code": 0
+ },
+ {
+  "src": "{ coproc; echo $?\n} | cat",
+  "sortie": "",
+  "code": 2
+ }
+]

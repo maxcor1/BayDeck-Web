@@ -43,6 +43,7 @@ export function deparserFonction(nom, corps, { imbriquee = false } = {}) {
       case 'simple': simple(n); break;
       case 'seq': sequence(n); break;
       case 'fond': commandeSansRetrait(n.cmd); ecrire(' &'); break;
+      case 'coproc': ecrire(n.nom === null ? 'coproc ' : `coproc ${n.nom} `); commandeSansRetrait(n.cmd); break;
       case 'et': case 'ou': commandeSansRetrait(n.g); ecrire(n.t === 'et' ? ' && ' : ' || '); commandeSansRetrait(n.d); break;
       case 'pipe': {
         if (n.temps) ecrire(n.temps.posix ? 'time -p ' : 'time ');

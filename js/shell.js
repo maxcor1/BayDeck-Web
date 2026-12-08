@@ -930,14 +930,14 @@ export function creerShell(optionsShell) {
     fork: (etat, sortieFond) => {
       const enfant = creerShell({ ...optionsShell, lireLigne: null, surSortieFond: sortieFond, partageTaches: partage, profondeurTaches: profondeur + 1 });
       enfant.interne.restaurer(etat);
-      return { lancer: (ast, sur) => enfant.interne.lancer(ast, sur), interrompre: () => enfant.interrompre(), fermer: () => enfant.fermer() };
+      return { lancer: (ast, sur, entree) => enfant.interne.lancer(ast, sur, entree), interrompre: () => enfant.interrompre(), fermer: () => enfant.fermer() };
     },
   });
   Object.assign(commandes, interprete.builtins);
 
   return {
     /** Pour fork() : restaurer l'état copié du père, exécuter un arbre (entrée vide). */
-    interne: { restaurer: (p) => interprete.restaurerEnfant(p), lancer: (ast, sur) => interprete.executerArbre(ast, { surSegment: sur, entree: { texte: '', pos: 0 }, enfant: true }) },
+    interne: { restaurer: (p) => interprete.restaurerEnfant(p), lancer: (ast, sur, entree) => interprete.executerArbre(ast, { surSegment: sur, entree: entree ?? { texte: '', pos: 0 }, enfant: true }) },
     /** Le terminal se ferme : arrête aussi les tâches de fond. */
     fermer: () => interprete.fermer(),
     /** Le dossier courant. */

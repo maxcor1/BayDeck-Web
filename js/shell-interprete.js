@@ -861,6 +861,8 @@ export function creerInterprete(h) {
    * commande pour un fichier ouvert par `exec`) ou { k: 'null' }. `io.fds` : les descripteurs 3 à 9 et plus, { sortie, entree } ; les 0, 1 et 2 restent `io.entree`, `io.out` et `io.err`
    * (la fonction porte alors sa cible dans `.cible`).
    */
+  const coprocFds = new Map(); // les descripteurs des coproc (valables partout, comme ceux d'un processus) : n → { sortie, entree }
+  const coprocs = new Set(); // les coproc pas encore terminés
   const persistants = new Set(); // les fichiers ouverts par « exec 3>f » : leur contenu est écrit après chaque commande
   let ioPersistant = null; // ce que « exec > f » a changé pour le terminal : il dure d'une ligne à l'autre
   const outRacine = (s) => racinePousser('sortie', s);
@@ -903,7 +905,8 @@ export function creerInterprete(h) {
   }
   async function redirections(redirs, io, persister = false) {
     const cib = { 1: cibleDe(io.out), 2: cibleDe(io.err) };
-    const fds = new Map(io.fds ?? []);
+    const fds = new Map([...coprocFds, ...(io.fds ?? [])]);
+    const fermerFd = (n) => { fds.delete(n); fermerFdCoproc(n); };
     let entree = io.entree;
     const fichiers = new Map();
     const echecs = [];
@@ -947,7 +950,7 @@ export function creerInterprete(h) {
       let fd = r.fd;
       let nouveauVar = null;
       if (r.varfd) {
-        if ((r.op === '>&' || r.op === '<&') && texte === '-') { fd = Number(lire(r.varfd)); if (!Number.isInteger(fd)) throw new ErreurExec(`${r.varfd}: ${T.script.redirectionAmbigue}`); }
+        if ((r.op === '>&' || r.op === '<&') && texte === '-') { fd = Number(lireNomIndexe(r.varfd)); if (!Number.isInteger(fd)) throw new ErreurExec(`${r.varfd}: ${T.script.redirectionAmbigue}`); }
         else { fd = 10; while (fds.has(fd)) fd++; nouveauVar = [r.varfd, String(fd)]; }
       }
       if (r.op === '<<' || r.op === '<<-') { poser(fd, null, { texte: await developperTexteDe(r.corps ?? [], io), pos: 0 }); }
@@ -961,14 +964,15 @@ export function creerInterprete(h) {
         poser(fd, d, lu);
       } else if (r.op === '<&' || r.op === '>&') {
         const m = /^(\d+)(-?)$/.exec(texte);
-        if (texte === '-') { if (fd === 0) entree = null; else if (fd === 1) cib[fd] = { k: 'ferme' }; else if (fd === 2) cib[fd] = { k: 'null' }; else fds.delete(fd); }
+        if (texte === '-') { if (fd === 0) entree = null; else if (fd === 1) cib[fd] = { k: 'ferme' }; else if (fd === 2) cib[fd] = { k: 'null' }; else fermerFd(fd); }
         else if (m) {
           const src = Number(m[1]);
           if (!existeFd(src) && !(src === 0)) throw erreurFd(src);
           const e = getEntree(src); const s = getSortie(src);
           if (src > 2 && e === null && s === null) throw erreurFd(src);
+          if (e?.coproc) await materialiser(e); // la lecture d'un coproc : sa commande tourne d'abord sur ce qu'on lui a écrit
           if (fd === 0) entree = e ?? entree; else if (fd === 1 || fd === 2) cib[fd] = s ?? cib[fd]; else fds.set(fd, { sortie: s, entree: e });
-          if (m[2] === '-') { if (src === 0) entree = null; else if (src === 1) cib[src] = { k: 'ferme' }; else if (src === 2) cib[src] = { k: 'null' }; else fds.delete(src); }
+          if (m[2] === '-') { if (src === 0) entree = null; else if (src === 1) cib[src] = { k: 'ferme' }; else if (src === 2) cib[src] = { k: 'null' }; else fermerFd(src); }
         } else if (r.op === '>&') { const d = await dest(texte, false, r.forcer); cib[1] = d; cib[2] = d; } // « >&fichier » : sortie et erreurs
         else throw new ErreurExec(`${texte}: ${T.script.redirectionAmbigue}`);
       } else if (r.op === '&>' || r.op === '&>>') { const d = await dest(texte, r.op === '&>>', r.forcer); cib[1] = d; cib[2] = d; }
@@ -1031,6 +1035,7 @@ export function creerInterprete(h) {
       case 'pipe': return n.temps ? avecTemps(n, io) : tube(n, io);
       case 'simple': return fixerPipe(await simple(n, io));
       case 'fond': if (n.cmd.t === 'simple') await avantCommande(n.cmd.texte, io); return lancerFond(n, io);
+      case 'coproc': return lancerCoproc(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
       case 'pour': return avecRedirs(n.redirs, io, (i) => pour(n, i));
       case 'select': return avecRedirs(n.redirs, io, (i) => selectCmd(n, i));
@@ -1172,8 +1177,87 @@ export function creerInterprete(h) {
   }
   function oublier(job, code) {
     retirerJob(job);
+    if (job.coproc) nettoyerCoproc(job.coproc);
     memoireJobs.set(String(job.pid), code); memoireJobs.set(`%${job.num}`, code);
     if (memoireJobs.size > 200) memoireJobs.delete(memoireJobs.keys().next().value);
+  }
+  // ------------------------------------------------------------------------------------------ coproc
+  // Un coproc est une commande lancée en parallèle dont l'entrée et la sortie sont deux descripteurs du shell (NOM[0] : lire sa sortie, NOM[1] : lui écrire).
+  // Ici la commande ne tourne pas en même temps que le shell : elle s'exécute (dans une copie du shell) quand on lit sa sortie, quand on l'attend, ou à la fin de la ligne,
+  // sur tout ce qui lui a été écrit depuis son dernier passage. Une commande qui lit son entrée (cat, tr, read…) est relancée sur chaque nouveau lot de données.
+  const lireNomIndexe = (nom) => {
+    const el = /^([A-Za-z_]\w*)\[(.*)\]$/s.exec(nom);
+    if (!el) return lire(nom);
+    const tab = trouverTab(el[1]);
+    return lireElem(el[1], cleDeTexte(tab, el[2]), tab);
+  };
+  function fermerFdCoproc(n) {
+    const e = coprocFds.get(n);
+    if (!e) return;
+    coprocFds.delete(n);
+    if (e.sortie?.coproc) e.sortie.coproc.ferme = true; // le coproc voit la fin de son entrée
+  }
+  async function executerCoproc(c) {
+    const avant = c.verrou;
+    c.verrou = (async () => {
+      try { await avant; } catch { /* le passage précédent a échoué : on continue */ }
+      const reçu = c.ecrit.slice(c.traite); c.traite = c.ecrit.length; c.execute = true;
+      const enfant = h.fork(photo(), sortirFond);
+      let touchee = false;
+      const ent = new Proxy({ texte: reçu, pos: 0 }, { get(o, k) { if (k === 'texte' || k === 'pos') touchee = true; return o[k]; }, set(o, k, v) { o[k] = v; return true; } });
+      const r = await enfant.lancer(c.cmd, (seg) => { if (seg.flux === 'sortie') c.sortie.texte += seg.texte; else sortirFond(seg); }, ent).catch(() => ({ code: 1 }));
+      c.code = r.code; c.consomme = c.consomme || touchee;
+    })();
+    await c.verrou;
+  }
+  function terminerCoproc(c, code) {
+    if (c.termine) return;
+    c.termine = true; coprocs.delete(c);
+    const job = c.job; job.fini = true; job.code = job.signal !== null ? 128 + job.signal : code; partage.vivants--;
+    c.resoudre(job.code);
+  }
+  function nettoyerCoproc(c) { // le coproc est « récolté » (wait, ou annonce de fin) : ses variables et ses descripteurs disparaissent
+    for (const n of c.fds) coprocFds.delete(n);
+    tabs.delete(c.nom); vars.delete(`${c.nom}_PID`);
+  }
+  async function avancerCoproc(c) {
+    if (c.termine) return;
+    const nouveau = c.ecrit.length > c.traite;
+    if (!c.execute || (nouveau && c.consomme)) await executerCoproc(c);
+    if (c.execute && (!c.consomme || c.ferme)) terminerCoproc(c, c.code ?? 0);
+  }
+  const avancerCoprocs = async () => { for (const c of [...coprocs]) await avancerCoproc(c); };
+  /** Lire la sortie d'un coproc : sa commande tourne d'abord sur ce qui lui a été écrit. */
+  async function materialiser(ent) {
+    const c = ent?.coproc;
+    if (!c || c.termine) return;
+    await c.verrou;
+    const nouveau = c.ecrit.length > c.traite;
+    if (!c.execute || (nouveau && c.consomme)) await executerCoproc(c);
+  }
+  async function lancerCoproc(n, io) {
+    const nom = n.nom ?? 'COPROC';
+    if (!estId(nom)) { io.err(`${T.script.identifiant(nom)}\n`); return 1; }
+    if (!h.fork || partage.vivants >= MAX_TACHES || (h.profondeur ?? 0) >= MAX_PROFONDEUR_FORK) { io.err(`${T.script.jobs.trop}\n`); return 1; }
+    const c = { nom, cmd: n.cmd, ecrit: '', traite: 0, ferme: false, consomme: false, execute: false, termine: false, code: null, verrou: Promise.resolve(), sortie: { texte: '', pos: 0 }, fds: [], job: null, resoudre: () => {} };
+    c.sortie.coproc = c;
+    let lecture = 63; while (coprocFds.has(lecture) || coprocFds.has(lecture - 3) || io.fds?.has(lecture) || io.fds?.has(lecture - 3)) lecture--;
+    const ecriture = lecture - 3;
+    coprocFds.set(lecture, { sortie: null, entree: c.sortie });
+    coprocFds.set(ecriture, { sortie: { k: 'f', f: (s) => { c.ecrit += s; }, coproc: c }, entree: null });
+    c.fds = [lecture, ecriture];
+    const tab = new Tab(false); tab.m.set(0, String(lecture)); tab.m.set(1, String(ecriture));
+    vars.delete(nom); tabs.set(nom, tab);
+    let num = 1; while (jobs.has(num)) num++;
+    const job = { num, pid: ++partage.pid, texte: n.texte, enfant: { interrompre: () => terminerCoproc(c, 143), fermer: () => terminerCoproc(c, 129) }, promesse: null, fini: false, code: null, signal: null, vu: false, abandonne: false, ignoreInt: true, coproc: c };
+    job.promesse = new Promise((ok) => { c.resoudre = ok; });
+    job.forcer = async () => { c.ferme = true; await avancerCoproc(c); };
+    c.job = job;
+    jobs.set(num, job); ordreJobs.push(job); partage.vivants++; coprocs.add(c);
+    vars.set(`${nom}_PID`, String(job.pid));
+    dernierPid = job.pid;
+    if (interactif && !enScript) io.err(`[${num}] ${job.pid}\n`);
+    return 0;
   }
   async function lancerFond(n, io) {
     if (!h.fork || partage.vivants >= MAX_TACHES || (h.profondeur ?? 0) >= MAX_PROFONDEUR_FORK) { io.err(`${T.script.jobs.trop}\n`); return 1; }
@@ -1238,6 +1322,7 @@ export function creerInterprete(h) {
     }
     if (args.length === 0) {
       for (const job of [...jobs.values()].filter((j) => !j.abandonne)) {
+        if (job.forcer) await job.forcer();
         const code = await attendreOuInterrompre(ctx, job.promesse);
         if (code === null) { ctx.code = 130; return; }
         if (jobs.has(job.num)) oublier(job, code);
@@ -1251,6 +1336,7 @@ export function creerInterprete(h) {
         if (memoireJobs.has(a)) { code = memoireJobs.get(a); continue; }
         ctx.err(T.erreurs.autre('wait', a.startsWith('%') ? T.script.jobs.inexistante(a) : T.script.jobs.pasFils(a))); code = 127; continue;
       }
+      if (job.forcer) await job.forcer();
       const r = await attendreOuInterrompre(ctx, job.promesse);
       if (r === null) { ctx.code = 130; return; }
       code = r;
@@ -1977,8 +2063,8 @@ export function creerInterprete(h) {
     },
     getopts(ctx) { getoptsCmd(ctx); },
     shopt(ctx) { shoptCmd(ctx); },
-    mapfile(ctx) { mapfileCmd(ctx, 'mapfile'); },
-    readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
+    mapfile(ctx) { return mapfileCmd(ctx, 'mapfile'); },
+    readarray(ctx) { return mapfileCmd(ctx, 'readarray'); },
   };
   let enScript = false;
 
@@ -2320,7 +2406,8 @@ export function creerInterprete(h) {
     if (fdLecture !== null) {
       const n = /^\d+$/.test(fdLecture) ? Number(fdLecture) : -1;
       if (n < 0) { ctx.err(T.erreurs.autre('read', `${fdLecture}: ${T.script.descripteurSpec}`)); ctx.code = 1; return; }
-      source = n === 0 ? ctx.entree : ctx.io.fds?.get(n)?.entree;
+      source = n === 0 ? ctx.entree : (ctx.io.fds?.get(n) ?? coprocFds.get(n))?.entree;
+      if (source?.coproc) await materialiser(source);
       if (source === undefined || source === null && n !== 0) { ctx.err(T.erreurs.autre('read', `${n}: ${T.script.descripteurNonValide}: ${T.script.descripteurInvalide}`)); ctx.code = 1; return; }
     }
     if (source && (delim !== '\n' || nbCar !== null)) {
@@ -2409,7 +2496,7 @@ export function creerInterprete(h) {
   }
 
   /** mapfile / readarray [-t] [-n N] [-s N] [-O origine] [-d délim] [nom] : les lignes de l'entrée dans un tableau (MAPFILE par défaut). */
-  function mapfileCmd(ctx, nomCmd) {
+  async function mapfileCmd(ctx, nomCmd) {
     const args = [...ctx.args]; let retirer = false; let max = 0; let saut = 0; let origine = 0; let delim = '\n'; let nom = 'MAPFILE'; let fdU = null;
     while (args.length > 0) {
       const a = args.shift();
@@ -2435,7 +2522,8 @@ export function creerInterprete(h) {
     if (fdU !== null) {
       const n = /^\d+$/.test(fdU) ? Number(fdU) : -1;
       if (n < 0) { ctx.err(T.erreurs.autre(nomCmd, `${fdU}: ${T.script.descripteurSpec}`)); ctx.code = 2; return; }
-      const e = n === 0 ? ctx.entree : ctx.io.fds?.get(n)?.entree;
+      const e = n === 0 ? ctx.entree : (ctx.io.fds?.get(n) ?? coprocFds.get(n))?.entree;
+      if (e?.coproc) await materialiser(e);
       if (!e) { ctx.err(T.erreurs.autre(nomCmd, `${n}: ${T.script.descripteurNonValide}: ${T.script.descripteurInvalide}`)); ctx.code = 1; return; }
       texte = e.texte.slice(e.pos); e.pos = e.texte.length;
     } else {
@@ -2628,7 +2716,7 @@ export function creerInterprete(h) {
     let code = 0;
     const erreur = (m) => { const sg = { flux: 'erreur', texte: `${m}\n` }; segmentsSortie.push(sg); surSegment?.(sg); };
     if (erreurAnalyse) { erreur(messageAnalyse(erreurAnalyse)); code = 2; } else {
-      try { code = await execHaut(ast, io); } catch (e) {
+      try { code = await execHaut(ast, io); await avancerCoprocs(); } catch (e) {
         if (e instanceof Sortie) { code = e.code; etat.quitter = true; try { await finDeScript(code, io); } catch { /* ignoré */ } }
         else if (e instanceof Retour) code = e.code;
         else if (e instanceof Rupture) code = 0;
