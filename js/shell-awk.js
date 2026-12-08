@@ -1123,7 +1123,7 @@ export function creerAwk(o) {
     async function terminerSorties() {
       for (const f of [...termines, ...flux.values()]) {
         if (f.mode === 'fichier') {
-          try { await disque.ecrire(f.chemin, f.base + f.texte); } catch (e) { o.erreurDisque('awk', ctx, e, f.cible); codeSortie = 2; }
+          try { await disque.ecrire(f.chemin, f.base + f.texte, { creerParents: false }); } catch (e) { o.erreurDisque('awk', ctx, e, f.cible); codeSortie = 2; }
         }
       }
       for (const f of flux.values()) if (f.mode === 'tube') morceaux.push({ tube: f }); // tubes jamais fermés : exécutés à la fin, dans l'ordre d'ouverture

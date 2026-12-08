@@ -875,6 +875,15 @@ export function creerInterprete(h) {
   };
   let ecritureFermee = false; // une commande a écrit sur une sortie fermée (« echo a >&- ») : « write error: Bad file descriptor »
   const erreurFd = (n) => new ErreurExec(`${n}: ${T.script.descripteurInvalide}`);
+  /** Le texte d'une redirection qui échoue, comme bash : « a/b: No such file or directory ». */
+  function messageRedirection(e, arg) {
+    if (e instanceof ErreurDisque) {
+      const f = { introuvable: 'introuvable', existe: 'existe', dossier: 'estDossier', fichier: 'pasDossier', refuse: 'refuse' }[e.code];
+      if (f) return T.erreurs[f]('', arg).replace(/^ ?: ?/, '');
+      return T.erreurs.redirection(h.texteErreurDisque(e));
+    }
+    return T.erreurs.redirection(String(e?.message ?? e));
+  }
   async function viderFichier(d) {
     if (d.tampon === '' && d.vide) return;
     const existe = h.existe(d.chemin) && h.type(d.chemin) === 'fichier';
@@ -886,7 +895,7 @@ export function creerInterprete(h) {
       contenu = existant.slice(0, pos) + d.tampon + existant.slice(pos + d.tampon.length);
       if (d.lien) { d.lien.pos = pos + d.tampon.length; d.lien.texte = contenu; } else d.pos = pos + d.tampon.length;
     } else contenu = existant + d.tampon;
-    await h.disque.ecrire(d.chemin, contenu);
+    await h.disque.ecrire(d.chemin, contenu, { creerParents: false });
     d.tampon = ''; d.ajout = true; d.vide = true;
   }
   async function viderPersistants() {
@@ -946,7 +955,7 @@ export function creerInterprete(h) {
       else if (r.op === '<') poser(fd, null, lireEntree(texte));
       else if (r.op === '<>') {
         const d = await dest(texte, false, true, true);
-        if (d.k === 'fichier') { const c = d.chemin; if (!h.existe(c)) await h.disque.ecrire(c, ''); }
+        if (d.k === 'fichier') { const c = d.chemin; if (!h.existe(c)) await h.disque.ecrire(c, '', { creerParents: false }); }
         const lu = d.k === 'fichier' ? lireEntree(texte) : { texte: '', pos: 0 };
         if (d.k === 'fichier') d.lien = lu; // la lecture et l'écriture partagent la même position
         poser(fd, d, lu);
@@ -976,7 +985,7 @@ export function creerInterprete(h) {
     const fin = async () => {
       for (const d of fichiers.values()) {
         if (persister) { persistants.add(d); continue; }
-        try { await viderFichier(d); } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); echecs.push(d.arg); }
+        try { await viderFichier(d); } catch (e) { io.err(`${messageRedirection(e, d.arg)}\n`); echecs.push(d.arg); }
       }
       return echecs.length === 0 ? 0 : 1;
     };
@@ -989,7 +998,8 @@ export function creerInterprete(h) {
     io.out = R.io.out; io.err = R.io.err; io.entree = R.io.entree; io.fds = R.io.fds; io.tty = R.io.tty;
     await R.fin();
     const gardes = new Set([io.out.cible, io.err.cible, ...[...io.fds.values()].map((x) => x.sortie)]);
-    try { for (const d of [...persistants]) { await viderFichier(d); if (io.racine && !gardes.has(d)) persistants.delete(d); } } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); return 1; }
+    let dernier = null;
+    try { for (const d of [...persistants]) { dernier = d; await viderFichier(d); if (io.racine && !gardes.has(d)) persistants.delete(d); } } catch (e) { io.err(`${messageRedirection(e, dernier?.arg ?? '')}\n`); return 1; }
     if (io.racine) ioPersistant = { out: io.out, err: io.err, entree: io.entree, fds: io.fds, tty: io.tty };
     return 0;
   }
@@ -1817,6 +1827,7 @@ export function creerInterprete(h) {
     set(ctx) { return setCmd(ctx); },
     env(ctx) {
       const args = [...ctx.args]; const aff = [];
+      if (args[0] !== undefined && /^-[A-Za-z]/.test(args[0]) && !['-i', '-0', '-u', '-C', '-S', '-v'].includes(args[0].slice(0, 2)) && !/^--/.test(args[0])) { ctx.err(T.erreurs.option('env', args[0])); ctx.code = 125; return undefined; }
       while (args.length > 0 && /^[A-Za-z_]\w*=/.test(args[0])) aff.push(args.shift());
       if (args.length === 0) {
         for (const k of [...exportes].sort()) if (vars.has(k)) ctx.out(`${k}=${vars.get(k)}\n`);
@@ -1828,6 +1839,8 @@ export function creerInterprete(h) {
       })();
     },
     printenv(ctx) {
+      const faux = ctx.args.find((a) => /^-[A-Za-z]/.test(a));
+      if (faux !== undefined) { ctx.err(T.erreurs.option('printenv', faux)); ctx.code = 2; return; }
       if (ctx.args.length === 0) { for (const k of [...exportes].sort()) if (vars.has(k)) ctx.out(`${k}=${vars.get(k)}\n`); return; }
       for (const a of ctx.args) { if (exportes.has(a) && vars.has(a)) ctx.out(`${vars.get(a)}\n`); else ctx.code = 1; }
     },
@@ -1917,9 +1930,17 @@ export function creerInterprete(h) {
     bg(ctx) { bgCmd(ctx); },
     disown(ctx) { disownCmd(ctx); },
     async sleep(ctx) {
-      const v = Number.parseFloat(ctx.args[0] ?? '');
-      if (!(v >= 0)) { ctx.err(T.erreurs.nombre('sleep', ctx.args[0] ?? '')); ctx.code = 1; return; }
-      await attendre(Math.min(v, 5) * 1000);
+      const args = ctx.args.filter((a) => a !== '--');
+      const faux = args.find((a) => /^-[A-Za-z]/.test(a)) ?? null;
+      if (faux !== null) { ctx.err(T.erreurs.option('sleep', faux)); ctx.code = 1; return; }
+      if (args.length === 0) { ctx.err(T.erreurs.manque('sleep', 'chemin')); ctx.code = 1; return; }
+      let total = 0;
+      for (const a of args) {
+        const m = /^(\d*\.?\d+|\d+\.)([smhd]?)$/.exec(a);
+        if (!m) { ctx.err(T.erreurs.gnu.divers('intervalle', 'sleep', a)); ctx.code = 1; return; }
+        total += Number(m[1]) * ({ s: 1, m: 60, h: 3600, d: 86400 }[m[2] || 's']);
+      }
+      await attendre(Math.min(total, 5) * 1000);
     },
     xargs(ctx) { return xargsCmd(ctx); },
     timeout(ctx) { return timeoutCmd(ctx); },
@@ -2509,7 +2530,7 @@ export function creerInterprete(h) {
     const o = analyserOptionsTimeout(ctx.args, numeroSignal);
     if (o.erreur !== undefined) {
       if (o.erreur) ctx.err(o.option ? T.erreurs.option('timeout', o.option) : T.erreurs.autre('timeout', o.erreur));
-      if (o.aide) ctx.err("Try 'timeout --help' for more information.");
+      if (o.aide && !o.option) ctx.err("Try 'timeout --help' for more information.");
       ctx.code = 125; return;
     }
     const nom = o.commande[0];

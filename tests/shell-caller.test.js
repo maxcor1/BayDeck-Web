@@ -41,7 +41,7 @@ test('caller : option ou nombre invalide → message dans la langue + usage, cod
   const fr = await monde(terminalFr);
   const r1 = await fr.lancer('f() { caller -z; }; f');
   assert.equal(r1.code, 2);
-  assert.match(erreur(r1), /caller : option invalide : « -z »/);
+  assert.match(erreur(r1), /caller: -z : option non valable/);
   assert.match(erreur(r1), /usage: caller \[expr\]/);
   const r2 = await fr.lancer('f() { caller abc; }; f');
   assert.equal(r2.code, 2);

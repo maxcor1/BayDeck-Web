@@ -1,5 +1,10 @@
 // Texts of the simulated terminal (English). Same keys as textes-terminal-fr.js (a test checks it).
 
+import { creerMessagesGnu } from './shell-messages-gnu.js';
+
+const gnu = creerMessagesGnu('en');
+const OPERANDES = new Set(['chemin', 'dossier', 'fichier', 'source', 'destination', 'nombre', 'expression', 'ensemble de caractères']);
+
 export const terminalEn = {
   titre: 'Terminal',
   nouveau: 'New terminal',
@@ -22,23 +27,23 @@ export const terminalEn = {
   historiqueVide: 'The history is empty.',
   erreurs: {
     inconnue: (c) => `${c}: command not found (type “help”)`,
-    introuvable: (c, p) => `${c}: ${p}: no such file or directory`,
-    estDossier: (c, p) => `${c}: ${p}: is a directory`,
-    pasDossier: (c, p) => `${c}: ${p}: not a directory`,
-    existe: (c, p) => `${c}: ${p}: already exists`,
-    refuse: (c, p) => `${c}: ${p}: Permission denied`,
+    introuvable: (c, p, ctx, extra) => gnu.introuvable(c, p, ctx, extra),
+    estDossier: (c, p, ctx, extra) => gnu.estDossier(c, p, ctx, extra),
+    pasDossier: (c, p, ctx, extra) => gnu.pasDossier(c, p, ctx, extra),
+    existe: (c, p, ctx, extra) => gnu.existe(c, p, ctx, extra),
+    refuse: (c, p, ctx, extra) => gnu.refuse(c, p, ctx, extra),
     boucle: (c, p) => `${c}: ${p}: Too many levels of symbolic links`,
-    manque: (c, quoi) => `${c}: missing ${quoi}`,
+    manque: (c, quoi, apres) => (OPERANDES.has(quoi) && gnu.gnu(c) ? gnu.manque(c, quoi, apres) : `${c}: missing ${quoi}`),
     pasDeCorrespondance: (m) => `no match: ${m}`,
     optionShell: (c, n) => `${c}: ${n}: invalid shell option name`,
     shoptConflit: 'shopt: cannot set and unset shell options simultaneously',
     shoptUsage: 'shopt: usage: shopt [-pqsu] [-o] [optname …]',
     signalSpec: (c, s) => `${c}: ${s}: invalid signal specification`,
     trapUsage: 'trap: usage: trap [-Plp] [[action] signal_spec …]',
-    option: (c, o) => `${c}: invalid option: “${o}”`,
+    option: (c, o) => gnu.option(c, o) ?? `${c}: invalid option: “${o}”`,
     binaire: (c, p) => `${c}: ${p}: binary file (not shown)`,
     racine: (c) => `${c}: refusing to touch the root “/”`,
-    nonVide: (c, p) => `${c}: ${p}: directory not empty (use “rm -r”)`,
+    nonVide: (c, p, ctx, extra) => gnu.nonVide(c, p, ctx, extra),
     syntaxe: (m) => `syntax error: ${m}`,
     guillemet: 'syntax error: unclosed quote',
     pres: (o) => `near “${o}”`,
@@ -47,7 +52,7 @@ export const terminalEn = {
     autre: (c, m) => `${c}: ${m}`,
     redirection: (m) => `cannot redirect: ${m}`,
     trop: 'Output too long: the rest is ignored.',
-    date: (c, v) => `${c}: invalid date: “${v}”`,
+    date: (c, v) => gnu.divers('dateInvalide', v),
     invalide: (c) => `${c}: invalid input`,
     indisponible: (c) => `${c}: not available in this browser`,
     desordre: (c, n, l) => `${c}: line ${n}: disorder: ${l}`,
@@ -69,11 +74,12 @@ export const terminalEn = {
       fichierSortie: (f) => `cannot write to “${f}”`,
     },
     find: {
+      predicatInconnu: (a) => `unknown predicate \`${a}'`,
       manque: (a) => `missing argument to \`${a}'`,
       parenthese: 'unclosed parenthesis \'(\'',
       parentheseFermante: 'unexpected \')\'',
       execSansFin: (a) => `\`${a}' must end with \`;' (or \`{} +') and contain a command`,
-      typeInvalide: (t) => `unknown type: '${t}' (f, d, l, b, c, p, s)`,
+      typeInvalide: (t) => `Unknown argument to -type: ${t}`,
       tailleInvalide: (t) => `invalid size: '${t}' (examples: +10k, -2M, 100c)`,
       apresExpression: (a) => `paths must precede the expression: '${a}'`,
       supprimerCourant: (p) => `cannot delete '${p}': it is the current directory or one of its parents`,
@@ -116,8 +122,8 @@ export const terminalEn = {
     erreurEcriture: 'write error: Bad file descriptor',
     descripteurInvalide: 'Bad file descriptor',
     redirectionAmbigue: 'ambiguous redirect',
-    aucunFichier: 'no such file or directory',
-    estDossier: 'is a directory',
+    aucunFichier: 'No such file or directory',
+    estDossier: 'Is a directory',
     nonExecutable: 'cannot execute binary file',
     permissionRefusee: 'Permission denied',
     exprInvalide: 'invalid expression',
@@ -485,3 +491,6 @@ export const terminalEn = {
     resume: (d, f) => `${d} folder${d !== 1 ? 's' : ''}, ${f} file${f !== 1 ? 's' : ''}`,
   },
 };
+
+// Les messages GNU précis (utilisés par les commandes) : hors des listes de textes, qui ne contiennent que des phrases à traduire
+Object.defineProperty(terminalEn.erreurs, 'gnu', { value: gnu, enumerable: false });

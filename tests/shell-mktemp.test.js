@@ -85,7 +85,7 @@ test('mktemp : erreurs dans la langue, code 1 ; -q tait seulement l\'échec de c
   const fr = await monde(terminalFr);
   const r1 = await fr.lancer('mktemp -z');
   assert.equal(r1.code, 1);
-  assert.match(erreur(r1), /mktemp : option invalide : « -z »/);
+  assert.match(erreur(r1), /mktemp : option invalide -- 'z'/);
   const r2 = await fr.lancer('mktemp inexistant/fooXXX');
   assert.equal(r2.code, 1);
   assert.match(erreur(r2), /failed to create file via template ‘inexistant\/fooXXX’/);
@@ -97,7 +97,7 @@ test('mktemp : erreurs dans la langue, code 1 ; -q tait seulement l\'échec de c
   fr.sh.fermer();
   const en = await monde(terminalEn);
   const r5 = await en.lancer('mktemp --nope');
-  assert.match(erreur(r5), /mktemp: invalid option: “--nope”/);
+  assert.match(erreur(r5), /mktemp: unrecognized option '--nope'/);
   en.sh.fermer();
 });
 

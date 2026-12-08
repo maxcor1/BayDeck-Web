@@ -87,9 +87,9 @@ test('pwd, cd, ls : dossier de départ, navigation, invite', async () => {
   assert.equal(m.sh.invite(), '/');
   const r = await m.lancer('cd nulle-part');
   assert.equal(r.code, 1);
-  assert.match(r.erreur, /cd : nulle-part : aucun fichier ou dossier/);
+  assert.match(r.erreur, /cd: nulle-part: Aucun fichier ou dossier/);
   const r2 = await m.lancer('cd p/a.txt');
-  assert.match(r2.erreur, /n’est pas un dossier/);
+  assert.match(r2.erreur, /N'est pas un dossier/);
 });
 
 test('ls -l, -R, plusieurs cibles, fichier unique, erreurs', async () => {
@@ -100,7 +100,7 @@ test('ls -l, -R, plusieurs cibles, fichier unique, erreurs', async () => {
   assert.match(await sortie(m, 'ls -R'), /\.:\na\.txt {2}src\n\n\.\/src:\nb\.js\n/);
   const e = await m.lancer('ls nul');
   assert.equal(e.code, 2);
-  assert.match(e.erreur, /ls : nul : aucun fichier/);
+  assert.match(e.erreur, /ls: impossible d'accéder à 'nul': Aucun fichier/);
   assert.match((await m.lancer('ls -z')).erreur, /option invalide/);
 });
 
@@ -137,20 +137,20 @@ test('cat, head, tail, wc, avec fichiers, entrée standard, numéros, erreurs', 
   assert.equal(await sortie(m, 'head -n 1 a.txt b.txt'), '==> a.txt <==\n1\n\n==> b.txt <==\nx y\n');
   assert.equal(await sortie(m, 'wc b.txt'), '2 3 6 b.txt\n');
   assert.equal(await sortie(m, 'wc -w b.txt'), '3 b.txt\n');
-  assert.match((await m.lancer('cat nul')).erreur, /cat : nul : aucun fichier/);
+  assert.match((await m.lancer('cat nul')).erreur, /cat: nul: Aucun fichier/);
   assert.match((await m.lancer('cat bin')).erreur, /fichier binaire/);
-  assert.match((await m.lancer('cat src')).erreur, /nul|aucun/);
-  assert.match((await m.lancer('head -n x a.txt')).erreur, /nombre invalide/);
+  assert.match((await m.lancer('cat src')).erreur, /nul|Aucun/);
+  assert.match((await m.lancer('head -n x a.txt')).erreur, /nombre de lignes incorrect/);
 });
 
 test('mkdir, touch, rm, rmdir, cp, mv', async () => {
   const m = await monde({ '/p/a.txt': 'A', '/p/d/e.txt': 'E' });
   await m.lancer('mkdir x y');
   assert.equal(m.d.type('/p/x'), 'dossier');
-  assert.match((await m.lancer('mkdir x')).erreur, /existe déjà/);
+  assert.match((await m.lancer('mkdir x')).erreur, /Le fichier existe/);
   assert.equal((await m.lancer('mkdir -p x u/v/w')).code, 0);
   assert.equal(m.d.type('/p/u/v/w'), 'dossier');
-  assert.match((await m.lancer('mkdir s/t')).erreur, /aucun fichier ou dossier/);
+  assert.match((await m.lancer('mkdir s/t')).erreur, /Aucun fichier ou dossier/);
   await m.lancer('touch n.txt');
   assert.equal(texteDe(m.d, '/p/n.txt'), '');
   await m.lancer('touch a.txt');
@@ -159,7 +159,7 @@ test('mkdir, touch, rm, rmdir, cp, mv', async () => {
   assert.equal(texteDe(m.d, '/p/b.txt'), 'A');
   await m.lancer('cp a.txt x');
   assert.equal(texteDe(m.d, '/p/x/a.txt'), 'A', 'copie dans un dossier');
-  assert.match((await m.lancer('cp d y2')).erreur, /c’est un dossier/);
+  assert.match((await m.lancer('cp d y2')).erreur, /-r non spécifié/);
   await m.lancer('cp -r d d2');
   assert.equal(texteDe(m.d, '/p/d2/e.txt'), 'E');
   assert.match((await m.lancer('cp -r d d/dedans')).erreur, /.+/, 'pas dans lui-même');
@@ -170,14 +170,14 @@ test('mkdir, touch, rm, rmdir, cp, mv', async () => {
   assert.equal(texteDe(m.d, '/p/n.txt'), 'A', 'mv sur un fichier existant le remplace (comme un vrai mv)');
   await m.lancer('mv n.txt a.txt d2');
   assert.equal(m.d.existe('/p/d2/n.txt') && m.d.existe('/p/d2/a.txt'), true);
-  assert.match((await m.lancer('mv nul x')).erreur, /nul : aucun fichier/);
-  assert.match((await m.lancer('rm d2')).erreur, /c’est un dossier/);
+  assert.match((await m.lancer('mv nul x')).erreur, /nul': Aucun fichier/);
+  assert.match((await m.lancer('rm d2')).erreur, /est un dossier/);
   await m.lancer('rm -r d2');
   assert.equal(m.d.existe('/p/d2'), false);
   await m.lancer('rm nul');
   assert.equal((await m.lancer('rm nul')).code, 1);
   assert.equal((await m.lancer('rm -f nul')).code, 0);
-  assert.match((await m.lancer('rmdir d')).erreur, /non vide/);
+  assert.match((await m.lancer('rmdir d')).erreur, /pas vide/);
   await m.lancer('rmdir y');
   assert.equal(m.d.existe('/p/y'), false);
   const racine = await m.lancer('rm -rf /');
@@ -210,7 +210,7 @@ test('grep : simple, -i -n -v -c -l -r, tube, plusieurs fichiers, motif invalide
   assert.equal((await m.lancer('grep zzz a.txt')).code, 1, 'aucune correspondance : code 1');
   assert.equal(await sortie(m, 'grep "a.p" a.txt'), 'Alpha\nalpha beta\n'.replace('Alpha\n', '') || '', 'regex : « a.p » = alp en minuscule');
   assert.equal(await sortie(m, 'grep "(" a.txt'), '', 'motif invalide : cherché tel quel');
-  assert.match((await m.lancer('grep')).erreur, /motif manquant/);
+  assert.match((await m.lancer('grep')).erreur, /Usage : grep/);
 });
 
 test('find et tree', async () => {
@@ -220,7 +220,7 @@ test('find et tree', async () => {
   assert.equal(await sortie(m, 'find . -type d'), '.\n./s\n./s/t\n');
   assert.equal(await sortie(m, 'find . -maxdepth 1 -name "*.js"'), './a.js\n');
   assert.equal(await sortie(m, 'find . -iname "A.JS"'), './a.js\n');
-  assert.match((await m.lancer('find . -bidule')).erreur, /option invalide/);
+  assert.match((await m.lancer('find . -bidule')).erreur, /prédicat inconnu/);
   const t = await sortie(m, 'tree');
   assert.equal(t, '.\n├── a.js\n└── s\n    ├── b.js\n    └── t\n        └── c.txt\n\n2 dossiers, 3 fichiers\n');
 });
@@ -259,7 +259,7 @@ test('redirections : >, >>, <, 2>, 2>&1 ; fichier existant écrasé ou complét�
   assert.equal(await sortie(m, 'cat < in.txt'), 'entrée\n');
   assert.equal(await sortie(m, 'wc -l < in.txt'), '1\n');
   await m.lancer('ls nul 2> err.txt');
-  assert.match(texteDe(m.d, '/p/err.txt'), /ls : nul : aucun fichier/);
+  assert.match(texteDe(m.d, '/p/err.txt'), /ls: impossible d'accéder à 'nul': Aucun fichier/);
   const r = await m.lancer('ls nul 2>&1 | wc -l');
   assert.equal(r.sortie, '1\n', '2>&1 : les erreurs passent dans le tube');
   const e = await m.lancer('cat < nul');
@@ -267,9 +267,8 @@ test('redirections : >, >>, <, 2>, 2>&1 ; fichier existant écrasé ou complét�
   assert.match(e.erreur, /nul/);
   await m.lancer('cat in.txt > copie.txt');
   assert.equal(texteDe(m.d, '/p/copie.txt'), 'entrée\n');
-  assert.match((await m.lancer('echo x > /p')).erreur, /redirection impossible/);
-  assert.equal((await m.lancer('echo x > nouveau/dossier/f.txt')).code, 0);
-  assert.equal(texteDe(m.d, '/p/nouveau/dossier/f.txt'), 'x\n', 'les dossiers manquants sont créés (comportement du disque virtuel)');
+  assert.match((await m.lancer('echo x > /p')).erreur, /est un dossier/);
+  assert.equal((await m.lancer('echo x > nouveau/dossier/f.txt')).code, 1); // comme bash : le dossier parent doit exister
 });
 
 test('enchaînements : ; && ||, code de sortie', async () => {
@@ -314,7 +313,7 @@ test('help, clear, exit, open, sleep, date', async () => {
   const debut = Date.now();
   await m.lancer('sleep 0.05');
   assert.ok(Date.now() - debut >= 40);
-  assert.match((await m.lancer('sleep abc')).erreur, /nombre invalide/);
+  assert.match((await m.lancer('sleep abc')).erreur, /intervalle de temps « abc » incorrect/);
 });
 
 test('complétion : commandes, fichiers, dossiers, après un tube, cachés seulement si demandés', async () => {

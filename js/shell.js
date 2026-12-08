@@ -90,9 +90,13 @@ export function creerShell(optionsShell) {
     if (fantomes.has(c)) return;
     let reel; try { reel = disqueReel.cheminReel(parent(c)); } catch { return; }
     const morceaux = reel.split('/').filter(Boolean);
-    for (let k = 1; k <= morceaux.length; k++) if (!droit(`/${morceaux.slice(0, k).join('/')}`, 1)) refuser(c);
+    for (let k = 1; k <= morceaux.length; k++) {
+      const p = `/${morceaux.slice(0, k).join('/')}`;
+      if (disqueReel.type(p) === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`, { chemin: p }); // « f/x » avec f fichier : Not a directory
+      if (!droit(p, 1)) refuser(c);
+    }
   };
-  const dossierOuvert = (c) => { traversee(c); const p = parent(c); if (p !== '/' && !(droit(p, 2) && droit(p, 1))) refuser(c); }; // créer, supprimer ou renommer : écrire dans le dossier
+  const dossierOuvert = (c) => { traversee(c); const p = parent(c); if (p !== '/' && disqueReel.type(p) === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`, { chemin: p }); if (p !== '/' && !(droit(p, 2) && droit(p, 1))) refuser(c); }; // créer, supprimer ou renommer : écrire dans le dossier
   const disque = new Proxy(disqueReel, {
     get(cible, cle) {
       const v = Reflect.get(cible, cle);
@@ -119,7 +123,9 @@ export function creerShell(optionsShell) {
   });
   const partage = optionsShell.partageTaches ?? { vivants: 0, pid: 5000 }; // les tâches de fond de tout le terminal (ce shell et ses copies) : plafond et numéros de processus
   const profondeur = optionsShell.profondeurTaches ?? 0;
-  const T = textes;
+  // Un chemin dont un dossier parent est en réalité un fichier (« f/x » avec f fichier) : GNU dit « Not a directory », pas « No such file or directory »
+  const T = { ...textes, erreurs: { ...textes.erreurs, gnu: textes.erreurs.gnu, introuvable: (c, p, ctx, extra) => (typeof p === 'string' && p !== '' && ancetreFichier(p) ? textes.erreurs.pasDossier(c, p, ctx, extra) : textes.erreurs.introuvable(c, p, ctx, extra)) } };
+  const ancetreFichier = (p) => { for (let q = parent(chemin(p)); q !== '/' && q !== '.' && q !== ''; q = parent(q)) { if (type(q) === 'fichier') return true; } return false; };
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['PATH', CHEMIN_DEPART], ['?', '0'], ['OPTIND', '1']]);
   const comparerNomsShell = comparateurNoms(env); // l'ordre des noms (jokers, complétion) suit LC_ALL / LC_COLLATE / LANG
   for (const [k, v] of Object.entries(optionsShell.variablesDepart ?? {})) env.set(k, v);
@@ -181,7 +187,7 @@ export function creerShell(optionsShell) {
     for (const f of fichiers) {
       if (f === '-') { sortie.push({ nom: '-', texte: ctx.stdin ?? '' }); continue; } // « - » : l'entrée standard, comme dans les vrais outils
       const texte = lireTexteFichier(nomCmd, f, ctx);
-      if (texte === null) { ctx.code = 1; continue; }
+      if (texte === null) { ctx.code = ['sort', 'sed', 'grep', 'diff'].includes(nomCmd) ? 2 : 1; continue; }
       sortie.push({ nom: f, texte });
     }
     return sortie;
@@ -199,16 +205,19 @@ export function creerShell(optionsShell) {
           const o = a[m];
           if (avecValeur.includes(o)) {
             const v = a.slice(m + 1) || args[++k];
-            if (v === undefined) { ctx.err(T.erreurs.manque(nomCmd, `valeur de -${o}`)); ctx.code = 2; return null; }
+            if (v === undefined) { ctx.err(T.erreurs.gnu.divers('argumentOption', nomCmd, o)); ctx.code = codeOption(nomCmd); return null; }
             valeurs[o] = v; break;
           }
-          if (!autorisees.includes(o)) { ctx.err(T.erreurs.option(nomCmd, `-${o}`)); ctx.code = 2; return null; }
+          if (!autorisees.includes(o)) { ctx.err(T.erreurs.option(nomCmd, `-${o}`)); ctx.code = codeOption(nomCmd); return null; }
           opts.add(o);
         }
       } else reste.push(a);
     }
     return { opts, valeurs, reste };
   }
+
+  /** Le code de sortie d'une option inconnue : 1 pour la plupart des outils GNU, 2 pour ls, sort, grep, diff… */
+  const codeOption = (nomCmd) => (['ls', 'sort', 'grep', 'diff', 'printenv', 'fgrep', 'egrep', 'cmp'].includes(nomCmd) ? 2 : 1);
 
   /** Les erreurs d'options de style GNU : « cmd: message » puis, si besoin, la ligne « Try … ». */
   function erreurGnu(ctx, nomCmd, e) {
@@ -261,13 +270,14 @@ export function creerShell(optionsShell) {
     }
   }
 
-  const erreurDisque = (nomCmd, ctx, e, arg) => {
+  const erreurDisque = (nomCmd, ctx, e, arg, extra = {}) => {
     if (e instanceof ErreurDisque) {
-      if (e.code === 'introuvable') ctx.err(T.erreurs.introuvable(nomCmd, arg));
-      else if (e.code === 'existe') ctx.err(T.erreurs.existe(nomCmd, arg));
+      const sens = ['rm', 'rmdir', 'find'].includes(nomCmd) ? undefined : 'creer'; // écrire ou créer, ou au contraire supprimer : le texte de GNU n'est pas le même
+      if (e.code === 'introuvable') ctx.err(T.erreurs.introuvable(nomCmd, arg, sens, extra));
+      else if (e.code === 'existe') ctx.err(T.erreurs.existe(nomCmd, arg, sens, extra));
       else if (e.code === 'dossier') ctx.err(T.erreurs.estDossier(nomCmd, arg));
-      else if (e.code === 'fichier') ctx.err(T.erreurs.pasDossier(nomCmd, arg));
-      else if (e.code === 'refuse') ctx.err(T.erreurs.refuse(nomCmd, arg));
+      else if (e.code === 'fichier') ctx.err(T.erreurs.pasDossier(nomCmd, arg, sens, extra));
+      else if (e.code === 'refuse') ctx.err(T.erreurs.refuse(nomCmd, arg, sens, extra));
       else if (e.code === 'boucle') ctx.err(T.erreurs.boucle(nomCmd, arg));
       else ctx.err(T.erreurs.autre(nomCmd, texteErreurDisque(e)));
     } else ctx.err(T.erreurs.autre(nomCmd, String(e?.message ?? e)));
@@ -428,6 +438,7 @@ export function creerShell(optionsShell) {
           if (c === '/') throw new ErreurDisque('existe', 'racine');
           if (existe(c)) { if (o.opts.has('p') && type(c) === 'dossier') continue; throw new ErreurDisque('existe', c, { chemin: c }); }
           if (!o.opts.has('p') && !existe(parent(c))) throw new ErreurDisque('introuvable', parent(c));
+          if (type(parent(c)) === 'fichier') throw new ErreurDisque('fichier', parent(c), { chemin: parent(c) });
           if (o.opts.has('p') && o.opts.has('v')) { // -pv : chaque dossier créé en chemin est annoncé
             const morceaux = arg.split('/').filter((x) => x !== ''); let cumul = arg.startsWith('/') ? '' : null;
             for (const m of morceaux) {
@@ -444,8 +455,8 @@ export function creerShell(optionsShell) {
     async touch(ctx) {
       const o = analyserOptionsTouch(ctx.args);
       const aide = () => ctx.err(T.erreurs.autre('touch', "Try 'touch --help' for more information."));
-      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('touch', o.option) : T.erreurs.autre('touch', o.erreur)); aide(); ctx.code = 1; return; }
-      if (o.fichiers.length === 0) { ctx.err(T.erreurs.autre('touch', 'missing file operand')); aide(); ctx.code = 1; return; }
+      if (o.erreur) { ctx.err(o.option ? T.erreurs.option('touch', o.option) : T.erreurs.autre('touch', o.erreur)); if (!o.option) aide(); ctx.code = 1; return; }
+      if (o.fichiers.length === 0) { ctx.err(T.erreurs.manque('touch', 'fichier')); ctx.code = 1; return; }
       if ([o.date, o.stamp, o.ref].filter((x) => x !== null).length > 1 && !(o.ref !== null && o.date !== null && o.stamp === null)) { ctx.err(T.erreurs.autre('touch', 'cannot specify times from more than one source')); aide(); ctx.code = 1; return; }
       const maint = new Date(maintenant());
       let ms = null; // null : « maintenant »
@@ -462,7 +473,7 @@ export function creerShell(optionsShell) {
           const lien = infoLien(c);
           if (!existe(c) && !(lien?.lien && !o.suivre)) {
             if (!o.creer) continue;
-            await disque.ecrire(c, new Uint8Array());
+            await disque.ecrire(c, new Uint8Array(), { creerParents: false });
             if (ms !== null && !(o.acces && !o.modif)) await disque.definirDate(c, ms);
             continue;
           }
@@ -490,14 +501,30 @@ export function creerShell(optionsShell) {
       }
     },
     async rmdir(ctx) {
-      if (ctx.args.length === 0) { ctx.err(T.erreurs.manque('rmdir', 'dossier')); ctx.code = 1; return; }
-      for (const arg of ctx.args) {
+      const o = options('rmdir', ctx.args, ['p', 'v'], [], ctx);
+      if (!o) return;
+      if (o.reste.length === 0) { ctx.err(T.erreurs.manque('rmdir', 'dossier')); ctx.code = 1; return; }
+      for (const arg of o.reste) {
         const c = chemin(arg);
         if (c === '/') { ctx.err(T.erreurs.racine('rmdir')); ctx.code = 1; continue; }
         if (!existe(c)) { ctx.err(T.erreurs.introuvable('rmdir', arg)); ctx.code = 1; continue; }
         if (type(c) !== 'dossier' || (infoLien(c)?.lien === true && !arg.endsWith('/'))) { ctx.err(T.erreurs.pasDossier('rmdir', arg)); ctx.code = 1; continue; }
         if (disque.lister(c).length > 0) { ctx.err(T.erreurs.nonVide('rmdir', arg)); ctx.code = 1; continue; }
-        try { await disque.supprimer(c); } catch (e) { erreurDisque('rmdir', ctx, e, arg); }
+        try {
+          if (o.opts.has('v')) ctx.out(`rmdir: removing directory, ${citerNom(arg)}\n`);
+          await disque.supprimer(c);
+          if (o.opts.has('p')) { // -p : les dossiers parents aussi, tant qu'ils sont vides
+            let reste = arg.replace(/\/+$/, '');
+            while (reste.includes('/')) {
+              reste = reste.slice(0, reste.lastIndexOf('/')).replace(/\/+$/, '');
+              if (reste === '') break;
+              const cp = chemin(reste);
+              if (disque.lister(cp).length > 0) { ctx.err(T.erreurs.nonVide('rmdir', reste)); ctx.code = 1; break; }
+              if (o.opts.has('v')) ctx.out(`rmdir: removing directory, ${citerNom(reste)}\n`);
+              await disque.supprimer(cp);
+            }
+          }
+        } catch (e) { erreurDisque('rmdir', ctx, e, arg); }
       }
     },
     async cp(ctx) { await copier('cp', ctx, false); },
@@ -567,7 +594,7 @@ export function creerShell(optionsShell) {
           ctx.code = 1; return;
         }
         for (let essai = 0; existe(c) && essai < 100; essai++) { nom = construireNomTemporaire(o, env.get('TMPDIR') || '/tmp', caracteresAuHasard).chemin; c = chemin(nom); }
-        try { if (o.dossier) await disque.creerDossier(c); else await disque.ecrire(c, new Uint8Array()); } catch (e) { if (!o.silence) erreurDisque('mktemp', ctx, e, nom); ctx.code = 1; return; }
+        try { if (o.dossier) await disque.creerDossier(c); else await disque.ecrire(c, new Uint8Array(), { creerParents: false }); } catch (e) { if (!o.silence) erreurDisque('mktemp', ctx, e, nom); ctx.code = 1; return; }
       }
       ctx.out(`${nom}\n`);
     },
@@ -692,7 +719,7 @@ export function creerShell(optionsShell) {
         ctx.out(`${total}\t${arg}\n`);
       }
     },
-    whoami(ctx) { ctx.out(`${env.get('USER')}\n`); },
+    whoami(ctx) { if (ctx.args.length > 0 && !ctx.args[0].startsWith('-')) { ctx.err(T.erreurs.gnu.divers('operandeSupp', 'whoami', ctx.args[0])); ctx.code = 1; return; } ctx.out(`${env.get('USER')}\n`); },
     hostname(ctx) { ctx.out(`${env.get('HOSTNAME')}\n`); },
     history(ctx) { cmdHistorique.history(ctx); },
     fc(ctx) { return cmdHistorique.fc(ctx); },
@@ -724,12 +751,12 @@ export function creerShell(optionsShell) {
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f', 'L', 'P', 'd', 'a', 'p', 's', 'l', 'v', 'n'], [], ctx);
     if (!o) return;
-    if (o.reste.length < 2) { ctx.err(T.erreurs.manque(nomCmd, o.reste.length === 0 ? 'source' : 'destination')); ctx.code = 1; return; }
+    if (o.reste.length < 2) { ctx.err(T.erreurs.manque(nomCmd, o.reste.length === 0 ? 'source' : 'destination', o.reste[0])); ctx.code = 1; return; }
     const sources = o.reste.slice(0, -1);
     const dest = o.reste.at(-1);
     const cd = chemin(dest);
     const destEstDossier = type(cd) === 'dossier';
-    if (sources.length > 1 && !destEstDossier) { ctx.err(T.erreurs.pasDossier(nomCmd, dest)); ctx.code = 1; return; }
+    if (sources.length > 1 && !destEstDossier) { ctx.err(T.erreurs.pasDossier(nomCmd, dest, 'cible')); ctx.code = 1; return; }
     const recursif = o.opts.has('r') || o.opts.has('R') || o.opts.has('a');
     const suivre = o.opts.has('L') || (!recursif && !o.opts.has('P') && !o.opts.has('d')); // comme GNU cp : les liens ne sont suivis que sans -R, ou avec -L
     const decode = new TextDecoder();
@@ -742,7 +769,8 @@ export function creerShell(optionsShell) {
       if (!existeLien(cs)) { ctx.err(T.erreurs.introuvable(nomCmd, src)); ctx.code = 1; continue; }
       const cible = destEstDossier ? joindre(cd, nomDe(cs)) : cd;
       try {
-        if (cs === cible) continue;
+        if (cs === cible) { ctx.err(T.erreurs.gnu.divers('memeFichier', nomCmd, src, destEstDossier ? `${dest.replace(/\/$/, '')}/${nomDe(cs)}` : dest)); ctx.code = 1; continue; }
+        if (!existe(parent(cible)) && !existeLien(parent(cible))) throw new ErreurDisque('introuvable', parent(cible), { chemin: parent(cible) });
         if (o.opts.has('n') && existeLien(cible)) continue;
         const genre = typeLien(cs); const genreCible = typeLien(cible);
         if (existeLien(cible) && !((genreCible === 'fichier' || genreCible === 'lien') && (genre === 'fichier' || genre === 'lien'))) throw new ErreurDisque('existe', cible, { chemin: cible }); // on ne remplace qu'un fichier (ou un lien) par un fichier (ou un lien)
@@ -774,11 +802,11 @@ export function creerShell(optionsShell) {
           }
         } else {
           const modeSource = disque.mode(cs);
-          await disque.ecrire(cible, lireOctets(cs), { mode: droitsCopie(modeSource) });
+          await disque.ecrire(cible, lireOctets(cs), { mode: droitsCopie(modeSource), creerParents: false });
           if (o.opts.has('p') || o.opts.has('a')) await disque.definirMode(disque.cheminReel(cible), modeSource);
           dire(src, dest);
         }
-      } catch (e) { erreurDisque(nomCmd, ctx, e, src); }
+      } catch (e) { erreurDisque(nomCmd, ctx, e, destEstDossier ? `${dest.replace(/\/$/, '')}/${nomDe(cs)}` : dest, { source: src }); }
     }
   }
 

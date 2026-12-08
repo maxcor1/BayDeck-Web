@@ -50,7 +50,7 @@ test('grep : contexte -A -B -C avec séparateurs, -m, -o, -w, -x, -e multiples, 
   assert.equal(await sortie(m, 'grep --ignore-case --line-number beta t.txt'), '2:Beta\n4:alpha beta\n');
   assert.equal((await m.lancer('grep -s alpha nul.txt')).erreur, '', '-s : pas de message');
   assert.equal((await m.lancer('grep -s alpha nul.txt')).code, 2);
-  assert.match((await m.lancer('grep --bidule x t.txt')).erreur, /option invalide/);
+  assert.match((await m.lancer('grep --bidule x t.txt')).erreur, /option non reconnue/);
 });
 
 test('grep : -r avec --include/--exclude, couleurs seulement à l’écran', async () => {
@@ -109,7 +109,7 @@ test('uniq -d -u -i, cut -c --complement, head/tail variantes', async () => {
   assert.equal(await sortie(m, 'tail -c 4 c.txt'), 'jkl\n');
   assert.equal(await sortie(m, 'head -n1 n.txt c.txt'), '==> n.txt <==\n1\n\n==> c.txt <==\nabcdef\n');
   assert.equal(await sortie(m, 'head -q -n1 n.txt c.txt'), '1\nabcdef\n');
-  assert.match((await m.lancer('head -n x n.txt')).erreur, /nombre invalide/);
+  assert.match((await m.lancer('head -n x n.txt')).erreur, /nombre de lignes incorrect/);
 });
 
 test('echo -e, printf (formats, répétition), basename -s / suffixe, dirname multiple', async () => {
@@ -151,7 +151,7 @@ test('sed : s, -n p, -i, -E, -e multiples, -f, plages, a/i/c, erreurs traduites'
   assert.equal(lu(m.d, '/p/t.txt'), 'un deux\n3 quatre\n5 six\n');
   const e = await m.lancer("sed 'k' t.txt");
   assert.equal(e.code, 2);
-  assert.match(e.erreur, /sed : commande inconnue : k/);
+  assert.match(e.erreur, /sed: commande inconnue : k/);
   const en = await monde({ '/p/t.txt': 'x\n' }, { textes: terminalEn });
   assert.match((await en.lancer("sed 'k' t.txt")).erreur, /sed: unknown command: k/, 'messages en anglais');
   assert.match((await m.lancer('sed')).erreur, /script manquant/);
@@ -167,7 +167,7 @@ test('tr : majuscules, suppression, compression, classes', async () => {
   assert.equal(await sortie(m, "echo 'a   b' | tr -s ' '"), 'a b\n');
   assert.equal(await sortie(m, "echo a,b,c | tr ',' '\\n'"), 'a\nb\nc\n');
   assert.equal(await sortie(m, "echo abc123 | tr -cd '0-9'"), '123');
-  assert.match((await m.lancer('tr a')).erreur, /second ensemble/);
+  assert.match((await m.lancer('tr a')).erreur, /Deux chaînes doivent être indiquées/);
   assert.match((await m.lancer('echo x | tr z-a b')).erreur, /à l’envers/);
 });
 
@@ -188,7 +188,7 @@ test('diff : normal, -u, -q, -i, répertoires, code de sortie', async () => {
   assert.equal(r.code, 1);
   r = await m.lancer('diff nul a.txt');
   assert.equal(r.code, 2);
-  assert.match(r.erreur, /aucun fichier ou dossier/);
+  assert.match(r.erreur, /Aucun fichier ou dossier/);
   const en = await monde({ '/p/a': 'x\n', '/p/b': 'y\n' }, { textes: terminalEn });
   assert.equal((await en.lancer('diff -q a b')).sortie, 'Files a and b differ\n');
   const c = await monde({ '/p/a': 'x\n', '/p/b': 'y\n' }, { couleurs: true });
@@ -254,7 +254,7 @@ test('date, cal, uname, which, file, realpath, printenv, xxd', async () => {
   assert.equal(await sortie(m, 'date -u -I'), '2026-11-30\n');
   assert.match(await sortie(m, 'date -u -R'), /^Mon, 30 Nov 2026 12:00:00 \+0000\n$/);
   assert.match(await sortie(m, 'date'), /^lun\. 30 nov\. 2026 \d\d:\d\d:\d\d \S+\n$/);
-  assert.match((await m.lancer('date -d nimporte')).erreur, /date invalide/);
+  assert.match((await m.lancer('date -d nimporte')).erreur, /date « nimporte » incorrecte/);
   const cal = await sortie(m, 'cal 12 2026');
   assert.match(cal, /décembre 2026\nlu ma me je ve sa di\n {4}1  2  3  4  5  6\n/);
   assert.match(cal, / 7  8  9 10 11 12 13\n/);

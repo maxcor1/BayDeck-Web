@@ -80,7 +80,7 @@
   "code": 1
  },
  {
-  "src": "printf '2\\n1\\n' | { select x in a b; do echo \"$x\"; done > /tmp/claude-1000/sel.out; cat /tmp/claude-1000/sel.out; } 2>&1",
+  "src": "printf '2\\n1\\n' | { select x in a b; do echo \"$x\"; done > sel.out; cat sel.out; } 2>&1",
   "sortie": "1) a\n2) b\n#? #? #? b\na\n\n",
   "code": 0
  },

@@ -1,5 +1,10 @@
 // Textes du terminal simulé (français). Mêmes clés que textes-terminal-en.js (un test le vérifie).
 
+import { creerMessagesGnu } from './shell-messages-gnu.js';
+
+const gnu = creerMessagesGnu('fr');
+const OPERANDES = new Set(['chemin', 'dossier', 'fichier', 'source', 'destination', 'nombre', 'expression', 'ensemble de caractères']);
+
 export const terminalFr = {
   titre: 'Terminal',
   nouveau: 'Nouveau terminal',
@@ -22,32 +27,32 @@ export const terminalFr = {
   historiqueVide: 'L’historique est vide.',
   erreurs: {
     inconnue: (c) => `${c} : commande introuvable (tape « help »)`,
-    introuvable: (c, p) => `${c} : ${p} : aucun fichier ou dossier de ce type`,
-    estDossier: (c, p) => `${c} : ${p} : c’est un dossier`,
-    pasDossier: (c, p) => `${c} : ${p} : n’est pas un dossier`,
-    existe: (c, p) => `${c} : ${p} : existe déjà`,
-    refuse: (c, p) => `${c} : ${p} : Permission non accordée`,
+    introuvable: (c, p, ctx, extra) => gnu.introuvable(c, p, ctx, extra),
+    estDossier: (c, p, ctx, extra) => gnu.estDossier(c, p, ctx, extra),
+    pasDossier: (c, p, ctx, extra) => gnu.pasDossier(c, p, ctx, extra),
+    existe: (c, p, ctx, extra) => gnu.existe(c, p, ctx, extra),
+    refuse: (c, p, ctx, extra) => gnu.refuse(c, p, ctx, extra),
     boucle: (c, p) => `${c} : ${p} : Trop de niveaux de liens symboliques`,
-    manque: (c, quoi) => `${c} : ${quoi} manquant`,
+    manque: (c, quoi, apres) => (OPERANDES.has(quoi) && gnu.gnu(c) ? gnu.manque(c, quoi, apres) : `${c} : ${quoi} manquant`),
     pasDeCorrespondance: (m) => `pas de correspondance : ${m}`,
     optionShell: (c, n) => `${c} : ${n} : nom d’option du shell invalide`,
     shoptConflit: 'shopt : impossible d’activer et de désactiver des options en même temps',
     shoptUsage: 'shopt : utilisation : shopt [-pqsu] [-o] [nom_option …]',
     signalSpec: (c, s) => `${c} : ${s} : spécification de signal invalide`,
     trapUsage: 'trap : utilisation : trap [-Plp] [[action] signal_spec …]',
-    option: (c, o) => `${c} : option invalide : « ${o} »`,
+    option: (c, o) => gnu.option(c, o) ?? `${c} : option invalide : « ${o} »`,
     binaire: (c, p) => `${c} : ${p} : fichier binaire (non affiché)`,
     racine: (c) => `${c} : refus de toucher à la racine « / »`,
-    nonVide: (c, p) => `${c} : ${p} : dossier non vide (utilise « rm -r »)`,
+    nonVide: (c, p, ctx, extra) => gnu.nonVide(c, p, ctx, extra),
     syntaxe: (m) => `erreur de syntaxe : ${m}`,
     guillemet: 'erreur de syntaxe : guillemet non fermé',
     pres: (o) => `près de « ${o} »`,
     motif: (c, m) => `${c} : motif invalide : ${m}`,
     nombre: (c, v) => `${c} : nombre invalide : « ${v} »`,
-    autre: (c, m) => `${c} : ${m}`,
+    autre: (c, m) => `${c}: ${m}`,
     redirection: (m) => `redirection impossible : ${m}`,
     trop: 'Sortie trop longue : la suite est ignorée.',
-    date: (c, v) => `${c} : date invalide : « ${v} »`,
+    date: (c, v) => gnu.divers('dateInvalide', v),
     invalide: (c) => `${c} : entrée invalide`,
     indisponible: (c) => `${c} : fonction indisponible dans ce navigateur`,
     desordre: (c, n, l) => `${c} : ligne ${n} : désordre : ${l}`,
@@ -69,11 +74,12 @@ export const terminalFr = {
       fichierSortie: (f) => `impossible d’écrire dans « ${f} »`,
     },
     find: {
+      predicatInconnu: (a) => `prédicat inconnu « ${a} »`,
       manque: (a) => `argument manquant pour « ${a} »`,
       parenthese: 'parenthèse « ( » non fermée',
       parentheseFermante: 'parenthèse « ) » inattendue',
       execSansFin: (a) => `« ${a} » doit se terminer par « ; » (ou « {} + ») et contenir une commande`,
-      typeInvalide: (t) => `type inconnu : « ${t} » (f, d, l, b, c, p, s)`,
+      typeInvalide: (t) => `Argument inconnu pour -type : ${t}`,
       tailleInvalide: (t) => `taille invalide : « ${t} » (exemples : +10k, -2M, 100c)`,
       apresExpression: (a) => `les chemins doivent venir avant l’expression : « ${a} »`,
       supprimerCourant: (p) => `impossible de supprimer « ${p} » : c’est le dossier courant ou l’un de ses parents`,
@@ -86,7 +92,7 @@ export const terminalFr = {
       signal: (n) => ({ 1: 'Raccroché', 2: 'Interrompu', 3: 'Quitté', 6: 'Abandon', 9: 'Tué', 10: 'Signal utilisateur 1', 12: 'Signal utilisateur 2', 13: 'Tube cassé', 14: 'Alarme', 15: 'Terminé' })[n] ?? `Signal ${n}`,
       inexistante: (s) => `${s} : tâche inexistante`,
       pasFils: (p) => `le processus ${p} n’est pas un fils de ce shell`,
-      pasProcessus: (p) => `(${p}) - aucun processus de ce numéro`,
+      pasProcessus: (p) => `(${p}) - Aucun processus ayant ce numéro`,
       signalInvalide: (s) => `${s} : signal invalide`,
       pasDeControle: 'pas de contrôle de tâche',
       aucuneCourante: 'courante : tâche inexistante',
@@ -116,8 +122,8 @@ export const terminalFr = {
     erreurEcriture: 'erreur d\'écriture : descripteur de fichier incorrect',
     descripteurInvalide: 'Descripteur de fichier incorrect',
     redirectionAmbigue: 'redirection ambiguë',
-    aucunFichier: 'aucun fichier ou dossier de ce type',
-    estDossier: 'c’est un dossier',
+    aucunFichier: 'Aucun fichier ou dossier de ce nom',
+    estDossier: 'est un dossier',
     nonExecutable: 'impossible d’exécuter le fichier binaire',
     permissionRefusee: 'Permission non accordée',
     exprInvalide: 'expression invalide',
@@ -485,3 +491,6 @@ export const terminalFr = {
     resume: (d, f) => `${d} dossier${d > 1 ? 's' : ''}, ${f} fichier${f > 1 ? 's' : ''}`,
   },
 };
+
+// Les messages GNU précis (utilisés par les commandes) : hors des listes de textes, qui ne contiennent que des phrases à traduire
+Object.defineProperty(terminalFr.erreurs, 'gnu', { value: gnu, enumerable: false });

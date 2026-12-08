@@ -125,11 +125,11 @@ test('kill : signaux, numéros, erreurs en français et en anglais ; les tâches
   const m = await monde(terminalFr);
   const r = await m.lancer('kill 424242; echo "c=$?"; kill %4; echo "c=$?"; kill -FOO 1; echo "c=$?"; wait 424242; echo "c=$?"; jobs %7');
   assert.equal(r.sortie, 'c=1\nc=1\nc=1\nc=127\n');
-  assert.match(r.erreur, /kill : \(424242\) - aucun processus de ce numéro/);
-  assert.match(r.erreur, /kill : %4 : tâche inexistante/);
-  assert.match(r.erreur, /kill : FOO : signal invalide/);
-  assert.match(r.erreur, /wait : le processus 424242 n’est pas un fils de ce shell/);
-  assert.match(r.erreur, /jobs : %7 : tâche inexistante/);
+  assert.match(r.erreur, /kill: \(424242\) - Aucun processus ayant ce numéro/);
+  assert.match(r.erreur, /kill: %4 : tâche inexistante/);
+  assert.match(r.erreur, /kill: FOO : signal invalide/);
+  assert.match(r.erreur, /wait: le processus 424242 n’est pas un fils de ce shell/);
+  assert.match(r.erreur, /jobs: %7 : tâche inexistante/);
   const e = await monde(terminalEn);
   assert.match((await e.lancer('kill 424242')).erreur, /kill: \(424242\) - No such process/);
   assert.match((await e.lancer('kill %2')).erreur, /kill: %2: no such job/);

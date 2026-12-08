@@ -36,7 +36,7 @@ export function creerCommandesTexte(o) {
     if (!op) return;
     const motifs = [...E.valeurs];
     let reste = op.reste;
-    if (motifs.length === 0) { if (reste.length === 0) { ctx.err(T.erreurs.manque('grep', 'motif')); ctx.code = 2; return; } motifs.push(reste[0]); reste = reste.slice(1); }
+    if (motifs.length === 0) { if (reste.length === 0) { ctx.err(T.erreurs.gnu.divers('grepUsage')); ctx.code = 2; return; } motifs.push(reste[0]); reste = reste.slice(1); }
     const nombres = {};
     for (const k of ['A', 'B', 'C', 'm']) if (op.valeurs[k] !== undefined) { const v = nombreOk(op.valeurs[k]); if (v === null) { ctx.err(T.erreurs.nombre('grep', op.valeurs[k])); ctx.code = 2; return; } nombres[k] = v; }
     const apres = nombres.A ?? nombres.C ?? 0; const avant = nombres.B ?? nombres.C ?? 0;
@@ -198,7 +198,7 @@ export function creerCommandesTexte(o) {
     if (op.opts.has('u')) tri = tri.filter((l, k) => k === 0 || cmp(tri[k - 1], l) !== 0);
     const texte = tri.length > 0 ? `${tri.join('\n')}\n` : '';
     if (op.valeurs.o !== undefined) {
-      try { await disque.ecrire(chemin(op.valeurs.o), texte); } catch (e) { erreurDisque('sort', ctx, e, op.valeurs.o); }
+      try { await disque.ecrire(chemin(op.valeurs.o), texte, { creerParents: false }); } catch (e) { erreurDisque('sort', ctx, e, op.valeurs.o); }
     } else ctx.out(texte);
   }
 
@@ -241,7 +241,7 @@ export function creerCommandesTexte(o) {
     if (!op) return;
     const modeCar = op.valeurs.c !== undefined || op.valeurs.b !== undefined;
     const spec = op.valeurs.f ?? op.valeurs.c ?? op.valeurs.b;
-    if (spec === undefined) { ctx.err(T.erreurs.manque('cut', 'liste de champs (-f)')); ctx.code = 1; return; }
+    if (spec === undefined) { ctx.err(T.erreurs.gnu.divers('listeCut')); ctx.code = 1; return; }
     const plages = parseListe(spec);
     if (plages === null) { ctx.err(T.erreurs.nombre('cut', spec)); ctx.code = 1; return; }
     const prendre1 = (i) => plages.some(([a, b]) => i >= a && i <= b) !== (L.speciales.complement === true);
@@ -267,7 +267,7 @@ export function creerCommandesTexte(o) {
     const octets = op.valeurs.c !== undefined;
     const brutN = octets ? op.valeurs.c : (op.valeurs.n ?? '10');
     const m = /^([+-]?)(\d+)$/.exec(brutN);
-    if (!m) { ctx.err(T.erreurs.nombre(cmd, brutN)); ctx.code = 1; return; }
+    if (!m) { ctx.err(T.erreurs.gnu.divers('nombre', cmd, octets ? 'octets' : 'lignes', brutN)); ctx.code = 1; return; }
     const n = Number(m[2]); const signe = m[1];
     const ents = entrees(cmd, op.reste, ctx);
     const entetes = op.opts.has('v') || (ents.length > 1 && !op.opts.has('q'));
@@ -338,7 +338,7 @@ export function creerCommandesTexte(o) {
     while (args.length > 0) {
       const a = args.shift();
       if (a === '-u' || a === '--utc' || a === '--universal') utc = true;
-      else if (a === '-d' || a === '--date') { source = args.shift(); if (source === undefined) { ctx.err(T.erreurs.manque('date', 'date')); ctx.code = 1; return; } }
+      else if (a === '-d' || a === '--date') { source = args.shift(); if (source === undefined) { ctx.err(T.erreurs.gnu.divers('argumentOption', 'date', 'd')); ctx.code = 1; return; } }
       else if (a.startsWith('--date=')) source = a.slice(7);
       else if (a === '-r' || a === '--reference') { fichier = args.shift(); }
       else if (a === '-I' || a === '--iso-8601') iso = 'date';

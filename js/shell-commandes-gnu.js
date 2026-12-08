@@ -257,7 +257,7 @@ export function creerCommandesGnu(o) {
       else if (genre === '/') nouveau = Math.floor(depart / n) * n;
       else nouveau = Math.ceil(depart / n) * n;
       const bytes = new Uint8Array(nouveau); bytes.set(actuel.subarray(0, Math.min(nouveau, actuel.length)));
-      try { await disque.ecrire(c, bytes); } catch (e) { err(ctx, 'truncate', `cannot open ${citerToujours(nom)} for writing: ${texteDisque(e)}`); ctx.code = 1; }
+      try { await disque.ecrire(c, bytes, { creerParents: false }); } catch (e) { err(ctx, 'truncate', `cannot open ${citerToujours(nom)} for writing: ${texteDisque(e)}`); ctx.code = 1; }
     }
   }
 

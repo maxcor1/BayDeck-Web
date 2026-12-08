@@ -59,11 +59,11 @@ test('cat : option invalide → message dans la langue, code 1 (comme GNU cat), 
   const r1 = await fr.lancer('printf "a\\n" | cat -z');
   assert.equal(r1.code, 1);
   assert.equal(sortie(r1), '');
-  assert.match(erreur(r1), /cat : option invalide : « -z »/);
+  assert.match(erreur(r1), /cat : option invalide -- 'z'/);
   const en = await monde(terminalEn);
   const r2 = await en.lancer('printf "a\\n" | cat --nu');
   assert.equal(r2.code, 1);
-  assert.match(erreur(r2), /cat: invalid option: “--nu”/);
+  assert.match(erreur(r2), /cat: unrecognized option '--nu'/);
   fr.sh.fermer(); en.sh.fermer();
 });
 

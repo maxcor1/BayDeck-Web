@@ -1,0 +1,682 @@
+[
+ {
+  "src": "{ { ls /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ls: cannot access '/nonexistent': No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { ls -l /nonexistent a; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ls: cannot access '/nonexistent': No such file or directory\nls: cannot access 'a': No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { cat /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cat: /nonexistent: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d; cat d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cat: d: Is a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { rm /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rm: cannot remove '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d; rm d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rm: cannot remove 'd': Is a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { cp /nonexistent x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: cannot stat '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d; cp d x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: -r not specified; omitting directory 'd'\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mv /nonexistent x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mv: cannot stat '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d; mkdir d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mkdir: cannot create directory ‘d’: File exists\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir a/b/c; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mkdir: cannot create directory ‘a/b/c’: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { touch a/b; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "touch: cannot touch 'a/b': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { head /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "head: cannot open '/nonexistent' for reading: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { tail /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tail: cannot open '/nonexistent' for reading: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { wc /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "wc: /nonexistent: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { grep x /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "grep: /nonexistent: No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { sort /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "sort: cannot read: /nonexistent: No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { rmdir /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rmdir: failed to remove '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d; touch d/f; rmdir d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rmdir: failed to remove 'd': Directory not empty\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { ls -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ls: invalid option -- 'z'\nTry 'ls --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { cat --foo; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cat: unrecognized option '--foo'\nTry 'cat --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { rm; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rm: missing operand\nTry 'rm --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mkdir: missing operand\nTry 'mkdir --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { cp a; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: missing destination file operand after 'a'\nTry 'cp --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mv a; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mv: missing destination file operand after 'a'\nTry 'mv --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { ln -s; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: missing file operand\nTry 'ln --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { chmod 755 /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "chmod: cannot access '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { chmod; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "chmod: missing operand\nTry 'chmod --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { stat /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "stat: cannot statx '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { du /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "du: cannot access '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { find /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "find: ‘/nonexistent’: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { diff /nonexistent a; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "diff: /nonexistent: No such file or directory\ndiff: a: No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { sed p /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "sed: can't read /nonexistent: No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { awk 1 /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "awk: fatal: cannot open file `/nonexistent' for reading: No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { tee /nonexistent/f </dev/null; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tee: /nonexistent/f: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { basename; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "basename: missing operand\nTry 'basename --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { ln /nonexistent x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: failed to access '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { readlink /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { file /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "/nonexistent: cannot open `/nonexistent' (No such file or directory)\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { cut -f1 /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cut: /nonexistent: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { uniq /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "uniq: /nonexistent: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { tr; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tr: missing operand\nTry 'tr --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { touch -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "touch: invalid option -- 'z'\nTry 'touch --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { rm -r /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rm: cannot remove '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { ls -d /nonexistent; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ls: cannot access '/nonexistent': No such file or directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { cp -r /nonexistent x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: cannot stat '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d; cp /nonexistent d/; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: cannot stat '/nonexistent': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ls -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ls: invalid option -- 'z'\nTry 'ls --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ls --foo; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ls: unrecognized option '--foo'\nTry 'ls --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cp d x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: -r not specified; omitting directory 'd'\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cp f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: missing destination file operand after 'f'\nTry 'cp --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cp; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: missing file operand\nTry 'cp --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mv; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mv: missing file operand\nTry 'mv --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mv f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mv: missing destination file operand after 'f'\nTry 'mv --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; touch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "touch: missing file operand\nTry 'touch --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rmdir; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rmdir: missing operand\nTry 'rmdir --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rmdir -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rmdir: invalid option -- 'z'\nTry 'rmdir --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rm -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rm: invalid option -- 'z'\nTry 'rm --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rm -r; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rm: missing operand\nTry 'rm --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cp -r; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: missing file operand\nTry 'cp --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cp f f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: 'f' and 'f' are the same file\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cp f d f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: target 'f': Not a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mv f f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mv: 'f' and 'f' are the same file\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mkdir d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mkdir: cannot create directory ‘d’: File exists\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; chmod 999 f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "chmod: invalid mode: ‘999’\nTry 'chmod --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; chmod zzz f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "chmod: invalid mode: ‘zzz’\nTry 'chmod --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; chmod; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "chmod: missing operand\nTry 'chmod --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; chmod 755; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "chmod: missing operand after ‘755’\nTry 'chmod --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; tail -n x f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tail: invalid number of lines: ‘x’\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; head -n x f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "head: invalid number of lines: ‘x’\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; head -c x f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "head: invalid number of bytes: ‘x’\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; wc -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "wc: invalid option -- 'z'\nTry 'wc --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cut; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cut: you must specify a list of bytes, characters, or fields\nTry 'cut --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; tr; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tr: missing operand\nTry 'tr --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; tr a; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tr: missing operand after ‘a’\nTwo strings must be given when translating.\nTry 'tr --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; tr -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tr: invalid option -- 'z'\nTry 'tr --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; basename; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "basename: missing operand\nTry 'basename --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; dirname; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "dirname: missing operand\nTry 'dirname --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; diff; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "diff: missing operand after ‘diff’\ndiff: Try 'diff --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; diff f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "diff: missing operand after ‘f’\ndiff: Try 'diff --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; grep; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; tee -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tee: invalid option -- 'z'\nTry 'tee --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; seq; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "seq: missing operand\nTry 'seq --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; seq a; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "seq: invalid floating point argument: ‘a’\nTry 'seq --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; seq 1 2 3 4; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "seq: extra operand ‘4’\nTry 'seq --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; expr; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "expr: missing operand\nTry 'expr --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; date -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "date: invalid option -- 'z'\nTry 'date --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; date -d garbage; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "date: invalid date ‘garbage’\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; stat nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "stat: cannot statx 'nosuch': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; stat; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "stat: missing operand\nTry 'stat --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; du nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "du: cannot access 'nosuch': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; find nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "find: ‘nosuch’: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; find . -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "find: unknown predicate `-z'\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; find . -type z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "find: Unknown argument to -type: z\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; od nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "od: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; nl nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "nl: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; tac nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tac: failed to open 'nosuch' for reading: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rev nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rev: cannot open nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; paste nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "paste: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; comm nosuch f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "comm: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; sha256sum nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "sha256sum: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; md5sum nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "md5sum: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cksum nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cksum: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; base64 nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "base64: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; gzip nosuch; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "gzip: nosuch: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; env -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "env: invalid option -- 'z'\nTry 'env --help' for more information.\n[125]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; printenv -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "printenv: invalid option -- 'z'\nTry 'printenv --help' for more information.\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; sleep; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "sleep: missing operand\nTry 'sleep --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; sleep x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "sleep: invalid time interval ‘x’\nTry 'sleep --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; sleep -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "sleep: invalid option -- 'z'\nTry 'sleep --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; whoami x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "whoami: extra operand ‘x’\nTry 'whoami --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; uname -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "uname: invalid option -- 'z'\nTry 'uname --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mktemp -z; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mktemp: invalid option -- 'z'\nTry 'mktemp --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mktemp /nonexistent/x.XXXX; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mktemp: failed to create file via template ‘/nonexistent/x.XXXX’: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; truncate; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "truncate: you must specify either ‘--size’ or ‘--reference’\nTry 'truncate --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; truncate -s 1 nosuch/f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "truncate: cannot open 'nosuch/f' for writing: No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cat f/x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cat: f/x: Not a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ls f/x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ls: cannot access 'f/x': Not a directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mkdir f/x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mkdir: cannot create directory ‘f/x’: Not a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; touch f/x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "touch: cannot touch 'f/x': Not a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rmdir f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rmdir: failed to remove 'f': Not a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rmdir dne2; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rmdir: failed to remove 'dne2': Directory not empty\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ln f f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: failed to create hard link 'f': File exists\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ln -s f f; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: failed to create symbolic link 'f': File exists\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ln; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: missing file operand\nTry 'ln --help' for more information.\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ln nosuch x; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: failed to access 'nosuch': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ln f a/b; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: failed to create hard link 'a/b' => 'f': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; ln -s f a/b; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "ln: failed to create symbolic link 'a/b': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cp f a/b; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cp: cannot create regular file 'a/b': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; mv f a/b; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "mv: cannot move 'f' to 'a/b': No such file or directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; head d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "head: error reading 'd': Is a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; tail d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "tail: error reading 'd': Is a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; grep x d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "grep: d: Is a directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; sort d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "sort: read failed: d: Is a directory\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; rm d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "rm: cannot remove 'd': Is a directory\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { mkdir d dne2; echo hi > f; echo x > dne2/y; cat d; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "cat: d: Is a directory\n[1]\n",
+  "code": 0
+ }
+]

@@ -245,7 +245,7 @@ export function creerCommandesFichiers(o) {
       if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'script')); ctx.code = 1; return; }
       scripts.push(reste.shift());
     }
-    for (const f of fichiersScript) { const t = lireTexteFichier('sed', f, ctx); if (t === null) { ctx.code = 1; return; } scripts.push(t); }
+    for (const f of fichiersScript) { const t = lireTexteFichier('sed', f, ctx); if (t === null) { ctx.code = 2; return; } scripts.push(t); }
     let instructions;
     try { instructions = analyserSed(scripts.join('\n'), { etendu }); } catch (e) { erreurTexte('sed', ctx, e); return; }
     const lancer = (texte) => {
@@ -257,10 +257,10 @@ export function creerCommandesFichiers(o) {
         if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'fichier')); ctx.code = 1; return; }
         for (const f of reste) {
           const t = lireTexteFichier('sed', f, ctx);
-          if (t === null) { ctx.code = 1; continue; }
+          if (t === null) { ctx.code = 2; continue; }
           const r = lancer(t);
           if (enPlace !== '') await disque.ecrire(chemin(enPlace.includes('*') ? joindre(parent(chemin(f)), enPlace.replace('*', nomDe(f))) : `${chemin(f)}${enPlace}`), t);
-          try { await disque.ecrire(chemin(f), r.sortie); } catch (e) { erreurDisque('sed', ctx, e, f); }
+          try { await disque.ecrire(chemin(f), r.sortie, { creerParents: false }); } catch (e) { erreurDisque('sed', ctx, e, f); }
           if (r.code) ctx.code = r.code;
         }
         return;
@@ -278,7 +278,7 @@ export function creerCommandesFichiers(o) {
     if (!op) return;
     const [s1, s2 = null] = op.reste;
     if (s1 === undefined) { ctx.err(T.erreurs.manque('tr', 'ensemble de caractères')); ctx.code = 1; return; }
-    if (s2 === null && !op.opts.has('d') && !op.opts.has('s')) { ctx.err(T.erreurs.manque('tr', 'second ensemble de caractères')); ctx.code = 1; return; }
+    if (s2 === null && !op.opts.has('d') && !op.opts.has('s')) { ctx.err(T.erreurs.gnu.divers('trDeux', s1)); ctx.err(T.erreurs.gnu.essayer('tr')); ctx.code = 1; return; }
     if (ctx.stdin === null) return;
     try { ctx.out(trTexte(ctx.stdin, s1, op.opts.has('d') ? null : s2, { supprimer: op.opts.has('d'), compresser: op.opts.has('s'), complementer: op.opts.has('c') || op.opts.has('C') })); } catch (e) { erreurTexte('tr', ctx, e); }
   }
@@ -289,7 +289,7 @@ export function creerCommandesFichiers(o) {
     if (!L) return;
     const op = options('diff', L.args, ['u', 'i', 'b', 'w', 'q', 'r', 's', 'N'], ['U'], ctx);
     if (!op) return;
-    if (op.reste.length !== 2) { ctx.err(T.erreurs.manque('diff', op.reste.length === 0 ? 'fichier' : 'second fichier')); ctx.code = 2; return; }
+    if (op.reste.length !== 2) { ctx.err(T.erreurs.gnu.divers('diffManque', op.reste.length === 0 ? 'diff' : op.reste.at(-1))); ctx.code = 2; return; }
     let contexte = 3;
     const brut = op.valeurs.U ?? (typeof L.speciales.unifie === 'string' ? L.speciales.unifie : undefined);
     if (brut !== undefined) { const v = nombreOk(brut); if (v === null) { ctx.err(T.erreurs.nombre('diff', brut)); ctx.code = 2; return; } contexte = v; }
@@ -340,7 +340,7 @@ export function creerCommandesFichiers(o) {
     };
     let [nomA, nomB] = op.reste;
     let cA = chemin(nomA); let cB = chemin(nomB);
-    if (!op.opts.has('N')) for (const [n, c] of [[nomA, cA], [nomB, cB]]) if (!existe(c)) { ctx.err(T.erreurs.introuvable('diff', n)); ctx.code = 2; return; }
+    if (!op.opts.has('N')) { let absent = false; for (const [n, c] of [[nomA, cA], [nomB, cB]]) if (!existe(c)) { ctx.err(T.erreurs.introuvable('diff', n)); ctx.code = 2; absent = true; } if (absent) return; }
     if (type(cA) === 'dossier' && type(cB) === 'dossier') comparerDossiers(nomA, cA, nomB, cB);
     else {
       if (type(cA) === 'dossier') { nomA = `${nomA.replace(/\/$/, '')}/${nomDe(cB)}`; cA = joindre(cA, nomDe(cB)); }
@@ -409,7 +409,7 @@ export function creerCommandesFichiers(o) {
       try {
         if (type(c) === 'dossier') throw new ErreurDisque('dossier', c, { chemin: c });
         const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(lireOctets(c)) : '';
-        await disque.ecrire(c, avant + texte);
+        await disque.ecrire(c, avant + texte, { creerParents: false });
       } catch (e) { erreurDisque('tee', ctx, e, f); }
     }
     ctx.out(texte);
@@ -424,9 +424,11 @@ export function creerCommandesFichiers(o) {
       else if (a === '-s' || a === '--separator') { sep = echappements(args.shift() ?? '\n', { arret: false }).texte; }
       else if (a.startsWith('-s') && a.length > 2) sep = echappements(a.slice(2), { arret: false }).texte;
       else if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(a)) nombres.push(a);
-      else { ctx.err(T.erreurs.option('seq', a)); ctx.code = 1; return; }
+      else if (/^-[A-Za-z-]/.test(a) && !/^-\d/.test(a)) { ctx.err(T.erreurs.option('seq', a)); ctx.code = 1; return; }
+      else { ctx.err(T.erreurs.gnu.divers('flottant', 'seq', a)); ctx.code = 1; return; }
     }
-    if (nombres.length === 0 || nombres.length > 3) { ctx.err(T.erreurs.manque('seq', 'nombre')); ctx.code = 1; return; }
+    if (nombres.length === 0) { ctx.err(T.erreurs.manque('seq', 'nombre')); ctx.code = 1; return; }
+    if (nombres.length > 3) { ctx.err(T.erreurs.gnu.divers('operandeSupp', 'seq', nombres[3])); ctx.code = 1; return; }
     const [debut, pas, fin] = nombres.length === 1 ? ['1', '1', nombres[0]] : nombres.length === 2 ? [nombres[0], '1', nombres[1]] : nombres;
     const d = Number(debut); const p = Number(pas); const f = Number(fin);
     if (p === 0) { ctx.err(T.erreurs.nombre('seq', pas)); ctx.code = 1; return; }
@@ -489,7 +491,7 @@ export function creerCommandesFichiers(o) {
       const dire = (d) => ctx.out(`${op.opts.has('b') ? '' : `${arg}: `}${d}\n`);
       const li = op.opts.has('L') ? null : infoLienDe(c); // sans -L, un lien est décrit lui-même
       if (li?.lien) { dire(existe(c) || !li.cible ? `symbolic link to ${li.cible}` : `broken symbolic link to ${li.cible}`); continue; }
-      if (!existe(c)) { ctx.err(T.erreurs.introuvable('file', arg)); ctx.code = 1; continue; }
+      if (!existe(c)) { dire(`cannot open \`${arg}' (${T.erreurs.introuvable('', arg).replace(/^: .*: /, '')})`); continue; } // comme `file` : sur la sortie, code 0
       if (type(c) === 'dossier') { dire('directory'); continue; }
       const b = lireOctets(c);
       if (b.length === 0) { dire('empty'); continue; }

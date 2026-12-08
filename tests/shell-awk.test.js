@@ -34,7 +34,7 @@ test('awk : erreurs de syntaxe et d\'exécution, en français et en anglais, san
   assert.match(a.erreur, /awk: division by zero/);
   assert.match(a.erreur, /function “foo” is not defined/);
   const b = await fr.lancer('awk "BEGIN { print 1 / 0 }"; awk "BEGIN { print }" ; awk');
-  assert.match(b.erreur, /awk : division par zéro/);
+  assert.match(b.erreur, /awk: division par zéro/);
   assert.match(b.erreur, /aucun programme donné/);
   en.sh.fermer(); fr.sh.fermer();
 });

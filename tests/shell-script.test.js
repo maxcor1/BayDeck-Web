@@ -185,7 +185,7 @@ test('scripts : sh fichier, ./fichier, source, arguments, eval, alias, type', as
   assert.equal(await sortie(m, 'alias ll="ls -1"; ll; type ll'), 'lib.sh\ns.sh\nll est un alias pour « ls -1 »\n');
   assert.equal(await sortie(m, 'unalias ll; ll'), '');
   assert.match((await m.lancer('ll')).erreur, /introuvable/);
-  assert.match((await m.lancer('./nope.sh')).erreur, /aucun fichier/);
+  assert.match((await m.lancer('./nope.sh')).erreur, /Aucun fichier/);
   assert.equal(await sortie(m, 'f() { :; }; type f; type -t f; type -t cat; type -t nope'), 'f est une fonction\nf () \n{ \n    :\n}\nfunction\nfile\n'); // comme bash : « type » montre aussi le corps
   assert.equal(await sortie(m, 'command -v cat; command echo direct'), '/usr/bin/cat\ndirect\n');
 });

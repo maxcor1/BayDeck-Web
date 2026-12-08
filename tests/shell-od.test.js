@@ -128,7 +128,7 @@ test('od : option invalide ou fichier absent → message dans la langue, code 1 
   const r1 = await fr.lancer('printf "a" | od -z');
   assert.equal(r1.code, 1);
   assert.equal(sortie(r1), '');
-  assert.match(erreur(r1), /od : option invalide : « -z »/);
+  assert.match(erreur(r1), /od : option invalide -- 'z'/);
   const r2 = await fr.lancer('od absent');
   assert.equal(r2.code, 1);
   assert.equal(sortie(r2), '', 'aucune entrée lisible : même pas l\'adresse de fin');
@@ -138,7 +138,7 @@ test('od : option invalide ou fichier absent → message dans la langue, code 1 
   const en = await monde(terminalEn);
   const r4 = await en.lancer('printf "a" | od --nope');
   assert.equal(r4.code, 1);
-  assert.match(erreur(r4), /od: invalid option: “--nope”/);
+  assert.match(erreur(r4), /od: unrecognized option '--nope'/);
   en.sh.fermer();
 });
 

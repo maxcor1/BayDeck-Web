@@ -153,7 +153,7 @@ export function creerFind(o) {
           return action((f) => { lot.chemins.push(f.disp); return true; });
         }
         default:
-          if (a.startsWith('-')) throw new ErreurFind(T.erreurs.option('find', a));
+          if (a.startsWith('-')) throw fe(T.find.predicatInconnu(a));
           throw fe(T.find.apresExpression(a));
       }
     }

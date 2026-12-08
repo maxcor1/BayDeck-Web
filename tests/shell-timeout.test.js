@@ -92,8 +92,8 @@ test('timeout : messages d\'erreur dans la langue, code 125 ; commande inconnue 
   const fr = await monde(terminalFr);
   const r1 = await fr.lancer('timeout -z 1 true');
   assert.equal(r1.code, 125);
-  assert.match(erreur(r1), /timeout : option invalide : « -z »/);
-  assert.match(erreur(r1), /Try 'timeout --help'/);
+  assert.match(erreur(r1), /timeout : option invalide -- 'z'/);
+  assert.match(erreur(r1), /Saisissez « timeout --help »/);
   const r2 = await fr.lancer('timeout 1 inconnue');
   assert.equal(r2.code, 127);
   assert.match(erreur(r2), /failed to run command ‘inconnue’/);

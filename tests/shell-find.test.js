@@ -46,13 +46,13 @@ test('find : motifs (* traverse les /, [] , \\, classes niées)', () => {
 
 test('find : messages d\'erreur de l\'expression (FR et EN)', async () => {
   const m = await monde();
-  for (const [l, re] of [['find . -type x', /type inconnu/], ['find . -name', /argument manquant pour « -name »/], ['find . -exec echo {}', /doit se terminer par/], ["find . '(' -name a", /non fermée/], ['find . -foo', /option invalide : « -foo »/], ['find . -size 1x', /taille invalide/], ['find . -maxdepth x', /nombre invalide/], ['find . -newer nope', /nope : aucun fichier/]]) {
+  for (const [l, re] of [['find . -type x', /Argument inconnu pour -type/], ['find . -name', /argument manquant pour « -name »/], ['find . -exec echo {}', /doit se terminer par/], ["find . '(' -name a", /non fermée/], ['find . -foo', /prédicat inconnu « -foo »/], ['find . -size 1x', /taille invalide/], ['find . -maxdepth x', /nombre invalide/], ['find . -newer nope', /« nope »: Aucun fichier/]]) {
     const r = await m.lancer(l);
     assert.equal(r.code, 1, l); assert.match(r.erreur, re, l); assert.doesNotMatch(r.erreur, /find : find/, l);
     assert.equal(r.sortie, '', `${l} : rien n'est affiché si l'expression est fausse`);
   }
   const en = await monde(terminalEn);
-  assert.match((await en.lancer('find . -type x')).erreur, /unknown type: 'x'/);
+  assert.match((await en.lancer('find . -type x')).erreur, /Unknown argument to -type: x/);
   assert.match((await en.lancer('find . -exec echo {}')).erreur, /must end with/);
 });
 

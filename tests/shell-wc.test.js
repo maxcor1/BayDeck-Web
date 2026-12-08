@@ -87,11 +87,11 @@ test('wc : option invalide → message dans la langue, code 1, rien sur la sorti
   const r1 = await fr.lancer('printf "a\\n" | wc -z');
   assert.equal(r1.code, 1);
   assert.equal(sortie(r1), '');
-  assert.match(erreur(r1), /wc : option invalide : « -z »/);
+  assert.match(erreur(r1), /wc : option invalide -- 'z'/);
   const en = await monde(terminalEn);
   const r2 = await en.lancer('printf "a\\n" | wc --foo');
   assert.equal(r2.code, 1);
-  assert.match(erreur(r2), /wc: invalid option: “--foo”/);
+  assert.match(erreur(r2), /wc: unrecognized option '--foo'/);
   fr.sh.fermer(); en.sh.fermer();
 });
 
