@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
 const COMMANDES = ['ls', 'cat', 'mkdir', 'touch', 'rm', 'rmdir', 'cp', 'mv', 'head', 'tail', 'mktemp', 'timeout', 'yes', 'od', 'wc', 'grep', 'awk', 'find', 'sort', 'uniq', 'cut', 'sed', 'tr', 'diff',
-  'tac', 'rev', 'nl', 'paste', 'comm', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'chmod', 'ln', 'readlink',
+  'tac', 'rev', 'nl', 'paste', 'comm', 'cmp', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'chmod', 'ln', 'readlink',
   'printenv', 'stat', 'du', 'basename', 'dirname', 'date', 'whoami', 'env', 'sleep', 'expr', 'xargs'];
 const env = { ...process.env, LC_ALL: 'C.UTF-8' };
 const lignes = [];

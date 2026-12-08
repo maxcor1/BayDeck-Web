@@ -1,0 +1,57 @@
+[
+ {
+  "src": "{ set -C; echo a > f; echo b > f 2>/dev/null; echo $?; cat f; echo c >| f; cat f; echo d >> f; cat f\n} | cat",
+  "sortie": "1\na\nc\nc\nd\n",
+  "code": 0
+ },
+ {
+  "src": "{ set -o noclobber; echo a > f; echo b > f 2>/dev/null; echo $?; set +o noclobber; echo b > f; cat f; set -o | grep noclobber\n} | cat",
+  "sortie": "1\nb\nnoclobber      \toff\n",
+  "code": 0
+ },
+ {
+  "src": "{ set -C; echo a > /dev/null; echo ok; echo x &> g; echo y &> g 2>/dev/null; echo $?\n} | cat",
+  "sortie": "ok\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ set -C; echo a > f; { echo b > f; } 2>/dev/null; echo $?; (echo c > f) 2>/dev/null; echo $?; echo d | tee f > /dev/null; cat f; echo e > g; echo f > g 2>/dev/null; cat g\n} | cat",
+  "sortie": "1\n1\nd\ne\n",
+  "code": 0
+ },
+ {
+  "src": "{ set -C; mkdir d; echo a > d 2>/dev/null; echo $?; touch t; echo x > t 2>/dev/null; echo $?; echo x >| t; cat t; set +C; echo y > t; cat t\n} | cat",
+  "sortie": "1\n1\nx\ny\n",
+  "code": 0
+ },
+ {
+  "src": "{ set -a; x=1; y=2; env | grep -E '^(x|y)=' | sort; set +a; z=3; env | grep -c '^z='\n} | cat",
+  "sortie": "x=1\ny=2\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ set -o allexport; f() { w=9; }; f; env | grep '^w='; set -o | grep allexport; set +o allexport; v=1; env | grep -c '^v='\n} | cat",
+  "sortie": "w=9\nallexport      \ton\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ set -a; for i in 1 2; do :; done; env | grep '^i='; read r <<< hi; env | grep '^r='; declare q=5; env | grep '^q='\n} | cat",
+  "sortie": "i=2\nr=hi\nq=5\n",
+  "code": 0
+ },
+ {
+  "src": "{ shopt -s xpg_echo; echo 'a\\tb'; echo -e 'a\\tb'; echo -n 'x\\ty'; echo; shopt -u xpg_echo; echo 'a\\tb'\n} | cat",
+  "sortie": "a\tb\na\tb\nx\ty\na\\tb\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; stat --printf '%n|%s\\n' f; stat --printf='%n|%a\\n' f; stat -c '%n %s' f; stat -c '%a %A' f; stat --format='%F' f\n} | cat",
+  "sortie": "f|3\nf|644\nf 3\n644 -rw-r--r--\nregular file\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > f; ln -s f l; stat -c '%F %N' l; stat -L -c '%F' l; mkdir d; stat -c '%F' d; : > e; stat -c '%F' e\n} | cat",
+  "sortie": "symbolic link l -> f\nregular file\ndirectory\nregular empty file\n",
+  "code": 0
+ }
+]

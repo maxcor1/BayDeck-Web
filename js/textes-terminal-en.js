@@ -269,6 +269,7 @@ export const terminalEn = {
       nl: 'nl [-b a|t|n] [-n ln|rn|rz] [-w N] [-s sep] [-v N] [file…]: numbers lines',
       paste: 'paste [-s] [-d list] file…: merges files column by column',
       comm: 'comm [-123] file1 file2: compares two sorted files',
+      cmp: 'cmp [-bls] [-i skip] [-n bytes] file1 [file2]: compares two files byte by byte',
       tee: 'tee [-a] file…: copies the input to files and to the screen',
       seq: 'seq [-w] [-s sep] [first [step]] last: prints a sequence of numbers',
       cal: 'cal [[month] year]: shows the calendar',

@@ -291,7 +291,7 @@ export function creerCommandesTexte(o) {
 
   // ===================================================================================================== echo / printf
   function echo(ctx) {
-    let args = ctx.args; let nl = true; let esc = false;
+    let args = ctx.args; let nl = true; let esc = ctx.xpgEcho === true; // « shopt -s xpg_echo » : les échappements sont lus sans -e
     while (args.length > 0 && /^-[neE]+$/.test(args[0])) {
       for (const ch of args[0].slice(1)) { if (ch === 'n') nl = false; else esc = ch === 'e'; }
       args = args.slice(1);

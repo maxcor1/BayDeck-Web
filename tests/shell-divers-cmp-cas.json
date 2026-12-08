@@ -1,0 +1,87 @@
+[
+ {
+  "src": "{ printf 'abc\\n' > a; printf 'abd\\n' > b; cmp a b; echo $?; cmp a a; echo $?; cmp -s a b; echo $?; cmp -l a b\n} | cat",
+  "sortie": "a b differ: byte 3, line 1\n1\n0\n1\n3 143 144\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\nxyz\\n' > a; printf 'abc\\nxyw\\n' > b; cmp a b; cmp -b a b; cmp -i 4 a b; cmp -n 5 a b; echo $?\n} | cat",
+  "sortie": "a b differ: byte 7, line 2\na b differ: byte 7, line 2 is 172 z 167 w\na b differ: byte 3, line 1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' > a; printf 'abcd' > b; cmp a b 2>/dev/null; echo $?; cmp b a 2>/dev/null; echo $?; cmp a nofile 2>/dev/null; echo $?\n} | cat",
+  "sortie": "1\n1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\n' > a; printf 'abc\\nd' > b; printf 'abc' > c; : > e; for p in \"a b\" \"b a\" \"a c\" \"a e\" \"e a\" \"e e\" \"a a\"; do cmp $p 2>&1; echo \"$p => $?\"; done\n} | cat",
+  "sortie": "cmp: EOF on ‘a’ after byte 4, line 1\na b => 1\ncmp: EOF on ‘a’ after byte 4, line 1\nb a => 1\ncmp: EOF on ‘c’ after byte 3, in line 1\na c => 1\ncmp: EOF on ‘e’ which is empty\na e => 1\ncmp: EOF on ‘e’ which is empty\ne a => 1\ne e => 0\na a => 0\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\n' > a; printf 'a\\001c\\n' > b; cmp -l a b; cmp -b a b; cmp -lb a b; cmp --verbose a b; cmp --print-bytes a b; cmp --quiet a b; echo $?\n} | cat",
+  "sortie": "2 142   1\na b differ: byte 2, line 1 is 142 b   1 ^A\n2 142 b      1 ^A\n2 142   1\na b differ: byte 2, line 1 is 142 b   1 ^A\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a\\177c\\n' > a; printf 'a\\001c\\n' > b; cmp -b a b; cmp -lb a b\n} | cat",
+  "sortie": "a b differ: byte 2, line 1 is 177 ^?   1 ^A\n2 177 ^?     1 ^A\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\nabc\\nabc\\n' > a; printf 'abc\\nabc\\nabd\\n' > b; cmp a b; cmp -l a b; cmp -i 8 a b; echo $?; cmp -i 8:7 a b; cmp -n 10 a b; echo $?; cmp -n 11 a b\n} | cat",
+  "sortie": "a b differ: byte 11, line 3\n11 143 144\na b differ: byte 3, line 1\n1\na b differ: byte 1, line 1\n0\na b differ: byte 11, line 3\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\n' > a; printf 'abd\\n' > b; cmp a b 1 1; cmp a b 2 2 2>/dev/null; echo $?; cmp a b 0 0; cmp a b 1k 2>&1; echo $?\n} | cat",
+  "sortie": "a b differ: byte 2, line 1\na b differ: byte 1, line 1\n1\na b differ: byte 3, line 1\ncmp: EOF on ‘a’ which is empty\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\n' > a; printf 'abd\\n' > b; cmp a 2>&1; echo $?; cmp 2>&1; echo $?; cmp a b c 2>&1; echo $?; cmp a b 1 2 3 2>&1; echo $?\n} | cat",
+  "sortie": "cmp: EOF on ‘-’ which is empty\n1\ncmp: missing operand after ‘cmp’\ncmp: Try 'cmp --help' for more information.\n2\ncmp: invalid --ignore-initial value ‘c’\ncmp: Try 'cmp --help' for more information.\n2\ncmp: extra operand ‘3’\ncmp: Try 'cmp --help' for more information.\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\n' > a; printf 'abd\\n' > b; cmp -z a b 2>&1; echo $?; cmp -sl a b 2>&1; echo $?; cmp -i x a b 2>&1; echo $?; cmp -n x a b 2>&1; echo $?; cmp --nope a b 2>&1; echo $?\n} | cat",
+  "sortie": "cmp: invalid option -- 'z'\ncmp: Try 'cmp --help' for more information.\n2\ncmp: options -l and -s are incompatible\ncmp: Try 'cmp --help' for more information.\n2\ncmp: invalid --ignore-initial value ‘x’\ncmp: Try 'cmp --help' for more information.\n2\ncmp: invalid --bytes value ‘x’\ncmp: Try 'cmp --help' for more information.\n2\ncmp: unrecognized option '--nope'\ncmp: Try 'cmp --help' for more information.\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\n' > a; printf 'abd\\n' > b; cat a | cmp - b; cat b | cmp a -; cmp a - < b; cmp - - < a; echo $?\n} | cat",
+  "sortie": "- b differ: byte 3, line 1\na - differ: byte 3, line 1\na - differ: byte 3, line 1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\n' > a; cmp a nofile 2>&1; echo $?; mkdir d; cmp a d 2>&1; echo $?\n} | cat",
+  "sortie": "cmp: nofile: No such file or directory\n2\ncmp: d: Is a directory\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '%3000s' '' | tr ' ' a > a; printf '%3000s' '' | tr ' ' a | sed 's/a$/b/' > b; cmp a b; cmp -l a b; cmp -n 2999 a b; echo $?; cmp -n 3k a b; cmp -n 0x10 a b; echo $?; cmp -n 010 a b; echo $?\n} | cat",
+  "sortie": "a b differ: byte 3000, line 1\n3000 141 142\n0\na b differ: byte 3000, line 1\n0\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a\\nb\\nc\\n' > a; printf 'a\\nb\\nd\\n' > b; cmp a b; cmp -b a b; printf 'a\\n\\n\\nc' > c; printf 'a\\n\\n\\nd' > d; cmp c d\n} | cat",
+  "sortie": "a b differ: byte 5, line 3\na b differ: byte 5, line 3 is 143 c 144 d\nc d differ: byte 5, line 4\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'xxxxxxxxxx' > a; printf 'xxxxxxxxxy' > b; cmp -l a b; printf 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' > c; printf 'xyxxxxxxxxxxxxxxxxxxxxxxxxxxxx' > d; cmp -l c d; cmp -l a c 2>&1\n} | cat",
+  "sortie": "10 170 171\n 2 170 171\ncmp: EOF on ‘a’ after byte 10\n",
+  "code": 0
+ },
+ {
+  "src": "{ cmp --help | head -2; cmp --version | head -1; cmp --bytes=2 /dev/null /dev/null; echo $?\n} | cat",
+  "sortie": "Usage: cmp [OPTION]... FILE1 [FILE2 [SKIP1 [SKIP2]]]\nCompare two files byte by byte.\ncmp (GNU diffutils) 3.12\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'aXc' > a; printf 'aYc' > b; cmp --ignore-initial=1:1 a b; cmp --bytes 1 a b; echo $?; cmp --ig=1 a b; cmp --by=2 a b; echo $?\n} | cat",
+  "sortie": "a b differ: byte 1, line 1\n0\na b differ: byte 1, line 1\na b differ: byte 2, line 1\n1\n",
+  "code": 0
+ }
+]

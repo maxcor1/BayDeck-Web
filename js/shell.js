@@ -5,8 +5,9 @@
 import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
 import { decoderBrut } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
-import { analyserOptionsCat, catTexte, lireDate } from './shell-texte.js';
+import { analyserOptionsCat, catTexte, lireDate, formaterDate } from './shell-texte.js';
 import { analyserOptionsTouch, lireStampTouch } from './shell-touch.js';
+import { analyserOptionsCmp, comparerCmp } from './shell-cmp.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
 import { analyserOptionsOd, formaterOd, chainesOd } from './shell-od.js';
 import { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard } from './shell-mktemp.js';
@@ -19,7 +20,7 @@ import { creerFind } from './shell-find.js';
 import { creerAwk } from './shell-awk.js';
 import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
-import { estIncomplet } from './shell-analyse.js';
+import { estIncomplet, decoderAnsiC } from './shell-analyse.js';
 
 export const LIMITE_SORTIE = LIMITE;
 
@@ -195,16 +196,25 @@ export function creerShell(optionsShell) {
   /** Les « %x » de `stat -c` : n nom, N nom (avec « -> cible » pour un lien), s taille, F genre, a droits en octal, A droits en texte, h liens, U/G nom, u/g numéro, Y/y/X/x/Z/z dates… */
   function formaterStat(format, arg, i) {
     const user = env.get('USER') ?? 'dev'; const secondes = Math.floor((i.modifie || 0) / 1000);
-    const date = (ms) => `${new Date(ms || 0).toISOString().slice(0, 19).replace('T', ' ')}.000000000 +0000`;
+    const date = (ms) => formaterDate(new Date(ms || 0), '%F %T.%N %z'); // l'heure locale, comme stat
+    const taille = i.type === 'dossier' ? 4096 : i.taille;
+    const inode = (() => { try { return String(disque.inode(i.chemin ?? '/')); } catch { return '0'; } })();
     const genre = i.lien ? 'symbolic link' : i.type === 'dossier' ? 'directory' : i.taille === 0 ? 'regular empty file' : 'regular file';
     const lettre = i.lien ? 'l' : i.type === 'dossier' ? 'd' : '-';
     const mode = i.mode ?? (i.type === 'dossier' ? 0o755 : 0o644);
     const code = (c) => ({
-      n: arg, N: i.lien ? `${citerSiBesoin(arg)} -> ${citerSiBesoin(i.cible)}` : citerSiBesoin(arg), s: String(i.taille), F: genre, a: (mode & 0o7777).toString(8), A: `${lettre}${droitsTexte(mode)}`, h: String(i.liens ?? 1),
+      n: arg, N: i.lien ? `${citerSiBesoin(arg)} -> ${citerSiBesoin(i.cible)}` : citerSiBesoin(arg), s: String(taille), F: genre, a: (mode & 0o7777).toString(8), A: `${lettre}${droitsTexte(mode)}`, h: String(i.liens ?? 1),
       U: user, G: user, u: '1000', g: '1000', Y: String(secondes), y: date(i.modifie), X: String(secondes), x: date(i.modifie), Z: String(secondes), z: date(i.modifie), W: String(secondes), w: date(i.modifie),
-      b: String(Math.ceil(i.taille / 512)), B: '512', o: '4096', d: '0', D: '0', i: '0', f: (mode | (i.type === 'dossier' ? 0o40000 : i.lien ? 0o120000 : 0o100000)).toString(16), t: '0', T: '0', m: '/', C: '?', '%': '%',
+      b: String(i.type === 'dossier' ? 8 : Math.ceil(i.taille / 4096) * 8), B: '512', o: '4096', d: '0', D: '0', i: inode, f: (mode | (i.type === 'dossier' ? 0o40000 : i.lien ? 0o120000 : 0o100000)).toString(16), t: '0', T: '0', m: '/', C: '?', '%': '%',
     })[c];
     return format.replace(/%(.)/g, (m, c) => code(c) ?? m);
+  }
+
+  /** `stat` sans -c : le texte de GNU (fichier, taille, blocs, droits, propriétaire, quatre dates). */
+  function statDefaut(arg, i) {
+    const f = (c) => formaterStat(`%${c}`, arg, i);
+    const mode = (i.mode ?? (i.type === 'dossier' ? 0o755 : 0o644)) & 0o7777;
+    return `  File: ${f('N')}\n  Size: ${f('s').padEnd(10)}\tBlocks: ${f('b').padEnd(10)} IO Block: ${f('o').padEnd(6)} ${f('F')}\nDevice: 0,0\tInode: ${f('i').padEnd(10)}  Links: ${f('h')}\nAccess: (${mode.toString(8).padStart(4, '0')}/${f('A')})  Uid: (${f('u').padStart(5)}/${f('U').padStart(8)})   Gid: (${f('g').padStart(5)}/${f('G').padStart(8)})\nAccess: ${f('x')}\nModify: ${f('y')}\nChange: ${f('z')}\n Birth: ${f('w')}\n`;
   }
 
   const nombreOk = (v) => /^\d+$/.test(v) ? Number(v) : null;
@@ -408,6 +418,24 @@ export function creerShell(optionsShell) {
       }
       ctx.out(`${nom}\n`);
     },
+    cmp(ctx) {
+      const o = analyserOptionsCmp(ctx.args);
+      if (o.erreur) { ctx.err(T.erreurs.autre('cmp', o.erreur)); if (o.aide) ctx.err(T.erreurs.autre('cmp', "Try 'cmp --help' for more information.")); ctx.code = 2; return; }
+      const lire = (nom) => {
+        if (nom === '-') return new TextEncoder().encode(ctx.stdin ?? '');
+        if (nom === '/dev/null') return new Uint8Array();
+        const c = chemin(nom);
+        if (!existe(c)) { ctx.err(T.erreurs.autre('cmp', `${nom}: No such file or directory`)); return null; }
+        if (type(c) === 'dossier') { ctx.err(T.erreurs.autre('cmp', `${nom}: Is a directory`)); return null; }
+        return lireOctets(c);
+      };
+      const d1 = lire(o.f1); const d2 = d1 === null ? null : lire(o.f2);
+      if (d1 === null || d2 === null) { ctx.code = 2; return; }
+      const r = comparerCmp(d1, d2, o, o.f1, o.f2);
+      if (r.sortie) ctx.out(r.sortie);
+      if (r.erreur) ctx.err(T.erreurs.autre('cmp', r.erreur));
+      ctx.code = r.code;
+    },
     od(ctx) {
       const o = analyserOptionsOd(ctx.args);
       if (o.erreur) { // GNU od : code 1
@@ -439,7 +467,7 @@ export function creerShell(optionsShell) {
       ctx.out(r.sortie);
     },
     stat(ctx) {
-      const args = [...ctx.args]; let format = null; let suivre = false; let terse = false; const fichiers = []; let fin = false;
+      const args = [...ctx.args]; let format = null; let suivre = false; let terse = false; let sansLigne = false; const fichiers = []; let fin = false;
       for (let k = 0; k < args.length; k++) {
         const a = args[k];
         if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
@@ -448,6 +476,8 @@ export function creerShell(optionsShell) {
         else if (a === '-t' || a === '--terse') terse = true;
         else if (a === '-c' || a === '--format') format = args[++k] ?? '';
         else if (a.startsWith('--format=')) format = a.slice(9);
+        else if (a === '--printf') { format = decoderAnsiC(args[++k] ?? ''); sansLigne = true; }
+        else if (a.startsWith('--printf=')) { format = decoderAnsiC(a.slice(9)); sansLigne = true; }
         else if (a.startsWith('-c') && a.length > 2) format = a.slice(2);
         else { ctx.err(T.erreurs.option('stat', a)); ctx.code = 1; return; }
       }
@@ -458,8 +488,8 @@ export function creerShell(optionsShell) {
         if (!existe(c) && l === null) { ctx.err(T.erreurs.introuvable('stat', arg)); ctx.code = 1; continue; }
         const i = l ?? disque.info(c);
         if (terse && format === null) format = '%n %s %b %f %u %g %D %i %h %t %T %X %Y %Z %W %o';
-        if (format !== null) { ctx.out(`${formaterStat(format, arg, i)}\n`); continue; }
-        ctx.out(`${arg}  ${i.type === 'dossier' ? T.ls.dossier : T.ls.fichier}  ${i.taille} o  ${new Date(i.modifie || 0).toISOString().slice(0, 19).replace('T', ' ')}\n`);
+        if (format !== null) { ctx.out(`${formaterStat(format, arg, i)}${sansLigne ? '' : '\n'}`); continue; }
+        ctx.out(statDefaut(arg, { ...i, chemin: c }));
       }
     },
     du(ctx) {

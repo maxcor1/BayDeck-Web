@@ -241,7 +241,12 @@ export function creerInterprete(h) {
     const un = (c, haut) => { const r = haut ? c.toUpperCase() : c.toLowerCase(); return [...r].length === 1 ? r : (haut ? c : String.fromCodePoint(r.codePointAt(0))); }; // « İ » en minuscules : « i » (table simple de la bibliothèque C)
     return [...valeur].map((c, i) => un(c, k === 'u' || (k === 'c' && i === 0))).join('');
   }
+  /** Une affectation ; avec « set -a » (allexport), la variable est aussi exportée. */
   function affecter(nom, valeur) {
+    affecterBrut(nom, valeur);
+    if (options.autres.allexport === true && /^[A-Za-z_]\w*$/.test(nom)) exportes.add(nomDeBase(nom));
+  }
+  function affecterBrut(nom, valeur) {
     if (refsActives) {
       const r = refDe(nom);
       if (r && r.cible === '') { r.cible = valeur; return; } // « declare -n r » sans cible : la première valeur donnée la désigne
@@ -809,8 +814,12 @@ export function creerInterprete(h) {
     let entree = io.entree;
     const fichiers = new Map();
     const echecs = [];
-    const dest = async (texte, ajout) => {
+    const dest = async (texte, ajout, forcer = false) => {
       if (texte === DEV_NULL) return { k: 'null' };
+      // « set -C » : « > » et « &> » n'écrasent pas un fichier ordinaire existant (« >| » le permet, « >> » aussi)
+      if (!ajout && !forcer && setoOn('noclobber') && texte !== '/dev/stdout' && texte !== '/dev/stderr' && !fichiers.has(h.chemin(texte)) && h.existe(h.chemin(texte)) && h.type(h.chemin(texte)) === 'fichier') {
+        throw new ErreurExec(`${texte}: cannot overwrite existing file`);
+      }
       if (texte === '/dev/stdout') return cibles[1];
       if (texte === '/dev/stderr') return cibles[2];
       const c = h.chemin(texte);
@@ -836,11 +845,11 @@ export function creerInterprete(h) {
         cibles[r.fd] = texte === '-' ? { k: 'null' } : (cibles[Number(texte)] ?? { k: 'null' });
         continue;
       }
-      if (r.op === '>&' && !/^\d$/.test(texte)) { const d = await dest(texte, false); cibles[1] = d; cibles[2] = d; continue; }
-      if (r.op === '&>' || r.op === '&>>') { const d = await dest(texte, r.op === '&>>'); cibles[1] = d; cibles[2] = d; continue; }
+      if (r.op === '>&' && !/^\d$/.test(texte)) { const d = await dest(texte, false, r.forcer); cibles[1] = d; cibles[2] = d; continue; }
+      if (r.op === '&>' || r.op === '&>>') { const d = await dest(texte, r.op === '&>>', r.forcer); cibles[1] = d; cibles[2] = d; continue; }
       if (r.op === '>' || r.op === '>>') {
         if (![1, 2].includes(r.fd)) throw new ErreurExec(T.erreurs.redirection(T.script.descripteur));
-        const d = await dest(texte, r.op === '>>');
+        const d = await dest(texte, r.op === '>>', r.forcer);
         if (d.k === 'fichier' && r.op === '>>') d.ajout = true;
         cibles[r.fd] = d; continue;
       }
@@ -1521,7 +1530,7 @@ export function creerInterprete(h) {
     if (demande !== null) { if (demande !== '') io.out(demande); return 0; }
     const entree = io.entree; let lu = false;
     const ctx = {
-      args, code: 0, effacer: false, quitter: false, tty: io.tty === true, couleur: io.tty === true && h.couleurs !== false, entree, io,
+      args, code: 0, effacer: false, quitter: false, xpgEcho: shoptOn('xpg_echo'), tty: io.tty === true, couleur: io.tty === true && h.couleurs !== false, entree, io,
       flux: { sortie: '', erreur: '' },
       /** Appelle `f` si l'utilisateur interrompt (Ctrl+C) pendant la commande ; retourne la fonction qui annule l'inscription. */
       surInterruption(f) { surInterruptions.add(f); return () => surInterruptions.delete(f); },

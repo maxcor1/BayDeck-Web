@@ -269,6 +269,7 @@ export const terminalFr = {
       nl: 'nl [-b a|t|n] [-n ln|rn|rz] [-w N] [-s sép] [-v N] [fichier…] : numérote les lignes',
       paste: 'paste [-s] [-d liste] fichier… : assemble des fichiers colonne par colonne',
       comm: 'comm [-123] fichier1 fichier2 : compare deux fichiers triés',
+      cmp: 'cmp [-bls] [-i saut] [-n octets] fichier1 [fichier2] : compare deux fichiers octet par octet',
       tee: 'tee [-a] fichier… : copie l’entrée dans des fichiers et à l’écran',
       seq: 'seq [-w] [-s sép] [début [pas]] fin : affiche une suite de nombres',
       cal: 'cal [[mois] année] : affiche le calendrier',

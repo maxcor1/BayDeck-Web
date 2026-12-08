@@ -236,7 +236,8 @@ test('sort, uniq, cut, basename, dirname, stat, du, type, history, env', async (
   assert.equal(await sortie(m, 'basename /a/b/c.txt'), 'c.txt\n');
   assert.equal(await sortie(m, 'dirname /a/b/c.txt'), '/a/b\n');
   assert.equal(await sortie(m, 'dirname c.txt'), '.\n');
-  assert.equal(await sortie(m, 'stat l.txt'), 'l.txt  fichier  8 o  2026-11-30 12:00:00\n');
+  const texteStat = await sortie(m, 'stat l.txt'); // le texte de GNU stat (les dates sont à l'heure locale)
+  assert.match(texteStat, /^ {2}File: l\.txt\n {2}Size: 8 {9}\tBlocks: 8 {9} IO Block: 4096 {3}regular file\nDevice: 0,0\tInode: \d+ +Links: 1\nAccess: \(0644\/-rw-r--r--\) {2}Uid: \( 1000\/ +\w+\) {3}Gid: \( 1000\/ +\w+\)\nAccess: 2026-11-30 \d\d:00:00\.000000000 [+-]\d{4}\nModify: /);
   assert.equal(await sortie(m, 'du l.txt'), '8\tl.txt\n');
   assert.equal(await sortie(m, 'type ls cat'), 'ls: commande\ncat: commande\n');
   assert.match((await m.lancer('type nulle')).erreur, /commande introuvable/);

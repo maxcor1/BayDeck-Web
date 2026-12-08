@@ -366,7 +366,7 @@ function lexer(src) {
       if (i >= n || '\n|&;()'.includes(src[i]) || ((src[i] === '<' || src[i] === '>') && src[i + 1] !== '(')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
       const mot = lireMot(src, i, 'cmd');
       i = mot.fin;
-      const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne };
+      const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne, forcer: r[2] === '>|' };
       if (op === '<<' || op === '<<-') {
         jeton.cible = null;
         heredocs.push({ jeton, delim: mot.parts.map((p) => p.s ?? '').join(''), cite: mot.parts.some((p) => p.q !== 'n'), strip: op === '<<-' });
@@ -472,7 +472,7 @@ function analyserJetons(jetons, src) {
     if (op === '<<' || op === '<<-') return `${fd}${op}${reste}\n${j.brutCorps ?? ''}${j.delimBrut ?? reste}\n`;
     return `${fd}${op} ${reste}`;
   }
-  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, texte: texteRedir(t) });
+  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, forcer: t.forcer === true, texte: texteRedir(t) });
 
   function commande() {
     const t = pk();
