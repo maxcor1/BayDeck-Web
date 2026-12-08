@@ -1,0 +1,20 @@
+[
+ {
+  "src": "{ touch a10 a2 a1 file10 file2 file1 f1 f10 f2 f.txt f-1 B b A Z z; ls; echo *; ls -r; echo f*; echo [a-b]*\n} | cat",
+  "sortie": "A\na1\na10\na2\nb\nB\nf-1\nf1\nf10\nf2\nfile1\nfile10\nfile2\nf.txt\nz\nZ\nA a1 a10 a2 b B f-1 f1 f10 f2 file1 file10 file2 f.txt z Z\nZ\nz\nf.txt\nfile2\nfile10\nfile1\nf2\nf10\nf1\nf-1\nB\nb\na2\na10\na1\nA\nf-1 f1 f10 f2 file1 file10 file2 f.txt\na1 a10 a2 b\n",
+  "code": 0,
+  "loc": "en_US.UTF-8"
+ },
+ {
+  "src": "{ mkdir d; touch d/x10 d/x9 d/x1 d/X2 d/y; ls d; ls -l d | awk '{print $NF}'; ls -R . | head -20; echo d/*\n} | cat",
+  "sortie": "x1\nx10\nX2\nx9\ny\n0\nx1\nx10\nX2\nx9\ny\n.:\nd\n\n./d:\nx1\nx10\nX2\nx9\ny\nd/x1 d/x10 d/X2 d/x9 d/y\n",
+  "code": 0,
+  "loc": "en_US.UTF-8"
+ },
+ {
+  "src": "{ touch 1 2 10 20 100 3; ls; echo *; ls -S; ls -1\n} | cat",
+  "sortie": "1\n10\n100\n2\n20\n3\n1 10 100 2 20 3\n1\n10\n100\n2\n20\n3\n1\n10\n100\n2\n20\n3\n",
+  "code": 0,
+  "loc": "en_US.UTF-8"
+ }
+]

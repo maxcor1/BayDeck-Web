@@ -3,6 +3,21 @@
 
 import { ErreurTexte } from './shell-texte.js';
 
+/**
+ * L'ordre des noms de fichiers (ls, jokers de bash, complétion) dans une langue comme en_US/fr_FR avec glibc : on compare d'abord les lettres et chiffres sans la
+ * ponctuation ni la casse (« f-1 », « f1 », « file10 », « f.txt » donne f-1 f1 file10 f.txt), puis la ponctuation, puis les minuscules avant les majuscules.
+ * Pas d'ordre « numérique » : f10 vient avant f2, comme en vrai (« ls -v » pour l'ordre naturel).
+ */
+export const comparerLocale = (a, b) => {
+  const nu = (s) => s.replace(/[^\p{L}\p{N}]/gu, '');
+  return nu(a).localeCompare(nu(b), 'en') || a.localeCompare(b, 'en') || (a < b ? -1 : a > b ? 1 : 0);
+};
+/** L'ordre à utiliser selon LC_ALL, LC_COLLATE puis LANG : en locale « C » ou « POSIX » (y compris C.UTF-8), l'ordre des octets (majuscules d'abord, « .h » avant « a ») ; sinon celui d'une langue. */
+export const comparateurNoms = (env) => (a, b) => {
+  const loc = env.get('LC_ALL') || env.get('LC_COLLATE') || env.get('LANG') || '';
+  return /^(C|POSIX)([.@]|$)/i.test(loc) ? (a < b ? -1 : a > b ? 1 : 0) : comparerLocale(a, b);
+};
+
 export const lignesDe = (t) => { const l = t.split('\n'); if (l.at(-1) === '') l.pop(); return l; };
 
 /** `outils` : ceux que `creerShell` donne aux commandes (au moins `T`). */
@@ -71,7 +86,7 @@ export function creerAides(outils) {
   };
   const colorierNom = (actif, nom, estDossier, genre = null) => { const c = actif ? (genre === 'lien' ? '1;36' : genre === 'orphelin' ? '40;31;01' : genre === 'exec' ? '1;32' : nomsParCategorie(nom, estDossier)) : null; return c ? `\u001b[${c}m${nom}\u001b[0m` : nom; };
 
-  const comparerNoms = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  const comparerNoms = comparateurNoms(outils.env);
 
   return { C, lignesDe, longues, prendre, couleurActive, colorierNom, comparerNoms, erreurTexte };
 }

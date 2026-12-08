@@ -70,8 +70,8 @@ test('pwd, cd, ls : dossier de départ, navigation, invite', async () => {
   assert.equal(m.sh.invite(), '~');
   assert.equal(await sortie(m, 'ls'), 'a.txt  src\n', 'ls : trié, cachés masqués');
   assert.equal(await sortie(m, 'ls -F'), 'a.txt  src/\n', '« -F » marque les dossiers');
-  assert.equal(await sortie(m, 'ls -a'), '.  ..  .cache  a.txt  src\n', '« -a » montre aussi . et ..');
-  assert.equal(await sortie(m, 'ls -A'), '.cache  a.txt  src\n');
+  assert.equal(await sortie(m, 'ls -a'), '.  ..  a.txt  .cache  src\n', '« -a » montre aussi . et .. (ordre de glibc en_US/fr_FR : le point initial est ignoré)');
+  assert.equal(await sortie(m, 'ls -A'), 'a.txt  .cache  src\n');
   assert.equal(await sortie(m, 'ls -1 src'), 'b.js\nz\n');
   assert.equal(await sortie(m, 'ls | wc -l'), '2\n', 'dans un tube : un nom par ligne, comme le vrai ls');
   await m.lancer('cd src/z');

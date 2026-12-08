@@ -16,7 +16,7 @@ for (const f of readdirSync(dossier).filter((n) => /^shell-divers-.*-cas\.json$/
   JSON.parse(readFileSync(new URL(f, dossier), 'utf8')).forEach((c, i) => {
     test(`${sujet} : identique au vrai outil (${i + 1}) ${c.src.slice(2, 70).replace(/\n/g, ' ')}`, async () => {
       const d = new Disque(); await d.creerDossier('/p');
-      const sh = creerShell({ disque: d, textes: terminalEn, racine: '/p', couleurs: false });
+      const sh = creerShell({ disque: d, textes: terminalEn, racine: '/p', couleurs: false, variablesDepart: { LC_ALL: c.loc ?? 'C.UTF-8' } });
       const r = await sh.executer(c.src); sh.fermer();
       assert.equal(sortie(r), c.sortie);
       assert.equal(r.code, c.code);

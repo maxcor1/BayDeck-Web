@@ -360,3 +360,96 @@ export function analyserOptionsJoin(args) {
   if (reste[0] === '-' && reste[1] === '-') return { erreur: 'both files cannot be standard input' };
   return { o, f1: reste[0], f2: reste[1] };
 }
+
+// ------------------------------------------------------------------------------------------------ tailles et découpage (split, truncate)
+/** Une taille de GNU : « 12 », « 1K » (1024), « 1KB » (1000), « 2M », « 1b » (512)… ; `null` si ce n'en est pas une. Retourne un Number (BigInt non géré). */
+export function tailleGnu(texte) {
+  const m = /^(\d+)([bBkKMGTPEZY]|[kKMGTPEZY]B)?$/.exec(texte);
+  if (!m) return null;
+  const s = m[2];
+  if (s === undefined) return Number(m[1]);
+  if (s === 'b') return Number(m[1]) * 512;
+  if (s === 'B') return null;
+  const rang = 'KMGTPEZY'.indexOf(s[0].toUpperCase()) + 1;
+  return Number(m[1]) * (s.endsWith('B') ? 1000 : 1024) ** rang;
+}
+
+const lignesOctets = (octets) => { // les lignes (avec leur saut de ligne final), en tranches d'octets
+  const l = []; let d = 0;
+  for (let i = 0; i < octets.length; i++) if (octets[i] === 10) { l.push(octets.subarray(d, i + 1)); d = i + 1; }
+  if (d < octets.length) l.push(octets.subarray(d));
+  return l;
+};
+const coller = (morceaux) => { const t = morceaux.reduce((s, x) => s + x.length, 0); const r = new Uint8Array(t); let p = 0; for (const x of morceaux) { r.set(x, p); p += x.length; } return r; };
+/** Les bornes [début, fin) du morceau `k` (1…n) quand `taille` octets sont répartis en `n` morceaux (formule de GNU split). */
+export function borneMorceau(k, n, taille) {
+  const q = Math.floor(taille / n); const r = taille % n;
+  const debut = (k - 1) * q + Math.min(k - 1, r);
+  const fin = k === n ? taille : k * q + Math.min(k, r);
+  return [debut, fin];
+}
+
+/**
+ * Découpe `octets` comme split. `o` : { mode: 'lignes' | 'octets' | 'lignesOctets' | 'morceaux', valeur (nombre), type ('octets' | 'lignes' | 'rr'), n, k (null : tous), sep }.
+ * Retourne la liste des morceaux (Uint8Array). Pour `morceaux`, tous les n morceaux (même vides) ou seulement le k-ième.
+ */
+export function decouperSplit(octets, o) {
+  const sortie = [];
+  if (o.mode === 'octets') { for (let d = 0; d < octets.length; d += o.valeur) sortie.push(octets.subarray(d, d + o.valeur)); return sortie; }
+  if (o.mode === 'lignes') {
+    const l = lignesOctets(octets);
+    for (let i = 0; i < l.length; i += o.valeur) sortie.push(coller(l.slice(i, i + o.valeur)));
+    return sortie;
+  }
+  if (o.mode === 'lignesOctets') {
+    let courant = []; let taille = 0;
+    const vider = () => { if (courant.length) { sortie.push(coller(courant)); courant = []; taille = 0; } };
+    for (let ligne of lignesOctets(octets)) {
+      if (ligne.length > o.valeur) { // une ligne plus longue que la taille est coupée
+        if (taille + 0 > 0) vider();
+        while (ligne.length > o.valeur) { sortie.push(ligne.subarray(0, o.valeur)); ligne = ligne.subarray(o.valeur); }
+        if (ligne.length === 0) continue;
+      }
+      if (taille + ligne.length > o.valeur) vider();
+      courant.push(ligne); taille += ligne.length;
+    }
+    vider();
+    return sortie;
+  }
+  // morceaux : n morceaux (tous, ou seulement le k-ième)
+  const n = o.n; const choisis = o.k === null ? Array.from({ length: n }, (_, i) => i + 1) : [o.k];
+  if (o.type === 'octets') return choisis.map((k) => { const [d, f] = borneMorceau(k, n, octets.length); return octets.subarray(d, f); });
+  if (o.type === 'rr') {
+    const l = lignesOctets(octets); const parts = Array.from({ length: n }, () => []);
+    l.forEach((x, i) => parts[i % n].push(x));
+    return choisis.map((k) => coller(parts[k - 1]));
+  }
+  // lignes : une ligne appartient au morceau où elle COMMENCE
+  const l = lignesOctets(octets); const parts = Array.from({ length: n }, () => []);
+  let debut = 0; let k = 1; let [, fin] = borneMorceau(1, n, octets.length);
+  for (const x of l) {
+    while (debut >= fin && k < n) { k++; fin = borneMorceau(k, n, octets.length)[1]; }
+    parts[k - 1].push(x); debut += x.length;
+  }
+  return choisis.map((kk) => coller(parts[kk - 1]));
+}
+
+/** Le suffixe du fichier numéro `i` (0…) : alphabétique, numérique (`-d`) ou hexadécimal (`-x`) ; `null` quand les suffixes sont épuisés. */
+export function suffixeSplit(i, { genre, longueur, fixe, depart = 0 }) {
+  if (genre === 'alpha') {
+    if (i >= 26 ** longueur) return null;
+    let s = ''; let x = i; for (let k = 0; k < longueur; k++) { s = String.fromCharCode(97 + (x % 26)) + s; x = Math.floor(x / 26); }
+    return s;
+  }
+  const base = genre === 'hex' ? 16 : 10; const chiffre = (x, w) => x.toString(base).padStart(w, '0');
+  const n = depart + i;
+  if (fixe) return n >= base ** longueur ? null : chiffre(n, longueur);
+  // longueur qui grandit : 00…89, puis 9000…, puis 990000… (hexadécimal : 00…ef, f000…)
+  let reste = n; let k = 0; const neuf = base - 1;
+  for (;;) {
+    const compte = (base - 1) * base ** (1 + k);
+    if (reste < compte) return String(neuf.toString(base)).repeat(k) + chiffre(reste, 2 + k);
+    reste -= compte; k++;
+    if (k > 8) return null;
+  }
+}

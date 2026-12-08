@@ -75,7 +75,7 @@ export function creerCommandesFichiers(o) {
   function ls(ctx) {
     const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', dereference: 'L', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
     if (!L) return;
-    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L', 'i'], [], ctx);
+    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L', 'i', 'v'], [], ctx);
     if (!op) return;
     const couleur = couleurActive(L.speciales, ctx);
     const long = op.opts.has('l');
@@ -107,6 +107,7 @@ export function creerCommandesFichiers(o) {
       if (op.opts.has('U')) return l;
       if (op.opts.has('S')) l.sort((a, b) => b.taille - a.taille || comparerNoms(a.nom, b.nom));
       else if (op.opts.has('t')) l.sort((a, b) => (b.modifie || 0) - (a.modifie || 0) || comparerNoms(a.nom, b.nom));
+      else if (op.opts.has('v')) l.sort((a, b) => a.nom.localeCompare(b.nom, 'en', { numeric: true })); // ordre « naturel » : f2 avant f10
       else l.sort((a, b) => comparerNoms(a.nom, b.nom));
       if (L.speciales.dirsd) l.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dossier' ? -1 : 1));
       return op.opts.has('r') ? l.reverse() : l;
@@ -140,7 +141,7 @@ export function creerCommandesFichiers(o) {
       const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
       const user = env.get('USER') ?? 'dev';
       if (avecTotal) {
-        const blocs = liste.reduce((s, e) => s + Math.max(4, Math.ceil(e.taille / 4096) * 4), 0);
+        const blocs = liste.reduce((s, e) => s + (e.lien ? 0 : e.type === 'dossier' ? 4 : Math.ceil(e.taille / 4096) * 4), 0); // blocs de 1 Kio : un fichier vide n'en occupe aucun
         ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
       }
       for (const [k, l] of lignes.entries()) ctx.out(`${devant(k)}${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
@@ -488,22 +489,6 @@ export function creerCommandesFichiers(o) {
     }
   }
 
-  const sommes = {
-    md5sum: async (octets) => md5(octets),
-    sha1sum: (octets) => hachage('SHA-1', octets),
-    sha256sum: (octets) => hachage('SHA-256', octets),
-    sha512sum: (octets) => hachage('SHA-512', octets),
-  };
-  async function hachage(algo, octets) {
-    if (!globalThis.crypto?.subtle) throw new Error('indisponible');
-    return [...new Uint8Array(await globalThis.crypto.subtle.digest(algo, octets))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  }
-  const somme = (nom) => async (ctx) => {
-    for (const e of entreesOctets(nom, ctx.args, ctx)) {
-      try { ctx.out(`${await sommes[nom](e.octets)}  ${e.nom}\n`); } catch { ctx.err(T.erreurs.indisponible(nom)); ctx.code = 1; return; }
-    }
-  };
-
   function uname(ctx) {
     const op = options('uname', ctx.args, ['a', 's', 'n', 'r', 'm', 'o'], [], ctx);
     if (!op) return;
@@ -579,6 +564,5 @@ export function creerCommandesFichiers(o) {
 
   return {
     ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, printenv, xxd,
-    md5sum: somme('md5sum'), sha1sum: somme('sha1sum'), sha256sum: somme('sha256sum'), sha512sum: somme('sha512sum'),
   };
 }

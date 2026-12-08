@@ -241,7 +241,7 @@ test('base64, sommes de contrôle, md5', async () => {
   assert.equal(await sortie(m, 'sha256sum t.txt'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  t.txt\n');
   assert.equal(await sortie(m, 'echo -n abc | sha256sum'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  -\n');
   assert.equal((await sortie(m, 'sha512sum t.txt')).slice(0, 16), 'ddaf35a193617aba');
-  assert.match((await m.lancer('md5sum nul')).erreur, /aucun fichier/);
+  assert.match((await m.lancer('md5sum nul')).erreur, /No such file or directory/);
 });
 
 test('date, cal, uname, which, file, realpath, printenv, xxd', async () => {
@@ -310,7 +310,7 @@ test('« - » désigne l’entrée standard dans les commandes de texte', async 
 
 test('toutes les nouvelles commandes ont une aide dans les deux langues', async () => {
   const m = await monde();
-  for (const cmd of ['chmod', 'ln', 'readlink', 'umask', 'realpath', 'sed', 'tr', 'diff', 'tac', 'rev', 'nl', 'paste', 'comm', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'printenv', 'xxd']) {
+  for (const cmd of ['sha224sum', 'sha384sum', 'b2sum', 'egrep', 'fgrep', 'split', 'truncate', 'link', 'unlink', 'nproc', 'arch', 'logname', 'chmod', 'ln', 'readlink', 'umask', 'realpath', 'sed', 'tr', 'diff', 'tac', 'rev', 'nl', 'paste', 'comm', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'printenv', 'xxd']) {
     assert.ok(terminalFr.aide.commandes[cmd], `aide FR : ${cmd}`);
     assert.ok(terminalEn.aide.commandes[cmd], `aide EN : ${cmd}`);
     assert.equal((await m.lancer(`type ${cmd}`)).code, 0, `${cmd} est une commande`);

@@ -12,7 +12,7 @@ import { analyserScript } from '../js/shell-analyse.js';
 const cas = JSON.parse(readFileSync(new URL('./shell-shopt-cas.json', import.meta.url), 'utf8'));
 async function monde(textes = terminalEn) {
   const d = new Disque(); await d.creerDossier('/p');
-  const sh = creerShell({ disque: d, textes, racine: '/p', couleurs: false });
+  const sh = creerShell({ disque: d, textes, racine: '/p', couleurs: false, variablesDepart: { LC_ALL: 'C.UTF-8' } }); // cas relevés avec le vrai bash en LC_ALL=C.UTF-8
   return { d, sh, lancer: (l, o) => sh.executer(l, o) };
 }
 

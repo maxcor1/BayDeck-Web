@@ -4441,6 +4441,18 @@ const terminalFr = {
       cksum: 'cksum [fichier]... : somme de contrôle CRC et taille',
       sum: 'sum [-rs] [fichier]... : somme de contrôle BSD ou System V et nombre de blocs',
       base32: 'base32 [-d] [-i] [-w colonnes] [fichier] : encode ou décode en base32',
+      sha224sum: 'sha224sum [-bctwz] [fichier]... : somme SHA-224 (-c vérifie une liste de sommes)',
+      sha384sum: 'sha384sum [-bctwz] [fichier]... : somme SHA-384 (-c vérifie une liste de sommes)',
+      b2sum: 'b2sum [-bctwz] [-l bits] [fichier]... : somme BLAKE2b (-c vérifie une liste de sommes)',
+      egrep: 'egrep motif [fichier]... : comme grep -E (ancien nom)',
+      fgrep: 'fgrep motif [fichier]... : comme grep -F (ancien nom)',
+      split: 'split [option]... [fichier [préfixe]] : découpe un fichier en morceaux (-l lignes, -b octets, -n morceaux)',
+      truncate: 'truncate -s taille fichier... : change la taille d’un fichier (+N, -N, <N, >N, /N, %N)',
+      link: 'link fichier1 fichier2 : crée un lien physique',
+      unlink: 'unlink fichier : supprime un fichier ou un lien',
+      nproc: 'nproc [--all] [--ignore=N] : nombre de processeurs',
+      arch: 'arch : architecture de la machine (comme uname -m)',
+      logname: 'logname : nom de connexion',
       tee: 'tee [-a] fichier… : copie l’entrée dans des fichiers et à l’écran',
       seq: 'seq [-w] [-s sép] [début [pas]] fin : affiche une suite de nombres',
       cal: 'cal [[mois] année] : affiche le calendrier',
@@ -6050,6 +6062,18 @@ const terminalEn = {
       cksum: 'cksum [file]...: CRC checksum and size',
       sum: 'sum [-rs] [file]...: BSD or System V checksum and block count',
       base32: 'base32 [-d] [-i] [-w cols] [file]: encodes or decodes base32',
+      sha224sum: 'sha224sum [-bctwz] [file]...: SHA-224 checksum (-c checks a list of sums)',
+      sha384sum: 'sha384sum [-bctwz] [file]...: SHA-384 checksum (-c checks a list of sums)',
+      b2sum: 'b2sum [-bctwz] [-l bits] [file]...: BLAKE2b checksum (-c checks a list of sums)',
+      egrep: 'egrep pattern [file]...: same as grep -E (old name)',
+      fgrep: 'fgrep pattern [file]...: same as grep -F (old name)',
+      split: 'split [option]... [file [prefix]]: splits a file into pieces (-l lines, -b bytes, -n chunks)',
+      truncate: 'truncate -s size file...: changes the size of a file (+N, -N, <N, >N, /N, %N)',
+      link: 'link file1 file2: creates a hard link',
+      unlink: 'unlink file: removes a file or a link',
+      nproc: 'nproc [--all] [--ignore=N]: number of processors',
+      arch: 'arch: machine architecture (same as uname -m)',
+      logname: 'logname: login name',
       tee: 'tee [-a] file…: copies the input to files and to the screen',
       seq: 'seq [-w] [-s sep] [first [step]] last: prints a sequence of numbers',
       cal: 'cal [[month] year]: shows the calendar',
@@ -19143,6 +19167,21 @@ __defs['js/shell-aides.js'] = () => {
 
 const { ErreurTexte } = __m('js/shell-texte.js');
 
+/**
+ * L'ordre des noms de fichiers (ls, jokers de bash, complétion) dans une langue comme en_US/fr_FR avec glibc : on compare d'abord les lettres et chiffres sans la
+ * ponctuation ni la casse (« f-1 », « f1 », « file10 », « f.txt » donne f-1 f1 file10 f.txt), puis la ponctuation, puis les minuscules avant les majuscules.
+ * Pas d'ordre « numérique » : f10 vient avant f2, comme en vrai (« ls -v » pour l'ordre naturel).
+ */
+const comparerLocale = (a, b) => {
+  const nu = (s) => s.replace(/[^\p{L}\p{N}]/gu, '');
+  return nu(a).localeCompare(nu(b), 'en') || a.localeCompare(b, 'en') || (a < b ? -1 : a > b ? 1 : 0);
+};
+/** L'ordre à utiliser selon LC_ALL, LC_COLLATE puis LANG : en locale « C » ou « POSIX » (y compris C.UTF-8), l'ordre des octets (majuscules d'abord, « .h » avant « a ») ; sinon celui d'une langue. */
+const comparateurNoms = (env) => (a, b) => {
+  const loc = env.get('LC_ALL') || env.get('LC_COLLATE') || env.get('LANG') || '';
+  return /^(C|POSIX)([.@]|$)/i.test(loc) ? (a < b ? -1 : a > b ? 1 : 0) : comparerLocale(a, b);
+};
+
 const lignesDe = (t) => { const l = t.split('\n'); if (l.at(-1) === '') l.pop(); return l; };
 
 /** `outils` : ceux que `creerShell` donne aux commandes (au moins `T`). */
@@ -19211,11 +19250,11 @@ function creerAides(outils) {
   };
   const colorierNom = (actif, nom, estDossier, genre = null) => { const c = actif ? (genre === 'lien' ? '1;36' : genre === 'orphelin' ? '40;31;01' : genre === 'exec' ? '1;32' : nomsParCategorie(nom, estDossier)) : null; return c ? `\u001b[${c}m${nom}\u001b[0m` : nom; };
 
-  const comparerNoms = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  const comparerNoms = comparateurNoms(outils.env);
 
   return { C, lignesDe, longues, prendre, couleurActive, colorierNom, comparerNoms, erreurTexte };
 }
-return { lignesDe, creerAides };
+return { comparerLocale, comparateurNoms, lignesDe, creerAides };
 };
 __defs['js/shell-commandes-texte.js'] = () => {
 // Les commandes « de texte » du shell simulé (grep, sed, sort, diff, ls, date…). Elles utilisent les algorithmes de
@@ -20155,7 +20194,1421 @@ function analyserOptionsJoin(args) {
   if (reste[0] === '-' && reste[1] === '-') return { erreur: 'both files cannot be standard input' };
   return { o, f1: reste[0], f2: reste[1] };
 }
-return { lireOptions, lireTabulations, developperTabs, reduireTabs, facteursPremiers, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin };
+
+// ------------------------------------------------------------------------------------------------ tailles et découpage (split, truncate)
+/** Une taille de GNU : « 12 », « 1K » (1024), « 1KB » (1000), « 2M », « 1b » (512)… ; `null` si ce n'en est pas une. Retourne un Number (BigInt non géré). */
+function tailleGnu(texte) {
+  const m = /^(\d+)([bBkKMGTPEZY]|[kKMGTPEZY]B)?$/.exec(texte);
+  if (!m) return null;
+  const s = m[2];
+  if (s === undefined) return Number(m[1]);
+  if (s === 'b') return Number(m[1]) * 512;
+  if (s === 'B') return null;
+  const rang = 'KMGTPEZY'.indexOf(s[0].toUpperCase()) + 1;
+  return Number(m[1]) * (s.endsWith('B') ? 1000 : 1024) ** rang;
+}
+
+const lignesOctets = (octets) => { // les lignes (avec leur saut de ligne final), en tranches d'octets
+  const l = []; let d = 0;
+  for (let i = 0; i < octets.length; i++) if (octets[i] === 10) { l.push(octets.subarray(d, i + 1)); d = i + 1; }
+  if (d < octets.length) l.push(octets.subarray(d));
+  return l;
+};
+const coller = (morceaux) => { const t = morceaux.reduce((s, x) => s + x.length, 0); const r = new Uint8Array(t); let p = 0; for (const x of morceaux) { r.set(x, p); p += x.length; } return r; };
+/** Les bornes [début, fin) du morceau `k` (1…n) quand `taille` octets sont répartis en `n` morceaux (formule de GNU split). */
+function borneMorceau(k, n, taille) {
+  const q = Math.floor(taille / n); const r = taille % n;
+  const debut = (k - 1) * q + Math.min(k - 1, r);
+  const fin = k === n ? taille : k * q + Math.min(k, r);
+  return [debut, fin];
+}
+
+/**
+ * Découpe `octets` comme split. `o` : { mode: 'lignes' | 'octets' | 'lignesOctets' | 'morceaux', valeur (nombre), type ('octets' | 'lignes' | 'rr'), n, k (null : tous), sep }.
+ * Retourne la liste des morceaux (Uint8Array). Pour `morceaux`, tous les n morceaux (même vides) ou seulement le k-ième.
+ */
+function decouperSplit(octets, o) {
+  const sortie = [];
+  if (o.mode === 'octets') { for (let d = 0; d < octets.length; d += o.valeur) sortie.push(octets.subarray(d, d + o.valeur)); return sortie; }
+  if (o.mode === 'lignes') {
+    const l = lignesOctets(octets);
+    for (let i = 0; i < l.length; i += o.valeur) sortie.push(coller(l.slice(i, i + o.valeur)));
+    return sortie;
+  }
+  if (o.mode === 'lignesOctets') {
+    let courant = []; let taille = 0;
+    const vider = () => { if (courant.length) { sortie.push(coller(courant)); courant = []; taille = 0; } };
+    for (let ligne of lignesOctets(octets)) {
+      if (ligne.length > o.valeur) { // une ligne plus longue que la taille est coupée
+        if (taille + 0 > 0) vider();
+        while (ligne.length > o.valeur) { sortie.push(ligne.subarray(0, o.valeur)); ligne = ligne.subarray(o.valeur); }
+        if (ligne.length === 0) continue;
+      }
+      if (taille + ligne.length > o.valeur) vider();
+      courant.push(ligne); taille += ligne.length;
+    }
+    vider();
+    return sortie;
+  }
+  // morceaux : n morceaux (tous, ou seulement le k-ième)
+  const n = o.n; const choisis = o.k === null ? Array.from({ length: n }, (_, i) => i + 1) : [o.k];
+  if (o.type === 'octets') return choisis.map((k) => { const [d, f] = borneMorceau(k, n, octets.length); return octets.subarray(d, f); });
+  if (o.type === 'rr') {
+    const l = lignesOctets(octets); const parts = Array.from({ length: n }, () => []);
+    l.forEach((x, i) => parts[i % n].push(x));
+    return choisis.map((k) => coller(parts[k - 1]));
+  }
+  // lignes : une ligne appartient au morceau où elle COMMENCE
+  const l = lignesOctets(octets); const parts = Array.from({ length: n }, () => []);
+  let debut = 0; let k = 1; let [, fin] = borneMorceau(1, n, octets.length);
+  for (const x of l) {
+    while (debut >= fin && k < n) { k++; fin = borneMorceau(k, n, octets.length)[1]; }
+    parts[k - 1].push(x); debut += x.length;
+  }
+  return choisis.map((kk) => coller(parts[kk - 1]));
+}
+
+/** Le suffixe du fichier numéro `i` (0…) : alphabétique, numérique (`-d`) ou hexadécimal (`-x`) ; `null` quand les suffixes sont épuisés. */
+function suffixeSplit(i, { genre, longueur, fixe, depart = 0 }) {
+  if (genre === 'alpha') {
+    if (i >= 26 ** longueur) return null;
+    let s = ''; let x = i; for (let k = 0; k < longueur; k++) { s = String.fromCharCode(97 + (x % 26)) + s; x = Math.floor(x / 26); }
+    return s;
+  }
+  const base = genre === 'hex' ? 16 : 10; const chiffre = (x, w) => x.toString(base).padStart(w, '0');
+  const n = depart + i;
+  if (fixe) return n >= base ** longueur ? null : chiffre(n, longueur);
+  // longueur qui grandit : 00…89, puis 9000…, puis 990000… (hexadécimal : 00…ef, f000…)
+  let reste = n; let k = 0; const neuf = base - 1;
+  for (;;) {
+    const compte = (base - 1) * base ** (1 + k);
+    if (reste < compte) return String(neuf.toString(base)).repeat(k) + chiffre(reste, 2 + k);
+    reste -= compte; k++;
+    if (k > 8) return null;
+  }
+}
+return { lireOptions, lireTabulations, developperTabs, reduireTabs, facteursPremiers, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin, tailleGnu, borneMorceau, decouperSplit, suffixeSplit };
+};
+__defs['js/shell-chmod.js'] = () => {
+// Les droits des fichiers comme GNU coreutils 9.12 : lecture d'un mode (octal « 755 » ou symbolique « u+x,go-w »), application à un mode existant,
+// affichage (« rwxr-xr-x », « 0755 »). Pas de propriétaire ni de groupe : un seul utilisateur, donc seuls les droits du propriétaire comptent.
+
+const U = 0o4700; const G = 0o2070; const O = 0o1007; // ce que touchent « u », « g », « o » (avec setuid, setgid, sticky)
+const TOUS = 0o7777;
+
+/** Un mode octal ou symbolique → la liste des changements, ou `null` si ce n'est pas un mode. */
+function analyserMode(texte) {
+  if (/^[0-7]+$/.test(texte)) {
+    const valeur = parseInt(texte, 8);
+    if (valeur > 0o7777) return null;
+    const cites = texte.length < 5 ? (valeur & 0o6000) | 0o1000 | 0o777 : TOUS; // un mode de moins de 5 chiffres ne touche pas setuid/setgid d'un dossier s'il ne les cite pas
+    return [{ genre: 'octal', valeur, cites }];
+  }
+  const changements = []; let i = 0;
+  for (;;) {
+    let touche = 0;
+    for (; i < texte.length && 'ugoa'.includes(texte[i]); i++) touche |= texte[i] === 'u' ? U : texte[i] === 'g' ? G : texte[i] === 'o' ? O : TOUS;
+    if (!'+-='.includes(texte[i] ?? '#')) return null;
+    for (;;) {
+      const op = texte[i++]; let valeur = 0; let genre = 'simple';
+      if ('ugo'.includes(texte[i] ?? '#')) { // « g=u » : copier les droits d'une autre partie
+        valeur = texte[i] === 'u' ? 0o700 : texte[i] === 'g' ? 0o070 : 0o007; genre = 'copie'; i++;
+      } else {
+        for (; i < texte.length && 'rwxXst'.includes(texte[i]); i++) {
+          const c = texte[i];
+          if (c === 'r') valeur |= 0o444; else if (c === 'w') valeur |= 0o222; else if (c === 'x') valeur |= 0o111;
+          else if (c === 'X') genre = 'x-si-un-x'; else if (c === 's') valeur |= 0o6000; else valeur |= 0o1000;
+        }
+      }
+      changements.push({ op, touche, valeur, genre, cites: valeur & 0o7777 }); // cités : les bits écrits (« s » cite setuid et setgid) ; un dossier garde ceux qui ne le sont pas
+      if (i >= texte.length) return changements;
+      if (texte[i] === ',') { i++; break; }
+      if (!'+-='.includes(texte[i])) return null;
+    }
+  }
+}
+
+/** Applique les changements à `ancien` (dossier : setuid/setgid gardés comme GNU) ; `masque` : le umask (utilisé quand « u », « g », « o », « a » n'est pas écrit). */
+function appliquerMode(changements, ancien, dossier, masque = 0o022) {
+  let mode = ancien & TOUS;
+  for (const c of changements) {
+    if (c.genre === 'octal') {
+      const garde = dossier ? 0o6000 & ~c.cites : 0;
+      mode = (c.valeur & ~garde) | (mode & garde);
+      continue;
+    }
+    let valeur = c.valeur;
+    if (c.genre === 'copie') {
+      valeur &= mode;
+      valeur |= (valeur & 0o444 ? 0o444 : 0) | (valeur & 0o222 ? 0o222 : 0) | (valeur & 0o111 ? 0o111 : 0);
+    } else if (c.genre === 'x-si-un-x') {
+      if ((mode & 0o111) !== 0 || dossier) valeur |= 0o111;
+    }
+    valeur &= c.touche !== 0 ? c.touche : ~masque; // sans « ugoa » : le umask retire des droits
+    const omis = dossier ? 0o6000 & ~c.cites : 0;
+    if (c.op === '=') {
+      const garde = (c.touche !== 0 ? ~c.touche : 0) | omis; // sans « ugoa », « = » efface tout
+      mode = (mode & garde) | valeur;
+    } else if (c.op === '+') mode |= valeur;
+    else mode &= ~valeur;
+  }
+  return mode & TOUS;
+}
+
+/** « rwxr-xr-x » (avec s, S, t, T pour setuid, setgid et sticky). */
+function droitsTexte(mode) {
+  const t = (bit, lettre) => (mode & bit ? lettre : '-');
+  const x = (bitX, bitS, s) => (mode & bitS ? (mode & bitX ? s : s.toUpperCase()) : t(bitX, 'x'));
+  return `${t(0o400, 'r')}${t(0o200, 'w')}${x(0o100, 0o4000, 's')}${t(0o040, 'r')}${t(0o020, 'w')}${x(0o010, 0o2000, 's')}${t(0o004, 'r')}${t(0o002, 'w')}${x(0o001, 0o1000, 't')}`;
+}
+
+/** « 0755 » */
+const modeOctal = (mode) => (mode & TOUS).toString(8).padStart(4, '0');
+
+/** Un umask en texte : « 0022 ». */
+const umaskOctal = (m) => m.toString(8).padStart(4, '0');
+
+/** `umask -S` : « u=rwx,g=rx,o=rx ». */
+function umaskSymbolique(m) {
+  const part = (v) => `${v & 4 ? '' : 'r'}${v & 2 ? '' : 'w'}${v & 1 ? '' : 'x'}`;
+  return `u=${part((m >> 6) & 7)},g=${part((m >> 3) & 7)},o=${part(m & 7)}`;
+}
+
+/** Le umask donné à `umask` (octal ou symbolique, ce dernier décrit les droits ACCORDÉS) ; `null` si invalide. */
+function analyserUmask(texte, actuel) {
+  if (/^[0-7]+$/.test(texte)) { const v = parseInt(texte, 8); return v <= 0o7777 ? v & 0o777 : null; } // comme bash : seuls les 9 bits comptent
+  if (!/^([ugoa]*[-+=]([rwx]*|[ugo]))(,[ugoa]*[-+=]([rwx]*|[ugo]))*$/.test(texte)) return null;
+  const changements = analyserMode(texte.replace(/[sXt]/g, ''));
+  if (changements === null) return null;
+  return (~appliquerMode(changements, ~actuel & 0o777, false, 0)) & 0o777;
+}
+return { analyserMode, appliquerMode, droitsTexte, modeOctal, umaskOctal, umaskSymbolique, analyserUmask };
+};
+__defs['js/shell-commandes-liens.js'] = () => {
+// Les commandes des droits et des liens : chmod, ln, readlink, realpath (comme GNU coreutils 9.12). Les décisions de lecture des arguments sont
+// dans cette fonction ; les droits eux-mêmes (calcul d'un mode) sont dans shell-chmod.js ; le disque (droits, liens) dans disque.js.
+// Messages : ceux de GNU (en anglais) passés par T.erreurs.autre, qui ajoute « commande : » devant.
+
+const { analyserMode, appliquerMode, droitsTexte, modeOctal } = __m('js/shell-chmod.js');
+const { nomDe, parent, ErreurDisque } = __m('js/disque.js');
+
+/** Un nom entre apostrophes comme `quoteaf` de GNU : 'nom', une apostrophe dedans devient '\''. */
+const citerNom = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
+/** Un nom entre guillemets typographiques (le `quote` de GNU en UTF-8) : ‘nom’. */
+const citerTypo = (s) => `‘${s}’`;
+const TRY = (cmd) => `Try '${cmd} --help' for more information.`;
+
+/** Les options longues d'une commande avec leurs abréviations : retourne la clé ou null (inconnue ou ambiguë). */
+function longue(table, nom) {
+  if (nom in table) return nom;
+  const c = Object.keys(table).filter((k) => k.startsWith(nom));
+  return nom !== '' && c.length === 1 ? c[0] : null;
+}
+
+/** Le texte du lien de `lien` vers `cible` (chemins absolus) : « ../a/b ». */
+function cheminRelatif(cible, lien) {
+  const a = cible.split('/').filter(Boolean); const b = parent(lien).split('/').filter(Boolean);
+  let k = 0;
+  while (k < a.length && k < b.length && a[k] === b[k]) k++;
+  const r = [...b.slice(k).map(() => '..'), ...a.slice(k)].join('/');
+  return r === '' ? '.' : r;
+}
+
+function creerCommandesLiens(o) {
+  const { T, chemin, existe, type, disque, masque } = o;
+  const err = (ctx, cmd, m) => ctx.err(T.erreurs.autre(cmd, m));
+  const lstat = (c) => { try { return disque.infoLien(c); } catch { return null; } };
+  const texteDe = (e) => (e instanceof ErreurDisque ? ({ existe: 'File exists', introuvable: 'No such file or directory', fichier: 'Not a directory', dossier: 'Is a directory', refuse: 'Permission denied', boucle: 'Too many levels of symbolic links', 'lien-dossier': 'hard link not allowed for directory' }[e.code] ?? e.message) : String(e?.message ?? e));
+
+  // ===================================================================================================== chmod
+  const LONGUES_CHMOD = { recursive: 'R', changes: 'c', silent: 'f', quiet: 'f', verbose: 'v', reference: 'ref', 'preserve-root': 'pr', 'no-preserve-root': 'npr' };
+  async function chmod(ctx) {
+    const args = [...ctx.args]; const opt = { R: false, c: false, f: false, v: false, ref: null };
+    const aide = () => { ctx.err(TRY('chmod')); ctx.code = 1; };
+    while (args.length > 0 && args[0].length > 1 && args[0][0] === '-') {
+      const a = args[0];
+      if (a === '--') { args.shift(); break; }
+      if (!a.startsWith('--') && 'rwxXstugoa,+=01234567'.includes(a[1])) break; // « chmod -w f » : « -w » est un mode
+      args.shift();
+      if (a.startsWith('--')) {
+        const [nom, ...reste] = a.slice(2).split('=');
+        const cle = longue(LONGUES_CHMOD, nom);
+        if (cle === null) { err(ctx, 'chmod', nom !== '' && Object.keys(LONGUES_CHMOD).filter((k) => k.startsWith(nom)).length > 1 ? `option '${a}' is ambiguous` : `unrecognized option '${a}'`); return aide(); }
+        const k = LONGUES_CHMOD[cle];
+        if (k === 'ref') {
+          const v = reste.length ? reste.join('=') : args.shift();
+          if (v === undefined) { err(ctx, 'chmod', `option '--reference' requires an argument`); return aide(); }
+          opt.ref = v;
+        } else if (reste.length) { err(ctx, 'chmod', `option '--${cle}' doesn't allow an argument`); return aide(); } else if (k in opt) opt[k] = true;
+        continue;
+      }
+      for (const ch of a.slice(1)) {
+        if ('Rcfv'.includes(ch)) opt[ch] = true;
+        else { err(ctx, 'chmod', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    let clauses = null; let modeTexte = null;
+    if (opt.ref === null) {
+      if (args.length === 0) { err(ctx, 'chmod', 'missing operand'); return aide(); }
+      modeTexte = args.shift();
+      clauses = analyserMode(modeTexte);
+      if (args.length === 0) { err(ctx, 'chmod', `missing operand after ${citerTypo(modeTexte)}`); return aide(); }
+      if (clauses === null) { err(ctx, 'chmod', `invalid mode: ${citerTypo(modeTexte)}`); return aide(); }
+    } else {
+      if (args.length === 0) { err(ctx, 'chmod', 'missing operand'); return aide(); }
+      if (!existe(chemin(opt.ref))) { err(ctx, 'chmod', `failed to get attributes of ${citerNom(opt.ref)}: No such file or directory`); ctx.code = 1; return; }
+    }
+    const modeRef = opt.ref === null ? null : disque.mode(chemin(opt.ref));
+    const ligne = (m) => `${modeOctal(m)} (${droitsTexte(m)})`;
+    const traiter = async (nom, c) => {
+      try {
+        const reel = disque.cheminReel(c);
+        const ancien = disque.mode(reel); const dossier = type(reel) === 'dossier';
+        const nouveau = modeRef ?? appliquerMode(clauses, ancien, dossier, masque());
+        if (nouveau !== ancien) await disque.definirMode(reel, nouveau);
+        if (opt.v || (opt.c && nouveau !== ancien)) ctx.out(nouveau === ancien ? `mode of ${citerNom(nom)} retained as ${ligne(ancien)}\n` : `mode of ${citerNom(nom)} changed from ${ligne(ancien)} to ${ligne(nouveau)}\n`);
+        if (opt.R && dossier) {
+          for (const e of disque.lister(reel).sort((a, b) => (a.nom < b.nom ? -1 : 1))) {
+            if (e.lien) continue; // dans un dossier, les liens symboliques ne sont ni suivis ni changés
+            await traiter(nom.endsWith('/') ? `${nom}${e.nom}` : `${nom}/${e.nom}`, e.chemin);
+          }
+        }
+      } catch (e) { if (!opt.f) err(ctx, 'chmod', `changing permissions of ${citerNom(nom)}: ${texteDe(e)}`); ctx.code = 1; }
+    };
+    for (const arg of args) {
+      const c = chemin(arg);
+      const i = lstat(c);
+      if (i === null) { if (!opt.f) err(ctx, 'chmod', `cannot access ${citerNom(arg)}: No such file or directory`); ctx.code = 1; continue; }
+      if (i.lien && !existe(c)) { if (!opt.f) err(ctx, 'chmod', `cannot operate on dangling symlink ${citerNom(arg)}`); ctx.code = 1; continue; }
+      await traiter(arg, c);
+    }
+  }
+
+  // ===================================================================================================== ln
+  const LONGUES_LN = { symbolic: 's', force: 'f', 'no-dereference': 'n', verbose: 'v', 'no-target-directory': 'T', relative: 'r', 'target-directory': 't', interactive: 'i', logical: 'L', physical: 'P', directory: 'd' };
+  async function ln(ctx) {
+    const args = [...ctx.args]; const opt = { s: false, f: false, n: false, v: false, T: false, r: false, t: null, i: false, d: false };
+    const operandes = []; let fin = false;
+    const aide = () => { ctx.err(TRY('ln')); ctx.code = 1; };
+    while (args.length > 0) {
+      const a = args.shift();
+      if (fin || a === '-' || a[0] !== '-') { operandes.push(a); continue; }
+      if (a === '--') { fin = true; continue; }
+      if (a.startsWith('--')) {
+        const [nom, ...reste] = a.slice(2).split('=');
+        const cle = longue(LONGUES_LN, nom);
+        if (cle === null) { err(ctx, 'ln', `unrecognized option '${a}'`); return aide(); }
+        const k = LONGUES_LN[cle];
+        if (k === 't') {
+          const v = reste.length ? reste.join('=') : args.shift();
+          if (v === undefined) { err(ctx, 'ln', `option '--target-directory' requires an argument`); return aide(); }
+          opt.t = v;
+        } else if (reste.length) { err(ctx, 'ln', `option '--${cle}' doesn't allow an argument`); return aide(); } else if (k in opt) opt[k] = true;
+        continue;
+      }
+      for (let q = 1; q < a.length; q++) {
+        const ch = a[q];
+        if ('sfnvTrdiFLP'.includes(ch)) { if (ch in opt) opt[ch] = true; else if (ch === 'F') opt.d = true; } else if (ch === 't') {
+          const v = a.slice(q + 1) || args.shift();
+          if (v === undefined) { err(ctx, 'ln', "option requires an argument -- 't'"); return aide(); }
+          opt.t = v; break;
+        } else { err(ctx, 'ln', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    let sources; let dossierDest = null; let nomLien = null;
+    if (opt.t !== null && opt.T) { err(ctx, 'ln', 'cannot combine --target-directory (-t) and --no-target-directory (-T)'); return aide(); }
+    const estDossierDest = (x) => { const c = chemin(x); const i = lstat(c); if (i === null) return false; if (i.lien && opt.n) return false; return type(c) === 'dossier'; };
+    if (opt.t !== null) {
+      if (operandes.length === 0) { err(ctx, 'ln', 'missing file operand'); return aide(); }
+      if (lstat(chemin(opt.t)) === null) { err(ctx, 'ln', `failed to access ${citerNom(opt.t)}: No such file or directory`); ctx.code = 1; return; }
+      if (!estDossierDest(opt.t)) { err(ctx, 'ln', `target ${citerNom(opt.t)} is not a directory`); ctx.code = 1; return; }
+      sources = operandes; dossierDest = opt.t;
+    } else if (operandes.length === 0) { err(ctx, 'ln', 'missing file operand'); return aide(); } else if (operandes.length === 1) {
+      if (opt.T) { err(ctx, 'ln', `missing destination file operand after ${citerNom(operandes[0])}`); return aide(); }
+      sources = operandes; dossierDest = '.';
+    } else if (opt.T) {
+      if (operandes.length > 2) { err(ctx, 'ln', `extra operand ${citerNom(operandes[2])}`); return aide(); }
+      sources = [operandes[0]]; nomLien = operandes[1];
+    } else if (estDossierDest(operandes.at(-1))) { sources = operandes.slice(0, -1); dossierDest = operandes.at(-1); } else if (operandes.length === 2) { sources = [operandes[0]]; nomLien = operandes[1]; } else { err(ctx, 'ln', lstat(chemin(operandes.at(-1))) === null ? `target ${citerNom(operandes.at(-1))}: No such file or directory` : `target ${citerNom(operandes.at(-1))} is not a directory`); ctx.code = 1; return; }
+
+    for (const source of sources) {
+      const nom = nomLien ?? `${dossierDest === '.' ? '.' : (dossierDest.replace(/\/+$/, '') || '')}/${nomDe(source.replace(/\/+$/, '') || '/')}`.replace(/^\/\//, '/');
+      const c = chemin(nom); const cs = chemin(source);
+      const genre = opt.s ? 'symbolic' : 'hard';
+      const echec = (m) => { err(ctx, 'ln', `failed to create ${genre} link ${citerNom(nom)}${opt.s || m === 'File exists' ? '' : ` => ${citerNom(source)}`}: ${m}`); ctx.code = 1; }; // GNU : « => source » sauf pour « File exists »
+      try {
+        if (!opt.s) {
+          const i = lstat(cs);
+          if (i === null) { err(ctx, 'ln', `failed to access ${citerNom(source)}: No such file or directory`); ctx.code = 1; continue; }
+          if (i.type === 'dossier') { err(ctx, 'ln', `${source}: hard link not allowed for directory`); ctx.code = 1; continue; }
+          if (!existe(parent(c)) && parent(c) !== '/') { echec('No such file or directory'); continue; }
+          if (type(parent(c)) !== 'dossier') { echec('Not a directory'); continue; }
+          const l = lstat(c);
+          if (opt.f && l !== null && !l.lien && disque.cheminReel(cs) === disque.cheminReel(c)) { err(ctx, 'ln', `${citerNom(nom)} and ${citerNom(source)} are the same file`); ctx.code = 1; continue; }
+        }
+        if (opt.s) {
+          if (!existe(parent(c)) && parent(c) !== '/') { echec('No such file or directory'); continue; }
+          if (type(parent(c)) !== 'dossier') { echec('Not a directory'); continue; }
+        }
+        const existant = lstat(c);
+        if (existant !== null) {
+          if (!opt.f) { echec('File exists'); continue; }
+          if (existant.type === 'dossier' && !existant.lien) { echec('File exists'); continue; }
+          await disque.supprimer(c);
+        }
+        if (opt.s) await disque.creerLien(opt.r ? cheminRelatif(cs, c) : source, c);
+        else await disque.creerLienDur(cs, c);
+        if (opt.v) ctx.out(`${citerNom(nom)} ${opt.s ? '->' : '=>'} ${citerNom(opt.s && opt.r ? cheminRelatif(cs, c) : source)}\n`);
+      } catch (e) { echec(texteDe(e)); }
+    }
+  }
+
+  // ===================================================================================================== readlink
+  const LONGUES_READLINK = { canonicalize: 'f', 'canonicalize-existing': 'e', 'canonicalize-missing': 'm', 'no-newline': 'n', quiet: 'q', silent: 's', verbose: 'v', zero: 'z' };
+  function readlink(ctx) {
+    const args = [...ctx.args]; const opt = { f: false, e: false, m: false, n: false, v: false, z: false }; const fichiers = []; let fin = false;
+    const aide = () => { ctx.err(TRY('readlink')); ctx.code = 1; };
+    for (const a of args) {
+      if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
+      if (a === '--') { fin = true; continue; }
+      if (a.startsWith('--')) {
+        const cle = longue(LONGUES_READLINK, a.slice(2));
+        if (cle === null) { err(ctx, 'readlink', `unrecognized option '${a}'`); return aide(); }
+        const k = LONGUES_READLINK[cle]; if (k in opt) opt[k] = true; else if (k === 'q' || k === 's') opt.v = false;
+        continue;
+      }
+      for (const ch of a.slice(1)) {
+        if ('femnvz'.includes(ch)) opt[ch] = true; else if (ch === 'q' || ch === 's') opt.v = false;
+        else { err(ctx, 'readlink', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    if (fichiers.length === 0) { err(ctx, 'readlink', 'missing operand'); return aide(); }
+    if (fichiers.length > 1 && opt.n) opt.n = false; // « -n » est ignoré avec plusieurs noms
+    const fin_ = opt.z ? '\0' : '\n';
+    for (const f of fichiers) {
+      const c = chemin(f);
+      let texte = null;
+      if (opt.f || opt.e || opt.m) {
+        try {
+          const r = disque.cheminReel(c);
+          const manque = !(r === '/' || existe(r));
+          if ((opt.e && manque) || (opt.f && !opt.e && manque && !existe(parent(r)))) texte = null; else if (!opt.m && !opt.e && type(parent(r)) !== 'dossier' && r !== '/') texte = null; else texte = r;
+        } catch { texte = null; }
+        if (texte === null && opt.v) err(ctx, 'readlink', `${f}: No such file or directory`);
+      } else {
+        const i = lstat(c);
+        if (i === null) { if (opt.v) err(ctx, 'readlink', `${f}: No such file or directory`); } else if (!i.lien) { if (opt.v) err(ctx, 'readlink', `${f}: Invalid argument`); } else texte = i.cible;
+      }
+      if (texte === null) { ctx.code = 1; continue; }
+      ctx.out(opt.n ? texte : `${texte}${fin_}`);
+    }
+  }
+
+  // ===================================================================================================== realpath
+  const LONGUES_REALPATH = { 'canonicalize-existing': 'e', 'canonicalize-missing': 'm', 'no-symlinks': 's', quiet: 'q', strip: 's', zero: 'z', 'relative-to': 'rel', 'relative-base': 'base', logical: 'L', physical: 'P' };
+  function realpath(ctx) {
+    const args = [...ctx.args]; const opt = { e: false, m: false, s: false, q: false, z: false, rel: null, base: null }; const fichiers = []; let fin = false;
+    const aide = () => { ctx.err(TRY('realpath')); ctx.code = 1; };
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
+      if (a === '--') { fin = true; continue; }
+      if (a.startsWith('--')) {
+        const [nom, ...reste] = a.slice(2).split('=');
+        const cle = longue(LONGUES_REALPATH, nom);
+        if (cle === null) { err(ctx, 'realpath', `unrecognized option '${a}'`); return aide(); }
+        const kk = LONGUES_REALPATH[cle];
+        if (kk === 'rel' || kk === 'base') {
+          const v = reste.length ? reste.join('=') : args[++k];
+          if (v === undefined) { err(ctx, 'realpath', `option '--${cle}' requires an argument`); return aide(); }
+          opt[kk] = v;
+        } else if (kk in opt) opt[kk] = true;
+        continue;
+      }
+      for (const ch of a.slice(1)) {
+        if ('emsqzLP'.includes(ch)) { if (ch in opt) opt[ch] = true; } else { err(ctx, 'realpath', `invalid option -- '${ch}'`); return aide(); }
+      }
+    }
+    if (fichiers.length === 0) { err(ctx, 'realpath', 'missing operand'); return aide(); }
+    const fin_ = opt.z ? '\0' : '\n';
+    for (const f of fichiers) {
+      const c = chemin(f);
+      let r;
+      try { r = opt.s ? c : disque.cheminReel(c); } catch (e) { if (!opt.q) err(ctx, 'realpath', `${f}: ${texteDe(e)}`); ctx.code = 1; continue; }
+      const manque = !(r === '/' || existe(r));
+      if (!opt.m && ((opt.e && manque) || (!opt.e && manque && !existe(parent(r))))) { if (!opt.q) err(ctx, 'realpath', `${f}: No such file or directory`); ctx.code = 1; continue; }
+      if (opt.rel !== null) r = cheminRelatif(r, `${chemin(opt.rel).replace(/\/$/, '')}/x`);
+      ctx.out(`${r}${fin_}`);
+    }
+  }
+
+  return { chmod, ln, readlink, realpath };
+}
+return { citerNom, creerCommandesLiens };
+};
+__defs['js/shell-commandes-fichiers.js'] = () => {
+// Suite des commandes du shell simulé : listage (ls, tree), édition de flux (sed, tr), comparaison (diff) et petits utilitaires
+// (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, which, file, realpath, printenv, xxd).
+// Mêmes conventions que shell-commandes-texte.js (`ctx.tty` : couleurs seulement quand la sortie va à l'écran).
+
+const { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr: trTexte, formaterDate, echappements } = __m('js/shell-texte.js');
+const { decoder, decoderBrut } = __m('js/texte.js');
+const { nomDe, parent, joindre, ErreurDisque } = __m('js/disque.js');
+const { creerAides } = __m('js/shell-aides.js');
+const { droitsTexte } = __m('js/shell-chmod.js');
+const { citerNom } = __m('js/shell-commandes-liens.js');
+
+const MAX_PROFONDEUR = 40;
+const LIMITE_SEQ = 1_000_000;
+
+/** MD5 (RFC 1321) d'un tableau d'octets : la bibliothèque du navigateur ne l'offre pas. */
+function md5(octets) {
+  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0);
+  const S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+  const n = octets.length;
+  const total = Math.ceil((n + 9) / 64) * 64;
+  const buf = new Uint8Array(total);
+  buf.set(octets); buf[n] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, (n << 3) >>> 0, true);
+  dv.setUint32(total - 4, Math.floor(n / 0x20000000), true);
+  let a0 = 0x67452301; let b0 = 0xefcdab89; let c0 = 0x98badcfe; let d0 = 0x10325476;
+  for (let off = 0; off < total; off += 64) {
+    const M = Array.from({ length: 16 }, (_, i) => dv.getUint32(off + i * 4, true));
+    let A = a0; let B = b0; let C = c0; let D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F; let g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; } else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; } else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; } else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      B = (B + ((F << S[i]) | (F >>> (32 - S[i])))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  const hex = (x) => [0, 8, 16, 24].map((s) => ((x >>> s) & 255).toString(16).padStart(2, '0')).join('');
+  return hex(a0) + hex(b0) + hex(c0) + hex(d0);
+}
+
+const humainTaille = (n) => {
+  if (n < 1024) return String(n);
+  const u = ['K', 'M', 'G', 'T']; let v = n / 1024; let i = 0;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (v < 10 ? (Math.ceil(v * 10) / 10).toFixed(1) : String(Math.ceil(v))) + u[i];
+};
+
+function creerCommandesFichiers(o) {
+  const { T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk, commandes } = o;
+  const { C, lignesDe, longues, couleurActive, colorierNom, comparerNoms, erreurTexte } = creerAides(o);
+  const langue = T.codeLangue ?? 'fr';
+  const encodeur = new TextEncoder();
+  const octetsDe = (e) => (e.octets ?? encodeur.encode(e.texte));
+
+  /** Les entrées en OCTETS (fichiers ou entrée standard) : { nom, octets }. */
+  function entreesOctets(cmd, fichiers, ctx) {
+    if (fichiers.length === 0) return ctx.stdin === null ? [] : [{ nom: '-', octets: encodeur.encode(ctx.stdin) }];
+    const sortie = [];
+    for (const f of fichiers) {
+      if (f === '-') { sortie.push({ nom: '-', octets: encodeur.encode(ctx.stdin ?? '') }); continue; }
+      const c = chemin(f);
+      if (!existe(c)) { ctx.err(T.erreurs.introuvable(cmd, f)); ctx.code = 1; continue; }
+      if (type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(cmd, f)); ctx.code = 1; continue; }
+      sortie.push({ nom: f, octets: lireOctets(c) });
+    }
+    return sortie;
+  }
+
+  // ===================================================================================================== ls
+  function infoDe(c) { try { return disque.info(c); } catch { return { type: 'dossier', taille: 0, modifie: 0 }; } }
+  const infoLienDe = (c) => { try { return c === '/' ? null : disque.infoLien(c); } catch { return null; } };
+
+  function ls(ctx) {
+    const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', dereference: 'L', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
+    if (!L) return;
+    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L', 'i', 'v'], [], ctx);
+    if (!op) return;
+    const couleur = couleurActive(L.speciales, ctx);
+    const long = op.opts.has('l');
+    const parLigne = long || op.opts.has('1') || ctx.tty !== true;
+    const toutVoir = op.opts.has('a') || op.opts.has('A');
+    const maint = maintenant();
+    const formatDate = (ms) => {
+      const d = new Date(ms || 0);
+      const recent = maint - d >= -3600_000 && maint - d < 182.5 * 86400_000;
+      if (langue === 'fr') return formaterDate(d, recent ? '%e %b %H:%M' : '%e %b  %Y', { langue });
+      return formaterDate(d, recent ? '%b %e %H:%M' : '%b %e  %Y', { langue });
+    };
+    const deref = op.opts.has('L');
+    /** Une entrée de dossier (`lister` ou `infoLien`) → ce que `ls` affiche ; -L : un lien est remplacé par sa cible si elle existe. */
+    const entreeDe = (e) => {
+      if (e.lien && deref && existe(e.chemin)) { const i = disque.info(e.chemin); return { nom: e.nom, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: e.chemin, mode: i.mode, liens: i.liens, lien: false, cible: null }; }
+      return { nom: e.nom, type: e.type, taille: e.type === 'dossier' ? 4096 : e.taille, modifie: e.modifie, chemin: e.chemin, mode: e.mode, liens: e.liens ?? 1, lien: e.lien === true, cible: e.cible ?? null };
+    };
+    /** Ce que `ls -F` colle derrière un nom : / dossier, @ lien (court), * exécutable. */
+    const marque = (e, cibleDeLien = false) => {
+      if (!op.opts.has('F') && !op.opts.has('p')) return '';
+      if (e.lien && !cibleDeLien) return op.opts.has('F') ? '@' : '';
+      if (e.type === 'dossier') return '/';
+      return op.opts.has('F') && (e.mode & 0o111) !== 0 && !e.lien ? '*' : '';
+    };
+    const genreCouleur = (e) => (e.lien ? (existe(e.chemin) ? 'lien' : 'orphelin') : e.type !== 'dossier' && (e.mode & 0o111) !== 0 ? 'exec' : null);
+    const trier = (liste) => {
+      const l = [...liste];
+      if (op.opts.has('U')) return l;
+      if (op.opts.has('S')) l.sort((a, b) => b.taille - a.taille || comparerNoms(a.nom, b.nom));
+      else if (op.opts.has('t')) l.sort((a, b) => (b.modifie || 0) - (a.modifie || 0) || comparerNoms(a.nom, b.nom));
+      else if (op.opts.has('v')) l.sort((a, b) => a.nom.localeCompare(b.nom, 'en', { numeric: true })); // ordre « naturel » : f2 avant f10
+      else l.sort((a, b) => comparerNoms(a.nom, b.nom));
+      if (L.speciales.dirsd) l.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dossier' ? -1 : 1));
+      return op.opts.has('r') ? l.reverse() : l;
+    };
+    /** Le nom d'un lien en format long : « l -> cible », la cible avec son indicateur (-F) comme GNU. */
+    const nomAffiche = (e, long = false) => {
+      const nom = colorierNom(couleur, e.nom, e.type === 'dossier', genreCouleur(e));
+      if (!e.lien) return nom + marque(e);
+      if (!long) return nom + marque(e);
+      const base = e.chemin === undefined ? '/' : parent(e.chemin);
+      const racine = e.cible.startsWith('/') ? e.cible : `${base === '/' ? '' : base}/${e.cible}`;
+      let indic = ''; let ti = null;
+      try { const r = disque.cheminReel(racine); if (existe(r)) ti = { ...disque.info(r), lien: false }; } catch { /* lien cassé ou en boucle */ }
+      if (ti !== null) indic = marque({ type: ti.type, mode: ti.mode, lien: false }, true);
+      return `${nom} -> ${colorierNom(couleur, e.cible, ti?.type === 'dossier', ti === null ? 'orphelin' : null)}${indic}`;
+    };
+    const afficher = (liste, avecTotal) => {
+      if (liste.length === 0) return;
+      // -i : le numéro d'inode devant chaque nom, aligné à droite sur le plus large
+      const inodes = op.opts.has('i') ? liste.map((e) => { try { return String(disque.inode(e.chemin ?? '/')); } catch { return '0'; } }) : null;
+      const wi = inodes === null ? 0 : Math.max(...inodes.map((x) => x.length));
+      const devant = (k) => (inodes === null ? '' : `${inodes[k].padStart(wi)} `);
+      if (!long) { ctx.out(parLigne ? liste.map((e, k) => `${devant(k)}${nomAffiche(e)}\n`).join('') : `${liste.map((e, k) => `${devant(k)}${nomAffiche(e)}`).join('  ')}\n`); return; }
+      const lignes = liste.map((e) => {
+        const dossier = e.type === 'dossier';
+        const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
+        const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? sousDossiers(e.chemin) : 0) : (e.liens ?? 1);
+        return { e, perm: `${e.lien ? 'l' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
+      });
+      const w = (k) => Math.max(...lignes.map((l) => l[k].length));
+      const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
+      const user = env.get('USER') ?? 'dev';
+      if (avecTotal) {
+        const blocs = liste.reduce((s, e) => s + (e.lien ? 0 : e.type === 'dossier' ? 4 : Math.ceil(e.taille / 4096) * 4), 0); // blocs de 1 Kio : un fichier vide n'en occupe aucun
+        ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
+      }
+      for (const [k, l] of lignes.entries()) ctx.out(`${devant(k)}${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
+    };
+    const parcourir = (arg, c, profondeur, titre) => {
+      if (titre) ctx.out(`${arg}:\n`);
+      try { disque.lister(c); } catch (e) {
+        if (e instanceof ErreurDisque && e.code === 'refuse') { ctx.err(T.erreurs.autre('ls', `cannot open directory ${citerNom(arg)}: Permission denied`)); ctx.code = 2; return; }
+        throw e;
+      }
+      let liste = disque.lister(c).filter((e) => toutVoir || !e.nom.startsWith('.')).map(entreeDe);
+      if (op.opts.has('a')) liste = [{ nom: '.', type: 'dossier', taille: 4096, modifie: infoDe(c).modifie, chemin: c }, { nom: '..', type: 'dossier', taille: 4096, modifie: infoDe(parent(c)).modifie, chemin: parent(c) }, ...liste];
+      liste = trier(liste);
+      afficher(liste, true);
+      if (op.opts.has('R') && profondeur < MAX_PROFONDEUR) {
+        for (const e of liste.filter((x) => x.type === 'dossier' && x.nom !== '.' && x.nom !== '..')) { ctx.out('\n'); parcourir(arg === '.' ? `./${e.nom}` : `${arg.replace(/\/$/, '')}/${e.nom}`, e.chemin, profondeur + 1, true); }
+      }
+    };
+    const cibles = op.reste.length > 0 ? op.reste : ['.'];
+    const fichiers = []; const dossiers = [];
+    const suivreArgs = deref || !(long || op.opts.has('F') || op.opts.has('d')); // un lien nommé sur la ligne de commande est suivi, sauf avec -l, -F ou -d
+    for (const arg of cibles) {
+      const c = chemin(arg);
+      const li = infoLienDe(c);
+      if (li === null && !existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
+      const barre = arg.length > 1 && arg.endsWith('/'); // « lien/ » : le dossier visé, pas le lien
+      if (li?.lien && !((suivreArgs || barre) && existe(c))) { fichiers.push({ ...entreeDe({ ...li, nom: arg }), nom: arg, chemin: c }); continue; }
+      if (type(c) === 'dossier' && !op.opts.has('d')) dossiers.push({ arg, c });
+      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null }); }
+    }
+    afficher(trier(fichiers), false);
+    const titres = cibles.length > 1 || op.opts.has('R');
+    if (!op.opts.has('U')) dossiers.sort((a, b) => (op.opts.has('r') ? -1 : 1) * (a.arg < b.arg ? -1 : a.arg > b.arg ? 1 : 0));
+    dossiers.forEach((d, k) => { if (k > 0 || fichiers.length > 0) ctx.out('\n'); parcourir(d.arg, d.c, 0, titres); });
+  }
+
+  // ===================================================================================================== tree
+  function tree(ctx) {
+    const op = options('tree', ctx.args, ['a', 'd', 'C', 'F'], ['L', 'I'], ctx);
+    if (!op) return;
+    let profMax = Infinity;
+    if (op.valeurs.L !== undefined) { const v = nombreOk(op.valeurs.L); if (v === null || v < 1) { ctx.err(T.erreurs.nombre('tree', op.valeurs.L)); ctx.code = 1; return; } profMax = v; }
+    const exclus = (op.valeurs.I ?? '').split('|').filter(Boolean).map((g) => jokerVersRegex(g));
+    const couleur = op.opts.has('C') || ctx.couleur === true;
+    const arg = op.reste[0] ?? '.';
+    const c = chemin(arg);
+    if (!existe(c)) { ctx.err(T.erreurs.introuvable('tree', arg)); ctx.code = 1; return; }
+    ctx.out(`${colorierNom(couleur, arg, type(c) === 'dossier')}\n`);
+    let dossiers = 0; let fichiers = 0;
+    const dessiner = (dossier, prefixe, profondeur) => {
+      if (profondeur >= profMax || profondeur > MAX_PROFONDEUR) return;
+      const liste = disque.lister(dossier)
+        .filter((e) => (op.opts.has('a') || !e.nom.startsWith('.')) && !exclus.some((re) => re.test(e.nom)) && (!op.opts.has('d') || e.type === 'dossier'))
+        .sort((a, b) => comparerNoms(a.nom, b.nom));
+      liste.forEach((e, k) => {
+        const dernier = k === liste.length - 1;
+        ctx.out(`${prefixe}${dernier ? '└── ' : '├── '}${colorierNom(couleur, e.nom, e.type === 'dossier')}${op.opts.has('F') && e.type === 'dossier' ? '/' : ''}\n`);
+        if (e.type === 'dossier') { dossiers++; dessiner(e.chemin, `${prefixe}${dernier ? '    ' : '│   '}`, profondeur + 1); } else fichiers++;
+      });
+    };
+    if (type(c) === 'dossier') dessiner(c, '', 0);
+    ctx.out(`\n${T.ls.resume(dossiers, fichiers)}\n`);
+  }
+
+  // ===================================================================================================== sed
+  async function sed(ctx) {
+    const args = ctx.args;
+    let silencieux = false; let etendu = false; let enPlace = null; const scripts = []; const fichiersScript = []; const reste = [];
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (a === '--') { reste.push(...args.slice(k + 1)); break; }
+      if (a.startsWith('--')) {
+        const [n, ...v] = a.slice(2).split('='); const val = v.length > 0 ? v.join('=') : undefined;
+        if (n === 'quiet' || n === 'silent') silencieux = true;
+        else if (n === 'regexp-extended') etendu = true;
+        else if (n === 'expression') scripts.push(val ?? args[++k] ?? '');
+        else if (n === 'file') fichiersScript.push(val ?? args[++k] ?? '');
+        else if (n === 'in-place') enPlace = val ?? '';
+        else if (n === 'separate' || n === 'posix') { /* sans effet ici */ }
+        else { ctx.err(T.erreurs.option('sed', a)); ctx.code = 1; return; }
+        continue;
+      }
+      if (a.length > 1 && a[0] === '-') {
+        for (let m = 1; m < a.length; m++) {
+          const ch = a[m];
+          if (ch === 'n') silencieux = true;
+          else if (ch === 'E' || ch === 'r') etendu = true;
+          else if (ch === 's') { /* fichiers séparés : sans effet ici */ }
+          else if (ch === 'i') { enPlace = a.slice(m + 1); break; }
+          else if (ch === 'e' || ch === 'f') {
+            const v = a.slice(m + 1) || args[++k];
+            if (v === undefined) { ctx.err(T.erreurs.manque('sed', `valeur de -${ch}`)); ctx.code = 1; return; }
+            (ch === 'e' ? scripts : fichiersScript).push(v); break;
+          } else { ctx.err(T.erreurs.option('sed', `-${ch}`)); ctx.code = 1; return; }
+        }
+        continue;
+      }
+      reste.push(a);
+    }
+    if (scripts.length === 0 && fichiersScript.length === 0) {
+      if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'script')); ctx.code = 1; return; }
+      scripts.push(reste.shift());
+    }
+    for (const f of fichiersScript) { const t = lireTexteFichier('sed', f, ctx); if (t === null) { ctx.code = 1; return; } scripts.push(t); }
+    let instructions;
+    try { instructions = analyserSed(scripts.join('\n'), { etendu }); } catch (e) { erreurTexte('sed', ctx, e); return; }
+    const lancer = (texte) => {
+      const l = lignesDe(texte);
+      return executerSed(instructions, l, { silencieux, sansNlFinal: texte !== '' && !texte.endsWith('\n') });
+    };
+    try {
+      if (enPlace !== null) {
+        if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'fichier')); ctx.code = 1; return; }
+        for (const f of reste) {
+          const t = lireTexteFichier('sed', f, ctx);
+          if (t === null) { ctx.code = 1; continue; }
+          const r = lancer(t);
+          if (enPlace !== '') await disque.ecrire(chemin(enPlace.includes('*') ? joindre(parent(chemin(f)), enPlace.replace('*', nomDe(f))) : `${chemin(f)}${enPlace}`), t);
+          try { await disque.ecrire(chemin(f), r.sortie); } catch (e) { erreurDisque('sed', ctx, e, f); }
+          if (r.code) ctx.code = r.code;
+        }
+        return;
+      }
+      const ents = entrees('sed', reste, ctx);
+      const texte = ents.map((e, k) => (k < ents.length - 1 && !e.texte.endsWith('\n') && e.texte !== '' ? `${e.texte}\n` : e.texte)).join('');
+      const r = lancer(texte);
+      ctx.out(r.sortie);
+      if (r.code) ctx.code = r.code;
+    } catch (e) { erreurTexte('sed', ctx, e); }
+  }
+
+  function tr(ctx) {
+    const op = options('tr', ctx.args, ['d', 's', 'c', 'C'], [], ctx);
+    if (!op) return;
+    const [s1, s2 = null] = op.reste;
+    if (s1 === undefined) { ctx.err(T.erreurs.manque('tr', 'ensemble de caractères')); ctx.code = 1; return; }
+    if (s2 === null && !op.opts.has('d') && !op.opts.has('s')) { ctx.err(T.erreurs.manque('tr', 'second ensemble de caractères')); ctx.code = 1; return; }
+    if (ctx.stdin === null) return;
+    try { ctx.out(trTexte(ctx.stdin, s1, op.opts.has('d') ? null : s2, { supprimer: op.opts.has('d'), compresser: op.opts.has('s'), complementer: op.opts.has('c') || op.opts.has('C') })); } catch (e) { erreurTexte('tr', ctx, e); }
+  }
+
+  // ===================================================================================================== diff
+  function diff(ctx) {
+    const L = longues('diff', ctx.args, { unified: '=unifie', 'ignore-case': 'i', 'ignore-space-change': 'b', 'ignore-all-space': 'w', brief: 'q', recursive: 'r', 'report-identical-files': 's', color: '=color', 'new-file': 'N' }, ctx);
+    if (!L) return;
+    const op = options('diff', L.args, ['u', 'i', 'b', 'w', 'q', 'r', 's', 'N'], ['U'], ctx);
+    if (!op) return;
+    if (op.reste.length !== 2) { ctx.err(T.erreurs.manque('diff', op.reste.length === 0 ? 'fichier' : 'second fichier')); ctx.code = 2; return; }
+    let contexte = 3;
+    const brut = op.valeurs.U ?? (typeof L.speciales.unifie === 'string' ? L.speciales.unifie : undefined);
+    if (brut !== undefined) { const v = nombreOk(brut); if (v === null) { ctx.err(T.erreurs.nombre('diff', brut)); ctx.code = 2; return; } contexte = v; }
+    const unifie = op.opts.has('u') || brut !== undefined || L.speciales.unifie === true;
+    const couleur = L.speciales.color !== undefined && couleurActive(L.speciales, ctx);
+    const opts = { insensible: op.opts.has('i'), ignorerBlancs: op.opts.has('w') ? 'tout' : op.opts.has('b') };
+    const reconstitue = ctx.args.filter((a) => a.startsWith('-')).join(' ');
+    let different = false;
+    const horodatage = (c) => `${formaterDate(new Date(infoDe(c).modifie || 0), '%F %T.%N %z')}`;
+    const colorier = (texte) => (!couleur ? texte : texte.split('\n').map((l) => (l.startsWith('---') || l.startsWith('+++') ? C(true, '1', l) : l.startsWith('@@') ? C(true, '36', l) : l.startsWith('-') ? C(true, '31', l) : l.startsWith('+') ? C(true, '32', l) : l.startsWith('<') ? C(true, '31', l) : l.startsWith('>') ? C(true, '32', l) : l)).join('\n'));
+
+    const comparerFichiers = (nomA, cA, nomB, cB, entete) => {
+      const absentA = !existe(cA); const absentB = !existe(cB);
+      if (absentA || absentB) {
+        if (!op.opts.has('N')) { ctx.err(T.erreurs.introuvable('diff', absentA ? nomA : nomB)); ctx.code = 2; return; }
+      }
+      const octA = absentA ? new Uint8Array() : lireOctets(cA); const octB = absentB ? new Uint8Array() : lireOctets(cB);
+      const luA = decoderBrut(octA, 50 * 1024 * 1024); const luB = decoderBrut(octB, 50 * 1024 * 1024);
+      if (luA.binaire || luB.binaire) {
+        const egaux = octA.length === octB.length && octA.every((x, k) => x === octB[k]);
+        if (!egaux) { different = true; ctx.out(`${T.diff.binaires(nomA, nomB)}\n`); }
+        return;
+      }
+      const a = lignesDe(luA.texte); const b = lignesDe(luB.texte);
+      try {
+        if (!operationsDiff(a, b, opts).some((x) => x.t !== '=')) { if (op.opts.has('s')) ctx.out(`${T.diff.identiques(nomA, nomB)}\n`); return; }
+        different = true;
+        if (op.opts.has('q')) { ctx.out(`${T.diff.differents(nomA, nomB)}\n`); return; }
+        if (entete) ctx.out(`${entete}\n`);
+        ctx.out(colorier(unifie
+          ? diffUnifie(a, b, `${nomA}\t${horodatage(cA)}`, `${nomB}\t${horodatage(cB)}`, { contexte, ...opts })
+          : diffNormal(a, b, opts)));
+      } catch (e) { erreurTexte('diff', ctx, e); }
+    };
+    const comparerDossiers = (nomA, cA, nomB, cB) => {
+      const la = new Map(disque.lister(cA).map((e) => [e.nom, e])); const lb = new Map(disque.lister(cB).map((e) => [e.nom, e]));
+      for (const nom of [...new Set([...la.keys(), ...lb.keys()])].sort(comparerNoms)) {
+        const ea = la.get(nom); const eb = lb.get(nom);
+        const pa = `${nomA.replace(/\/$/, '')}/${nom}`; const pb = `${nomB.replace(/\/$/, '')}/${nom}`;
+        if (!ea || !eb) {
+          if (op.opts.has('N')) { comparerFichiers(pa, ea?.chemin ?? `${cA}/${nom}`, pb, eb?.chemin ?? `${cB}/${nom}`, ['diff', reconstitue, pa, pb].filter(Boolean).join(' ')); continue; }
+          different = true; ctx.out(`${T.diff.seulement(ea ? nomA : nomB, nom)}\n`); continue;
+        }
+        if (ea.type === 'dossier' && eb.type === 'dossier') { if (op.opts.has('r')) comparerDossiers(pa, ea.chemin, pb, eb.chemin); else ctx.out(`${T.diff.communs(pa, pb)}\n`); continue; }
+        if (ea.type !== eb.type) { different = true; ctx.out(`${T.diff.typesDifferents(pa, pb)}\n`); continue; }
+        comparerFichiers(pa, ea.chemin, pb, eb.chemin, ['diff', reconstitue, pa, pb].filter(Boolean).join(' '));
+      }
+    };
+    let [nomA, nomB] = op.reste;
+    let cA = chemin(nomA); let cB = chemin(nomB);
+    if (!op.opts.has('N')) for (const [n, c] of [[nomA, cA], [nomB, cB]]) if (!existe(c)) { ctx.err(T.erreurs.introuvable('diff', n)); ctx.code = 2; return; }
+    if (type(cA) === 'dossier' && type(cB) === 'dossier') comparerDossiers(nomA, cA, nomB, cB);
+    else {
+      if (type(cA) === 'dossier') { nomA = `${nomA.replace(/\/$/, '')}/${nomDe(cB)}`; cA = joindre(cA, nomDe(cB)); }
+      else if (type(cB) === 'dossier') { nomB = `${nomB.replace(/\/$/, '')}/${nomDe(cA)}`; cB = joindre(cB, nomDe(cA)); }
+      comparerFichiers(nomA, cA, nomB, cB, null);
+    }
+    if (ctx.code === 0 && different) ctx.code = 1;
+  }
+
+  // ===================================================================================================== petits utilitaires
+  function tac(ctx) { for (const e of entrees('tac', ctx.args, ctx)) { const l = lignesDe(e.texte).reverse(); if (l.length > 0) ctx.out(`${l.join('\n')}\n`); } }
+  function rev(ctx) { for (const e of entrees('rev', ctx.args, ctx)) for (const l of lignesDe(e.texte)) ctx.out(`${[...l].reverse().join('')}\n`); }
+
+  function nl(ctx) {
+    const op = options('nl', ctx.args, [], ['b', 'n', 'w', 's', 'v', 'i'], ctx);
+    if (!op) return;
+    const corps = op.valeurs.b ?? 't'; const format = op.valeurs.n ?? 'rn';
+    const larg = op.valeurs.w === undefined ? 6 : nombreOk(op.valeurs.w); const pas = op.valeurs.i === undefined ? 1 : nombreOk(op.valeurs.i);
+    const debut = op.valeurs.v === undefined ? 1 : Number.parseInt(op.valeurs.v, 10);
+    if (!['a', 't', 'n'].includes(corps) || !['ln', 'rn', 'rz'].includes(format) || larg === null || pas === null || Number.isNaN(debut)) { ctx.err(T.erreurs.option('nl', ctx.args.join(' '))); ctx.code = 1; return; }
+    const sep = op.valeurs.s === undefined ? '\t' : op.valeurs.s;
+    let n = debut;
+    for (const e of entrees('nl', op.reste, ctx)) {
+      for (const l of lignesDe(e.texte)) {
+        if (corps === 'n' || (corps === 't' && l === '')) { ctx.out(`${' '.repeat(larg + sep.length)}${l}\n`); continue; }
+        const num = String(n); n += pas;
+        ctx.out(`${format === 'ln' ? num.padEnd(larg) : format === 'rz' ? num.padStart(larg, '0') : num.padStart(larg)}${sep}${l}\n`);
+      }
+    }
+  }
+
+  function paste(ctx) {
+    const op = options('paste', ctx.args, ['s'], ['d'], ctx);
+    if (!op) return;
+    const delims = [...echappements(op.valeurs.d ?? '\t', { arret: false }).texte];
+    const ents = entrees('paste', op.reste.length > 0 ? op.reste : ['-'], ctx).map((e) => lignesDe(e.texte));
+    const joindreCol = (parts) => parts.map((p, j) => (j < parts.length - 1 ? p + (delims[j % delims.length] ?? '') : p)).join('');
+    if (op.opts.has('s')) { for (const l of ents) ctx.out(`${joindreCol(l)}\n`); return; }
+    const n = Math.max(0, ...ents.map((l) => l.length));
+    for (let i = 0; i < n; i++) ctx.out(`${joindreCol(ents.map((l) => l[i] ?? ''))}\n`);
+  }
+
+  function comm(ctx) {
+    const op = options('comm', ctx.args, ['1', '2', '3'], [], ctx);
+    if (!op) return;
+    if (op.reste.length !== 2) { ctx.err(T.erreurs.manque('comm', op.reste.length === 0 ? 'fichier' : 'second fichier')); ctx.code = 1; return; }
+    const ents = entrees('comm', op.reste, ctx);
+    if (ents.length !== 2) return;
+    const [a, b] = ents.map((e) => lignesDe(e.texte));
+    const s1 = op.opts.has('1'); const s2 = op.opts.has('2'); const s3 = op.opts.has('3');
+    const p2 = s1 ? '' : '\t'; const p3 = `${s1 ? '' : '\t'}${s2 ? '' : '\t'}`;
+    let i = 0; let j = 0;
+    while (i < a.length || j < b.length) {
+      if (j >= b.length || (i < a.length && a[i] < b[j])) { if (!s1) ctx.out(`${a[i]}\n`); i++; }
+      else if (i >= a.length || b[j] < a[i]) { if (!s2) ctx.out(`${p2}${b[j]}\n`); j++; }
+      else { if (!s3) ctx.out(`${p3}${a[i]}\n`); i++; j++; }
+    }
+  }
+
+  async function tee(ctx) {
+    const op = options('tee', ctx.args, ['a'], [], ctx);
+    if (!op) return;
+    const texte = ctx.stdin ?? '';
+    for (const f of op.reste) {
+      const c = chemin(f);
+      try {
+        if (type(c) === 'dossier') throw new ErreurDisque('dossier', c, { chemin: c });
+        const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(lireOctets(c)) : '';
+        await disque.ecrire(c, avant + texte);
+      } catch (e) { erreurDisque('tee', ctx, e, f); }
+    }
+    ctx.out(texte);
+  }
+
+  function seq(ctx) {
+    const nombres = []; let sep = '\n'; let egaliser = false;
+    const args = [...ctx.args];
+    while (args.length > 0) {
+      const a = args.shift();
+      if (a === '-w' || a === '--equal-width') egaliser = true;
+      else if (a === '-s' || a === '--separator') { sep = echappements(args.shift() ?? '\n', { arret: false }).texte; }
+      else if (a.startsWith('-s') && a.length > 2) sep = echappements(a.slice(2), { arret: false }).texte;
+      else if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(a)) nombres.push(a);
+      else { ctx.err(T.erreurs.option('seq', a)); ctx.code = 1; return; }
+    }
+    if (nombres.length === 0 || nombres.length > 3) { ctx.err(T.erreurs.manque('seq', 'nombre')); ctx.code = 1; return; }
+    const [debut, pas, fin] = nombres.length === 1 ? ['1', '1', nombres[0]] : nombres.length === 2 ? [nombres[0], '1', nombres[1]] : nombres;
+    const d = Number(debut); const p = Number(pas); const f = Number(fin);
+    if (p === 0) { ctx.err(T.erreurs.nombre('seq', pas)); ctx.code = 1; return; }
+    const dec = Math.max(...[debut, pas].map((x) => (x.split('.')[1] ?? '').length));
+    const n = Math.floor((f - d) / p + 1e-9) + 1;
+    if (n <= 0) return;
+    if (n > LIMITE_SEQ) { ctx.err(T.erreurs.autre('seq', T.erreurs.trop)); ctx.code = 1; return; }
+    let valeurs = Array.from({ length: n }, (_, i) => (d + i * p).toFixed(dec));
+    if (egaliser) { const w = Math.max(...valeurs.map((v) => v.length)); valeurs = valeurs.map((v) => (v.startsWith('-') ? `-${v.slice(1).padStart(w - 1, '0')}` : v.padStart(w, '0'))); }
+    ctx.out(`${valeurs.join(sep)}\n`);
+  }
+
+  function fold(ctx) {
+    const op = options('fold', ctx.args, ['s'], ['w'], ctx);
+    if (!op) return;
+    const w = op.valeurs.w === undefined ? 80 : nombreOk(op.valeurs.w);
+    if (w === null || w < 1) { ctx.err(T.erreurs.nombre('fold', op.valeurs.w)); ctx.code = 1; return; }
+    for (const e of entrees('fold', op.reste, ctx)) {
+      for (const ligne of lignesDe(e.texte)) {
+        let reste = [...ligne];
+        if (reste.length === 0) { ctx.out('\n'); continue; }
+        while (reste.length > w) {
+          let coupe = w;
+          if (op.opts.has('s')) { const k = reste.slice(0, w).lastIndexOf(' '); if (k >= 0) coupe = k + 1; }
+          ctx.out(`${reste.slice(0, coupe).join('')}\n`); reste = reste.slice(coupe);
+        }
+        ctx.out(`${reste.join('')}\n`);
+      }
+    }
+  }
+
+  function column(ctx) {
+    const op = options('column', ctx.args, ['t'], ['s'], ctx);
+    if (!op) return;
+    for (const e of entrees('column', op.reste, ctx)) {
+      const lignes = lignesDe(e.texte);
+      if (!op.opts.has('t')) { ctx.out(lignes.map((l) => `${l}\n`).join('')); continue; }
+      const sep = op.valeurs.s;
+      const rangs = lignes.filter((l) => l.trim() !== '').map((l) => (sep === undefined ? l.trim().split(/\s+/) : l.split(new RegExp(`[${sep.replace(/[\]\\^-]/g, '\\$&')}]`))));
+      const larg = []; rangs.forEach((r) => r.forEach((c, k) => { larg[k] = Math.max(larg[k] ?? 0, [...c].length); }));
+      for (const r of rangs) ctx.out(`${r.map((c, k) => (k < r.length - 1 ? c + ' '.repeat(larg[k] - [...c].length) : c)).join('  ')}\n`);
+    }
+  }
+
+  function base64(ctx) {
+    const op = options('base64', ctx.args, ['d'], ['w'], ctx);
+    if (!op) return;
+    const w = op.valeurs.w === undefined ? 76 : nombreOk(op.valeurs.w);
+    if (w === null) { ctx.err(T.erreurs.nombre('base64', op.valeurs.w)); ctx.code = 1; return; }
+    for (const e of entreesOctets('base64', op.reste, ctx)) {
+      if (op.opts.has('d')) {
+        const t = new TextDecoder().decode(e.octets).replace(/\s+/g, '');
+        try { const bin = atob(t); ctx.out(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))); } catch { ctx.err(T.erreurs.invalide('base64')); ctx.code = 1; }
+        continue;
+      }
+      let bin = ''; for (let i = 0; i < e.octets.length; i += 0x8000) bin += String.fromCharCode(...e.octets.subarray(i, i + 0x8000));
+      const b = btoa(bin);
+      if (b === '') continue;
+      ctx.out(w === 0 ? b : `${b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`); // -w0 : pas de saut de ligne final, comme GNU
+    }
+  }
+
+  function uname(ctx) {
+    const op = options('uname', ctx.args, ['a', 's', 'n', 'r', 'm', 'o'], [], ctx);
+    if (!op) return;
+    const infos = { s: 'DevStation', n: env.get('HOSTNAME') ?? 'devstation', r: 'web', m: 'browser', o: 'DevStation' };
+    if (op.opts.has('a')) { ctx.out(`${infos.s} ${infos.n} ${infos.r} ${infos.m}\n`); return; }
+    const choisis = ['s', 'n', 'r', 'm', 'o'].filter((k) => op.opts.has(k));
+    ctx.out(`${(choisis.length > 0 ? choisis : ['s']).map((k) => infos[k]).join(' ')}\n`);
+  }
+
+  function which(ctx) {
+    if (ctx.args.length === 0) { ctx.code = 1; return; }
+    const cmds = commandes();
+    for (const a of ctx.args) { if (Object.hasOwn(cmds, a)) ctx.out(`${T.which(a)}\n`); else ctx.code = 1; }
+  }
+
+  function file(ctx) {
+    const op = options('file', ctx.args, ['b', 'L', 'h'], [], ctx);
+    if (!op) return;
+    if (op.reste.length === 0) { ctx.err(T.erreurs.manque('file', 'fichier')); ctx.code = 1; return; }
+    for (const arg of op.reste) {
+      const c = chemin(arg);
+      const dire = (d) => ctx.out(`${op.opts.has('b') ? '' : `${arg}: `}${d}\n`);
+      const li = op.opts.has('L') ? null : infoLienDe(c); // sans -L, un lien est décrit lui-même
+      if (li?.lien) { dire(existe(c) || !li.cible ? `symbolic link to ${li.cible}` : `broken symbolic link to ${li.cible}`); continue; }
+      if (!existe(c)) { ctx.err(T.erreurs.introuvable('file', arg)); ctx.code = 1; continue; }
+      if (type(c) === 'dossier') { dire('directory'); continue; }
+      const b = lireOctets(c);
+      if (b.length === 0) { dire('empty'); continue; }
+      const debut = (...x) => x.every((v, k) => b[k] === v);
+      if (debut(0x89, 0x50, 0x4e, 0x47)) dire('PNG image data');
+      else if (debut(0xff, 0xd8, 0xff)) dire('JPEG image data');
+      else if (debut(0x47, 0x49, 0x46, 0x38)) dire('GIF image data');
+      else if (debut(0x25, 0x50, 0x44, 0x46)) dire('PDF document');
+      else if (debut(0x50, 0x4b, 0x03, 0x04)) dire('Zip archive data');
+      else if (debut(0x1f, 0x8b)) dire('gzip compressed data');
+      else {
+        const lu = decoder(b, 50 * 1024 * 1024);
+        if (lu.binaire) { dire('data'); continue; }
+        const ext = /\.([^.]+)$/.exec(arg)?.[1]?.toLowerCase();
+        const ascii = b.every((x) => x < 128);
+        let base = ascii ? 'ASCII text' : 'Unicode text, UTF-8 text';
+        if (lu.finDeLigne === 'crlf') base += ', with CRLF line terminators';
+        const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/.exec(lu.texte);
+        if (ext === 'json') dire('JSON text data');
+        else if (ext === 'svg') dire('SVG Scalable Vector Graphics image');
+        else if (ext === 'html' || ext === 'htm') dire(`HTML document, ${base}`);
+        else if (ext === 'xml') dire(`XML 1.0 document, ${base}`);
+        else if (shebang) dire(`${/\b(ba)?sh$/.test(shebang[1]) || /\b(ba)?sh$/.test(shebang[2] ?? '') ? 'Bourne-Again shell script' : `a ${shebang[1]}${shebang[2] ? ` ${shebang[2]}` : ''} script`}, ${base}`);
+        else dire(base);
+      }
+    }
+  }
+
+  function printenv(ctx) {
+    if (ctx.args.length === 0) { for (const [k, v] of [...env].filter(([k]) => k !== '?').sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`); return; }
+    for (const a of ctx.args) { if (env.has(a) && a !== '?') ctx.out(`${env.get(a)}\n`); else ctx.code = 1; }
+  }
+
+  function xxd(ctx) {
+    const op = options('xxd', ctx.args, [], ['l', 's'], ctx);
+    if (!op) return;
+    const limite = op.valeurs.l === undefined ? Infinity : nombreOk(op.valeurs.l); const saut = op.valeurs.s === undefined ? 0 : nombreOk(op.valeurs.s);
+    if (limite === null || saut === null) { ctx.err(T.erreurs.nombre('xxd', op.valeurs.l ?? op.valeurs.s)); ctx.code = 1; return; }
+    for (const e of entreesOctets('xxd', op.reste, ctx)) {
+      const b = e.octets.slice(saut, Number.isFinite(limite) ? saut + limite : undefined);
+      for (let i = 0; i < b.length; i += 16) {
+        const ligne = b.subarray(i, i + 16);
+        let hex = ''; for (let k = 0; k < 16; k += 2) hex += `${k < ligne.length ? ligne[k].toString(16).padStart(2, '0') : '  '}${k + 1 < ligne.length ? ligne[k + 1].toString(16).padStart(2, '0') : '  '} `;
+        ctx.out(`${(i + saut).toString(16).padStart(8, '0')}: ${hex} ${[...ligne].map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join('')}\n`);
+      }
+    }
+  }
+
+  return {
+    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, printenv, xxd,
+  };
+}
+return { md5, creerCommandesFichiers };
+};
+__defs['js/shell-hachages.js'] = () => {
+// Fonctions de hachage que le navigateur ne fournit pas (SHA-224, BLAKE2b) ; MD5 est dans shell-commandes-fichiers.js, SHA-1/256/384/512 viennent de crypto.subtle.
+// Vérifiées contre les vrais outils (sha224sum, b2sum) dans tests/shell-sommes.test.js.
+
+const hex = (octets) => [...octets].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+// ------------------------------------------------------------------------------------------------ SHA-224 (SHA-256 avec un autre départ, tronqué à 224 bits)
+const PREMIERS = (() => { const p = []; for (let n = 2; p.length < 64; n++) if (p.every((q) => n % q)) p.push(n); return p; })();
+const K256 = PREMIERS.map((p) => Math.floor((Math.cbrt(p) % 1) * 2 ** 32) >>> 0);
+const IV224 = [0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4];
+const IV256 = PREMIERS.slice(0, 8).map((p) => Math.floor((Math.sqrt(p) % 1) * 2 ** 32) >>> 0);
+
+/** Le cœur de SHA-256 (exporté pour comparer avec crypto.subtle) ; `depart` : les 8 mots de départ. Retourne les 8 mots finaux. */
+function sha2Mots(octets, depart) {
+  const n = octets.length;
+  const total = Math.ceil((n + 9) / 64) * 64;
+  const buf = new Uint8Array(total); buf.set(octets); buf[n] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 4, (n * 8) >>> 0); dv.setUint32(total - 8, Math.floor((n * 8) / 2 ** 32));
+  const h = depart.slice(); const w = new Uint32Array(64);
+  const rot = (x, k) => (x >>> k) | (x << (32 - k));
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ (w[i - 15] >>> 3); const s1 = rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K256[i] + w[i]) >>> 0;
+      const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0; h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+  }
+  return h;
+}
+const departSha256 = IV256;
+const motsEnHex = (mots) => mots.map((x) => x.toString(16).padStart(8, '0')).join('');
+const sha224 = (octets) => motsEnHex(sha2Mots(octets, IV224).slice(0, 7));
+
+// ------------------------------------------------------------------------------------------------ BLAKE2b (RFC 7693), sortie de 1 à 64 octets, sans clé
+const M64 = (1n << 64n) - 1n;
+const IV_B = [0x6a09e667f3bcc908n, 0xbb67ae8584caa73bn, 0x3c6ef372fe94f82bn, 0xa54ff53a5f1d36f1n, 0x510e527fade682d1n, 0x9b05688c2b3e6c1fn, 0x1f83d9abfb41bd6bn, 0x5be0cd19137e2179n];
+const SIGMA = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3], [11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4],
+  [7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8], [9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13], [2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9],
+  [12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11], [13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10], [6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5],
+  [10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0]];
+const rotd = (x, k) => ((x >> BigInt(k)) | (x << BigInt(64 - k))) & M64;
+
+function blake2b(octets, sortieOctets = 64) {
+  const h = IV_B.slice(); h[0] ^= 0x01010000n ^ BigInt(sortieOctets);
+  const n = octets.length; const blocs = Math.max(1, Math.ceil(n / 128));
+  const v = new Array(16); const m = new Array(16);
+  for (let b = 0; b < blocs; b++) {
+    const dernier = b === blocs - 1; const debut = b * 128;
+    const bloc = new Uint8Array(128); bloc.set(octets.subarray(debut, Math.min(n, debut + 128)));
+    const dv = new DataView(bloc.buffer);
+    for (let i = 0; i < 16; i++) m[i] = dv.getBigUint64(i * 8, true);
+    for (let i = 0; i < 8; i++) { v[i] = h[i]; v[i + 8] = IV_B[i]; }
+    v[12] ^= BigInt(dernier ? n : debut + 128); // compteur d'octets traités (seuls les 64 bits bas servent ici)
+    if (dernier) v[14] ^= M64;
+    const G = (a, b2, c, d, x, y) => {
+      v[a] = (v[a] + v[b2] + x) & M64; v[d] = rotd(v[d] ^ v[a], 32);
+      v[c] = (v[c] + v[d]) & M64; v[b2] = rotd(v[b2] ^ v[c], 24);
+      v[a] = (v[a] + v[b2] + y) & M64; v[d] = rotd(v[d] ^ v[a], 16);
+      v[c] = (v[c] + v[d]) & M64; v[b2] = rotd(v[b2] ^ v[c], 63);
+    };
+    for (let r = 0; r < 12; r++) {
+      const s = SIGMA[r % 10];
+      G(0, 4, 8, 12, m[s[0]], m[s[1]]); G(1, 5, 9, 13, m[s[2]], m[s[3]]); G(2, 6, 10, 14, m[s[4]], m[s[5]]); G(3, 7, 11, 15, m[s[6]], m[s[7]]);
+      G(0, 5, 10, 15, m[s[8]], m[s[9]]); G(1, 6, 11, 12, m[s[10]], m[s[11]]); G(2, 7, 8, 13, m[s[12]], m[s[13]]); G(3, 4, 9, 14, m[s[14]], m[s[15]]);
+    }
+    for (let i = 0; i < 8; i++) h[i] ^= v[i] ^ v[i + 8];
+  }
+  const sortie = new Uint8Array(64); const dv = new DataView(sortie.buffer);
+  for (let i = 0; i < 8; i++) dv.setBigUint64(i * 8, h[i], true);
+  return hex(sortie.subarray(0, sortieOctets));
+}
+return { sha2Mots, departSha256, sha224, blake2b };
+};
+__defs['js/shell-commandes-gnu.js'] = () => {
+// Commandes de GNU coreutils / findutils absentes des autres modules : sommes de contrôle complètes (md5sum … b2sum avec -c, --tag…),
+// split, truncate, link, unlink, egrep, fgrep, nproc, arch, logname. Options, messages (en anglais) et codes de sortie comme GNU coreutils 9.x ;
+// chaque commande a été comparée au vrai outil (tests/shell-divers-*-cas.json).
+
+const { lireOptions, tailleGnu, decouperSplit, suffixeSplit } = __m('js/shell-outils-gnu.js');
+const { md5 } = __m('js/shell-commandes-fichiers.js');
+const { sha224, blake2b } = __m('js/shell-hachages.js');
+const { citerNom } = __m('js/shell-commandes-liens.js');
+const { ErreurDisque, parent } = __m('js/disque.js');
+
+/** Comme le style « shell-escape » de GNU (quotef) : entre apostrophes seulement si le nom contient autre chose que lettres, chiffres et _@%+=:,./- . */
+const citer = (s) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : citerNom(s));
+/** Comme quoteaf de GNU : toujours entre apostrophes (messages « cannot open 'x' », « creating file 'x' »…). */
+const citerToujours = (s) => (/^[^'\u0000-\u001f\u007f]*$/.test(s) ? `'${s}'` : citerNom(s));
+const encodeur = new TextEncoder(); const decodeur = new TextDecoder();
+const hex = (octets) => [...new Uint8Array(octets)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const subtle = async (algo, octets) => { if (!globalThis.crypto?.subtle) throw new Error('indisponible'); return hex(await globalThis.crypto.subtle.digest(algo, octets)); };
+
+const ALGOS = {
+  md5sum: { etiquette: 'MD5', hex: 32, calcul: async (b) => md5(b), phrase: '128-bit', nom: 'MD5' },
+  sha1sum: { etiquette: 'SHA1', hex: 40, calcul: (b) => subtle('SHA-1', b) },
+  sha224sum: { etiquette: 'SHA224', hex: 56, calcul: async (b) => sha224(b) },
+  sha256sum: { etiquette: 'SHA256', hex: 64, calcul: (b) => subtle('SHA-256', b) },
+  sha384sum: { etiquette: 'SHA384', hex: 96, calcul: (b) => subtle('SHA-384', b) },
+  sha512sum: { etiquette: 'SHA512', hex: 128, calcul: (b) => subtle('SHA-512', b) },
+  b2sum: { etiquette: 'BLAKE2b', hex: 128, variable: true, calcul: async (b, bits) => blake2b(b, bits / 8) },
+};
+
+function creerCommandesGnu(o) {
+  const { T, chemin, existe, type, lireOctets, disque, env } = o;
+  const err = (ctx, cmd, m) => ctx.err(T.erreurs.autre(cmd, m));
+  const essayer = (ctx, cmd) => ctx.err(`Try '${cmd} --help' for more information.`);
+  const texteDisque = (e) => (e instanceof ErreurDisque ? ({ introuvable: 'No such file or directory', existe: 'File exists', dossier: 'Is a directory', fichier: 'Not a directory', refuse: 'Permission denied', boucle: 'Too many levels of symbolic links' }[e.code] ?? e.message) : String(e?.message ?? e));
+  /** Les octets d'un fichier (ou de l'entrée standard pour « - ») ; `null` après avoir écrit l'erreur « cmd: nom: raison ». */
+  function octets(ctx, cmd, nom) {
+    if (nom === '-') return encodeur.encode(ctx.stdin ?? '');
+    if (nom === '/dev/null') return new Uint8Array();
+    const c = chemin(nom);
+    if (!existe(c)) { err(ctx, cmd, `${citer(nom)}: No such file or directory`); return null; }
+    if (type(c) === 'dossier') { err(ctx, cmd, `${citer(nom)}: Is a directory`); return null; }
+    return lireOctets(c);
+  }
+
+  // ===================================================================================================== sommes de contrôle
+  const plurielLigne = (n) => (n === 1 ? `${n} line is improperly formatted` : `${n} lines are improperly formatted`);
+  const plurielFichier = (n) => (n === 1 ? `${n} listed file could not be read` : `${n} listed files could not be read`);
+  const plurielSomme = (n) => (n === 1 ? `${n} computed checksum did NOT match` : `${n} computed checksums did NOT match`);
+
+  /** Découpe une ligne de fichier de sommes : `{ hash, nom, bits }` ou `null` (mal formée). */
+  function lireLigneSomme(ligne, algo) {
+    let l = ligne; let echappe = false;
+    if (l[0] === '\\') { echappe = true; l = l.slice(1); }
+    let hash; let nom; let bits = null;
+    const t = /^([A-Za-z0-9]+)(?:-(\d+))? \((.*)\) = ([0-9a-fA-F]+)$/.exec(l);
+    if (t) {
+      if (t[1] !== algo.etiquette || (t[2] !== undefined && !algo.variable)) return null;
+      [, , , nom, hash] = t; if (t[2] !== undefined) bits = Number(t[2]);
+    } else {
+      const m = /^([0-9a-fA-F]+) [ *](.*)$/.exec(l);
+      if (!m) return null;
+      [, hash, nom] = m;
+    }
+    if (algo.variable) { if (hash.length % 2 || hash.length > 128) return null; bits = hash.length * 4; if (t && t[2] !== undefined && bits !== Number(t[2])) return null; } else if (hash.length !== algo.hex) return null;
+    if (echappe) nom = nom.replace(/\\(\\|n)/g, (_, c) => (c === 'n' ? '\n' : '\\'));
+    return { hash: hash.toLowerCase(), nom, bits };
+  }
+
+  const somme = (cmd) => async (ctx) => {
+    const algo = ALGOS[cmd];
+    const lu = lireOptions(ctx.args, {
+      courtes: { b: 'binaire', t: 'texte', c: 'verifier', z: 'zero', w: 'avertir', ...(algo.variable ? { l: 'longueur:' } : {}) },
+      longues: { binary: 'binaire', text: 'texte', check: 'verifier', zero: 'zero', tag: 'tag', untagged: 'sansTag', quiet: 'silencieux', status: 'statut', warn: 'avertir', strict: 'strict', 'ignore-missing': 'ignorer', ...(algo.variable ? { length: 'longueur:' } : {}) },
+    });
+    if (lu.erreur) { err(ctx, cmd, lu.erreur); essayer(ctx, cmd); ctx.code = 1; return; }
+    const g = lu.o;
+    let bits = 512;
+    if (g.longueur !== undefined) {
+      if (!/^\d+$/.test(g.longueur)) { err(ctx, cmd, `invalid length: ‘${g.longueur}’`); ctx.code = 1; return; }
+      bits = Number(g.longueur);
+      if (bits > 512) { err(ctx, cmd, `invalid length: ‘${g.longueur}’`); err(ctx, cmd, "maximum digest length for ‘BLAKE2b’ is 512 bits"); ctx.code = 1; return; }
+      if (bits % 8) { err(ctx, cmd, `invalid length: ‘${g.longueur}’`); err(ctx, cmd, 'length is not a multiple of 8'); ctx.code = 1; return; }
+      if (bits === 0) bits = 512;
+    }
+    const etiquette = algo.variable && bits !== 512 ? `${algo.etiquette}-${bits}` : algo.etiquette;
+    const fichiers = lu.reste.length ? lu.reste : ['-'];
+    if (g.verifier) {
+      if (g.tag) { err(ctx, cmd, 'the --tag option is meaningless when verifying checksums'); essayer(ctx, cmd); ctx.code = 1; return; }
+      return verifierSommes(ctx, cmd, algo, fichiers, g);
+    }
+    if (g.statut || g.silencieux || g.strict || g.avertir || g.ignorer) {
+      const quoi = g.statut ? '--status' : g.silencieux ? '--quiet' : g.strict ? '--strict' : g.ignorer ? '--ignore-missing' : '--warn';
+      err(ctx, cmd, `the ${quoi} option is meaningful only when verifying checksums`); essayer(ctx, cmd); ctx.code = 1; return;
+    }
+    for (const nom of fichiers) {
+      const b = octets(ctx, cmd, nom);
+      if (b === null) { ctx.code = 1; continue; }
+      let h;
+      try { h = await algo.calcul(b, bits); } catch { err(ctx, cmd, 'cannot compute this checksum here'); ctx.code = 1; return; }
+      const fin = g.zero ? '\0' : '\n';
+      const echappe = !g.zero && /[\\\n]/.test(nom);
+      const affiche = echappe ? nom.replace(/\\/g, '\\\\').replace(/\n/g, '\\n') : nom;
+      const debut = echappe ? '\\' : '';
+      ctx.out(g.tag ? `${debut}${etiquette} (${affiche}) = ${h}${fin}` : `${debut}${h} ${g.binaire && !g.texte ? '*' : ' '}${affiche}${fin}`);
+    }
+  };
+
+  async function verifierSommes(ctx, cmd, algo, fichiers, g) {
+    let ok = true;
+    for (const nomSommes of fichiers) {
+      const brut = octets(ctx, cmd, nomSommes);
+      if (brut === null) { ok = false; continue; }
+      const fin = g.zero ? '\0' : '\n';
+      const lignes = decodeur.decode(brut).split(fin); if (lignes.at(-1) === '') lignes.pop();
+      let bien = 0; let mal = 0; let echecs = 0; let correctes = 0; let nonLus = 0; let propres = 0;
+      for (let i = 0; i < lignes.length; i++) {
+        const l = lignes[i];
+        if (l === '' || l[0] === '#') continue;
+        const p = lireLigneSomme(l, algo);
+        if (p === null) { mal++; if (g.avertir) err(ctx, cmd, `${citer(nomSommes)}: ${i + 1}: improperly formatted ${algo.etiquette} checksum line`); continue; }
+        propres++;
+        const c = p.nom === '-' ? null : chemin(p.nom);
+        if (c !== null && (!existe(c) || type(c) === 'dossier')) {
+          if (g.ignorer && !existe(c)) continue;
+          nonLus++;
+          if (!g.statut) { err(ctx, cmd, `${citer(p.nom)}: ${existe(c) ? 'Is a directory' : 'No such file or directory'}`); ctx.out(`${citer(p.nom)}: FAILED open or read\n`); }
+          continue;
+        }
+        const b = c === null ? encodeur.encode(ctx.stdin ?? '') : lireOctets(c);
+        const h = await algo.calcul(b, p.bits);
+        if (h === p.hash) { correctes++; if (!g.statut && !g.silencieux) ctx.out(`${citer(p.nom)}: OK\n`); } else { echecs++; if (!g.statut) ctx.out(`${citer(p.nom)}: FAILED\n`); }
+        bien++;
+      }
+      if (propres === 0) { err(ctx, cmd, `${citer(nomSommes)}: no properly formatted checksum lines found`); ok = false; continue; }
+      if (!g.statut) {
+        if (mal) err(ctx, cmd, `WARNING: ${plurielLigne(mal)}`);
+        if (nonLus) err(ctx, cmd, `WARNING: ${plurielFichier(nonLus)}`);
+        if (echecs) err(ctx, cmd, `WARNING: ${plurielSomme(echecs)}`);
+        if (g.ignorer && correctes === 0) err(ctx, cmd, `${citer(nomSommes)}: no file was verified`);
+      }
+      if (echecs || nonLus || (g.strict && mal) || (g.ignorer && correctes === 0)) ok = false;
+      void bien;
+    }
+    if (!ok) ctx.code = 1;
+  }
+
+  // ===================================================================================================== egrep, fgrep
+  const ancienGrep = (nom, option) => (ctx) => {
+    ctx.err(`${nom}: warning: ${nom} is obsolescent; using grep ${option}`);
+    const avant = ctx.args; ctx.args = [option, ...avant];
+    try { return o.commandes().grep(ctx); } finally { ctx.args = avant; }
+  };
+
+  // ===================================================================================================== split
+  async function split(ctx) {
+    const lu = lireOptions(ctx.args, {
+      courtes: { l: 'lignes:', b: 'octets:', C: 'ligneOctets:', n: 'nombre:', a: 'longueur:', d: 'num', x: 'hexa', e: 'elider', t: 'sep:', u: 'direct' },
+      longues: { lines: 'lignes:', bytes: 'octets:', 'line-bytes': 'ligneOctets:', number: 'nombre:', 'suffix-length': 'longueur:', 'numeric-suffixes': 'num?', 'hex-suffixes': 'hexa?',
+        'additional-suffix': 'ajout:', 'elide-empty-files': 'elider', verbose: 'verbeux', separator: 'sep:', unbuffered: 'direct' },
+    });
+    const echec = (m, aide = false) => { err(ctx, 'split', m); if (aide) essayer(ctx, 'split'); ctx.code = 1; };
+    if (lu.erreur) return echec(lu.erreur, true);
+    const g = lu.o;
+    const modes = ['lignes', 'octets', 'ligneOctets', 'nombre'].filter((k) => g[k] !== undefined);
+    if (modes.length > 1) return echec('cannot split in more than one way', true);
+    const spec = { mode: 'lignes', valeur: 1000 };
+    if (g.lignes !== undefined) { if (!/^\d+$/.test(g.lignes) || Number(g.lignes) === 0) return echec(`invalid number of lines: ‘${g.lignes}’`); spec.valeur = Number(g.lignes); }
+    if (g.octets !== undefined) { const v = tailleGnu(g.octets); if (v === null || v === 0) return echec(`invalid number of bytes: ‘${g.octets}’`); Object.assign(spec, { mode: 'octets', valeur: v }); }
+    if (g.ligneOctets !== undefined) { const v = tailleGnu(g.ligneOctets); if (v === null || v === 0) return echec(`invalid number of bytes: ‘${g.ligneOctets}’`); Object.assign(spec, { mode: 'lignesOctets', valeur: v }); }
+    if (g.nombre !== undefined) {
+      const m = /^(?:(l|r)\/)?(?:(\d+)\/)?(\d+)$/.exec(g.nombre);
+      if (!m) return echec(`invalid number of chunks: ‘${g.nombre}’`);
+      const n = Number(m[3]);
+      if (n === 0) return echec(`invalid number of chunks: ‘${m[3]}’`);
+      let k = null;
+      if (m[2] !== undefined) { k = Number(m[2]); if (k < 1 || k > n) return echec(`invalid chunk number: ‘${m[2]}’`); }
+      Object.assign(spec, { mode: 'morceaux', n, k, type: m[1] === 'l' ? 'lignes' : m[1] === 'r' ? 'rr' : 'octets' });
+    }
+    let longueur = 2; let longueurDonnee = false;
+    if (g.longueur !== undefined) { if (!/^\d+$/.test(g.longueur) || Number(g.longueur) === 0) return echec(`invalid suffix length: ‘${g.longueur}’`); longueur = Number(g.longueur); longueurDonnee = true; }
+    const genre = g.hexa !== undefined ? 'hex' : g.num !== undefined ? 'num' : 'alpha';
+    let depart = 0; let departDonne = false;
+    const valeurDepart = genre === 'hex' ? g.hexa : g.num;
+    if (typeof valeurDepart === 'string') {
+      if (!(genre === 'hex' ? /^[0-9a-fA-F]+$/ : /^\d+$/).test(valeurDepart)) return echec(`invalid start value for ${genre === 'hex' ? 'hex' : 'numeric'} suffix: ‘${valeurDepart}’`);
+      depart = parseInt(valeurDepart, genre === 'hex' ? 16 : 10); departDonne = true;
+    }
+    if (g.ajout !== undefined && g.ajout.includes('/')) return echec(`invalid suffix ‘${g.ajout}’, contains directory separator`);
+    if (lu.reste.length > 2) return echec(`extra operand ${'‘'}${lu.reste[2]}’`, true);
+    const [entree = '-', prefixe = 'x'] = lu.reste;
+    let donnees;
+    if (entree === '-') donnees = encodeur.encode(ctx.stdin ?? '');
+    else {
+      const c = chemin(entree);
+      if (!existe(c)) return echec(`cannot open ${citerToujours(entree)} for reading: No such file or directory`);
+      if (type(c) === 'dossier') return echec(`error reading ${citerToujours(entree)}: Is a directory`);
+      donnees = lireOctets(c);
+    }
+    if (spec.mode === 'morceaux' && !longueurDonnee) { const base = genre === 'alpha' ? 26 : genre === 'hex' ? 16 : 10; let w = 1; while (base ** w < spec.n) w++; longueur = Math.max(2, w); }
+    const fixe = longueurDonnee || departDonne || (spec.mode === 'morceaux' && genre !== 'alpha');
+    const morceaux = decouperSplit(donnees, spec);
+    if (spec.mode === 'morceaux' && spec.k !== null) { ctx.out(decodeur.decode(morceaux[0])); return; }
+    let i = 0;
+    for (const m of morceaux) {
+      if (g.elider && m.length === 0) { continue; }
+      const s = suffixeSplit(i, { genre, longueur, fixe, depart });
+      if (s === null) return echec('output file suffixes exhausted');
+      const nom = `${prefixe}${s}${g.ajout ?? ''}`;
+      if (g.verbeux) ctx.out(`creating file ${citerToujours(nom)}\n`);
+      try { await disque.ecrire(chemin(nom), m); } catch (e) { return echec(`${citer(nom)}: ${texteDisque(e)}`); }
+      i++;
+    }
+  }
+
+  // ===================================================================================================== truncate
+  async function truncate(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: { c: 'sansCreer', o: 'blocs', r: 'ref:', s: 'taille:' }, longues: { 'no-create': 'sansCreer', 'io-blocks': 'blocs', reference: 'ref:', size: 'taille:' } });
+    if (lu.erreur) { err(ctx, 'truncate', lu.erreur); essayer(ctx, 'truncate'); ctx.code = 1; return; }
+    const g = lu.o;
+    if (g.taille === undefined && g.ref === undefined) { err(ctx, 'truncate', 'you must specify either ‘--size’ or ‘--reference’'); essayer(ctx, 'truncate'); ctx.code = 1; return; }
+    let genre = ''; let n = 0;
+    if (g.taille !== undefined) {
+      const m = /^([+\-<>/%]?)(.*)$/.exec(g.taille);
+      genre = m[1]; const v = tailleGnu(m[2]);
+      if (v === null) { err(ctx, 'truncate', `Invalid number: ‘${g.taille}’`); ctx.code = 1; return; }
+      n = v;
+      if (g.ref !== undefined && genre === '') { err(ctx, 'truncate', 'you must specify a relative ‘--size’ with ‘--reference’'); essayer(ctx, 'truncate'); ctx.code = 1; return; }
+    }
+    if (lu.reste.length === 0) { err(ctx, 'truncate', 'missing file operand'); essayer(ctx, 'truncate'); ctx.code = 1; return; }
+    let base = null;
+    if (g.ref !== undefined) {
+      const c = chemin(g.ref);
+      if (!existe(c)) { err(ctx, 'truncate', `cannot stat ${citerToujours(g.ref)}: No such file or directory`); ctx.code = 1; return; }
+      base = type(c) === 'dossier' ? 4096 : lireOctets(c).length;
+    }
+    if (n === 0 && (genre === '/' || genre === '%')) { err(ctx, 'truncate', 'division by zero'); ctx.code = 1; return; }
+    for (const nom of lu.reste) {
+      const c = chemin(nom);
+      if (existe(c) && type(c) === 'dossier') { err(ctx, 'truncate', `cannot open ${citerToujours(nom)} for writing: Is a directory`); ctx.code = 1; continue; }
+      if (!existe(c) && g.sansCreer) continue;
+      if (!existe(c) && parent(c) !== '/' && !existe(parent(c))) { err(ctx, 'truncate', `cannot open ${citerToujours(nom)} for writing: No such file or directory`); ctx.code = 1; continue; }
+      const actuel = existe(c) ? lireOctets(c) : new Uint8Array();
+      const depart = g.taille === undefined ? 0 : (base ?? actuel.length);
+      let nouveau;
+      if (g.taille === undefined) nouveau = base;
+      else if (genre === '') nouveau = n;
+      else if (genre === '+') nouveau = depart + n;
+      else if (genre === '-') nouveau = Math.max(0, depart - n);
+      else if (genre === '<') nouveau = Math.min(depart, n);
+      else if (genre === '>') nouveau = Math.max(depart, n);
+      else if (genre === '/') nouveau = Math.floor(depart / n) * n;
+      else nouveau = Math.ceil(depart / n) * n;
+      const bytes = new Uint8Array(nouveau); bytes.set(actuel.subarray(0, Math.min(nouveau, actuel.length)));
+      try { await disque.ecrire(c, bytes); } catch (e) { err(ctx, 'truncate', `cannot open ${citerToujours(nom)} for writing: ${texteDisque(e)}`); ctx.code = 1; }
+    }
+  }
+
+  // ===================================================================================================== link, unlink
+  async function link(ctx) {
+    const lu = lireOptions(ctx.args, {});
+    if (lu.erreur) { err(ctx, 'link', lu.erreur); essayer(ctx, 'link'); ctx.code = 1; return; }
+    const r = lu.reste;
+    if (r.length === 0) { err(ctx, 'link', 'missing operand'); essayer(ctx, 'link'); ctx.code = 1; return; }
+    if (r.length === 1) { err(ctx, 'link', `missing operand after ‘${r[0]}’`); essayer(ctx, 'link'); ctx.code = 1; return; }
+    if (r.length > 2) { err(ctx, 'link', `extra operand ‘${r[2]}’`); essayer(ctx, 'link'); ctx.code = 1; return; }
+    const [a, b] = r; const echec = (m) => { err(ctx, 'link', `cannot create link ${citerToujours(b)} to ${citerToujours(a)}: ${m}`); ctx.code = 1; };
+    const ca = chemin(a); const cb = chemin(b);
+    if (!existe(ca)) return echec('No such file or directory');
+    if (type(ca) === 'dossier') return echec('Operation not permitted');
+    if (existe(cb)) return echec('File exists');
+    try { await disque.creerLienDur(ca, cb); } catch (e) { echec(texteDisque(e)); }
+  }
+  async function unlink(ctx) {
+    const lu = lireOptions(ctx.args, {});
+    if (lu.erreur) { err(ctx, 'unlink', lu.erreur); essayer(ctx, 'unlink'); ctx.code = 1; return; }
+    const r = lu.reste;
+    if (r.length === 0) { err(ctx, 'unlink', 'missing operand'); essayer(ctx, 'unlink'); ctx.code = 1; return; }
+    if (r.length > 1) { err(ctx, 'unlink', `extra operand ‘${r[1]}’`); essayer(ctx, 'unlink'); ctx.code = 1; return; }
+    const c = chemin(r[0]); const echec = (m) => { err(ctx, 'unlink', `cannot unlink ${citerToujours(r[0])}: ${m}`); ctx.code = 1; };
+    let info = null; try { info = disque.infoLien(c); } catch { info = null; }
+    if (info === null && !existe(c)) return echec('No such file or directory');
+    if (!(info?.lien) && existe(c) && type(c) === 'dossier') return echec('Is a directory');
+    try { await disque.supprimer(c); } catch (e) { echec(texteDisque(e)); }
+  }
+
+  // ===================================================================================================== nproc, arch, logname
+  function nproc(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: {}, longues: { all: 'tout', ignore: 'ignorer:' } });
+    if (lu.erreur) { err(ctx, 'nproc', lu.erreur); essayer(ctx, 'nproc'); ctx.code = 1; return; }
+    if (lu.reste.length) { err(ctx, 'nproc', `extra operand ‘${lu.reste[0]}’`); essayer(ctx, 'nproc'); ctx.code = 1; return; }
+    let ignorer = 0;
+    if (lu.o.ignorer !== undefined) { if (!/^\d+$/.test(lu.o.ignorer)) { err(ctx, 'nproc', `invalid number: ‘${lu.o.ignorer}’`); ctx.code = 1; return; } ignorer = Number(lu.o.ignorer); }
+    const total = Math.max(1, Math.floor(globalThis.navigator?.hardwareConcurrency ?? 1));
+    ctx.out(`${Math.max(1, total - ignorer)}\n`);
+  }
+  function arch(ctx) {
+    if (ctx.args.length) { err(ctx, 'arch', `extra operand ${ctx.args[0].startsWith('-') ? `‘${ctx.args[0]}’` : `‘${ctx.args[0]}’`}`); essayer(ctx, 'arch'); ctx.code = 1; return; }
+    ctx.out('browser\n');
+  }
+  function logname(ctx) {
+    if (ctx.args.length) { err(ctx, 'logname', `extra operand ‘${ctx.args[0]}’`); essayer(ctx, 'logname'); ctx.code = 1; return; }
+    const nom = env.get('LOGNAME') ?? env.get('USER');
+    if (!nom) { err(ctx, 'logname', 'no login name'); ctx.code = 1; return; }
+    ctx.out(`${nom}\n`);
+  }
+
+  const cmds = { egrep: ancienGrep('egrep', '-E'), fgrep: ancienGrep('fgrep', '-F'), split, truncate, link, unlink, nproc, arch, logname };
+  for (const nom of Object.keys(ALGOS)) cmds[nom] = somme(nom);
+  return cmds;
+}
+return { citer, citerToujours, creerCommandesGnu };
 };
 __defs['js/shell-largeur.js'] = () => {
 // Tables de largeur et d'espaces des caractères, relevées dans la bibliothèque C du système (glibc, locale C.UTF-8) : ce sont celles
@@ -20720,950 +22173,6 @@ function caracteresAuHasard(n) {
   return [...octets].map((b) => CARS[b % CARS.length]).join('');
 }
 return { analyserOptionsMktemp, construireNomTemporaire, caracteresAuHasard };
-};
-__defs['js/shell-chmod.js'] = () => {
-// Les droits des fichiers comme GNU coreutils 9.12 : lecture d'un mode (octal « 755 » ou symbolique « u+x,go-w »), application à un mode existant,
-// affichage (« rwxr-xr-x », « 0755 »). Pas de propriétaire ni de groupe : un seul utilisateur, donc seuls les droits du propriétaire comptent.
-
-const U = 0o4700; const G = 0o2070; const O = 0o1007; // ce que touchent « u », « g », « o » (avec setuid, setgid, sticky)
-const TOUS = 0o7777;
-
-/** Un mode octal ou symbolique → la liste des changements, ou `null` si ce n'est pas un mode. */
-function analyserMode(texte) {
-  if (/^[0-7]+$/.test(texte)) {
-    const valeur = parseInt(texte, 8);
-    if (valeur > 0o7777) return null;
-    const cites = texte.length < 5 ? (valeur & 0o6000) | 0o1000 | 0o777 : TOUS; // un mode de moins de 5 chiffres ne touche pas setuid/setgid d'un dossier s'il ne les cite pas
-    return [{ genre: 'octal', valeur, cites }];
-  }
-  const changements = []; let i = 0;
-  for (;;) {
-    let touche = 0;
-    for (; i < texte.length && 'ugoa'.includes(texte[i]); i++) touche |= texte[i] === 'u' ? U : texte[i] === 'g' ? G : texte[i] === 'o' ? O : TOUS;
-    if (!'+-='.includes(texte[i] ?? '#')) return null;
-    for (;;) {
-      const op = texte[i++]; let valeur = 0; let genre = 'simple';
-      if ('ugo'.includes(texte[i] ?? '#')) { // « g=u » : copier les droits d'une autre partie
-        valeur = texte[i] === 'u' ? 0o700 : texte[i] === 'g' ? 0o070 : 0o007; genre = 'copie'; i++;
-      } else {
-        for (; i < texte.length && 'rwxXst'.includes(texte[i]); i++) {
-          const c = texte[i];
-          if (c === 'r') valeur |= 0o444; else if (c === 'w') valeur |= 0o222; else if (c === 'x') valeur |= 0o111;
-          else if (c === 'X') genre = 'x-si-un-x'; else if (c === 's') valeur |= 0o6000; else valeur |= 0o1000;
-        }
-      }
-      changements.push({ op, touche, valeur, genre, cites: valeur & 0o7777 }); // cités : les bits écrits (« s » cite setuid et setgid) ; un dossier garde ceux qui ne le sont pas
-      if (i >= texte.length) return changements;
-      if (texte[i] === ',') { i++; break; }
-      if (!'+-='.includes(texte[i])) return null;
-    }
-  }
-}
-
-/** Applique les changements à `ancien` (dossier : setuid/setgid gardés comme GNU) ; `masque` : le umask (utilisé quand « u », « g », « o », « a » n'est pas écrit). */
-function appliquerMode(changements, ancien, dossier, masque = 0o022) {
-  let mode = ancien & TOUS;
-  for (const c of changements) {
-    if (c.genre === 'octal') {
-      const garde = dossier ? 0o6000 & ~c.cites : 0;
-      mode = (c.valeur & ~garde) | (mode & garde);
-      continue;
-    }
-    let valeur = c.valeur;
-    if (c.genre === 'copie') {
-      valeur &= mode;
-      valeur |= (valeur & 0o444 ? 0o444 : 0) | (valeur & 0o222 ? 0o222 : 0) | (valeur & 0o111 ? 0o111 : 0);
-    } else if (c.genre === 'x-si-un-x') {
-      if ((mode & 0o111) !== 0 || dossier) valeur |= 0o111;
-    }
-    valeur &= c.touche !== 0 ? c.touche : ~masque; // sans « ugoa » : le umask retire des droits
-    const omis = dossier ? 0o6000 & ~c.cites : 0;
-    if (c.op === '=') {
-      const garde = (c.touche !== 0 ? ~c.touche : 0) | omis; // sans « ugoa », « = » efface tout
-      mode = (mode & garde) | valeur;
-    } else if (c.op === '+') mode |= valeur;
-    else mode &= ~valeur;
-  }
-  return mode & TOUS;
-}
-
-/** « rwxr-xr-x » (avec s, S, t, T pour setuid, setgid et sticky). */
-function droitsTexte(mode) {
-  const t = (bit, lettre) => (mode & bit ? lettre : '-');
-  const x = (bitX, bitS, s) => (mode & bitS ? (mode & bitX ? s : s.toUpperCase()) : t(bitX, 'x'));
-  return `${t(0o400, 'r')}${t(0o200, 'w')}${x(0o100, 0o4000, 's')}${t(0o040, 'r')}${t(0o020, 'w')}${x(0o010, 0o2000, 's')}${t(0o004, 'r')}${t(0o002, 'w')}${x(0o001, 0o1000, 't')}`;
-}
-
-/** « 0755 » */
-const modeOctal = (mode) => (mode & TOUS).toString(8).padStart(4, '0');
-
-/** Un umask en texte : « 0022 ». */
-const umaskOctal = (m) => m.toString(8).padStart(4, '0');
-
-/** `umask -S` : « u=rwx,g=rx,o=rx ». */
-function umaskSymbolique(m) {
-  const part = (v) => `${v & 4 ? '' : 'r'}${v & 2 ? '' : 'w'}${v & 1 ? '' : 'x'}`;
-  return `u=${part((m >> 6) & 7)},g=${part((m >> 3) & 7)},o=${part(m & 7)}`;
-}
-
-/** Le umask donné à `umask` (octal ou symbolique, ce dernier décrit les droits ACCORDÉS) ; `null` si invalide. */
-function analyserUmask(texte, actuel) {
-  if (/^[0-7]+$/.test(texte)) { const v = parseInt(texte, 8); return v <= 0o7777 ? v & 0o777 : null; } // comme bash : seuls les 9 bits comptent
-  if (!/^([ugoa]*[-+=]([rwx]*|[ugo]))(,[ugoa]*[-+=]([rwx]*|[ugo]))*$/.test(texte)) return null;
-  const changements = analyserMode(texte.replace(/[sXt]/g, ''));
-  if (changements === null) return null;
-  return (~appliquerMode(changements, ~actuel & 0o777, false, 0)) & 0o777;
-}
-return { analyserMode, appliquerMode, droitsTexte, modeOctal, umaskOctal, umaskSymbolique, analyserUmask };
-};
-__defs['js/shell-commandes-liens.js'] = () => {
-// Les commandes des droits et des liens : chmod, ln, readlink, realpath (comme GNU coreutils 9.12). Les décisions de lecture des arguments sont
-// dans cette fonction ; les droits eux-mêmes (calcul d'un mode) sont dans shell-chmod.js ; le disque (droits, liens) dans disque.js.
-// Messages : ceux de GNU (en anglais) passés par T.erreurs.autre, qui ajoute « commande : » devant.
-
-const { analyserMode, appliquerMode, droitsTexte, modeOctal } = __m('js/shell-chmod.js');
-const { nomDe, parent, ErreurDisque } = __m('js/disque.js');
-
-/** Un nom entre apostrophes comme `quoteaf` de GNU : 'nom', une apostrophe dedans devient '\''. */
-const citerNom = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
-/** Un nom entre guillemets typographiques (le `quote` de GNU en UTF-8) : ‘nom’. */
-const citerTypo = (s) => `‘${s}’`;
-const TRY = (cmd) => `Try '${cmd} --help' for more information.`;
-
-/** Les options longues d'une commande avec leurs abréviations : retourne la clé ou null (inconnue ou ambiguë). */
-function longue(table, nom) {
-  if (nom in table) return nom;
-  const c = Object.keys(table).filter((k) => k.startsWith(nom));
-  return nom !== '' && c.length === 1 ? c[0] : null;
-}
-
-/** Le texte du lien de `lien` vers `cible` (chemins absolus) : « ../a/b ». */
-function cheminRelatif(cible, lien) {
-  const a = cible.split('/').filter(Boolean); const b = parent(lien).split('/').filter(Boolean);
-  let k = 0;
-  while (k < a.length && k < b.length && a[k] === b[k]) k++;
-  const r = [...b.slice(k).map(() => '..'), ...a.slice(k)].join('/');
-  return r === '' ? '.' : r;
-}
-
-function creerCommandesLiens(o) {
-  const { T, chemin, existe, type, disque, masque } = o;
-  const err = (ctx, cmd, m) => ctx.err(T.erreurs.autre(cmd, m));
-  const lstat = (c) => { try { return disque.infoLien(c); } catch { return null; } };
-  const texteDe = (e) => (e instanceof ErreurDisque ? ({ existe: 'File exists', introuvable: 'No such file or directory', fichier: 'Not a directory', dossier: 'Is a directory', refuse: 'Permission denied', boucle: 'Too many levels of symbolic links', 'lien-dossier': 'hard link not allowed for directory' }[e.code] ?? e.message) : String(e?.message ?? e));
-
-  // ===================================================================================================== chmod
-  const LONGUES_CHMOD = { recursive: 'R', changes: 'c', silent: 'f', quiet: 'f', verbose: 'v', reference: 'ref', 'preserve-root': 'pr', 'no-preserve-root': 'npr' };
-  async function chmod(ctx) {
-    const args = [...ctx.args]; const opt = { R: false, c: false, f: false, v: false, ref: null };
-    const aide = () => { ctx.err(TRY('chmod')); ctx.code = 1; };
-    while (args.length > 0 && args[0].length > 1 && args[0][0] === '-') {
-      const a = args[0];
-      if (a === '--') { args.shift(); break; }
-      if (!a.startsWith('--') && 'rwxXstugoa,+=01234567'.includes(a[1])) break; // « chmod -w f » : « -w » est un mode
-      args.shift();
-      if (a.startsWith('--')) {
-        const [nom, ...reste] = a.slice(2).split('=');
-        const cle = longue(LONGUES_CHMOD, nom);
-        if (cle === null) { err(ctx, 'chmod', nom !== '' && Object.keys(LONGUES_CHMOD).filter((k) => k.startsWith(nom)).length > 1 ? `option '${a}' is ambiguous` : `unrecognized option '${a}'`); return aide(); }
-        const k = LONGUES_CHMOD[cle];
-        if (k === 'ref') {
-          const v = reste.length ? reste.join('=') : args.shift();
-          if (v === undefined) { err(ctx, 'chmod', `option '--reference' requires an argument`); return aide(); }
-          opt.ref = v;
-        } else if (reste.length) { err(ctx, 'chmod', `option '--${cle}' doesn't allow an argument`); return aide(); } else if (k in opt) opt[k] = true;
-        continue;
-      }
-      for (const ch of a.slice(1)) {
-        if ('Rcfv'.includes(ch)) opt[ch] = true;
-        else { err(ctx, 'chmod', `invalid option -- '${ch}'`); return aide(); }
-      }
-    }
-    let clauses = null; let modeTexte = null;
-    if (opt.ref === null) {
-      if (args.length === 0) { err(ctx, 'chmod', 'missing operand'); return aide(); }
-      modeTexte = args.shift();
-      clauses = analyserMode(modeTexte);
-      if (args.length === 0) { err(ctx, 'chmod', `missing operand after ${citerTypo(modeTexte)}`); return aide(); }
-      if (clauses === null) { err(ctx, 'chmod', `invalid mode: ${citerTypo(modeTexte)}`); return aide(); }
-    } else {
-      if (args.length === 0) { err(ctx, 'chmod', 'missing operand'); return aide(); }
-      if (!existe(chemin(opt.ref))) { err(ctx, 'chmod', `failed to get attributes of ${citerNom(opt.ref)}: No such file or directory`); ctx.code = 1; return; }
-    }
-    const modeRef = opt.ref === null ? null : disque.mode(chemin(opt.ref));
-    const ligne = (m) => `${modeOctal(m)} (${droitsTexte(m)})`;
-    const traiter = async (nom, c) => {
-      try {
-        const reel = disque.cheminReel(c);
-        const ancien = disque.mode(reel); const dossier = type(reel) === 'dossier';
-        const nouveau = modeRef ?? appliquerMode(clauses, ancien, dossier, masque());
-        if (nouveau !== ancien) await disque.definirMode(reel, nouveau);
-        if (opt.v || (opt.c && nouveau !== ancien)) ctx.out(nouveau === ancien ? `mode of ${citerNom(nom)} retained as ${ligne(ancien)}\n` : `mode of ${citerNom(nom)} changed from ${ligne(ancien)} to ${ligne(nouveau)}\n`);
-        if (opt.R && dossier) {
-          for (const e of disque.lister(reel).sort((a, b) => (a.nom < b.nom ? -1 : 1))) {
-            if (e.lien) continue; // dans un dossier, les liens symboliques ne sont ni suivis ni changés
-            await traiter(nom.endsWith('/') ? `${nom}${e.nom}` : `${nom}/${e.nom}`, e.chemin);
-          }
-        }
-      } catch (e) { if (!opt.f) err(ctx, 'chmod', `changing permissions of ${citerNom(nom)}: ${texteDe(e)}`); ctx.code = 1; }
-    };
-    for (const arg of args) {
-      const c = chemin(arg);
-      const i = lstat(c);
-      if (i === null) { if (!opt.f) err(ctx, 'chmod', `cannot access ${citerNom(arg)}: No such file or directory`); ctx.code = 1; continue; }
-      if (i.lien && !existe(c)) { if (!opt.f) err(ctx, 'chmod', `cannot operate on dangling symlink ${citerNom(arg)}`); ctx.code = 1; continue; }
-      await traiter(arg, c);
-    }
-  }
-
-  // ===================================================================================================== ln
-  const LONGUES_LN = { symbolic: 's', force: 'f', 'no-dereference': 'n', verbose: 'v', 'no-target-directory': 'T', relative: 'r', 'target-directory': 't', interactive: 'i', logical: 'L', physical: 'P', directory: 'd' };
-  async function ln(ctx) {
-    const args = [...ctx.args]; const opt = { s: false, f: false, n: false, v: false, T: false, r: false, t: null, i: false, d: false };
-    const operandes = []; let fin = false;
-    const aide = () => { ctx.err(TRY('ln')); ctx.code = 1; };
-    while (args.length > 0) {
-      const a = args.shift();
-      if (fin || a === '-' || a[0] !== '-') { operandes.push(a); continue; }
-      if (a === '--') { fin = true; continue; }
-      if (a.startsWith('--')) {
-        const [nom, ...reste] = a.slice(2).split('=');
-        const cle = longue(LONGUES_LN, nom);
-        if (cle === null) { err(ctx, 'ln', `unrecognized option '${a}'`); return aide(); }
-        const k = LONGUES_LN[cle];
-        if (k === 't') {
-          const v = reste.length ? reste.join('=') : args.shift();
-          if (v === undefined) { err(ctx, 'ln', `option '--target-directory' requires an argument`); return aide(); }
-          opt.t = v;
-        } else if (reste.length) { err(ctx, 'ln', `option '--${cle}' doesn't allow an argument`); return aide(); } else if (k in opt) opt[k] = true;
-        continue;
-      }
-      for (let q = 1; q < a.length; q++) {
-        const ch = a[q];
-        if ('sfnvTrdiFLP'.includes(ch)) { if (ch in opt) opt[ch] = true; else if (ch === 'F') opt.d = true; } else if (ch === 't') {
-          const v = a.slice(q + 1) || args.shift();
-          if (v === undefined) { err(ctx, 'ln', "option requires an argument -- 't'"); return aide(); }
-          opt.t = v; break;
-        } else { err(ctx, 'ln', `invalid option -- '${ch}'`); return aide(); }
-      }
-    }
-    let sources; let dossierDest = null; let nomLien = null;
-    if (opt.t !== null && opt.T) { err(ctx, 'ln', 'cannot combine --target-directory (-t) and --no-target-directory (-T)'); return aide(); }
-    const estDossierDest = (x) => { const c = chemin(x); const i = lstat(c); if (i === null) return false; if (i.lien && opt.n) return false; return type(c) === 'dossier'; };
-    if (opt.t !== null) {
-      if (operandes.length === 0) { err(ctx, 'ln', 'missing file operand'); return aide(); }
-      if (lstat(chemin(opt.t)) === null) { err(ctx, 'ln', `failed to access ${citerNom(opt.t)}: No such file or directory`); ctx.code = 1; return; }
-      if (!estDossierDest(opt.t)) { err(ctx, 'ln', `target ${citerNom(opt.t)} is not a directory`); ctx.code = 1; return; }
-      sources = operandes; dossierDest = opt.t;
-    } else if (operandes.length === 0) { err(ctx, 'ln', 'missing file operand'); return aide(); } else if (operandes.length === 1) {
-      if (opt.T) { err(ctx, 'ln', `missing destination file operand after ${citerNom(operandes[0])}`); return aide(); }
-      sources = operandes; dossierDest = '.';
-    } else if (opt.T) {
-      if (operandes.length > 2) { err(ctx, 'ln', `extra operand ${citerNom(operandes[2])}`); return aide(); }
-      sources = [operandes[0]]; nomLien = operandes[1];
-    } else if (estDossierDest(operandes.at(-1))) { sources = operandes.slice(0, -1); dossierDest = operandes.at(-1); } else if (operandes.length === 2) { sources = [operandes[0]]; nomLien = operandes[1]; } else { err(ctx, 'ln', lstat(chemin(operandes.at(-1))) === null ? `target ${citerNom(operandes.at(-1))}: No such file or directory` : `target ${citerNom(operandes.at(-1))} is not a directory`); ctx.code = 1; return; }
-
-    for (const source of sources) {
-      const nom = nomLien ?? `${dossierDest === '.' ? '.' : (dossierDest.replace(/\/+$/, '') || '')}/${nomDe(source.replace(/\/+$/, '') || '/')}`.replace(/^\/\//, '/');
-      const c = chemin(nom); const cs = chemin(source);
-      const genre = opt.s ? 'symbolic' : 'hard';
-      const echec = (m) => { err(ctx, 'ln', `failed to create ${genre} link ${citerNom(nom)}${opt.s || m === 'File exists' ? '' : ` => ${citerNom(source)}`}: ${m}`); ctx.code = 1; }; // GNU : « => source » sauf pour « File exists »
-      try {
-        if (!opt.s) {
-          const i = lstat(cs);
-          if (i === null) { err(ctx, 'ln', `failed to access ${citerNom(source)}: No such file or directory`); ctx.code = 1; continue; }
-          if (i.type === 'dossier') { err(ctx, 'ln', `${source}: hard link not allowed for directory`); ctx.code = 1; continue; }
-          if (!existe(parent(c)) && parent(c) !== '/') { echec('No such file or directory'); continue; }
-          if (type(parent(c)) !== 'dossier') { echec('Not a directory'); continue; }
-          const l = lstat(c);
-          if (opt.f && l !== null && !l.lien && disque.cheminReel(cs) === disque.cheminReel(c)) { err(ctx, 'ln', `${citerNom(nom)} and ${citerNom(source)} are the same file`); ctx.code = 1; continue; }
-        }
-        if (opt.s) {
-          if (!existe(parent(c)) && parent(c) !== '/') { echec('No such file or directory'); continue; }
-          if (type(parent(c)) !== 'dossier') { echec('Not a directory'); continue; }
-        }
-        const existant = lstat(c);
-        if (existant !== null) {
-          if (!opt.f) { echec('File exists'); continue; }
-          if (existant.type === 'dossier' && !existant.lien) { echec('File exists'); continue; }
-          await disque.supprimer(c);
-        }
-        if (opt.s) await disque.creerLien(opt.r ? cheminRelatif(cs, c) : source, c);
-        else await disque.creerLienDur(cs, c);
-        if (opt.v) ctx.out(`${citerNom(nom)} ${opt.s ? '->' : '=>'} ${citerNom(opt.s && opt.r ? cheminRelatif(cs, c) : source)}\n`);
-      } catch (e) { echec(texteDe(e)); }
-    }
-  }
-
-  // ===================================================================================================== readlink
-  const LONGUES_READLINK = { canonicalize: 'f', 'canonicalize-existing': 'e', 'canonicalize-missing': 'm', 'no-newline': 'n', quiet: 'q', silent: 's', verbose: 'v', zero: 'z' };
-  function readlink(ctx) {
-    const args = [...ctx.args]; const opt = { f: false, e: false, m: false, n: false, v: false, z: false }; const fichiers = []; let fin = false;
-    const aide = () => { ctx.err(TRY('readlink')); ctx.code = 1; };
-    for (const a of args) {
-      if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
-      if (a === '--') { fin = true; continue; }
-      if (a.startsWith('--')) {
-        const cle = longue(LONGUES_READLINK, a.slice(2));
-        if (cle === null) { err(ctx, 'readlink', `unrecognized option '${a}'`); return aide(); }
-        const k = LONGUES_READLINK[cle]; if (k in opt) opt[k] = true; else if (k === 'q' || k === 's') opt.v = false;
-        continue;
-      }
-      for (const ch of a.slice(1)) {
-        if ('femnvz'.includes(ch)) opt[ch] = true; else if (ch === 'q' || ch === 's') opt.v = false;
-        else { err(ctx, 'readlink', `invalid option -- '${ch}'`); return aide(); }
-      }
-    }
-    if (fichiers.length === 0) { err(ctx, 'readlink', 'missing operand'); return aide(); }
-    if (fichiers.length > 1 && opt.n) opt.n = false; // « -n » est ignoré avec plusieurs noms
-    const fin_ = opt.z ? '\0' : '\n';
-    for (const f of fichiers) {
-      const c = chemin(f);
-      let texte = null;
-      if (opt.f || opt.e || opt.m) {
-        try {
-          const r = disque.cheminReel(c);
-          const manque = !(r === '/' || existe(r));
-          if ((opt.e && manque) || (opt.f && !opt.e && manque && !existe(parent(r)))) texte = null; else if (!opt.m && !opt.e && type(parent(r)) !== 'dossier' && r !== '/') texte = null; else texte = r;
-        } catch { texte = null; }
-        if (texte === null && opt.v) err(ctx, 'readlink', `${f}: No such file or directory`);
-      } else {
-        const i = lstat(c);
-        if (i === null) { if (opt.v) err(ctx, 'readlink', `${f}: No such file or directory`); } else if (!i.lien) { if (opt.v) err(ctx, 'readlink', `${f}: Invalid argument`); } else texte = i.cible;
-      }
-      if (texte === null) { ctx.code = 1; continue; }
-      ctx.out(opt.n ? texte : `${texte}${fin_}`);
-    }
-  }
-
-  // ===================================================================================================== realpath
-  const LONGUES_REALPATH = { 'canonicalize-existing': 'e', 'canonicalize-missing': 'm', 'no-symlinks': 's', quiet: 'q', strip: 's', zero: 'z', 'relative-to': 'rel', 'relative-base': 'base', logical: 'L', physical: 'P' };
-  function realpath(ctx) {
-    const args = [...ctx.args]; const opt = { e: false, m: false, s: false, q: false, z: false, rel: null, base: null }; const fichiers = []; let fin = false;
-    const aide = () => { ctx.err(TRY('realpath')); ctx.code = 1; };
-    for (let k = 0; k < args.length; k++) {
-      const a = args[k];
-      if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
-      if (a === '--') { fin = true; continue; }
-      if (a.startsWith('--')) {
-        const [nom, ...reste] = a.slice(2).split('=');
-        const cle = longue(LONGUES_REALPATH, nom);
-        if (cle === null) { err(ctx, 'realpath', `unrecognized option '${a}'`); return aide(); }
-        const kk = LONGUES_REALPATH[cle];
-        if (kk === 'rel' || kk === 'base') {
-          const v = reste.length ? reste.join('=') : args[++k];
-          if (v === undefined) { err(ctx, 'realpath', `option '--${cle}' requires an argument`); return aide(); }
-          opt[kk] = v;
-        } else if (kk in opt) opt[kk] = true;
-        continue;
-      }
-      for (const ch of a.slice(1)) {
-        if ('emsqzLP'.includes(ch)) { if (ch in opt) opt[ch] = true; } else { err(ctx, 'realpath', `invalid option -- '${ch}'`); return aide(); }
-      }
-    }
-    if (fichiers.length === 0) { err(ctx, 'realpath', 'missing operand'); return aide(); }
-    const fin_ = opt.z ? '\0' : '\n';
-    for (const f of fichiers) {
-      const c = chemin(f);
-      let r;
-      try { r = opt.s ? c : disque.cheminReel(c); } catch (e) { if (!opt.q) err(ctx, 'realpath', `${f}: ${texteDe(e)}`); ctx.code = 1; continue; }
-      const manque = !(r === '/' || existe(r));
-      if (!opt.m && ((opt.e && manque) || (!opt.e && manque && !existe(parent(r))))) { if (!opt.q) err(ctx, 'realpath', `${f}: No such file or directory`); ctx.code = 1; continue; }
-      if (opt.rel !== null) r = cheminRelatif(r, `${chemin(opt.rel).replace(/\/$/, '')}/x`);
-      ctx.out(`${r}${fin_}`);
-    }
-  }
-
-  return { chmod, ln, readlink, realpath };
-}
-return { citerNom, creerCommandesLiens };
-};
-__defs['js/shell-commandes-fichiers.js'] = () => {
-// Suite des commandes du shell simulé : listage (ls, tree), édition de flux (sed, tr), comparaison (diff) et petits utilitaires
-// (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, which, file, realpath, printenv, xxd).
-// Mêmes conventions que shell-commandes-texte.js (`ctx.tty` : couleurs seulement quand la sortie va à l'écran).
-
-const { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr: trTexte, formaterDate, echappements } = __m('js/shell-texte.js');
-const { decoder, decoderBrut } = __m('js/texte.js');
-const { nomDe, parent, joindre, ErreurDisque } = __m('js/disque.js');
-const { creerAides } = __m('js/shell-aides.js');
-const { droitsTexte } = __m('js/shell-chmod.js');
-const { citerNom } = __m('js/shell-commandes-liens.js');
-
-const MAX_PROFONDEUR = 40;
-const LIMITE_SEQ = 1_000_000;
-
-/** MD5 (RFC 1321) d'un tableau d'octets : la bibliothèque du navigateur ne l'offre pas. */
-function md5(octets) {
-  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0);
-  const S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
-  const n = octets.length;
-  const total = Math.ceil((n + 9) / 64) * 64;
-  const buf = new Uint8Array(total);
-  buf.set(octets); buf[n] = 0x80;
-  const dv = new DataView(buf.buffer);
-  dv.setUint32(total - 8, (n << 3) >>> 0, true);
-  dv.setUint32(total - 4, Math.floor(n / 0x20000000), true);
-  let a0 = 0x67452301; let b0 = 0xefcdab89; let c0 = 0x98badcfe; let d0 = 0x10325476;
-  for (let off = 0; off < total; off += 64) {
-    const M = Array.from({ length: 16 }, (_, i) => dv.getUint32(off + i * 4, true));
-    let A = a0; let B = b0; let C = c0; let D = d0;
-    for (let i = 0; i < 64; i++) {
-      let F; let g;
-      if (i < 16) { F = (B & C) | (~B & D); g = i; } else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; } else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; } else { F = C ^ (B | ~D); g = (7 * i) % 16; }
-      F = (F + A + K[i] + M[g]) >>> 0;
-      A = D; D = C; C = B;
-      B = (B + ((F << S[i]) | (F >>> (32 - S[i])))) >>> 0;
-    }
-    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
-  }
-  const hex = (x) => [0, 8, 16, 24].map((s) => ((x >>> s) & 255).toString(16).padStart(2, '0')).join('');
-  return hex(a0) + hex(b0) + hex(c0) + hex(d0);
-}
-
-const humainTaille = (n) => {
-  if (n < 1024) return String(n);
-  const u = ['K', 'M', 'G', 'T']; let v = n / 1024; let i = 0;
-  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return (v < 10 ? (Math.ceil(v * 10) / 10).toFixed(1) : String(Math.ceil(v))) + u[i];
-};
-
-function creerCommandesFichiers(o) {
-  const { T, options, entrees, lireTexteFichier, chemin, existe, type, lireOctets, disque, maintenant, env, erreurDisque, sousFichiers, jokerVersRegex, nombreOk, commandes } = o;
-  const { C, lignesDe, longues, couleurActive, colorierNom, comparerNoms, erreurTexte } = creerAides(o);
-  const langue = T.codeLangue ?? 'fr';
-  const encodeur = new TextEncoder();
-  const octetsDe = (e) => (e.octets ?? encodeur.encode(e.texte));
-
-  /** Les entrées en OCTETS (fichiers ou entrée standard) : { nom, octets }. */
-  function entreesOctets(cmd, fichiers, ctx) {
-    if (fichiers.length === 0) return ctx.stdin === null ? [] : [{ nom: '-', octets: encodeur.encode(ctx.stdin) }];
-    const sortie = [];
-    for (const f of fichiers) {
-      if (f === '-') { sortie.push({ nom: '-', octets: encodeur.encode(ctx.stdin ?? '') }); continue; }
-      const c = chemin(f);
-      if (!existe(c)) { ctx.err(T.erreurs.introuvable(cmd, f)); ctx.code = 1; continue; }
-      if (type(c) === 'dossier') { ctx.err(T.erreurs.estDossier(cmd, f)); ctx.code = 1; continue; }
-      sortie.push({ nom: f, octets: lireOctets(c) });
-    }
-    return sortie;
-  }
-
-  // ===================================================================================================== ls
-  function infoDe(c) { try { return disque.info(c); } catch { return { type: 'dossier', taille: 0, modifie: 0 }; } }
-  const infoLienDe = (c) => { try { return c === '/' ? null : disque.infoLien(c); } catch { return null; } };
-
-  function ls(ctx) {
-    const L = longues('ls', ctx.args, { all: 'a', 'almost-all': 'A', recursive: 'R', reverse: 'r', 'human-readable': 'h', directory: 'd', classify: 'F', dereference: 'L', color: '=color', 'group-directories-first': '=dirsd' }, ctx);
-    if (!L) return;
-    const op = options('ls', L.args, ['a', 'A', 'l', '1', 'R', 'r', 't', 'S', 'h', 'd', 'F', 'p', 'U', 'L', 'i'], [], ctx);
-    if (!op) return;
-    const couleur = couleurActive(L.speciales, ctx);
-    const long = op.opts.has('l');
-    const parLigne = long || op.opts.has('1') || ctx.tty !== true;
-    const toutVoir = op.opts.has('a') || op.opts.has('A');
-    const maint = maintenant();
-    const formatDate = (ms) => {
-      const d = new Date(ms || 0);
-      const recent = maint - d >= -3600_000 && maint - d < 182.5 * 86400_000;
-      if (langue === 'fr') return formaterDate(d, recent ? '%e %b %H:%M' : '%e %b  %Y', { langue });
-      return formaterDate(d, recent ? '%b %e %H:%M' : '%b %e  %Y', { langue });
-    };
-    const deref = op.opts.has('L');
-    /** Une entrée de dossier (`lister` ou `infoLien`) → ce que `ls` affiche ; -L : un lien est remplacé par sa cible si elle existe. */
-    const entreeDe = (e) => {
-      if (e.lien && deref && existe(e.chemin)) { const i = disque.info(e.chemin); return { nom: e.nom, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: e.chemin, mode: i.mode, liens: i.liens, lien: false, cible: null }; }
-      return { nom: e.nom, type: e.type, taille: e.type === 'dossier' ? 4096 : e.taille, modifie: e.modifie, chemin: e.chemin, mode: e.mode, liens: e.liens ?? 1, lien: e.lien === true, cible: e.cible ?? null };
-    };
-    /** Ce que `ls -F` colle derrière un nom : / dossier, @ lien (court), * exécutable. */
-    const marque = (e, cibleDeLien = false) => {
-      if (!op.opts.has('F') && !op.opts.has('p')) return '';
-      if (e.lien && !cibleDeLien) return op.opts.has('F') ? '@' : '';
-      if (e.type === 'dossier') return '/';
-      return op.opts.has('F') && (e.mode & 0o111) !== 0 && !e.lien ? '*' : '';
-    };
-    const genreCouleur = (e) => (e.lien ? (existe(e.chemin) ? 'lien' : 'orphelin') : e.type !== 'dossier' && (e.mode & 0o111) !== 0 ? 'exec' : null);
-    const trier = (liste) => {
-      const l = [...liste];
-      if (op.opts.has('U')) return l;
-      if (op.opts.has('S')) l.sort((a, b) => b.taille - a.taille || comparerNoms(a.nom, b.nom));
-      else if (op.opts.has('t')) l.sort((a, b) => (b.modifie || 0) - (a.modifie || 0) || comparerNoms(a.nom, b.nom));
-      else l.sort((a, b) => comparerNoms(a.nom, b.nom));
-      if (L.speciales.dirsd) l.sort((a, b) => (a.type === b.type ? 0 : a.type === 'dossier' ? -1 : 1));
-      return op.opts.has('r') ? l.reverse() : l;
-    };
-    /** Le nom d'un lien en format long : « l -> cible », la cible avec son indicateur (-F) comme GNU. */
-    const nomAffiche = (e, long = false) => {
-      const nom = colorierNom(couleur, e.nom, e.type === 'dossier', genreCouleur(e));
-      if (!e.lien) return nom + marque(e);
-      if (!long) return nom + marque(e);
-      const base = e.chemin === undefined ? '/' : parent(e.chemin);
-      const racine = e.cible.startsWith('/') ? e.cible : `${base === '/' ? '' : base}/${e.cible}`;
-      let indic = ''; let ti = null;
-      try { const r = disque.cheminReel(racine); if (existe(r)) ti = { ...disque.info(r), lien: false }; } catch { /* lien cassé ou en boucle */ }
-      if (ti !== null) indic = marque({ type: ti.type, mode: ti.mode, lien: false }, true);
-      return `${nom} -> ${colorierNom(couleur, e.cible, ti?.type === 'dossier', ti === null ? 'orphelin' : null)}${indic}`;
-    };
-    const afficher = (liste, avecTotal) => {
-      if (liste.length === 0) return;
-      // -i : le numéro d'inode devant chaque nom, aligné à droite sur le plus large
-      const inodes = op.opts.has('i') ? liste.map((e) => { try { return String(disque.inode(e.chemin ?? '/')); } catch { return '0'; } }) : null;
-      const wi = inodes === null ? 0 : Math.max(...inodes.map((x) => x.length));
-      const devant = (k) => (inodes === null ? '' : `${inodes[k].padStart(wi)} `);
-      if (!long) { ctx.out(parLigne ? liste.map((e, k) => `${devant(k)}${nomAffiche(e)}\n`).join('') : `${liste.map((e, k) => `${devant(k)}${nomAffiche(e)}`).join('  ')}\n`); return; }
-      const lignes = liste.map((e) => {
-        const dossier = e.type === 'dossier';
-        const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
-        const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? sousDossiers(e.chemin) : 0) : (e.liens ?? 1);
-        return { e, perm: `${e.lien ? 'l' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
-      });
-      const w = (k) => Math.max(...lignes.map((l) => l[k].length));
-      const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
-      const user = env.get('USER') ?? 'dev';
-      if (avecTotal) {
-        const blocs = liste.reduce((s, e) => s + Math.max(4, Math.ceil(e.taille / 4096) * 4), 0);
-        ctx.out(`total ${op.opts.has('h') ? humainTaille(blocs * 1024) : blocs}\n`);
-      }
-      for (const [k, l] of lignes.entries()) ctx.out(`${devant(k)}${l.perm} ${l.liens.padStart(wl)} ${user} ${user} ${l.taille.padStart(wt)} ${l.date.padStart(wd)} ${nomAffiche(l.e, true)}\n`);
-    };
-    const parcourir = (arg, c, profondeur, titre) => {
-      if (titre) ctx.out(`${arg}:\n`);
-      try { disque.lister(c); } catch (e) {
-        if (e instanceof ErreurDisque && e.code === 'refuse') { ctx.err(T.erreurs.autre('ls', `cannot open directory ${citerNom(arg)}: Permission denied`)); ctx.code = 2; return; }
-        throw e;
-      }
-      let liste = disque.lister(c).filter((e) => toutVoir || !e.nom.startsWith('.')).map(entreeDe);
-      if (op.opts.has('a')) liste = [{ nom: '.', type: 'dossier', taille: 4096, modifie: infoDe(c).modifie, chemin: c }, { nom: '..', type: 'dossier', taille: 4096, modifie: infoDe(parent(c)).modifie, chemin: parent(c) }, ...liste];
-      liste = trier(liste);
-      afficher(liste, true);
-      if (op.opts.has('R') && profondeur < MAX_PROFONDEUR) {
-        for (const e of liste.filter((x) => x.type === 'dossier' && x.nom !== '.' && x.nom !== '..')) { ctx.out('\n'); parcourir(arg === '.' ? `./${e.nom}` : `${arg.replace(/\/$/, '')}/${e.nom}`, e.chemin, profondeur + 1, true); }
-      }
-    };
-    const cibles = op.reste.length > 0 ? op.reste : ['.'];
-    const fichiers = []; const dossiers = [];
-    const suivreArgs = deref || !(long || op.opts.has('F') || op.opts.has('d')); // un lien nommé sur la ligne de commande est suivi, sauf avec -l, -F ou -d
-    for (const arg of cibles) {
-      const c = chemin(arg);
-      const li = infoLienDe(c);
-      if (li === null && !existe(c)) { ctx.err(T.erreurs.introuvable('ls', arg)); ctx.code = 2; continue; }
-      const barre = arg.length > 1 && arg.endsWith('/'); // « lien/ » : le dossier visé, pas le lien
-      if (li?.lien && !((suivreArgs || barre) && existe(c))) { fichiers.push({ ...entreeDe({ ...li, nom: arg }), nom: arg, chemin: c }); continue; }
-      if (type(c) === 'dossier' && !op.opts.has('d')) dossiers.push({ arg, c });
-      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null }); }
-    }
-    afficher(trier(fichiers), false);
-    const titres = cibles.length > 1 || op.opts.has('R');
-    if (!op.opts.has('U')) dossiers.sort((a, b) => (op.opts.has('r') ? -1 : 1) * (a.arg < b.arg ? -1 : a.arg > b.arg ? 1 : 0));
-    dossiers.forEach((d, k) => { if (k > 0 || fichiers.length > 0) ctx.out('\n'); parcourir(d.arg, d.c, 0, titres); });
-  }
-
-  // ===================================================================================================== tree
-  function tree(ctx) {
-    const op = options('tree', ctx.args, ['a', 'd', 'C', 'F'], ['L', 'I'], ctx);
-    if (!op) return;
-    let profMax = Infinity;
-    if (op.valeurs.L !== undefined) { const v = nombreOk(op.valeurs.L); if (v === null || v < 1) { ctx.err(T.erreurs.nombre('tree', op.valeurs.L)); ctx.code = 1; return; } profMax = v; }
-    const exclus = (op.valeurs.I ?? '').split('|').filter(Boolean).map((g) => jokerVersRegex(g));
-    const couleur = op.opts.has('C') || ctx.couleur === true;
-    const arg = op.reste[0] ?? '.';
-    const c = chemin(arg);
-    if (!existe(c)) { ctx.err(T.erreurs.introuvable('tree', arg)); ctx.code = 1; return; }
-    ctx.out(`${colorierNom(couleur, arg, type(c) === 'dossier')}\n`);
-    let dossiers = 0; let fichiers = 0;
-    const dessiner = (dossier, prefixe, profondeur) => {
-      if (profondeur >= profMax || profondeur > MAX_PROFONDEUR) return;
-      const liste = disque.lister(dossier)
-        .filter((e) => (op.opts.has('a') || !e.nom.startsWith('.')) && !exclus.some((re) => re.test(e.nom)) && (!op.opts.has('d') || e.type === 'dossier'))
-        .sort((a, b) => comparerNoms(a.nom, b.nom));
-      liste.forEach((e, k) => {
-        const dernier = k === liste.length - 1;
-        ctx.out(`${prefixe}${dernier ? '└── ' : '├── '}${colorierNom(couleur, e.nom, e.type === 'dossier')}${op.opts.has('F') && e.type === 'dossier' ? '/' : ''}\n`);
-        if (e.type === 'dossier') { dossiers++; dessiner(e.chemin, `${prefixe}${dernier ? '    ' : '│   '}`, profondeur + 1); } else fichiers++;
-      });
-    };
-    if (type(c) === 'dossier') dessiner(c, '', 0);
-    ctx.out(`\n${T.ls.resume(dossiers, fichiers)}\n`);
-  }
-
-  // ===================================================================================================== sed
-  async function sed(ctx) {
-    const args = ctx.args;
-    let silencieux = false; let etendu = false; let enPlace = null; const scripts = []; const fichiersScript = []; const reste = [];
-    for (let k = 0; k < args.length; k++) {
-      const a = args[k];
-      if (a === '--') { reste.push(...args.slice(k + 1)); break; }
-      if (a.startsWith('--')) {
-        const [n, ...v] = a.slice(2).split('='); const val = v.length > 0 ? v.join('=') : undefined;
-        if (n === 'quiet' || n === 'silent') silencieux = true;
-        else if (n === 'regexp-extended') etendu = true;
-        else if (n === 'expression') scripts.push(val ?? args[++k] ?? '');
-        else if (n === 'file') fichiersScript.push(val ?? args[++k] ?? '');
-        else if (n === 'in-place') enPlace = val ?? '';
-        else if (n === 'separate' || n === 'posix') { /* sans effet ici */ }
-        else { ctx.err(T.erreurs.option('sed', a)); ctx.code = 1; return; }
-        continue;
-      }
-      if (a.length > 1 && a[0] === '-') {
-        for (let m = 1; m < a.length; m++) {
-          const ch = a[m];
-          if (ch === 'n') silencieux = true;
-          else if (ch === 'E' || ch === 'r') etendu = true;
-          else if (ch === 's') { /* fichiers séparés : sans effet ici */ }
-          else if (ch === 'i') { enPlace = a.slice(m + 1); break; }
-          else if (ch === 'e' || ch === 'f') {
-            const v = a.slice(m + 1) || args[++k];
-            if (v === undefined) { ctx.err(T.erreurs.manque('sed', `valeur de -${ch}`)); ctx.code = 1; return; }
-            (ch === 'e' ? scripts : fichiersScript).push(v); break;
-          } else { ctx.err(T.erreurs.option('sed', `-${ch}`)); ctx.code = 1; return; }
-        }
-        continue;
-      }
-      reste.push(a);
-    }
-    if (scripts.length === 0 && fichiersScript.length === 0) {
-      if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'script')); ctx.code = 1; return; }
-      scripts.push(reste.shift());
-    }
-    for (const f of fichiersScript) { const t = lireTexteFichier('sed', f, ctx); if (t === null) { ctx.code = 1; return; } scripts.push(t); }
-    let instructions;
-    try { instructions = analyserSed(scripts.join('\n'), { etendu }); } catch (e) { erreurTexte('sed', ctx, e); return; }
-    const lancer = (texte) => {
-      const l = lignesDe(texte);
-      return executerSed(instructions, l, { silencieux, sansNlFinal: texte !== '' && !texte.endsWith('\n') });
-    };
-    try {
-      if (enPlace !== null) {
-        if (reste.length === 0) { ctx.err(T.erreurs.manque('sed', 'fichier')); ctx.code = 1; return; }
-        for (const f of reste) {
-          const t = lireTexteFichier('sed', f, ctx);
-          if (t === null) { ctx.code = 1; continue; }
-          const r = lancer(t);
-          if (enPlace !== '') await disque.ecrire(chemin(enPlace.includes('*') ? joindre(parent(chemin(f)), enPlace.replace('*', nomDe(f))) : `${chemin(f)}${enPlace}`), t);
-          try { await disque.ecrire(chemin(f), r.sortie); } catch (e) { erreurDisque('sed', ctx, e, f); }
-          if (r.code) ctx.code = r.code;
-        }
-        return;
-      }
-      const ents = entrees('sed', reste, ctx);
-      const texte = ents.map((e, k) => (k < ents.length - 1 && !e.texte.endsWith('\n') && e.texte !== '' ? `${e.texte}\n` : e.texte)).join('');
-      const r = lancer(texte);
-      ctx.out(r.sortie);
-      if (r.code) ctx.code = r.code;
-    } catch (e) { erreurTexte('sed', ctx, e); }
-  }
-
-  function tr(ctx) {
-    const op = options('tr', ctx.args, ['d', 's', 'c', 'C'], [], ctx);
-    if (!op) return;
-    const [s1, s2 = null] = op.reste;
-    if (s1 === undefined) { ctx.err(T.erreurs.manque('tr', 'ensemble de caractères')); ctx.code = 1; return; }
-    if (s2 === null && !op.opts.has('d') && !op.opts.has('s')) { ctx.err(T.erreurs.manque('tr', 'second ensemble de caractères')); ctx.code = 1; return; }
-    if (ctx.stdin === null) return;
-    try { ctx.out(trTexte(ctx.stdin, s1, op.opts.has('d') ? null : s2, { supprimer: op.opts.has('d'), compresser: op.opts.has('s'), complementer: op.opts.has('c') || op.opts.has('C') })); } catch (e) { erreurTexte('tr', ctx, e); }
-  }
-
-  // ===================================================================================================== diff
-  function diff(ctx) {
-    const L = longues('diff', ctx.args, { unified: '=unifie', 'ignore-case': 'i', 'ignore-space-change': 'b', 'ignore-all-space': 'w', brief: 'q', recursive: 'r', 'report-identical-files': 's', color: '=color', 'new-file': 'N' }, ctx);
-    if (!L) return;
-    const op = options('diff', L.args, ['u', 'i', 'b', 'w', 'q', 'r', 's', 'N'], ['U'], ctx);
-    if (!op) return;
-    if (op.reste.length !== 2) { ctx.err(T.erreurs.manque('diff', op.reste.length === 0 ? 'fichier' : 'second fichier')); ctx.code = 2; return; }
-    let contexte = 3;
-    const brut = op.valeurs.U ?? (typeof L.speciales.unifie === 'string' ? L.speciales.unifie : undefined);
-    if (brut !== undefined) { const v = nombreOk(brut); if (v === null) { ctx.err(T.erreurs.nombre('diff', brut)); ctx.code = 2; return; } contexte = v; }
-    const unifie = op.opts.has('u') || brut !== undefined || L.speciales.unifie === true;
-    const couleur = L.speciales.color !== undefined && couleurActive(L.speciales, ctx);
-    const opts = { insensible: op.opts.has('i'), ignorerBlancs: op.opts.has('w') ? 'tout' : op.opts.has('b') };
-    const reconstitue = ctx.args.filter((a) => a.startsWith('-')).join(' ');
-    let different = false;
-    const horodatage = (c) => `${formaterDate(new Date(infoDe(c).modifie || 0), '%F %T.%N %z')}`;
-    const colorier = (texte) => (!couleur ? texte : texte.split('\n').map((l) => (l.startsWith('---') || l.startsWith('+++') ? C(true, '1', l) : l.startsWith('@@') ? C(true, '36', l) : l.startsWith('-') ? C(true, '31', l) : l.startsWith('+') ? C(true, '32', l) : l.startsWith('<') ? C(true, '31', l) : l.startsWith('>') ? C(true, '32', l) : l)).join('\n'));
-
-    const comparerFichiers = (nomA, cA, nomB, cB, entete) => {
-      const absentA = !existe(cA); const absentB = !existe(cB);
-      if (absentA || absentB) {
-        if (!op.opts.has('N')) { ctx.err(T.erreurs.introuvable('diff', absentA ? nomA : nomB)); ctx.code = 2; return; }
-      }
-      const octA = absentA ? new Uint8Array() : lireOctets(cA); const octB = absentB ? new Uint8Array() : lireOctets(cB);
-      const luA = decoderBrut(octA, 50 * 1024 * 1024); const luB = decoderBrut(octB, 50 * 1024 * 1024);
-      if (luA.binaire || luB.binaire) {
-        const egaux = octA.length === octB.length && octA.every((x, k) => x === octB[k]);
-        if (!egaux) { different = true; ctx.out(`${T.diff.binaires(nomA, nomB)}\n`); }
-        return;
-      }
-      const a = lignesDe(luA.texte); const b = lignesDe(luB.texte);
-      try {
-        if (!operationsDiff(a, b, opts).some((x) => x.t !== '=')) { if (op.opts.has('s')) ctx.out(`${T.diff.identiques(nomA, nomB)}\n`); return; }
-        different = true;
-        if (op.opts.has('q')) { ctx.out(`${T.diff.differents(nomA, nomB)}\n`); return; }
-        if (entete) ctx.out(`${entete}\n`);
-        ctx.out(colorier(unifie
-          ? diffUnifie(a, b, `${nomA}\t${horodatage(cA)}`, `${nomB}\t${horodatage(cB)}`, { contexte, ...opts })
-          : diffNormal(a, b, opts)));
-      } catch (e) { erreurTexte('diff', ctx, e); }
-    };
-    const comparerDossiers = (nomA, cA, nomB, cB) => {
-      const la = new Map(disque.lister(cA).map((e) => [e.nom, e])); const lb = new Map(disque.lister(cB).map((e) => [e.nom, e]));
-      for (const nom of [...new Set([...la.keys(), ...lb.keys()])].sort(comparerNoms)) {
-        const ea = la.get(nom); const eb = lb.get(nom);
-        const pa = `${nomA.replace(/\/$/, '')}/${nom}`; const pb = `${nomB.replace(/\/$/, '')}/${nom}`;
-        if (!ea || !eb) {
-          if (op.opts.has('N')) { comparerFichiers(pa, ea?.chemin ?? `${cA}/${nom}`, pb, eb?.chemin ?? `${cB}/${nom}`, ['diff', reconstitue, pa, pb].filter(Boolean).join(' ')); continue; }
-          different = true; ctx.out(`${T.diff.seulement(ea ? nomA : nomB, nom)}\n`); continue;
-        }
-        if (ea.type === 'dossier' && eb.type === 'dossier') { if (op.opts.has('r')) comparerDossiers(pa, ea.chemin, pb, eb.chemin); else ctx.out(`${T.diff.communs(pa, pb)}\n`); continue; }
-        if (ea.type !== eb.type) { different = true; ctx.out(`${T.diff.typesDifferents(pa, pb)}\n`); continue; }
-        comparerFichiers(pa, ea.chemin, pb, eb.chemin, ['diff', reconstitue, pa, pb].filter(Boolean).join(' '));
-      }
-    };
-    let [nomA, nomB] = op.reste;
-    let cA = chemin(nomA); let cB = chemin(nomB);
-    if (!op.opts.has('N')) for (const [n, c] of [[nomA, cA], [nomB, cB]]) if (!existe(c)) { ctx.err(T.erreurs.introuvable('diff', n)); ctx.code = 2; return; }
-    if (type(cA) === 'dossier' && type(cB) === 'dossier') comparerDossiers(nomA, cA, nomB, cB);
-    else {
-      if (type(cA) === 'dossier') { nomA = `${nomA.replace(/\/$/, '')}/${nomDe(cB)}`; cA = joindre(cA, nomDe(cB)); }
-      else if (type(cB) === 'dossier') { nomB = `${nomB.replace(/\/$/, '')}/${nomDe(cA)}`; cB = joindre(cB, nomDe(cA)); }
-      comparerFichiers(nomA, cA, nomB, cB, null);
-    }
-    if (ctx.code === 0 && different) ctx.code = 1;
-  }
-
-  // ===================================================================================================== petits utilitaires
-  function tac(ctx) { for (const e of entrees('tac', ctx.args, ctx)) { const l = lignesDe(e.texte).reverse(); if (l.length > 0) ctx.out(`${l.join('\n')}\n`); } }
-  function rev(ctx) { for (const e of entrees('rev', ctx.args, ctx)) for (const l of lignesDe(e.texte)) ctx.out(`${[...l].reverse().join('')}\n`); }
-
-  function nl(ctx) {
-    const op = options('nl', ctx.args, [], ['b', 'n', 'w', 's', 'v', 'i'], ctx);
-    if (!op) return;
-    const corps = op.valeurs.b ?? 't'; const format = op.valeurs.n ?? 'rn';
-    const larg = op.valeurs.w === undefined ? 6 : nombreOk(op.valeurs.w); const pas = op.valeurs.i === undefined ? 1 : nombreOk(op.valeurs.i);
-    const debut = op.valeurs.v === undefined ? 1 : Number.parseInt(op.valeurs.v, 10);
-    if (!['a', 't', 'n'].includes(corps) || !['ln', 'rn', 'rz'].includes(format) || larg === null || pas === null || Number.isNaN(debut)) { ctx.err(T.erreurs.option('nl', ctx.args.join(' '))); ctx.code = 1; return; }
-    const sep = op.valeurs.s === undefined ? '\t' : op.valeurs.s;
-    let n = debut;
-    for (const e of entrees('nl', op.reste, ctx)) {
-      for (const l of lignesDe(e.texte)) {
-        if (corps === 'n' || (corps === 't' && l === '')) { ctx.out(`${' '.repeat(larg + sep.length)}${l}\n`); continue; }
-        const num = String(n); n += pas;
-        ctx.out(`${format === 'ln' ? num.padEnd(larg) : format === 'rz' ? num.padStart(larg, '0') : num.padStart(larg)}${sep}${l}\n`);
-      }
-    }
-  }
-
-  function paste(ctx) {
-    const op = options('paste', ctx.args, ['s'], ['d'], ctx);
-    if (!op) return;
-    const delims = [...echappements(op.valeurs.d ?? '\t', { arret: false }).texte];
-    const ents = entrees('paste', op.reste.length > 0 ? op.reste : ['-'], ctx).map((e) => lignesDe(e.texte));
-    const joindreCol = (parts) => parts.map((p, j) => (j < parts.length - 1 ? p + (delims[j % delims.length] ?? '') : p)).join('');
-    if (op.opts.has('s')) { for (const l of ents) ctx.out(`${joindreCol(l)}\n`); return; }
-    const n = Math.max(0, ...ents.map((l) => l.length));
-    for (let i = 0; i < n; i++) ctx.out(`${joindreCol(ents.map((l) => l[i] ?? ''))}\n`);
-  }
-
-  function comm(ctx) {
-    const op = options('comm', ctx.args, ['1', '2', '3'], [], ctx);
-    if (!op) return;
-    if (op.reste.length !== 2) { ctx.err(T.erreurs.manque('comm', op.reste.length === 0 ? 'fichier' : 'second fichier')); ctx.code = 1; return; }
-    const ents = entrees('comm', op.reste, ctx);
-    if (ents.length !== 2) return;
-    const [a, b] = ents.map((e) => lignesDe(e.texte));
-    const s1 = op.opts.has('1'); const s2 = op.opts.has('2'); const s3 = op.opts.has('3');
-    const p2 = s1 ? '' : '\t'; const p3 = `${s1 ? '' : '\t'}${s2 ? '' : '\t'}`;
-    let i = 0; let j = 0;
-    while (i < a.length || j < b.length) {
-      if (j >= b.length || (i < a.length && a[i] < b[j])) { if (!s1) ctx.out(`${a[i]}\n`); i++; }
-      else if (i >= a.length || b[j] < a[i]) { if (!s2) ctx.out(`${p2}${b[j]}\n`); j++; }
-      else { if (!s3) ctx.out(`${p3}${a[i]}\n`); i++; j++; }
-    }
-  }
-
-  async function tee(ctx) {
-    const op = options('tee', ctx.args, ['a'], [], ctx);
-    if (!op) return;
-    const texte = ctx.stdin ?? '';
-    for (const f of op.reste) {
-      const c = chemin(f);
-      try {
-        if (type(c) === 'dossier') throw new ErreurDisque('dossier', c, { chemin: c });
-        const avant = op.opts.has('a') && type(c) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(lireOctets(c)) : '';
-        await disque.ecrire(c, avant + texte);
-      } catch (e) { erreurDisque('tee', ctx, e, f); }
-    }
-    ctx.out(texte);
-  }
-
-  function seq(ctx) {
-    const nombres = []; let sep = '\n'; let egaliser = false;
-    const args = [...ctx.args];
-    while (args.length > 0) {
-      const a = args.shift();
-      if (a === '-w' || a === '--equal-width') egaliser = true;
-      else if (a === '-s' || a === '--separator') { sep = echappements(args.shift() ?? '\n', { arret: false }).texte; }
-      else if (a.startsWith('-s') && a.length > 2) sep = echappements(a.slice(2), { arret: false }).texte;
-      else if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(a)) nombres.push(a);
-      else { ctx.err(T.erreurs.option('seq', a)); ctx.code = 1; return; }
-    }
-    if (nombres.length === 0 || nombres.length > 3) { ctx.err(T.erreurs.manque('seq', 'nombre')); ctx.code = 1; return; }
-    const [debut, pas, fin] = nombres.length === 1 ? ['1', '1', nombres[0]] : nombres.length === 2 ? [nombres[0], '1', nombres[1]] : nombres;
-    const d = Number(debut); const p = Number(pas); const f = Number(fin);
-    if (p === 0) { ctx.err(T.erreurs.nombre('seq', pas)); ctx.code = 1; return; }
-    const dec = Math.max(...[debut, pas].map((x) => (x.split('.')[1] ?? '').length));
-    const n = Math.floor((f - d) / p + 1e-9) + 1;
-    if (n <= 0) return;
-    if (n > LIMITE_SEQ) { ctx.err(T.erreurs.autre('seq', T.erreurs.trop)); ctx.code = 1; return; }
-    let valeurs = Array.from({ length: n }, (_, i) => (d + i * p).toFixed(dec));
-    if (egaliser) { const w = Math.max(...valeurs.map((v) => v.length)); valeurs = valeurs.map((v) => (v.startsWith('-') ? `-${v.slice(1).padStart(w - 1, '0')}` : v.padStart(w, '0'))); }
-    ctx.out(`${valeurs.join(sep)}\n`);
-  }
-
-  function fold(ctx) {
-    const op = options('fold', ctx.args, ['s'], ['w'], ctx);
-    if (!op) return;
-    const w = op.valeurs.w === undefined ? 80 : nombreOk(op.valeurs.w);
-    if (w === null || w < 1) { ctx.err(T.erreurs.nombre('fold', op.valeurs.w)); ctx.code = 1; return; }
-    for (const e of entrees('fold', op.reste, ctx)) {
-      for (const ligne of lignesDe(e.texte)) {
-        let reste = [...ligne];
-        if (reste.length === 0) { ctx.out('\n'); continue; }
-        while (reste.length > w) {
-          let coupe = w;
-          if (op.opts.has('s')) { const k = reste.slice(0, w).lastIndexOf(' '); if (k >= 0) coupe = k + 1; }
-          ctx.out(`${reste.slice(0, coupe).join('')}\n`); reste = reste.slice(coupe);
-        }
-        ctx.out(`${reste.join('')}\n`);
-      }
-    }
-  }
-
-  function column(ctx) {
-    const op = options('column', ctx.args, ['t'], ['s'], ctx);
-    if (!op) return;
-    for (const e of entrees('column', op.reste, ctx)) {
-      const lignes = lignesDe(e.texte);
-      if (!op.opts.has('t')) { ctx.out(lignes.map((l) => `${l}\n`).join('')); continue; }
-      const sep = op.valeurs.s;
-      const rangs = lignes.filter((l) => l.trim() !== '').map((l) => (sep === undefined ? l.trim().split(/\s+/) : l.split(new RegExp(`[${sep.replace(/[\]\\^-]/g, '\\$&')}]`))));
-      const larg = []; rangs.forEach((r) => r.forEach((c, k) => { larg[k] = Math.max(larg[k] ?? 0, [...c].length); }));
-      for (const r of rangs) ctx.out(`${r.map((c, k) => (k < r.length - 1 ? c + ' '.repeat(larg[k] - [...c].length) : c)).join('  ')}\n`);
-    }
-  }
-
-  function base64(ctx) {
-    const op = options('base64', ctx.args, ['d'], ['w'], ctx);
-    if (!op) return;
-    const w = op.valeurs.w === undefined ? 76 : nombreOk(op.valeurs.w);
-    if (w === null) { ctx.err(T.erreurs.nombre('base64', op.valeurs.w)); ctx.code = 1; return; }
-    for (const e of entreesOctets('base64', op.reste, ctx)) {
-      if (op.opts.has('d')) {
-        const t = new TextDecoder().decode(e.octets).replace(/\s+/g, '');
-        try { const bin = atob(t); ctx.out(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))); } catch { ctx.err(T.erreurs.invalide('base64')); ctx.code = 1; }
-        continue;
-      }
-      let bin = ''; for (let i = 0; i < e.octets.length; i += 0x8000) bin += String.fromCharCode(...e.octets.subarray(i, i + 0x8000));
-      const b = btoa(bin);
-      if (b === '') continue;
-      ctx.out(w === 0 ? b : `${b.match(new RegExp(`.{1,${w}}`, 'g')).join('\n')}\n`); // -w0 : pas de saut de ligne final, comme GNU
-    }
-  }
-
-  const sommes = {
-    md5sum: async (octets) => md5(octets),
-    sha1sum: (octets) => hachage('SHA-1', octets),
-    sha256sum: (octets) => hachage('SHA-256', octets),
-    sha512sum: (octets) => hachage('SHA-512', octets),
-  };
-  async function hachage(algo, octets) {
-    if (!globalThis.crypto?.subtle) throw new Error('indisponible');
-    return [...new Uint8Array(await globalThis.crypto.subtle.digest(algo, octets))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  }
-  const somme = (nom) => async (ctx) => {
-    for (const e of entreesOctets(nom, ctx.args, ctx)) {
-      try { ctx.out(`${await sommes[nom](e.octets)}  ${e.nom}\n`); } catch { ctx.err(T.erreurs.indisponible(nom)); ctx.code = 1; return; }
-    }
-  };
-
-  function uname(ctx) {
-    const op = options('uname', ctx.args, ['a', 's', 'n', 'r', 'm', 'o'], [], ctx);
-    if (!op) return;
-    const infos = { s: 'DevStation', n: env.get('HOSTNAME') ?? 'devstation', r: 'web', m: 'browser', o: 'DevStation' };
-    if (op.opts.has('a')) { ctx.out(`${infos.s} ${infos.n} ${infos.r} ${infos.m}\n`); return; }
-    const choisis = ['s', 'n', 'r', 'm', 'o'].filter((k) => op.opts.has(k));
-    ctx.out(`${(choisis.length > 0 ? choisis : ['s']).map((k) => infos[k]).join(' ')}\n`);
-  }
-
-  function which(ctx) {
-    if (ctx.args.length === 0) { ctx.code = 1; return; }
-    const cmds = commandes();
-    for (const a of ctx.args) { if (Object.hasOwn(cmds, a)) ctx.out(`${T.which(a)}\n`); else ctx.code = 1; }
-  }
-
-  function file(ctx) {
-    const op = options('file', ctx.args, ['b', 'L', 'h'], [], ctx);
-    if (!op) return;
-    if (op.reste.length === 0) { ctx.err(T.erreurs.manque('file', 'fichier')); ctx.code = 1; return; }
-    for (const arg of op.reste) {
-      const c = chemin(arg);
-      const dire = (d) => ctx.out(`${op.opts.has('b') ? '' : `${arg}: `}${d}\n`);
-      const li = op.opts.has('L') ? null : infoLienDe(c); // sans -L, un lien est décrit lui-même
-      if (li?.lien) { dire(existe(c) || !li.cible ? `symbolic link to ${li.cible}` : `broken symbolic link to ${li.cible}`); continue; }
-      if (!existe(c)) { ctx.err(T.erreurs.introuvable('file', arg)); ctx.code = 1; continue; }
-      if (type(c) === 'dossier') { dire('directory'); continue; }
-      const b = lireOctets(c);
-      if (b.length === 0) { dire('empty'); continue; }
-      const debut = (...x) => x.every((v, k) => b[k] === v);
-      if (debut(0x89, 0x50, 0x4e, 0x47)) dire('PNG image data');
-      else if (debut(0xff, 0xd8, 0xff)) dire('JPEG image data');
-      else if (debut(0x47, 0x49, 0x46, 0x38)) dire('GIF image data');
-      else if (debut(0x25, 0x50, 0x44, 0x46)) dire('PDF document');
-      else if (debut(0x50, 0x4b, 0x03, 0x04)) dire('Zip archive data');
-      else if (debut(0x1f, 0x8b)) dire('gzip compressed data');
-      else {
-        const lu = decoder(b, 50 * 1024 * 1024);
-        if (lu.binaire) { dire('data'); continue; }
-        const ext = /\.([^.]+)$/.exec(arg)?.[1]?.toLowerCase();
-        const ascii = b.every((x) => x < 128);
-        let base = ascii ? 'ASCII text' : 'Unicode text, UTF-8 text';
-        if (lu.finDeLigne === 'crlf') base += ', with CRLF line terminators';
-        const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/.exec(lu.texte);
-        if (ext === 'json') dire('JSON text data');
-        else if (ext === 'svg') dire('SVG Scalable Vector Graphics image');
-        else if (ext === 'html' || ext === 'htm') dire(`HTML document, ${base}`);
-        else if (ext === 'xml') dire(`XML 1.0 document, ${base}`);
-        else if (shebang) dire(`${/\b(ba)?sh$/.test(shebang[1]) || /\b(ba)?sh$/.test(shebang[2] ?? '') ? 'Bourne-Again shell script' : `a ${shebang[1]}${shebang[2] ? ` ${shebang[2]}` : ''} script`}, ${base}`);
-        else dire(base);
-      }
-    }
-  }
-
-  function printenv(ctx) {
-    if (ctx.args.length === 0) { for (const [k, v] of [...env].filter(([k]) => k !== '?').sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`); return; }
-    for (const a of ctx.args) { if (env.has(a) && a !== '?') ctx.out(`${env.get(a)}\n`); else ctx.code = 1; }
-  }
-
-  function xxd(ctx) {
-    const op = options('xxd', ctx.args, [], ['l', 's'], ctx);
-    if (!op) return;
-    const limite = op.valeurs.l === undefined ? Infinity : nombreOk(op.valeurs.l); const saut = op.valeurs.s === undefined ? 0 : nombreOk(op.valeurs.s);
-    if (limite === null || saut === null) { ctx.err(T.erreurs.nombre('xxd', op.valeurs.l ?? op.valeurs.s)); ctx.code = 1; return; }
-    for (const e of entreesOctets('xxd', op.reste, ctx)) {
-      const b = e.octets.slice(saut, Number.isFinite(limite) ? saut + limite : undefined);
-      for (let i = 0; i < b.length; i += 16) {
-        const ligne = b.subarray(i, i + 16);
-        let hex = ''; for (let k = 0; k < 16; k += 2) hex += `${k < ligne.length ? ligne[k].toString(16).padStart(2, '0') : '  '}${k + 1 < ligne.length ? ligne[k + 1].toString(16).padStart(2, '0') : '  '} `;
-        ctx.out(`${(i + saut).toString(16).padStart(8, '0')}: ${hex} ${[...ligne].map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join('')}\n`);
-      }
-    }
-  }
-
-  return {
-    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, base64, uname, which, file, printenv, xxd,
-    md5sum: somme('md5sum'), sha1sum: somme('sha1sum'), sha256sum: somme('sha256sum'), sha512sum: somme('sha512sum'),
-  };
-}
-return { md5, creerCommandesFichiers };
 };
 __defs['js/archives.js'] = () => {
 // Archives « gzip » et « tar » : lecture et écriture d'octets, sans dépendance (la compression vient de CompressionStream /
@@ -23356,6 +23865,15 @@ const AIDE_GNU = {
   cksum: { aide: "Usage: cksum [OPTION]... [FILE]...\nPrint or verify checksums.\nBy default use the 32 bit CRC algorithm.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-a\u001b\\\u001b[1m-a, --algorithm=TYPE\u001b[0m\u001b]8;;\u001b\\\n         select the digest type to use.  See DIGEST below\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--base64\u001b\\\u001b[1m--base64\u001b[0m\u001b]8;;\u001b\\\n         emit base64-encoded digests, not hexadecimal\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-c\u001b\\\u001b[1m-c, --check\u001b[0m\u001b]8;;\u001b\\\n         read checksums from the FILEs and check them\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-l\u001b\\\u001b[1m-l, --length=BITS\u001b[0m\u001b]8;;\u001b\\\n         digest length in bits; must not exceed the max size\n         and must be a multiple of 8 for blake2b;\n         must be 224, 256, 384, or 512 for sha2 or sha3\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--raw\u001b\\\u001b[1m--raw\u001b[0m\u001b]8;;\u001b\\\n         emit a raw binary digest, not hexadecimal\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--tag\u001b\\\u001b[1m--tag\u001b[0m\u001b]8;;\u001b\\\n         create a BSD-style checksum (the default)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--untagged\u001b\\\u001b[1m--untagged\u001b[0m\u001b]8;;\u001b\\\n         create a reversed style checksum, without digest type\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-z\u001b\\\u001b[1m-z, --zero\u001b[0m\u001b]8;;\u001b\\\n         end each output line with NUL, not newline,\n         and disable file name escaping\n\nThe following five options are useful only when verifying checksums:\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--ignore-missing\u001b\\\u001b[1m--ignore-missing\u001b[0m\u001b]8;;\u001b\\\n         don't fail or report status for missing files\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--quiet\u001b\\\u001b[1m--quiet\u001b[0m\u001b]8;;\u001b\\\n         don't print OK for each successfully verified file\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--status\u001b\\\u001b[1m--status\u001b[0m\u001b]8;;\u001b\\\n         don't output anything, status code shows success\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--strict\u001b\\\u001b[1m--strict\u001b[0m\u001b]8;;\u001b\\\n         exit non-zero for improperly formatted checksum lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-w\u001b\\\u001b[1m-w, --warn\u001b[0m\u001b]8;;\u001b\\\n         warn about improperly formatted checksum lines\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--debug\u001b\\\u001b[1m--debug\u001b[0m\u001b]8;;\u001b\\\n         indicate which implementation used\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nDIGEST determines the digest algorithm and default output format:\n  sysv      (equivalent to sum -s)\n  bsd       (equivalent to sum -r)\n  crc       (equivalent to cksum)\n  crc32b    (only available through cksum)\n  md5       (equivalent to md5sum)\n  sha1      (equivalent to sha1sum)\n  sha2      (equivalent to sha{224,256,384,512}sum)\n  sha3      (only available through cksum)\n  blake2b   (equivalent to b2sum)\n  sm3       (only available through cksum)\n\nWhen checking, the input should be a former output of this program,\nor equivalent standalone program.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/cksum>\nor available locally via: info '(coreutils) cksum invocation'\n", version: "cksum (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Pádraig Brady and Q. Frank Xia.\n" },
   sum: { aide: "Usage: sum [OPTION]... [FILE]...\nPrint or check BSD (16-bit) checksums.\nLegacy interface to the cksum(1) utility.\n\nWith no FILE, or when FILE is -, read standard input.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#sum-r\u001b\\\u001b[1m-r\u001b[0m\u001b]8;;\u001b\\\n         use BSD sum algorithm (the default), use 1K blocks\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#sum-s\u001b\\\u001b[1m-s, --sysv\u001b[0m\u001b]8;;\u001b\\\n         use System V sum algorithm, use 512 bytes blocks\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sum#sum--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sum#sum--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/sum>\nor available locally via: info '(coreutils) sum invocation'\n", version: "sum (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Kayvan Aghaiepour and David MacKenzie.\n" },
   base32: { aide: "Usage: base32 [OPTION]... [FILE]\nBase32 encode or decode FILE, or standard input, to standard output.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#base32-d\u001b\\\u001b[1m-d, --decode\u001b[0m\u001b]8;;\u001b\\\n         decode data\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#base32-i\u001b\\\u001b[1m-i, --ignore-garbage\u001b[0m\u001b]8;;\u001b\\\n         when decoding, ignore non-alphabet characters\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#base32-w\u001b\\\u001b[1m-w, --wrap=COLS\u001b[0m\u001b]8;;\u001b\\\n         wrap encoded lines after COLS character (default 76).\n         Use 0 to disable line wrapping\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/base32#base32--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/base32#base32--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe data are encoded as described for the base32 alphabet in RFC 4648.\nWhen decoding, the input may contain newlines in addition to the bytes of\nthe formal base32 alphabet.  Use --ignore-garbage to attempt to recover\nfrom any other non-alphabet bytes in the encoded stream.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/base32>\nor available locally via: info '(coreutils) base32 invocation'\n", version: "base32 (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Simon Josefsson.\n" },
+  sha224sum: { aide: "Usage: sha224sum [OPTION]... [FILE]...\nPrint or check SHA224 (224-bit) checksums.\nLegacy interface to the cksum(1) utility.\n\nWith no FILE, or when FILE is -, read standard input.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-b\u001b\\\u001b[1m-b, --binary\u001b[0m\u001b]8;;\u001b\\\n         read in binary mode\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-c\u001b\\\u001b[1m-c, --check\u001b[0m\u001b]8;;\u001b\\\n         read checksums from the FILEs and check them\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--tag\u001b\\\u001b[1m--tag\u001b[0m\u001b]8;;\u001b\\\n         create a BSD-style checksum\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-t\u001b\\\u001b[1m-t, --text\u001b[0m\u001b]8;;\u001b\\\n         read in text mode (default)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-z\u001b\\\u001b[1m-z, --zero\u001b[0m\u001b]8;;\u001b\\\n         end each output line with NUL, not newline,\n         and disable file name escaping\n\nThe following five options are useful only when verifying checksums:\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--ignore-missing\u001b\\\u001b[1m--ignore-missing\u001b[0m\u001b]8;;\u001b\\\n         don't fail or report status for missing files\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--quiet\u001b\\\u001b[1m--quiet\u001b[0m\u001b]8;;\u001b\\\n         don't print OK for each successfully verified file\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--status\u001b\\\u001b[1m--status\u001b[0m\u001b]8;;\u001b\\\n         don't output anything, status code shows success\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--strict\u001b\\\u001b[1m--strict\u001b[0m\u001b]8;;\u001b\\\n         exit non-zero for improperly formatted checksum lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-w\u001b\\\u001b[1m-w, --warn\u001b[0m\u001b]8;;\u001b\\\n         warn about improperly formatted checksum lines\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe sums are computed as described in RFC 3874.\nWhen checking, the input should be a former output of this program.\nThe default mode is to print a line with: checksum, a space,\na character indicating input mode ('*' for binary, ' ' for text\nor where binary is insignificant), and name for each FILE.\n\nThere is no difference between binary mode and text mode on GNU systems.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/sha224sum>\nor available locally via: info '(coreutils) sha2 utilities'\n", version: "sha224sum (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Ulrich Drepper, Scott Miller, and David Madore.\n" },
+  sha384sum: { aide: "Usage: sha384sum [OPTION]... [FILE]...\nPrint or check SHA384 (384-bit) checksums.\nLegacy interface to the cksum(1) utility.\n\nWith no FILE, or when FILE is -, read standard input.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-b\u001b\\\u001b[1m-b, --binary\u001b[0m\u001b]8;;\u001b\\\n         read in binary mode\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-c\u001b\\\u001b[1m-c, --check\u001b[0m\u001b]8;;\u001b\\\n         read checksums from the FILEs and check them\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--tag\u001b\\\u001b[1m--tag\u001b[0m\u001b]8;;\u001b\\\n         create a BSD-style checksum\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-t\u001b\\\u001b[1m-t, --text\u001b[0m\u001b]8;;\u001b\\\n         read in text mode (default)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-z\u001b\\\u001b[1m-z, --zero\u001b[0m\u001b]8;;\u001b\\\n         end each output line with NUL, not newline,\n         and disable file name escaping\n\nThe following five options are useful only when verifying checksums:\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--ignore-missing\u001b\\\u001b[1m--ignore-missing\u001b[0m\u001b]8;;\u001b\\\n         don't fail or report status for missing files\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--quiet\u001b\\\u001b[1m--quiet\u001b[0m\u001b]8;;\u001b\\\n         don't print OK for each successfully verified file\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--status\u001b\\\u001b[1m--status\u001b[0m\u001b]8;;\u001b\\\n         don't output anything, status code shows success\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--strict\u001b\\\u001b[1m--strict\u001b[0m\u001b]8;;\u001b\\\n         exit non-zero for improperly formatted checksum lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-w\u001b\\\u001b[1m-w, --warn\u001b[0m\u001b]8;;\u001b\\\n         warn about improperly formatted checksum lines\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe sums are computed as described in FIPS-180-2.\nWhen checking, the input should be a former output of this program.\nThe default mode is to print a line with: checksum, a space,\na character indicating input mode ('*' for binary, ' ' for text\nor where binary is insignificant), and name for each FILE.\n\nThere is no difference between binary mode and text mode on GNU systems.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/sha384sum>\nor available locally via: info '(coreutils) sha2 utilities'\n", version: "sha384sum (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Ulrich Drepper, Scott Miller, and David Madore.\n" },
+  b2sum: { aide: "Usage: b2sum [OPTION]... [FILE]...\nPrint or check BLAKE2b (512-bit) checksums.\nLegacy interface to the cksum(1) utility.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-b\u001b\\\u001b[1m-b, --binary\u001b[0m\u001b]8;;\u001b\\\n         read in binary mode\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-c\u001b\\\u001b[1m-c, --check\u001b[0m\u001b]8;;\u001b\\\n         read checksums from the FILEs and check them\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-l\u001b\\\u001b[1m-l, --length=BITS\u001b[0m\u001b]8;;\u001b\\\n         digest length in bits; must not exceed the max size\n         and must be a multiple of 8 for blake2b;\n         must be 224, 256, 384, or 512 for sha2 or sha3\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--tag\u001b\\\u001b[1m--tag\u001b[0m\u001b]8;;\u001b\\\n         create a BSD-style checksum\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-t\u001b\\\u001b[1m-t, --text\u001b[0m\u001b]8;;\u001b\\\n         read in text mode (default)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-z\u001b\\\u001b[1m-z, --zero\u001b[0m\u001b]8;;\u001b\\\n         end each output line with NUL, not newline,\n         and disable file name escaping\n\nThe following five options are useful only when verifying checksums:\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--ignore-missing\u001b\\\u001b[1m--ignore-missing\u001b[0m\u001b]8;;\u001b\\\n         don't fail or report status for missing files\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--quiet\u001b\\\u001b[1m--quiet\u001b[0m\u001b]8;;\u001b\\\n         don't print OK for each successfully verified file\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--status\u001b\\\u001b[1m--status\u001b[0m\u001b]8;;\u001b\\\n         don't output anything, status code shows success\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum--strict\u001b\\\u001b[1m--strict\u001b[0m\u001b]8;;\u001b\\\n         exit non-zero for improperly formatted checksum lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#cksum-w\u001b\\\u001b[1m-w, --warn\u001b[0m\u001b]8;;\u001b\\\n         warn about improperly formatted checksum lines\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/cksum#cksum--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe sums are computed as described in RFC 7693.\nWhen checking, the input should be a former output of this program.\nThe default mode is to print a line with: checksum, a space,\na character indicating input mode ('*' for binary, ' ' for text\nor where binary is insignificant), and name for each FILE.\n\nThere is no difference between binary mode and text mode on GNU systems.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/b2sum>\nor available locally via: info '(coreutils) b2sum invocation'\n", version: "b2sum (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Pádraig Brady and Samuel Neves.\n" },
+  split: { aide: "Usage: split [OPTION]... [FILE [PREFIX]]\nOutput pieces of FILE to PREFIXaa, PREFIXab, ...;\ndefault size is 1000 lines, and default PREFIX is 'x'.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-a\u001b\\\u001b[1m-a, --suffix-length=N\u001b[0m\u001b]8;;\u001b\\\n         generate suffixes of length N (default 2)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split--additional-suffix\u001b\\\u001b[1m--additional-suffix=SUFFIX\u001b[0m\u001b]8;;\u001b\\\n         append an additional SUFFIX to file names\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-b\u001b\\\u001b[1m-b, --bytes=SIZE\u001b[0m\u001b]8;;\u001b\\\n         put SIZE bytes per output file\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-C\u001b\\\u001b[1m-C, --line-bytes=SIZE\u001b[0m\u001b]8;;\u001b\\\n         put at most SIZE bytes of records per output file\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-d\u001b\\\u001b[1m-d\u001b[0m\u001b]8;;\u001b\\\n         use numeric suffixes starting at 0, not alphabetic\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split--numeric-suffixes\u001b\\\u001b[1m--numeric-suffixes[=FROM]\u001b[0m\u001b]8;;\u001b\\\n         same as -d, but allow setting the start value\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-x\u001b\\\u001b[1m-x\u001b[0m\u001b]8;;\u001b\\\n         use hex suffixes starting at 0, not alphabetic\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split--hex-suffixes\u001b\\\u001b[1m--hex-suffixes[=FROM]\u001b[0m\u001b]8;;\u001b\\\n         same as -x, but allow setting the start value\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-e\u001b\\\u001b[1m-e, --elide-empty-files\u001b[0m\u001b]8;;\u001b\\\n         do not generate empty output files with '-n'\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split--filter\u001b\\\u001b[1m--filter=COMMAND\u001b[0m\u001b]8;;\u001b\\\n         write to shell COMMAND; file name is $FILE\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-l\u001b\\\u001b[1m-l, --lines=NUMBER\u001b[0m\u001b]8;;\u001b\\\n         put NUMBER lines/records per output file\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-n\u001b\\\u001b[1m-n, --number=CHUNKS\u001b[0m\u001b]8;;\u001b\\\n         generate CHUNKS output files; see explanation below\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-t\u001b\\\u001b[1m-t, --separator=SEP\u001b[0m\u001b]8;;\u001b\\\n         use SEP instead of newline as the record separator;\n         '\\0' (zero) specifies the NUL character\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split-u\u001b\\\u001b[1m-u, --unbuffered\u001b[0m\u001b]8;;\u001b\\\n         immediately copy input to output with '-n r/...'\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#split--verbose\u001b\\\u001b[1m--verbose\u001b[0m\u001b]8;;\u001b\\\n         print a diagnostic just before each output file is opened\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/split#split--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/split#split--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe SIZE argument is an integer and optional unit (example: 10K is 10*1024).\nUnits are K,M,G,T,P,E,Z,Y,R,Q (powers of 1024) or KB,MB,... (powers of 1000).\nBinary prefixes can be used, too: KiB=K, MiB=M, and so on.\n\nCHUNKS may be:\n  N       split into N files based on size of input\n  K/N     output Kth of N to standard output\n  l/N     split into N files without splitting lines/records\n  l/K/N   output Kth of N to standard output without splitting lines/records\n  r/N     like 'l' but use round robin distribution\n  r/K/N   likewise but only output Kth of N to standard output\n\n-n (except -nr) will buffer to $TMPDIR, defaulting to /tmp,\nif the input size cannot easily be determined.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/split>\nor available locally via: info '(coreutils) split invocation'\n", version: "split (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Torbjörn Granlund and Richard M. Stallman.\n" },
+  truncate: { aide: "Usage: truncate OPTION... FILE...\nShrink or extend the size of each FILE to the specified size\n\nA FILE argument that does not exist is created.\n\nIf a FILE is larger than the specified size, the extra data is lost.\nIf a FILE is shorter, it is extended and the sparse extended part (hole)\nreads as zero bytes.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#truncate-c\u001b\\\u001b[1m-c, --no-create\u001b[0m\u001b]8;;\u001b\\        do not create any files\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#truncate-o\u001b\\\u001b[1m-o, --io-blocks\u001b[0m\u001b]8;;\u001b\\        treat SIZE as number of IO blocks instead of bytes\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#truncate-r\u001b\\\u001b[1m-r, --reference=RFILE\u001b[0m\u001b]8;;\u001b\\  base size on RFILE\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#truncate-s\u001b\\\u001b[1m-s, --size=SIZE\u001b[0m\u001b]8;;\u001b\\        set or adjust the file size by SIZE bytes\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/truncate#truncate--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/truncate#truncate--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe SIZE argument is an integer and optional unit (example: 10K is 10*1024).\nUnits are K,M,G,T,P,E,Z,Y,R,Q (powers of 1024) or KB,MB,... (powers of 1000).\nBinary prefixes can be used, too: KiB=K, MiB=M, and so on.\n\nSIZE may also be prefixed by one of the following modifying characters:\n'+' extend by, '-' reduce by, '<' at most, '>' at least,\n'/' round down to multiple of, '%' round up to multiple of.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/truncate>\nor available locally via: info '(coreutils) truncate invocation'\n", version: "truncate (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Pádraig Brady.\n" },
+  link: { aide: "Usage: link FILE1 FILE2\n  or:  link OPTION\nCall the link function to create a link named FILE2 to an existing FILE1.\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/link#link--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/link#link--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/link>\nor available locally via: info '(coreutils) link invocation'\n", version: "link (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Michael Stone.\n" },
+  unlink: { aide: "Usage: unlink FILE\n  or:  unlink OPTION\nCall the unlink function to remove the specified FILE.\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/unlink#unlink--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/unlink#unlink--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/unlink>\nor available locally via: info '(coreutils) unlink invocation'\n", version: "unlink (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Michael Stone.\n" },
+  nproc: { aide: "Usage: nproc [OPTION]...\nPrint the number of processing units available to the current process,\nwhich may be less than the number of online processors.\nIf the 'OMP_NUM_THREADS' or 'OMP_THREAD_LIMIT' environment variables are set,\nthen they will determine the minimum and maximum returned value respectively.\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#nproc--all\u001b\\\u001b[1m--all\u001b[0m\u001b]8;;\u001b\\\n         print the number of installed processors,\n         disregarding any OpenMP environment variables, or CPU quotas.\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#nproc--ignore\u001b\\\u001b[1m--ignore=N\u001b[0m\u001b]8;;\u001b\\\n         if possible, exclude N processing units.\n         The result is guaranteed to be at least 1.\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nproc#nproc--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nproc#nproc--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/nproc>\nor available locally via: info '(coreutils) nproc invocation'\n", version: "nproc (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Giuseppe Scrivano.\n" },
+  logname: { aide: "Usage: logname [OPTION]\nPrint the user's login name.\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/logname#logname--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/logname#logname--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/logname>\nor available locally via: info '(coreutils) logname invocation'\n", version: "logname (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
 };
 return { AIDE_GNU };
 };
@@ -27947,6 +28465,8 @@ const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { analyserOptionsCat, catTexte, lireDate, formaterDate } = __m('js/shell-texte.js');
 const { analyserOptionsTouch, lireStampTouch } = __m('js/shell-touch.js');
 const { analyserOptionsCmp, comparerCmp } = __m('js/shell-cmp.js');
+const { creerCommandesGnu } = __m('js/shell-commandes-gnu.js');
+const { comparateurNoms } = __m('js/shell-aides.js');
 const { lireOptions, lireTabulations, developperTabs, reduireTabs, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin } = __m('js/shell-outils-gnu.js');
 const { analyserOptionsWc, compterTexte, formaterWc } = __m('js/shell-wc.js');
 const { analyserOptionsOd, formaterOd, chainesOd } = __m('js/shell-od.js');
@@ -28055,6 +28575,8 @@ function creerShell(optionsShell) {
   const profondeur = optionsShell.profondeurTaches ?? 0;
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0'], ['OPTIND', '1']]);
+  const comparerNomsShell = comparateurNoms(env); // l'ordre des noms (jokers, complétion) suit LC_ALL / LC_COLLATE / LANG
+  for (const [k, v] of Object.entries(optionsShell.variablesDepart ?? {})) env.set(k, v);
   let cwd = racine;
   let precedent = racine;
   const historique = [];
@@ -28625,7 +29147,7 @@ function creerShell(optionsShell) {
     lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {
@@ -28750,7 +29272,7 @@ function creerShell(optionsShell) {
       if (bases.length === 0) break;
     }
     const trouves = bases.filter((b) => b !== null && existe(chemin(b)));
-    return [...new Set(trouves)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    return [...new Set(trouves)].sort((a, b) => comparerNomsShell(a, b));
   }
 
   // ----------------------------------------------------------------------------------------- interpréteur
@@ -28843,7 +29365,7 @@ function creerShell(optionsShell) {
             .map((e) => `${dossierMot}${e.nom}${e.type === 'dossier' ? '/' : ''}`);
         }
       }
-      return { debut, fin: pos, candidats: candidats.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) };
+      return { debut, fin: pos, candidats: candidats.sort((a, b) => comparerNomsShell(a, b)) };
     },
   };
 }

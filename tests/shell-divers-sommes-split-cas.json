@@ -1,0 +1,87 @@
+[
+ {
+  "src": "{ printf 'abc' > fa1; printf 'x y\\n' > 'f b'; sha256sum fa1 'f b'; sha256sum -b fa1; sha256sum -t fa1; sha256sum --tag fa1; sha256sum --tag -b fa1; md5sum --tag fa1; sha1sum -z fa1 | od -c | tail -2\n} | cat",
+  "sortie": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  fa1\n0f044da0abb8aabed6bbbe0fecae23e80af0c48e98f3755ce25f1f0dfab18283  f b\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *fa1\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  fa1\nSHA256 (fa1) = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\nSHA256 (fa1) = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\nMD5 (fa1) = 900150983cd24fb0d6963f7d28e17f72\n0000040   9   c   d   0   d   8   9   d           f   a   1  \\0\n0000056\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' | sha256sum; printf 'abc' | sha256sum -; printf 'abc' | sha256sum --tag; printf 'abc' | md5sum; printf 'abc' | sha1sum; printf 'abc' | sha224sum; printf 'abc' | sha384sum; printf 'abc' | sha512sum; printf 'abc' | b2sum; printf '' | md5sum; printf '' | sha256sum\n} | cat",
+  "sortie": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  -\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  -\nSHA256 (-) = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n900150983cd24fb0d6963f7d28e17f72  -\na9993e364706816aba3e25717850c26c9cd0d89d  -\n23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7  -\ncb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7  -\nddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f  -\nba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923  -\nd41d8cd98f00b204e9800998ecf8427e  -\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' > fa1; printf 'x y\\n' > 'f b'; sha256sum fa1 'f b' > sums; sha256sum -c sums; echo \"[$?]\"; printf 'x' > fa1; sha256sum -c sums; echo \"[$?]\"; sha256sum --quiet -c sums; echo \"[$?]\"; sha256sum --status -c sums; echo \"[$?]\"; rm 'f b'; sha256sum -c sums; echo \"[$?]\"; sha256sum --ignore-missing -c sums; echo \"[$?]\"\n} | cat",
+  "sortie": "fa1: OK\n'f b': OK\n[0]\nfa1: FAILED\n'f b': OK\n[1]\nfa1: FAILED\n[1]\n[1]\nfa1: FAILED\n'f b': FAILED open or read\n[1]\nfa1: FAILED\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo garbage > bad; sha256sum -c bad; echo \"[$?]\"; sha256sum --warn -c bad; echo \"[$?]\"; sha256sum --strict -c bad; echo \"[$?]\"; printf 'abc' > fa1; sha256sum fa1 > s1; sha256sum -c s1 s1; echo \"[$?]\"; sha256sum -c nofile; echo \"[$?]\"; sha256sum --tag fa1 > tagsum; sha256sum -c tagsum; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\nfa1: OK\nfa1: OK\n[0]\n[1]\nfa1: OK\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' > fa1; b2sum fa1; b2sum -l 256 fa1; b2sum --tag fa1; b2sum -l 256 --tag fa1; b2sum -l 7 fa1; echo \"[$?]\"; b2sum -l 600 fa1; echo \"[$?]\"; b2sum -l 0 fa1; b2sum -l x fa1; echo \"[$?]\"; b2sum --length=128 fa1; b2sum -l 256 fa1 > b2s; b2sum -c b2s; echo \"[$?]\"; b2sum --tag -l 256 fa1 > b2t; b2sum -c b2t; echo \"[$?]\"\n} | cat",
+  "sortie": "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923  fa1\nbddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319  fa1\nBLAKE2b (fa1) = ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923\nBLAKE2b-256 (fa1) = bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319\n[1]\n[1]\nba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923  fa1\n[1]\ncf4ab791c62b8d2b2109c90275287816  fa1\nfa1: OK\n[0]\nfa1: OK\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' > fa1; sha384sum --tag fa1; sha224sum fa1; sha512sum --tag fa1; md5sum nofile; echo \"[$?]\"; md5sum -x; echo \"[$?]\"; mkdir dd; md5sum dd; echo \"[$?]\"; md5sum fa1 nofile fa1; echo \"[$?]\"; md5sum --foo; echo \"[$?]\"; md5sum --status fa1; echo \"[$?]\"; md5sum --quiet fa1; echo \"[$?]\"; md5sum --tag -c fa1; echo \"[$?]\"\n} | cat",
+  "sortie": "SHA384 (fa1) = cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7\n23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7  fa1\nSHA512 (fa1) = ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f\n[1]\n[1]\n[1]\n900150983cd24fb0d6963f7d28e17f72  fa1\n900150983cd24fb0d6963f7d28e17f72  fa1\n[1]\n[1]\n[1]\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' > fa1; md5sum fa1 > m1; printf '# comment\\n\\n' >> m1; md5sum -c m1; echo \"[$?]\"; printf 'zzz\\n' >> m1; md5sum -c m1; echo \"[$?]\"; md5sum --warn -c m1; echo \"[$?]\"; md5sum --strict -c m1; echo \"[$?]\"; md5sum --status -c bad_nonexistent; echo \"[$?]\"; md5sum -c < m1; echo \"[$?]\"; md5sum --ignore-missing -c m1; echo \"[$?]\"\n} | cat",
+  "sortie": "fa1: OK\n[0]\nfa1: OK\n[0]\nfa1: OK\n[0]\nfa1: OK\n[1]\n[1]\nfa1: OK\n[0]\nfa1: OK\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc' > fa1; md5sum fa1 | sed 's/^./0/' > mm; md5sum -c mm; echo \"[$?]\"; md5sum -c --quiet mm; echo \"[$?]\"; md5sum fa1 | tr a-f A-F | sed 's/FA1/fa1/' > up; md5sum -c up; echo \"[$?]\"; sha1sum fa1 > cc; md5sum -c cc; echo \"[$?]\"; printf '%s  fa1\\n%s  nofile\\n' $(md5sum fa1 | cut -d' ' -f1) 00000000000000000000000000000000 > two; md5sum -c two; echo \"[$?]\"; md5sum --ignore-missing -c two; echo \"[$?]\"\n} | cat",
+  "sortie": "fa1: FAILED\n[1]\nfa1: FAILED\n[1]\nfa1: OK\n[0]\n[1]\nfa1: OK\nnofile: FAILED open or read\n[1]\nfa1: OK\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a1\\nb\\n' | egrep 'a[0-9]'; echo \"[$?]\"; printf 'a.b\\naxb\\n' | fgrep 'a.b'; printf 'a|b\\n' | fgrep -c 'a|b'; echo x | egrep -q y; echo \"[$?]\"\n} | cat",
+  "sortie": "a1\n[0]\na.b\n1\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 10 > s10; split -l 3 s10 pre; for f in pre*; do echo \"$f: $(tr '\\n' ' ' < $f)\"; done; split -n 3 s10 q; for f in q*; do echo \"$f: $(tr '\\n' ' ' < $f)\"; done; split -b 7 s10 b; ls b*; split -d -l 4 s10 d; ls d*; split -l 4 --additional-suffix=.txt s10 x; ls x*; split -a 3 -l 5 s10 y; ls y*\n} | cat",
+  "sortie": "preaa: 1 2 3 \npreab: 4 5 6 \npreac: 7 8 9 \npread: 10 \nqaa: 1 2 3 4\nqab:  5 6 7 \nqac: 8 9 10 \nbaa\nbab\nbac\nd00\nd01\nd02\nxaa.txt\nxab.txt\nxac.txt\nyaaa\nyaab\n",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 10 > s10; split -l 0 s10 z; echo \"[$?]\"; split -n l/2 s10 l; for f in l??; do echo \"$f: $(tr '\\n' ' ' < $f)\"; done; split -n 2/3 s10; echo; split -x -l 4 s10 h; ls h*; split nofile; echo \"[$?]\"; split -C 8 s10 c; ls c*; split --verbose -l 5 s10 v; split -e -n 3 s10 ee; ls ee*\n} | cat",
+  "sortie": "[1]\nlaa: 1 2 3 4 5 6 \nlab: 7 8 9 10 \n\n5\n6\n7\n\nh00\nh01\nh02\n[1]\ncaa\ncab\ncac\ncreating file 'vaa'\ncreating file 'vab'\neeaa\neeab\neeac\n",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 300 > s300; split -d -l 1 s300 n; ls n* | sed -n '88,93p;890p;$p' | tr '\\n' ' '; ls n* | wc -l; split -l 1 -a 1 s300 m; echo \"[$?]\"; ls m* | wc -l; split -x -l 1 s300 h; ls h* | sed -n '254,260p' | tr '\\n' ' '; ls h* | wc -l; split -d -a 3 -l 100 s300 t; ls t*; split --numeric-suffixes=5 -l 100 s300 u; ls u*; split --numeric-suffixes=95 -l 1 s300 w; echo \"[$?]\"; ls w* | tail -3 | tr '\\n' ' '\n} | cat",
+  "sortie": "n87 n88 n89 n9000 n9001 n9002 n9209 300\n[1]\n26\nhf00d hf00e hf00f hf010 hf011 hf012 hf013 300\nt000\nt001\nt002\nu05\nu06\nu07\n[1]\nw97 w98 w99 ",
+  "code": 0
+ },
+ {
+  "src": "{ seq 1 300 > s300; split -n 7 s300 z; ls z* | tr '\\n' ' '; for f in z*; do printf '%s ' $(stat -c %s $f); done; echo; printf 'aaaa\\nbb\\ncccccc\\nd\\neeeeeee\\nf\\n' > ln1; for n in 2 3 4 5 6 7 11; do split -n l/$n ln1 L; printf 'n=%s: ' $n; for f in L*; do printf '[%s]' \"$(tr '\\n' ',' < $f)\"; done; echo; rm -f L*; done; split -n r/3 ln1 R; for f in R*; do printf '[%s]' \"$(tr '\\n' ',' < $f)\"; done; echo; split -n l/2/3 ln1; split -n r/2/3 ln1; split -n 2/3 ln1 | od -c | head -3\n} | cat",
+  "sortie": "zaa zab zac zad zae zaf zag 156 156 156 156 156 156 156 \nn=2: [aaaa,bb,cccccc,][d,eeeeeee,f,]\nn=3: [aaaa,bb,cccccc,][d,eeeeeee,][f,]\nn=4: [aaaa,bb,][cccccc,][d,eeeeeee,][f,]\nn=5: [aaaa,bb,][cccccc,][d,][eeeeeee,][f,]\nn=6: [aaaa,][bb,cccccc,][][d,eeeeeee,][][f,]\nn=7: [aaaa,][bb,][cccccc,][d,][eeeeeee,][][f,]\nn=11: [aaaa,][bb,][cccccc,][][][d,][eeeeeee,][][][][f,]\n[aaaa,d,][bb,eeeeeee,][cccccc,f,]\nd\neeeeeee\nbb\neeeeeee\n0000000   c   c   c   c   c  \\n   d  \\n   e\n0000011\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'aaaa\\nbb\\ncccccc\\nd\\neeeeeee\\nf\\n' | split -C 8 - C; for f in C??; do printf '[%s]' \"$(tr '\\n' ',' < $f)\"; done; echo; printf 'abcdefghijkl\\nxy\\nzz\\n' | split -C 5 - D; for f in D??; do printf '[%s]' \"$(tr '\\n' ',' < $f)\"; done; echo; seq 1 300 > s300; split -b 1K s300 B; ls B* | wc -l; split -b 1KB s300 B2; ls B2* | wc -l; split -b 100 s300 B3; ls B3* | wc -l; split -b x s300; split -n 0 s300; split -n 2/1 s300; split -l 3 -b 4 s300; split a b c; echo \"[$?]\"\n} | cat",
+  "sortie": "[aaaa,bb,][cccccc,][d,][eeeeeee,][f,]\n[abcde][fghij][kl,][xy,][zz,]\n2\n2\n11\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'aaaa\\nbb\\ncccccc\\nd\\neeeeeee\\nf\\n' > ln1; split -e -n 5 ln1 E; ls E* | wc -l; : > emp; split -n 3 emp Z; ls Z* | wc -l; split -n 3 -e emp Z2; ls Z2* 2>/dev/null | wc -l; split -l 2 emp Z3; ls Z3* 2>/dev/null | wc -l; split -n 100 -d ln1 N; ls N* | head -2 | tr '\\n' ' '; ls N* | wc -l; split -n 101 -d ln1 M; ls M* | head -2 | tr '\\n' ' '; split -n 30 ln1 O; ls O* | head -2 | tr '\\n' ' '; split -n 677 ln1 P; ls P* | head -2 | tr '\\n' ' '\n} | cat",
+  "sortie": "5\n3\n0\n0\nN00 N01 100\nM000 M001 Oaa Oab Paaa Paab ",
+  "code": 0
+ },
+ {
+  "src": "{ truncate -s x f; echo \"[$?]\"; truncate -s -1 nofile3; echo \"[$?]\"; seq 1 10 > s10; truncate -s 3 -r s10 f; echo \"[$?]\"; mkdir dd; truncate -s 5 dd; echo \"[$?]\"; touch ex; truncate -s 5 ex missing_dir/f; echo \"[$?]\"; stat -c %s ex; truncate; echo \"[$?]\"; truncate -s 5; echo \"[$?]\"; truncate -s 5 -r nofile f; echo \"[$?]\"; truncate -s +2 -r s10 g; stat -c %s g; truncate -s 0 s10; stat -c %s s10; truncate -s '%0' g; echo \"[$?]\"; truncate -z 2>/dev/null; echo \"[$?]\"; seq 1 3 > t3; truncate -s 3 t3; cat t3 | od -c | head -2\n} | cat",
+  "sortie": "[1]\n[0]\n[1]\n[1]\n[1]\n5\n[1]\n[1]\n[1]\n23\n0\n[1]\n[1]\n0000000   1  \\n   2\n0000003\n",
+  "code": 0
+ },
+ {
+  "src": "{ : > a1; ln a1 a2 2>/dev/null; link a1 lk; ls -i a1 lk | awk '{print $1}' | uniq | wc -l; link a1 lk; echo \"[$?]\"; mkdir dd; link dd d2; echo \"[$?]\"; link nonex l2; echo \"[$?]\"; link a1; echo \"[$?]\"; link; echo \"[$?]\"; link a b c; echo \"[$?]\"; unlink lk; ls lk 2>/dev/null; echo \"[$?]\"; unlink dd; echo \"[$?]\"; unlink nonex; echo \"[$?]\"; unlink; echo \"[$?]\"; unlink a b; echo \"[$?]\"; ln -s nowhere dang; unlink dang; ls -l dang 2>/dev/null | wc -l\n} | cat",
+  "sortie": "1\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n[2]\n[1]\n[1]\n[1]\n[1]\n0\n",
+  "code": 0
+ }
+]

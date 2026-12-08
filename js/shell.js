@@ -8,6 +8,8 @@ import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte, lireDate, formaterDate } from './shell-texte.js';
 import { analyserOptionsTouch, lireStampTouch } from './shell-touch.js';
 import { analyserOptionsCmp, comparerCmp } from './shell-cmp.js';
+import { creerCommandesGnu } from './shell-commandes-gnu.js';
+import { comparateurNoms } from './shell-aides.js';
 import { lireOptions, lireTabulations, developperTabs, reduireTabs, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin } from './shell-outils-gnu.js';
 import { analyserOptionsWc, compterTexte, formaterWc } from './shell-wc.js';
 import { analyserOptionsOd, formaterOd, chainesOd } from './shell-od.js';
@@ -116,6 +118,8 @@ export function creerShell(optionsShell) {
   const profondeur = optionsShell.profondeurTaches ?? 0;
   const T = textes;
   const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0'], ['OPTIND', '1']]);
+  const comparerNomsShell = comparateurNoms(env); // l'ordre des noms (jokers, complétion) suit LC_ALL / LC_COLLATE / LANG
+  for (const [k, v] of Object.entries(optionsShell.variablesDepart ?? {})) env.set(k, v);
   let cwd = racine;
   let precedent = racine;
   const historique = [];
@@ -686,7 +690,7 @@ export function creerShell(optionsShell) {
     lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {
@@ -811,7 +815,7 @@ export function creerShell(optionsShell) {
       if (bases.length === 0) break;
     }
     const trouves = bases.filter((b) => b !== null && existe(chemin(b)));
-    return [...new Set(trouves)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    return [...new Set(trouves)].sort((a, b) => comparerNomsShell(a, b));
   }
 
   // ----------------------------------------------------------------------------------------- interpréteur
@@ -904,7 +908,7 @@ export function creerShell(optionsShell) {
             .map((e) => `${dossierMot}${e.nom}${e.type === 'dossier' ? '/' : ''}`);
         }
       }
-      return { debut, fin: pos, candidats: candidats.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) };
+      return { debut, fin: pos, candidats: candidats.sort((a, b) => comparerNomsShell(a, b)) };
     },
   };
 }
