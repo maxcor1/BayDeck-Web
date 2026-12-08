@@ -1,0 +1,32 @@
+[
+ {
+  "src": "{ (exec echo hi; echo not); echo \"[$?]\"; (exec nosuch; echo after); echo \"[$?]\"; (exec; echo after); echo \"[$?]\"; (exec -z); echo \"[$?]\"; (exec /nonexistent/x; echo after); echo \"[$?]\"; echo hi > ex1; (exec cat ex1); (exec -c env | wc -l); (exec cd; echo after); echo \"[$?]\"; mkdir dd; (exec ./dd; echo after); echo \"[$?]\"; (exec -- echo dd); (exec ls /nonexistent; echo after); echo \"[$?]\"; f(){ echo fn; }; (exec f; echo after); echo \"[$?]\"\n} | cat",
+  "sortie": "hi\n[0]\n[127]\nafter\n[0]\n[2]\n[127]\nhi\n0\n[127]\n[126]\ndd\n[2]\n[127]\n",
+  "code": 0
+ },
+ {
+  "src": "{ suspend; echo \"[$?]\"; suspend -x; echo \"[$?]\"; logout; echo \"[$?]\"; (logout); echo \"[$?]\"; bind -l | head -3; bind -l | wc -l; bind -q cd; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[2]\n[1]\n[1]\nabort\naccept-line\nalias-expand-line\n176\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ compgen -b | head -3; compgen -b -- ec; compgen -k -- if; compgen -A function -- no; f1(){ :; }; f2(){ :; }; compgen -A function; shopt -s expand_aliases; alias al1=true; alias al2=false; compgen -A alias; compgen -a -- al2; compgen -A shopt -- ext; compgen -A setopt -- err; compgen -v -- BASH_V; compgen -A export -- HO | head -1; compgen -W \"foo bar baz\" -- ba; compgen -W \"foo bar baz\"; compgen -P pre -S suf -W \"a b\"; compgen -W 'a b c' -X 'b'; compgen -W 'a b c' -X '!b'; compgen -A signal -- SIGH; compgen -A builtin -- ty; compgen -A keyword -- fo; compgen -A helptopic -- ty; compgen -A job; compgen -A running; compgen -A stopped; echo \"[$?]\"; compgen -W \"a\" -- z; echo \"[$?]\"; compgen; echo \"[$?]\"; compgen -A bogus; echo \"[$?]\"; compgen -z; echo \"[$?]\"; compgen -F f1 2>/dev/null; echo \"[$?]\"; compgen -W 'a b' -- ''; compgen -A arrayvar -- BASH_A; compgen -e -- HOM; compgen -A user -- ro; compgen -A group -- ro; compgen -c -- compg; compgen -A disabled; enable -n true; compgen -A disabled; compgen -A enabled -- tru; compgen -A builtin -- tru\n} | cat",
+  "sortie": ".\n:\n[\necho\nif\nf1\nf2\nal1\nal2\nal2\nextdebug\nextglob\nextquote\nerrexit\nerrtrace\nBASH_VERSINFO\nBASH_VERSION\nHOME\nbar\nbaz\nfoo\nbar\nbaz\npreasuf\nprebsuf\na\nc\nb\nSIGHUP\ntype\ntypeset\nfor\ntype\ntypeset\n[1]\n[1]\n[0]\n[2]\n[2]\n[1]\na\nb\nBASH_ALIASES\nBASH_ARGC\nBASH_ARGV\nHOME\nroot\nroot\ncompgen\ntrue\ntrue\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir -p dd/sub; touch dd/a.txt dd/b.c dd/.hid; compgen -f -- dd/a; compgen -d -- dd/s; compgen -d -- dd/ ; compgen -f -- dd/b; compgen -f -- nosuch; echo \"[$?]\"; compgen -G 'dd/*.c'; compgen -G 'dd/*' -X '*.txt'; compgen -f -X '!*.c' -- dd/; compgen -fd -- dd/s; compgen -V arr -W 'p q'; echo \"[$?]\"; echo \"\\${arr[@]}\"\n} | cat",
+  "sortie": "dd/a.txt\ndd/sub\ndd/sub\ndd/b.c\n[1]\ndd/b.c\ndd/b.c\ndd/sub\ndd/b.c\ndd/sub\ndd/sub\n[0]\n${arr[@]}\n",
+  "code": 0
+ },
+ {
+  "src": "{ complete -p; echo \"[$?]\"; complete -W 'a b' foo; complete -d cd; complete -F _f -o default bar; complete -A user -P 'x' -S 'y' -X '!z' baz; complete -c -f -a qux; complete -G '*.c' -C 'cmd arg' w2; complete -o nospace -o filenames -A hostname -u w3; complete -p; complete -p foo; complete -p nosuch; echo \"[$?]\"; complete -r foo; complete -p foo; echo \"[$?]\"; complete -r nosuch; echo \"[$?]\"; complete -D -W 'x y'; complete -E -F f; complete -p -D; complete -pD; complete -p -E -I; complete -r; complete -p; echo \"[$?]\"; complete -z; echo \"[$?]\"; complete -A bogus x; echo \"[$?]\"; complete -o bogus x; echo \"[$?]\"; complete -W; echo \"[$?]\"; complete -F; echo \"[$?]\"; complete; echo \"[$?]\"; complete -W 'q'; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\ncomplete -W 'a b' foo\ncomplete -o default -F _f bar\ncomplete -u -P 'x' -S 'y' -X '!z' baz\ncomplete -d cd\ncomplete -G '*.c' -C 'cmd arg' w2\ncomplete -o filenames -o nospace -u -A hostname w3\ncomplete -a -c -f qux\ncomplete -W 'a b' foo\n[1]\n[1]\n[1]\ncomplete -W 'x y' -D\ncomplete -W 'x y' -D\ncomplete -F f -E\n[0]\n[2]\n[2]\n[2]\n[2]\n[2]\n[0]\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ compopt; echo \"[$?]\"; compopt -o nospace; echo \"[$?]\"; compopt -o nospace foo; echo \"[$?]\"; complete -W a foo; compopt -o nospace foo; complete -p foo; compopt +o nospace foo; complete -p foo; compopt -o bogus foo; echo \"[$?]\"; compopt -z; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\ncomplete -o nospace -W 'a' foo\ncomplete -W 'a' foo\n[2]\n[2]\n",
+  "code": 0
+ }
+]

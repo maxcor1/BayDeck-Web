@@ -1,5 +1,5 @@
 // Suite des commandes du shell simulé : listage (ls, tree), édition de flux (sed, tr), comparaison (diff) et petits utilitaires
-// (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, which, file, realpath, printenv, xxd).
+// (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, file, realpath, printenv, xxd).
 // Mêmes conventions que shell-commandes-texte.js (`ctx.tty` : couleurs seulement quand la sortie va à l'écran).
 
 import { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr as trTexte, formaterDate, echappements } from './shell-texte.js';
@@ -480,12 +480,6 @@ export function creerCommandesFichiers(o) {
     ctx.out(`${(choisis.length > 0 ? choisis : ['s']).map((k) => infos[k]).join(' ')}\n`);
   }
 
-  function which(ctx) {
-    if (ctx.args.length === 0) { ctx.code = 1; return; }
-    const cmds = commandes();
-    for (const a of ctx.args) { if (Object.hasOwn(cmds, a)) ctx.out(`${T.which(a)}\n`); else ctx.code = 1; }
-  }
-
   function file(ctx) {
     const op = options('file', ctx.args, ['b', 'L', 'h'], [], ctx);
     if (!op) return;
@@ -545,6 +539,6 @@ export function creerCommandesFichiers(o) {
   }
 
   return {
-    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, uname, which, file, printenv, xxd,
+    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, uname, file, printenv, xxd,
   };
 }

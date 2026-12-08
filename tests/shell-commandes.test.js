@@ -261,7 +261,7 @@ test('date, cal, uname, which, file, realpath, printenv, xxd', async () => {
   assert.equal((await sortie(m, 'cal 2 2026')).split('\n').length, 8, 'février 2026 : titre, jours, 4 semaines + fin');
   assert.equal(await sortie(m, 'uname'), 'DevStation\n');
   assert.equal(await sortie(m, 'uname -n'), 'devstation\n');
-  assert.match(await sortie(m, 'which ls'), /ls : commande intégrée/);
+  assert.match(await sortie(m, 'which ls'), /^\/usr\/bin\/ls\n$/);
   assert.equal((await m.lancer('which rienrien')).code, 1);
   assert.equal(await sortie(m, 'file c.txt'), 'c.txt: ASCII text\n');
   assert.equal(await sortie(m, 'file a.html'), 'a.html: HTML document, Unicode text, UTF-8 text\n');

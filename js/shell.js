@@ -25,6 +25,8 @@ import { creerAwk } from './shell-awk.js';
 import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
 import { estIncomplet, decoderAnsiC } from './shell-analyse.js';
+import { CHEMIN_DEPART } from './shell-recherche.js';
+import { developper as developperHistorique, ErreurHistorique, creerCommandesHistorique } from './shell-historique.js';
 
 export const LIMITE_SORTIE = LIMITE;
 
@@ -118,13 +120,37 @@ export function creerShell(optionsShell) {
   const partage = optionsShell.partageTaches ?? { vivants: 0, pid: 5000 }; // les tâches de fond de tout le terminal (ce shell et ses copies) : plafond et numéros de processus
   const profondeur = optionsShell.profondeurTaches ?? 0;
   const T = textes;
-  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0'], ['OPTIND', '1']]);
+  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['PATH', CHEMIN_DEPART], ['?', '0'], ['OPTIND', '1']]);
   const comparerNomsShell = comparateurNoms(env); // l'ordre des noms (jokers, complétion) suit LC_ALL / LC_COLLATE / LANG
   for (const [k, v] of Object.entries(optionsShell.variablesDepart ?? {})) env.set(k, v);
   let cwd = racine;
   let precedent = racine;
   const historique = [];
-  const exportes = new Set(['HOME', 'PWD', 'USER', 'HOSTNAME', 'SHELL']);
+  const heuresHistorique = []; // l'heure (en secondes) où chaque ligne a été tapée : HISTTIMEFORMAT
+  const exportes = new Set(['HOME', 'PWD', 'USER', 'HOSTNAME', 'SHELL', 'PATH']);
+  for (const [k, v] of [['HISTCONTROL', 'ignoreboth'], ['HISTSIZE', '1000'], ['HISTFILESIZE', '2000']]) if (!env.has(k)) env.set(k, v);
+  let echoHistorique = null;
+  /** Ajoute une ligne à l'historique selon HISTCONTROL (ignorespace, ignoredups, ignoreboth, erasedups) et HISTSIZE. */
+  function ajouterHistorique(texte) {
+    const ctl = (env.get('HISTCONTROL') ?? '').split(':');
+    if ((ctl.includes('ignorespace') || ctl.includes('ignoreboth')) && /^\s/.test(texte)) return;
+    if ((ctl.includes('ignoredups') || ctl.includes('ignoreboth')) && historique.at(-1) === texte) return;
+    if (ctl.includes('erasedups')) for (let k = historique.length - 1; k >= 0; k--) if (historique[k] === texte) { historique.splice(k, 1); heuresHistorique.splice(k, 1); }
+    historique.push(texte); heuresHistorique.push(Math.floor(Date.now() / 1000));
+    const max = Number(env.get('HISTSIZE'));
+    if (Number.isInteger(max) && max >= 0 && historique.length > max) { historique.splice(0, historique.length - max); heuresHistorique.splice(0, heuresHistorique.length - max); }
+  }
+  const cmdHistorique = creerCommandesHistorique({
+    T, lignes: historique, heures: heuresHistorique, env,
+    lireFichier: (nom) => { const c = resoudreChemin(cwd, nom); return disque.existe(c) && disque.type(c) === 'fichier' ? new TextDecoder().decode(disque.lire(c)) : null; },
+    ecrireFichier: async (nom, texte, ajout) => {
+      const c = resoudreChemin(cwd, nom);
+      const avant = ajout && disque.existe(c) && disque.type(c) === 'fichier' ? new TextDecoder().decode(disque.lire(c)) : '';
+      await disque.ecrire(c, avant + texte);
+    },
+    formaterHeure: (s, format) => formaterDate(new Date(s * 1000), format),
+    executer: (texte, io) => interprete.executerLigne(texte, io),
+  });
 
   const chemin = (arg) => resoudreChemin(cwd, arg);
   const existe = (c) => c === '/' || disque.existe(c);
@@ -668,7 +694,8 @@ export function creerShell(optionsShell) {
     },
     whoami(ctx) { ctx.out(`${env.get('USER')}\n`); },
     hostname(ctx) { ctx.out(`${env.get('HOSTNAME')}\n`); },
-    history(ctx) { if (historique.length === 0) ctx.out(`${T.historiqueVide}\n`); historique.forEach((l, k) => ctx.out(`${String(k + 1).padStart(5)}  ${l}\n`)); },
+    history(ctx) { cmdHistorique.history(ctx); },
+    fc(ctx) { return cmdHistorique.fc(ctx); },
     clear(ctx) { ctx.effacer = true; },
     /** `git` : voir git-commande.js (la commande est fournie par l'interface, car elle charge la bibliothèque à la demande). */
     async git(ctx) {
@@ -880,8 +907,23 @@ export function creerShell(optionsShell) {
         for (const sg of segments) surSegment?.(sg);
         return { segments, sortie: '', erreur: segments.map((x) => x.texte).join(''), code: 0, effacer: false, quitter: false };
       }
-      if (historique.at(-1) !== texte) historique.push(texte);
-      const r = await interprete.executer(ligne, { surSegment, interactif });
+      let aExecuter = ligne; let texteHist = texte;
+      if (interactif && interprete.histexpandActif()) { // l'expansion « !! » « !$ » « ^a^b^ » des shells interactifs
+        let d;
+        try { d = developperHistorique(texte, historique); } catch (e) {
+          if (!(e instanceof ErreurHistorique)) throw e;
+          const sg = { flux: 'erreur', texte: `${e.message}\n` }; surSegment?.(sg);
+          return { segments: [sg], sortie: '', erreur: sg.texte, code: 1, effacer: false, quitter: false };
+        }
+        if (d.change) {
+          texteHist = d.texte; aExecuter = d.texte;
+          const sg = { flux: 'erreur', texte: `${d.texte}\n` }; surSegment?.(sg); echoHistorique = [sg];
+          if (d.affichageSeul) { historique.push(d.texte); heuresHistorique.push(Math.floor(Date.now() / 1000)); return { segments: [sg], sortie: '', erreur: sg.texte, code: 0, effacer: false, quitter: false }; }
+        }
+      }
+      ajouterHistorique(texteHist);
+      const r = await interprete.executer(aExecuter, { surSegment, interactif });
+      if (echoHistorique) { r.segments.unshift(...echoHistorique); echoHistorique = null; }
       return {
         segments: r.segments,
         sortie: r.segments.filter((x) => x.flux === 'sortie').map((x) => x.texte).join(''),
@@ -895,12 +937,13 @@ export function creerShell(optionsShell) {
       const m = /(?:^|[\s|;&<>])([^\s|;&<>]*)$/.exec(avant);
       const mot = m ? m[1] : '';
       const debut = pos - mot.length;
-      let candidats = [];
+      let candidats = []; let candidatsRegle;
       const dernierSep = mot.lastIndexOf('/');
       const dossierMot = dernierSep >= 0 ? mot.slice(0, dernierSep + 1) : '';
       const debutNom = mot.slice(dernierSep + 1);
       const estCommande = /^\s*([^|;&]*[|;&]\s*)*$/.test(avant.slice(0, debut)) && !mot.includes('/');
       if (estCommande) candidats = [...new Set([...Object.keys(commandes), ...interprete.noms()])].filter((c) => c.startsWith(mot));
+      else if ((candidatsRegle = interprete.completionPour(/(?:^|[|;&(]\s*)([^\s|;&()]+)(?:\s+[^|;&()]*)?$/.exec(avant.slice(0, debut))?.[1] ?? '', mot)) !== null) candidats = candidatsRegle; // « complete -W … commande »
       else {
         const dossier = resoudreChemin(cwd, dossierMot === '' ? '.' : dossierMot.startsWith('~') ? (env.get('HOME') ?? '/') + dossierMot.slice(1) : dossierMot);
         if (type(dossier) === 'dossier') {

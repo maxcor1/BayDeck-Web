@@ -1,0 +1,32 @@
+[
+ {
+  "src": "{ id -u; id -g; id -ur; id -z -u | od -c | head -1; id root; id nosuch; echo \"[$?]\"; id -u root nobody; echo \"[$?]\"; id -ug; echo \"[$?]\"; id -nr; echo \"[$?]\"; id -n; echo \"[$?]\"; id -Z; echo \"[$?]\"; id -x; echo \"[$?]\"; id --zero; echo \"[$?]\"; id -G root; id -Gn root; id -gn root; id -z root; id 0; id -u 0; id -un 99999; echo \"[$?]\"; id -g -u; echo \"[$?]\"; id -r; echo \"[$?]\"; id -- root; id -a root; id -u -n -r root; id --user --name root; id nobody; id -G nobody\n} | cat",
+  "sortie": "1000\n1000\n1000\n0000000   1   0   0   0  \\0\nuid=0(root) gid=0(root) groups=0(root)\n[1]\n0\n65534\n[0]\n[1]\n[1]\n[1]\n[1]\n[1]\n[1]\n0\nroot\nroot\nuid=0(root) gid=0(root) groups=0(root)\n0\n[1]\n[1]\n[1]\nuid=0(root) gid=0(root) groups=0(root)\nuid=0(root) gid=0(root) groups=0(root)\nroot\nroot\nuid=65534(nobody) gid=65534(nobody) groups=65534(nobody)\n65534\n",
+  "code": 0
+ },
+ {
+  "src": "{ groups root; groups nosuch; echo \"[$?]\"; groups root nobody; echo \"[$?]\"; groups -x; echo \"[$?]\"; groups 0; echo \"[$?]\"; groups -- root\n} | cat",
+  "sortie": "root : root\n[1]\nroot : root\nnobody : nobody\n[0]\n[1]\n[1]\nroot : root\n",
+  "code": 0
+ },
+ {
+  "src": "{ tty; echo \"[$?]\"; tty -s; echo \"[$?]\"; tty </dev/null; echo \"[$?]\"; tty -x; echo \"[$?]\"; tty a; echo \"[$?]\"; tty --silent </dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "not a tty\n[1]\n[1]\nnot a tty\n[1]\n[2]\n[2]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ nice; echo \"[$?]\"; nice -n 5 echo hi; nice -5 echo hi; nice -n 5 nice; echo \"[$?]\"; nice -n x echo; echo \"[$?]\"; nice -n; echo \"[$?]\"; nice nosuch; echo \"[$?]\"; nice -n 100 nice; nice --adjustment=3 nice; nice -n 5 -n 3 nice; nice -z echo; echo \"[$?]\"; nice -n 5; echo \"[$?]\"; nice -- echo a; nice -n +3 nice; nice -n 3 nice -n 4 nice; nice cd; echo \"[$?]\"; nice -n -3 nice; echo \"[$?]\"; nice -n 5 sh -c 'nice'; nice -n 5 true; echo \"[$?]\"; nice -n 5 false; echo \"[$?]\"; nice -n7 nice; nice --adjustment 8 nice; nice -n 19 nice -n 5 nice\n} | cat",
+  "sortie": "0\n[0]\nhi\nhi\n5\n[0]\n[125]\n[125]\n[127]\n19\n3\n3\n[125]\n[125]\na\n3\n7\n[127]\n0\n[0]\n5\n[0]\n[1]\n7\n8\n19\n",
+  "code": 0
+ },
+ {
+  "src": "{ nohup echo hi; echo \"[$?]\"; nohup nosuch; echo \"[$?]\"; nohup; echo \"[$?]\"; nohup echo hi 2>&1 | cat; nohup echo to-file > o1; cat o1; nohup sh -c 'echo x; echo y >&2'  > o3 2> o4; cat o3 o4; nohup -z; echo \"[$?]\"; nohup ls /nonexistent; echo \"[$?]\"; nohup false; echo \"[$?]\"; nohup -- echo q; nohup cd; echo \"[$?]\"\n} | cat",
+  "sortie": "hi\n[0]\n[127]\n[125]\nhi\nto-file\nx\ny\n[125]\n[2]\n[1]\nq\n[127]\n",
+  "code": 0
+ },
+ {
+  "src": "{ ulimit -n; ulimit -c 0; ulimit -c; ulimit -Hc; ulimit -Sc 5; ulimit -c; ulimit -c unlimited; echo \"[$?]\"; ulimit -n 100000000; echo \"[$?]\"; ulimit -n abc; echo \"[$?]\"; ulimit -n -5; echo \"[$?]\"; ulimit -n 100 200; echo \"[$?]\"; ulimit -SH -n 300; ulimit -Sn; ulimit -Hn; ulimit -n 400; echo \"[$?]\"; ulimit -n hard; ulimit -n soft; ulimit -n; ulimit -p -n; echo \"[$?]\"; ulimit -c -n; ulimit -u unlimited; echo \"[$?]\"; ulimit -T; echo \"[$?]\"; ulimit -b; echo \"[$?]\"; ulimit -l; ulimit -e; ulimit -i; ulimit -q; ulimit -r; ulimit -s; ulimit -Hs; ulimit -t; ulimit -x; ulimit -S; ulimit -H; ulimit -f; ulimit -fH; ulimit -n100; ulimit -n; ulimit -cn; ulimit -a | head -30; ulimit -aH | head -3; ulimit -R\n} | cat",
+  "sortie": "524288\n0\n0\n0\n[1]\n[1]\n[1]\n[2]\n[0]\n100\n100\n[1]\n100\npipe size                (512 bytes, -p) 8\nopen files                          (-n) 100\n[0]\ncore file size              (blocks, -c) 0\nopen files                          (-n) 100\n[1]\n[2]\n[2]\n8192\n0\n31451\n819200\n0\n8192\nunlimited\nunlimited\nunlimited\nunlimited\nunlimited\nunlimited\n100\nreal-time non-blocking time  (microseconds, -R) unlimited\ncore file size              (blocks, -c) 0\ndata seg size               (kbytes, -d) unlimited\nscheduling priority                 (-e) 0\nfile size                   (blocks, -f) unlimited\npending signals                     (-i) 31451\nmax locked memory           (kbytes, -l) 8192\nmax memory size             (kbytes, -m) unlimited\nopen files                          (-n) 100\npipe size                (512 bytes, -p) 8\nPOSIX message queues         (bytes, -q) 819200\nreal-time priority                  (-r) 0\nstack size                  (kbytes, -s) 8192\ncpu time                   (seconds, -t) unlimited\nmax user processes                  (-u) 31451\nvirtual memory              (kbytes, -v) unlimited\nfile locks                          (-x) unlimited\nreal-time non-blocking time  (microseconds, -R) unlimited\ncore file size              (blocks, -c) 0\ndata seg size               (kbytes, -d) unlimited\nunlimited\n",
+  "code": 0
+ }
+]

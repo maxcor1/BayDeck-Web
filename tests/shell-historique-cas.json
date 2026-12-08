@@ -1,0 +1,30 @@
+[
+ {
+  "script": "echo one\necho two three\nhistory\necho !!\necho !1\necho !-2\necho !echo\necho !?two?\necho !$\necho !*\necho !:1\necho !1:$\n^one^uno^\nhistory 3",
+  "attendu": "one\ntwo three\n    1  echo one\n    2  echo two three\n    3  history\necho history\nhistory\necho echo one\necho one\necho echo history\necho history\necho echo echo history\necho echo history\necho echo two three\necho two three\necho three\nthree\necho three\nthree\necho three\nthree\necho one\none\necho uno\nuno\n   12  echo one\n   13  echo uno\n   14  history 3\n"
+ },
+ {
+  "script": "echo a b c\necho X b c\necho \"!!\"\necho '!!'\necho a;!!\n!!:s/a/X/\n!echo:s/b/Y/\necho foo.txt /a/b/c.tar.gz\necho !!:2:t\necho !-1:3:h\necho !-2:2:r\necho !-3:2:e\n!echo:p\necho !?foo?:q\necho !!:0\necho hi!\necho a ! b\necho a !=b\necho \\!!",
+  "attendu": "a b c\nX b c\necho \"echo X b c\"\necho X b c\n!!\necho a;echo '!!'\na\n!!\necho X;echo '!!'\nX\n!!\n:s/b/Y/: substitution failed\nfoo.txt /a/b/c.tar.gz\necho c.tar.gz\nc.tar.gz\n:3: bad word specifier\necho /a/b/c.tar\n/a/b/c.tar\necho .gz\n.gz\necho .gz\necho 'echo foo.txt /a/b/c.tar.gz'\necho foo.txt /a/b/c.tar.gz\necho echo\necho\nhi!\na ! b\na !=b\n!!\n"
+ },
+ {
+  "script": "echo one\nhistory -d 1\nhistory\nhistory -d 1000\nhistory -c\nhistory\necho a b c\nhistory -s injected\nhistory | tail -2\nhistory -p 'echo !!'\nhistory -x\nhistory abc\nhistory -d\nhistory 0\nhistory 1\nhistory -d -2\nhistory",
+  "attendu": "one\n    1  history -d 1\n    2  history\nhistory: 1000: history position out of range\n    1  history\na b c\n    3  injected\n    4  history | tail -2\necho history | tail -2\nhistory: -x: invalid option\nhistory: usage: history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]\nhistory: abc: numeric argument required\nhistory: -d: option requires an argument\nhistory: usage: history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]\n    9  history 1\n    1  history\n    2  echo a b c\n    3  injected\n    4  history | tail -2\n    5  history -x\n    6  history abc\n    7  history -d\n    8  history 0\n    9  history -d -2\n   10  history\n"
+ },
+ {
+  "script": "echo a\necho b\necho c\nfc -l\nfc -ln\nfc -l 1 2\nfc -lr\nfc -l -2\nfc -l echo\nfc -s echo\nfc -s a=Z echo\nfc -l 99\nfc -z",
+  "attendu": "a\nb\nc\n1\t echo a\n2\t echo b\n3\t echo c\n\t echo a\n\t echo b\n\t echo c\n\t fc -l\n1\t echo a\n2\t echo b\n6\t fc -l 1 2\n5\t fc -ln\n4\t fc -l\n3\t echo c\n2\t echo b\n1\t echo a\n6\t fc -l 1 2\n7\t fc -lr\n3\t echo c\n4\t fc -l\n5\t fc -ln\n6\t fc -l 1 2\n7\t fc -lr\n8\t fc -l -2\necho c\nc\necho c\nc\n1\t echo a\n2\t echo b\n3\t echo c\n4\t fc -l\n5\t fc -ln\n6\t fc -l 1 2\n7\t fc -lr\n8\t fc -l -2\n9\t fc -l echo\n10\t echo c\n11\t echo c\nfc: -z: invalid option\nfc: usage: fc [-e ename] [-lnr] [first] [last] or fc -s [pat=rep] [command]\n"
+ },
+ {
+  "script": "echo hello\n!nosuch\n!5\n!-5\n!?zzz?\n!!:9\necho $?\necho !!:s/hello/bye/\necho !:s/x/y/",
+  "attendu": "hello\n!nosuch: event not found\n!5: event not found\n!-5: event not found\n!?zzz?: event not found\n:9: bad word specifier\n0\n:s/hello/bye/: substitution failed\n:s/x/y/: substitution failed\n"
+ },
+ {
+  "script": "echo a\necho b\necho c\nfc -l -2\necho ---\nfc -l echo\necho ---\nfc -l 99\necho ---\nfc -l 2 1\necho ---\nfc -l -1\necho ---\nfc -s a=Z echo",
+  "attendu": "a\nb\nc\n2\t echo b\n3\t echo c\n---\n5\t echo ---\n---\n1\t echo a\n2\t echo b\n3\t echo c\n4\t fc -l -2\n5\t echo ---\n6\t fc -l echo\n7\t echo ---\n---\n2\t echo b\n1\t echo a\n---\n11\t echo ---\n---\necho ---\n---\n"
+ },
+ {
+  "script": "echo a\necho b\necho c\nfc -ln -2 -1\nfc -l 1 1\nfc -s b=q 2\nfc -s nosuch\nfc -l nosuch\nfc -e - echo",
+  "attendu": "a\nb\nc\n\t echo b\n\t echo c\n1\t echo a\necho q\nq\nfc: no command found\nfc: no command found\necho q\nq\n"
+ }
+]

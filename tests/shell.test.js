@@ -239,10 +239,10 @@ test('sort, uniq, cut, basename, dirname, stat, du, type, history, env', async (
   const texteStat = await sortie(m, 'stat l.txt'); // le texte de GNU stat (les dates sont à l'heure locale)
   assert.match(texteStat, /^ {2}File: l\.txt\n {2}Size: 8 {9}\tBlocks: 8 {9} IO Block: 4096 {3}regular file\nDevice: 0,0\tInode: \d+ +Links: 1\nAccess: \(0644\/-rw-r--r--\) {2}Uid: \( 1000\/ +\w+\) {3}Gid: \( 1000\/ +\w+\)\nAccess: 2026-11-30 \d\d:00:00\.000000000 [+-]\d{4}\nModify: /);
   assert.equal(await sortie(m, 'du l.txt'), '8\tl.txt\n');
-  assert.equal(await sortie(m, 'type ls cat'), 'ls: commande\ncat: commande\n');
-  assert.match((await m.lancer('type nulle')).erreur, /commande introuvable/);
+  assert.equal(await sortie(m, 'type ls cat'), 'ls est /usr/bin/ls\ncat est /usr/bin/cat\n');
+  assert.match((await m.lancer('type nulle')).erreur, /nulle : introuvable/);
   assert.match(await sortie(m, 'history'), /1 {2}sort l\.txt[\s\S]*type ls cat/);
-  assert.match(await sortie(m, 'env'), /^HOME=\/p\nHOSTNAME=devstation\nPWD=\/p\nSHELL=\/bin\/devsh\nUSER=dev\n$/);
+  assert.match(await sortie(m, 'env'), /^HOME=\/p\nHOSTNAME=devstation\nPATH=\/usr\/local\/sbin:\/usr\/local\/bin:\/usr\/bin\nPWD=\/p\nSHELL=\/bin\/devsh\nUSER=dev\n$/);
   assert.equal(await sortie(m, 'whoami'), 'dev\n');
   assert.equal(await sortie(m, 'printf "%s a %d\\n" x 7'), 'x a 7\n');
 });
@@ -319,7 +319,7 @@ test('help, clear, exit, open, sleep, date', async () => {
 
 test('complétion : commandes, fichiers, dossiers, après un tube, cachés seulement si demandés', async () => {
   const m = await monde({ '/p/alpha.txt': '', '/p/alb/x': '', '/p/.cache': '', '/p/src/main.js': '' });
-  assert.deepEqual(m.sh.completer('gr').candidats, ['grep']);
+  assert.deepEqual(m.sh.completer('gr').candidats, ['grep', 'groups']);
   assert.ok(m.sh.completer('c').candidats.includes('cat') && m.sh.completer('c').candidats.includes('cd'));
   assert.deepEqual(m.sh.completer('cat al').candidats, ['alb/', 'alpha.txt']);
   assert.deepEqual(m.sh.completer('cat s').candidats, ['src/']);

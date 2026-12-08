@@ -4276,7 +4276,8 @@ const terminalFr = {
     nonExecutable: 'impossible d’exécuter le fichier binaire',
     permissionRefusee: 'Permission non accordée',
     exprInvalide: 'expression invalide',
-    type: { alias: (n, v) => `${n} est un alias pour « ${v} »`, fonction: (n) => `${n} est une fonction`, motCle: (n) => `${n} est un mot-clé du shell` },
+    type: { alias: (n, v) => `${n} est un alias pour « ${v} »`, fonction: (n) => `${n} est une fonction`, motCle: (n) => `${n} est un mot-clé du shell`, builtin: (n) => `${n} est une primitive du shell`, fichier: (n, p) => `${n} est ${p}`, hache: (n, p) => `${n} est haché (${p})` },
+    hash: { vide: 'la table de hachage est vide', entete: 'résultats\tcommande', pasBuiltin: (n) => `${n} : n’est pas une primitive du shell` },
     test: {
       entier: (v) => `« ${v} » : nombre entier attendu`,
       attendu: (v) => (v === 'expression' ? 'expression attendue' : `« ${v} » inattendu`),
@@ -4458,6 +4459,16 @@ const terminalFr = {
       basenc: 'basenc --base64|--base32|--base16|--base58|--z85… [-d] [-w N] [fichier] : encode ou décode',
       fmt: 'fmt [-w N] [-p PRÉFIXE] [-s] [-u] [-c] [-t] [fichier…] : reformate les paragraphes à une largeur donnée',
       csplit: 'csplit [options] fichier motif… : découpe un fichier en morceaux (xx00, xx01…) selon des numéros de ligne ou des /expressions/',
+      id: 'id [-gGnruz] [utilisateur] : identité (uid, gid, groupes)',
+      groups: 'groups [utilisateur] : groupes d’un utilisateur',
+      tty: 'tty [-s] : nom du terminal',
+      nice: 'nice [-n N] commande… : lance une commande avec une priorité modifiée (sans argument : la priorité actuelle)',
+      nohup: 'nohup commande… : lance une commande qui ignore la déconnexion (sortie dans nohup.out)',
+      ulimit: 'ulimit [-SHa…] [limite] : affiche ou fixe les limites de ressources',
+      which: 'which [-a] commande… : chemin d’une commande',
+      hash: 'hash [-lr] [-p chemin] [-dt] [nom…] : mémorise ou affiche les chemins de commandes',
+      enable: 'enable [-a] [-nps] [nom…] : active ou désactive des commandes internes',
+      builtin: 'builtin commande [args…] : lance une commande interne (sans fonction ni alias)',
       shuf: 'shuf [-e arg… | -i LO-HI | fichier] [-n N] [-r] [-z] [-o fichier] : mélange les lignes au hasard',
       tee: 'tee [-a] fichier… : copie l’entrée dans des fichiers et à l’écran',
       seq: 'seq [-w] [-s sép] [début [pas]] fin : affiche une suite de nombres',
@@ -4470,7 +4481,6 @@ const terminalFr = {
       sha256sum: 'sha256sum [fichier…] : somme de contrôle SHA-256',
       sha512sum: 'sha512sum [fichier…] : somme de contrôle SHA-512',
       uname: 'uname [-asnrmo] : informations sur le système simulé',
-      which: 'which commande… : dit si c’est une commande connue',
       file: 'file [-b] chemin… : devine le type d’un fichier',
       realpath: 'realpath [-emsqz] [--relative-to=dossier] chemin… : le chemin absolu, liens suivis (-e : doit exister, -m : rien n’est exigé, -s : liens non suivis)',
       chmod: 'chmod [-Rcfv] mode fichier… : change les droits (755, u+x, go-w, a=r ; --reference=modèle) ; ./script demande le droit x',
@@ -5903,7 +5913,8 @@ const terminalEn = {
     nonExecutable: 'cannot execute binary file',
     permissionRefusee: 'Permission denied',
     exprInvalide: 'invalid expression',
-    type: { alias: (n, v) => `${n} is aliased to “${v}”`, fonction: (n) => `${n} is a function`, motCle: (n) => `${n} is a shell keyword` },
+    type: { alias: (n, v) => `${n} is aliased to “${v}”`, fonction: (n) => `${n} is a function`, motCle: (n) => `${n} is a shell keyword`, builtin: (n) => `${n} is a shell builtin`, fichier: (n, p) => `${n} is ${p}`, hache: (n, p) => `${n} is hashed (${p})` },
+    hash: { vide: 'hash table empty', entete: 'hits\tcommand', pasBuiltin: (n) => `${n}: not a shell builtin` },
     test: {
       entier: (v) => `“${v}”: integer expression expected`,
       attendu: (v) => (v === 'expression' ? 'expression expected' : `unexpected “${v}”`),
@@ -6085,6 +6096,16 @@ const terminalEn = {
       basenc: 'basenc --base64|--base32|--base16|--base58|--z85... [-d] [-w N] [file]: encodes or decodes',
       fmt: 'fmt [-w N] [-p PREFIX] [-s] [-u] [-c] [-t] [file...]: reformats paragraphs to a given width',
       csplit: 'csplit [options] file pattern...: splits a file into pieces (xx00, xx01...) by line numbers or /regexps/',
+      id: 'id [-gGnruz] [user]: identity (uid, gid, groups)',
+      groups: 'groups [user]: groups of a user',
+      tty: 'tty [-s]: terminal name',
+      nice: 'nice [-n N] command...: runs a command with a changed priority (no argument: the current priority)',
+      nohup: 'nohup command...: runs a command that ignores hangups (output in nohup.out)',
+      ulimit: 'ulimit [-SHa...] [limit]: shows or sets resource limits',
+      which: 'which [-a] command...: path of a command',
+      hash: 'hash [-lr] [-p path] [-dt] [name...]: remembers or shows command paths',
+      enable: 'enable [-a] [-nps] [name...]: enables or disables builtin commands',
+      builtin: 'builtin command [args...]: runs a builtin (ignoring functions and aliases)',
       shuf: 'shuf [-e arg... | -i LO-HI | file] [-n N] [-r] [-z] [-o file]: shuffles lines at random',
       tee: 'tee [-a] file…: copies the input to files and to the screen',
       seq: 'seq [-w] [-s sep] [first [step]] last: prints a sequence of numbers',
@@ -6097,7 +6118,6 @@ const terminalEn = {
       sha256sum: 'sha256sum [file…]: SHA-256 checksum',
       sha512sum: 'sha512sum [file…]: SHA-512 checksum',
       uname: 'uname [-asnrmo]: information about the simulated system',
-      which: 'which command…: tells whether a command is known',
       file: 'file [-b] path…: guesses the type of a file',
       realpath: 'realpath [-emsqz] [--relative-to=folder] path…: the absolute path, links followed (-e: must exist, -m: nothing required, -s: links not followed)',
       chmod: 'chmod [-Rcfv] mode file…: changes permissions (755, u+x, go-w, a=r; --reference=model); ./script needs the x permission',
@@ -20660,7 +20680,7 @@ return { citerNom, creerCommandesLiens };
 };
 __defs['js/shell-commandes-fichiers.js'] = () => {
 // Suite des commandes du shell simulé : listage (ls, tree), édition de flux (sed, tr), comparaison (diff) et petits utilitaires
-// (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, which, file, realpath, printenv, xxd).
+// (tac, rev, nl, paste, comm, tee, seq, fold, column, base64, sommes de contrôle, uname, file, realpath, printenv, xxd).
 // Mêmes conventions que shell-commandes-texte.js (`ctx.tty` : couleurs seulement quand la sortie va à l'écran).
 
 const { analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, tr: trTexte, formaterDate, echappements } = __m('js/shell-texte.js');
@@ -21141,12 +21161,6 @@ function creerCommandesFichiers(o) {
     ctx.out(`${(choisis.length > 0 ? choisis : ['s']).map((k) => infos[k]).join(' ')}\n`);
   }
 
-  function which(ctx) {
-    if (ctx.args.length === 0) { ctx.code = 1; return; }
-    const cmds = commandes();
-    for (const a of ctx.args) { if (Object.hasOwn(cmds, a)) ctx.out(`${T.which(a)}\n`); else ctx.code = 1; }
-  }
-
   function file(ctx) {
     const op = options('file', ctx.args, ['b', 'L', 'h'], [], ctx);
     if (!op) return;
@@ -21206,7 +21220,7 @@ function creerCommandesFichiers(o) {
   }
 
   return {
-    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, uname, which, file, printenv, xxd,
+    ls, tree, sed, tr, diff, tac, rev, nl, paste, comm, tee, seq, fold, column, uname, file, printenv, xxd,
   };
 }
 return { md5, creerCommandesFichiers };
@@ -21695,6 +21709,11 @@ const AIDE_GNU = {
   fmt: { aide: "Usage: fmt [-WIDTH] [OPTION]... [FILE]...\nReformat each paragraph in the FILE(s), writing to standard output.\nThe option -WIDTH is an abbreviated form of --width=DIGITS.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#fmt-c\u001b\\\u001b[1m-c, --crown-margin\u001b[0m\u001b]8;;\u001b\\\n         preserve indentation of first two lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#fmt-p\u001b\\\u001b[1m-p, --prefix=STRING\u001b[0m\u001b]8;;\u001b\\\n         reformat only lines beginning with STRING,\n         reattaching the prefix to reformatted lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#fmt-s\u001b\\\u001b[1m-s, --split-only\u001b[0m\u001b]8;;\u001b\\\n         split long lines, but do not refill\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#fmt-t\u001b\\\u001b[1m-t, --tagged-paragraph\u001b[0m\u001b]8;;\u001b\\\n         indentation of first line different from second\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#fmt-u\u001b\\\u001b[1m-u, --uniform-spacing\u001b[0m\u001b]8;;\u001b\\\n         one space between words, two after sentences\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#fmt-w\u001b\\\u001b[1m-w, --width=WIDTH\u001b[0m\u001b]8;;\u001b\\\n         maximum line width (default of 75 columns)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#fmt-g\u001b\\\u001b[1m-g, --goal=WIDTH\u001b[0m\u001b]8;;\u001b\\\n         goal width (default of 93% of width)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/fmt#fmt--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/fmt#fmt--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/fmt>\nor available locally via: info '(coreutils) fmt invocation'\n", version: "fmt (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Ross Paterson.\n" },
   csplit: { aide: "Usage: csplit [OPTION]... FILE PATTERN...\nOutput pieces of FILE separated by PATTERN(s) to files 'xx00', 'xx01', ...,\nand output byte counts of each piece to standard output.\n\nRead standard input if FILE is -\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#csplit-b\u001b\\\u001b[1m-b, --suffix-format=FORMAT\u001b[0m\u001b]8;;\u001b\\\n         use sprintf FORMAT instead of %02d\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#csplit-f\u001b\\\u001b[1m-f, --prefix=PREFIX\u001b[0m\u001b]8;;\u001b\\\n         use PREFIX instead of 'xx'\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#csplit-k\u001b\\\u001b[1m-k, --keep-files\u001b[0m\u001b]8;;\u001b\\\n         do not remove output files on errors\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#csplit--suppress-matched\u001b\\\u001b[1m--suppress-matched\u001b[0m\u001b]8;;\u001b\\\n         suppress the lines matching PATTERN\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#csplit-n\u001b\\\u001b[1m-n, --digits=DIGITS\u001b[0m\u001b]8;;\u001b\\\n         use specified number of digits instead of 2\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#csplit-s\u001b\\\u001b[1m-s, --quiet, --silent\u001b[0m\u001b]8;;\u001b\\\n         do not print counts of output file sizes\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#csplit-z\u001b\\\u001b[1m-z, --elide-empty-files\u001b[0m\u001b]8;;\u001b\\\n         suppress empty output files\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/csplit#csplit--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/csplit#csplit--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nEach PATTERN may be:\n  INTEGER            copy up to but not including specified line number\n  /REGEXP/[OFFSET]   copy up to but not including a matching line\n  %REGEXP%[OFFSET]   skip to, but not including a matching line\n  {INTEGER}          repeat the previous pattern specified number of times\n  {*}                repeat the previous pattern as many times as possible\n\nA line OFFSET is an integer optionally preceded by '+' or '-'\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/csplit>\nor available locally via: info '(coreutils) csplit invocation'\n", version: "csplit (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Stuart Kemp and David MacKenzie.\n" },
   shuf: { aide: "Usage: shuf [OPTION]... [FILE]\n  or:  shuf -e [OPTION]... [ARG]...\n  or:  shuf -i LO-HI [OPTION]...\nWrite a random permutation of the input lines to standard output.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#shuf-e\u001b\\\u001b[1m-e, --echo\u001b[0m\u001b]8;;\u001b\\                treat each ARG as an input line\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#shuf-i\u001b\\\u001b[1m-i, --input-range=LO-HI\u001b[0m\u001b]8;;\u001b\\   treat each number LO through HI as an input line\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#shuf-n\u001b\\\u001b[1m-n, --head-count=COUNT\u001b[0m\u001b]8;;\u001b\\    output at most COUNT lines\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#shuf-o\u001b\\\u001b[1m-o, --output=FILE\u001b[0m\u001b]8;;\u001b\\         write result to FILE instead of standard output\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#shuf--random-source\u001b\\\u001b[1m--random-source=FILE\u001b[0m\u001b]8;;\u001b\\  get random bytes from FILE\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#shuf-r\u001b\\\u001b[1m-r, --repeat\u001b[0m\u001b]8;;\u001b\\              output lines can be repeated\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#shuf-z\u001b\\\u001b[1m-z, --zero-terminated\u001b[0m\u001b]8;;\u001b\\     line delimiter is NUL, not newline\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/shuf#shuf--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/shuf#shuf--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/shuf>\nor available locally via: info '(coreutils) shuf invocation'\n", version: "shuf (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Paul Eggert.\n" },
+  id: { aide: "Usage: id [OPTION]... [USER]...\nPrint user and group information for each specified USER,\nor (when USER omitted) for the current process.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-a\u001b\\\u001b[1m-a\u001b[0m\u001b]8;;\u001b\\\n         ignore, for compatibility with other versions\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-Z\u001b\\\u001b[1m-Z, --context\u001b[0m\u001b]8;;\u001b\\\n         print only the security context of the process\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-g\u001b\\\u001b[1m-g, --group\u001b[0m\u001b]8;;\u001b\\\n         print only the effective group ID\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-G\u001b\\\u001b[1m-G, --groups\u001b[0m\u001b]8;;\u001b\\\n         print all group IDs\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-n\u001b\\\u001b[1m-n, --name\u001b[0m\u001b]8;;\u001b\\\n         print a name instead of a number, for -u, -g, -G\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-r\u001b\\\u001b[1m-r, --real\u001b[0m\u001b]8;;\u001b\\\n         print the real ID instead of the effective ID, with -u, -g, -G\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-u\u001b\\\u001b[1m-u, --user\u001b[0m\u001b]8;;\u001b\\\n         print only the effective user ID\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#id-z\u001b\\\u001b[1m-z, --zero\u001b[0m\u001b]8;;\u001b\\\n         delimit entries with NUL characters, not whitespace;\n         not permitted in default format\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/id#id--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/id#id--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nWithout any OPTION, print some useful set of identified information.\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/id>\nor available locally via: info '(coreutils) id invocation'\n", version: "id (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Arnold Robbins and David MacKenzie.\n" },
+  groups: { aide: "Usage: groups [OPTION]... [USERNAME]...\nPrint group memberships for each USERNAME or, if no USERNAME is specified, for\nthe current process (which may differ if the groups database has changed).\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/groups#groups--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/groups#groups--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/groups>\nor available locally via: info '(coreutils) groups invocation'\n", version: "groups (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie and James Youngman.\n" },
+  tty: { aide: "Usage: tty [OPTION]...\nPrint the file name of the terminal connected to standard input.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#tty-s\u001b\\\u001b[1m-s, --silent, --quiet\u001b[0m\u001b]8;;\u001b\\\n         print nothing, only return an exit status\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/tty#tty--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/tty#tty--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/tty>\nor available locally via: info '(coreutils) tty invocation'\n", version: "tty (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
+  nice: { aide: "Usage: nice [OPTION] [COMMAND [ARG]...]\nRun COMMAND with an adjusted niceness, which affects process scheduling.\nWith no COMMAND, print the current niceness.  Niceness values range from\n-20 (most favorable to the process) to 19 (least favorable to the process).\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#nice-n\u001b\\\u001b[1m-n, --adjustment=N\u001b[0m\u001b]8;;\u001b\\\n         add integer N to the niceness (default 10)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nice#nice--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nice#nice--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nYour shell may have its own version of nice, which usually supersedes\nthe version described here.  Please refer to your shell's documentation\nfor details about the options it supports.\n\nExit status:\n  125  if the nice command itself fails\n  126  if COMMAND is found but cannot be invoked\n  127  if COMMAND cannot be found\n  -    the exit status of COMMAND otherwise\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/nice>\nor available locally via: info '(coreutils) nice invocation'\n", version: "nice (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
+  nohup: { aide: "Usage: nohup COMMAND [ARG]...\n  or:  nohup OPTION\nRun COMMAND, ignoring hangup signals.\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nohup#nohup--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nohup#nohup--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nIf standard input is a terminal, redirect it from an unreadable file.\nIf standard output is a terminal, append output to 'nohup.out' if possible,\n'$HOME/nohup.out' otherwise.\nIf standard error is a terminal, redirect it to standard output.\nTo save output to FILE, use 'nohup COMMAND > FILE'.\n\nYour shell may have its own version of nohup, which usually supersedes\nthe version described here.  Please refer to your shell's documentation\nfor details about the options it supports.\n\nExit status:\n  125  if the nohup command itself fails\n  126  if COMMAND is found but cannot be invoked\n  127  if COMMAND cannot be found\n  -    the exit status of COMMAND otherwise\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/nohup>\nor available locally via: info '(coreutils) nohup invocation'\n", version: "nohup (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Jim Meyering.\n" },
 };
 return { AIDE_GNU };
 };
@@ -25010,6 +25029,818 @@ function analyserOptionsTimeout(args, numeroSignal) {
 }
 return { dureeEnSecondes, analyserOptionsTimeout };
 };
+__defs['js/shell-recherche.js'] = () => {
+// Où se trouve une commande : les « builtins » de bash, les fichiers cherchés dans PATH, la table de hachage (`hash`).
+// Le terminal simule un système où les programmes usuels (ls, cat, grep…) vivent dans /usr/bin et /bin ; les fichiers du disque virtuel
+// (scripts rendus exécutables avec chmod +x) sont cherchés dans les mêmes dossiers de PATH, avant ou après selon l'ordre de PATH.
+
+/** Les builtins de bash 5.3 (`enable -a`), triés comme dans bash. */
+const BUILTINS_BASH = new Set('. : [ alias bg bind break builtin caller cd command compgen complete compopt continue declare dirs disown echo enable eval exec exit export false fc fg getopts hash help history jobs kill let local logout mapfile popd printf pushd pwd read readarray readonly return set shift shopt source suspend test times trap true type typeset ulimit umask unalias unset wait'.split(' '));
+/** Les builtins « spéciaux » de POSIX (`enable -s`). */
+const SPECIAUX = new Set('. : break continue eval exec exit export readonly return set shift source times trap unset'.split(' '));
+/** Ceux qui existent aussi comme programme dans /usr/bin (`type -a echo` : builtin puis fichier). */
+const AUSSI_FICHIER = new Set(['[', 'echo', 'false', 'kill', 'printf', 'pwd', 'test', 'true']);
+/** Les dossiers où vivent les commandes du terminal (/bin est un lien vers /usr/bin sur un système récent). */
+const DOSSIERS_SYSTEME = new Set(['/usr/bin', '/bin']);
+/** Le PATH de départ du terminal et celui de `command -p` (confstr _CS_PATH). */
+const CHEMIN_DEPART = '/usr/local/sbin:/usr/local/bin:/usr/bin';
+const CHEMIN_DEFAUT = '/bin:/usr/bin';
+
+/**
+ * `h` : { chemin(arg) → chemin absolu, existe(c), type(c), droit(c, bit) }. `commandes` : la table des commandes du terminal.
+ * `desactives` : les builtins désactivés par `enable -n`.
+ */
+function creerRecherche({ h, commandes, desactives }) {
+  /** La table de `hash` : nom → { chemin, hits }. Elle est vidée quand PATH change. */
+  const table = new Map();
+  let cheminDeLaTable = null;
+
+  const estBuiltin = (nom) => BUILTINS_BASH.has(nom) && !desactives.has(nom) && Object.hasOwn(commandes, nom);
+  const estProgramme = (nom) => Object.hasOwn(commandes, nom) && (!BUILTINS_BASH.has(nom) || AUSSI_FICHIER.has(nom));
+
+  /** Les dossiers d'un PATH (un élément vide désigne le dossier courant). */
+  const dossiers = (chemin) => chemin.split(':').map((d) => (d === '' ? '.' : d.length > 1 ? d.replace(/\/+$/, '') : d));
+
+  /**
+   * Les fichiers de ce nom dans PATH : `{ chemin, systeme }` (systeme : un programme du terminal, sans fichier sur le disque).
+   * Sans `tous`, au plus un : le premier exécutable, à défaut le premier fichier ordinaire (le lancer donnera « Permission denied »).
+   */
+  function dansChemin(nom, chemin, tous = false) {
+    const trouves = []; let sansDroit = null;
+    for (const d of dossiers(chemin)) {
+      const plein = `${d === '/' ? '' : d}/${nom}`;
+      const c = h.chemin(plein);
+      const surDisque = h.existe(c) && h.type(c) !== 'dossier';
+      if (surDisque) {
+        if (h.droit(c, 1)) { trouves.push({ chemin: plein, systeme: false }); if (!tous) return trouves; } else sansDroit ??= { chemin: plein, systeme: false };
+      } else if (DOSSIERS_SYSTEME.has(d) && estProgramme(nom)) { trouves.push({ chemin: plein, systeme: true }); if (!tous) return trouves; }
+    }
+    if (trouves.length === 0 && sansDroit) trouves.push(sansDroit);
+    return trouves;
+  }
+
+  /** Un nom de la forme « /usr/bin/ls » ou « /bin/ls » : le programme du terminal qu'il désigne (sauf si un vrai fichier du disque porte ce nom). */
+  function programmeSysteme(arg) {
+    const m = /^(\/usr\/bin|\/bin)\/([^/]+)$/.exec(arg);
+    if (!m || !estProgramme(m[2])) return null;
+    const c = h.chemin(arg);
+    return h.existe(c) ? null : m[2];
+  }
+
+  /** Vide la table si PATH a changé depuis la dernière fois (bash la vide à chaque affectation de PATH). */
+  function synchroniser(cheminVar) {
+    if (cheminVar !== cheminDeLaTable) { table.clear(); cheminDeLaTable = cheminVar ?? null; }
+  }
+
+  /** La recherche faite pour lancer `nom` : la table de hachage d'abord, puis PATH (et on retient le résultat). `null` si introuvable. */
+  function pourLancer(nom, cheminVar) {
+    synchroniser(cheminVar);
+    const e = table.get(nom);
+    if (e) {
+      const c = h.chemin(e.chemin);
+      if (e.systeme || e.fixe || (h.existe(c) && h.type(c) !== 'dossier')) { e.hits++; return { chemin: e.chemin, systeme: e.systeme }; }
+      table.delete(nom);
+    }
+    if (cheminVar === undefined || cheminVar === null) return null;
+    const [r] = dansChemin(nom, cheminVar);
+    if (!r) return null;
+    table.set(nom, { chemin: r.chemin, systeme: r.systeme, hits: 1 });
+    return r;
+  }
+
+  /** Ce que `hash`, `type` et `command -v` voient dans la table (sans compter de « hit »). */
+  const hache = (nom, cheminVar) => { synchroniser(cheminVar); return table.get(nom) ?? null; };
+  /** Comme `hache`, mais compte un « hit » (c'est ce que fait phash_search dans bash : type, command -v et hash -t comptent aussi). */
+  const chercherHache = (nom, cheminVar) => { const e = hache(nom, cheminVar); if (e) e.hits++; return e; };
+
+  const vider = () => table.clear();
+
+  return { vider, table, estBuiltin, estProgramme, dansChemin, programmeSysteme, pourLancer, hache, chercherHache, synchroniser };
+}
+return { BUILTINS_BASH, SPECIAUX, CHEMIN_DEPART, CHEMIN_DEFAUT, creerRecherche };
+};
+__defs['js/shell-commandes-noms.js'] = () => {
+// Les commandes qui parlent des noms de commandes : type, hash, enable, builtin, which, et le « command -v / -V ».
+// Elles s'appuient sur `recherche` (js/shell-recherche.js) : builtins de bash, fichiers de PATH, table de hachage.
+
+const { AIDE_GNU } = __m('js/textes-gnu-aide.js');
+const { BUILTINS_BASH, SPECIAUX, CHEMIN_DEFAUT } = __m('js/shell-recherche.js');
+
+const encodeur = new TextEncoder();
+
+/** La fonction de hachage de bash (FNV-1, 32 bits) : sert à lister `hash` dans le même ordre que bash (256 seaux, le plus récent d'abord). */
+function hachageBash(nom) {
+  let i = 2166136261;
+  for (const o of encodeur.encode(nom)) { i = Math.imul(i, 16777619) >>> 0; i = (i ^ o) >>> 0; }
+  return i;
+}
+
+/**
+ * `ctx` de l'interpréteur : { T, h, recherche, desactives, alias, fonctions, motsCles, texteFonction, guillemeter, cheminVar() → valeur de PATH
+ * (undefined si absente), cheminExporte() → PATH tel que le voient les programmes, dossier() → dossier courant }.
+ */
+function creerCommandesNoms(o) {
+  const { T, recherche, desactives, alias, fonctions, motsCles, texteFonction } = o;
+  const guillemetsSimples = (v) => `'${v.replace(/'/g, "'\\''")}'`;
+  const introuvable = (ctx, cmd, nom) => ctx.err(T.erreurs.autre(cmd, T.script.pasTrouve(nom)));
+
+  /**
+   * Décrit `nom` comme bash (describe_command). `d` : { tous, sansFonctions, mode ('long', 'mot', 'chemin', 'v'), forcerChemin, cheminDefaut }.
+   * Retourne vrai si trouvé.
+   */
+  function decrire(ctx, nom, d) {
+    const { mode } = d; let trouve = false;
+    const sortie = (long, mot, court) => { if (mode === 'long') ctx.out(`${long}\n`); else if (mode === 'mot') ctx.out(`${mot}\n`); else if (mode === 'v' && court !== undefined) ctx.out(`${court}\n`); };
+    if (!d.forcerChemin) {
+      if (alias.has(nom) && o.aliasActifs()) {
+        sortie(T.script.type.alias(nom, alias.get(nom)), 'alias', `alias ${nom}=${guillemetsSimples(alias.get(nom))}`);
+        trouve = true; if (!d.tous) return true;
+      }
+      if (motsCles.has(nom)) { sortie(T.script.type.motCle(nom), 'keyword', nom); trouve = true; if (!d.tous) return true; }
+      if (!d.sansFonctions && fonctions.has(nom)) {
+        sortie(`${T.script.type.fonction(nom)}\n${texteFonction(nom)}`, 'function', nom); trouve = true; if (!d.tous) return true;
+      }
+      if (recherche.estBuiltin(nom)) { sortie(T.script.type.builtin(nom), 'builtin', nom); trouve = true; if (!d.tous) return true; }
+    }
+    const chemin = d.cheminDefaut ? CHEMIN_DEFAUT : o.cheminVar();
+    const fichier = (p, surHache = false) => {
+      if (mode === 'long') ctx.out(`${surHache ? T.script.type.hache(nom, p) : T.script.type.fichier(nom, p)}\n`);
+      else if (mode === 'mot') ctx.out('file\n');
+      else ctx.out(`${p}\n`);
+    };
+    if (nom.includes('/')) { // un chemin : exécutable ou non
+      const sys = recherche.programmeSysteme(nom);
+      const c = o.h.chemin(nom);
+      if (sys !== null || (o.h.existe(c) && o.h.type(c) !== 'dossier' && o.h.droit(c, 1))) { fichier(nom); return true; }
+      return trouve;
+    }
+    if (!d.tous && !d.cheminDefaut) {
+      const e = recherche.chercherHache(nom, chemin);
+      if (e) { fichier(e.chemin, true); return true; }
+    }
+    if (chemin === undefined) return trouve;
+    for (const r of recherche.dansChemin(nom, chemin, d.tous)) { fichier(r.chemin); trouve = true; if (!d.tous) break; }
+    return trouve;
+  }
+
+  /** `type [-afptP] nom…` */
+  function type(ctx) {
+    const d = { tous: false, sansFonctions: false, mode: 'long', forcerChemin: false };
+    let i = 0;
+    for (; i < ctx.args.length; i++) {
+      const a = ctx.args[i];
+      if (a === '--') { i++; break; }
+      if (!/^-./.test(a)) break;
+      for (const l of a.slice(1)) {
+        if (l === 'a') d.tous = true; else if (l === 'f') d.sansFonctions = true; else if (l === 'p') { d.mode = 'chemin'; d.forcerChemin = false; } else if (l === 'P') { d.mode = 'chemin'; d.forcerChemin = true; } else if (l === 't') { d.mode = 'mot'; d.forcerChemin = false; } else {
+          ctx.err(T.erreurs.autre('type', `-${l}: invalid option`)); ctx.err('type: usage: type [-afptP] name [name ...]'); ctx.code = 2; return;
+        }
+      }
+    }
+    for (const nom of ctx.args.slice(i)) {
+      if (!decrire(ctx, nom, d)) { if (d.mode === 'long') introuvable(ctx, 'type', nom); ctx.code = 1; }
+    }
+  }
+
+  /** `command -v|-V [-p] nom…` (la partie qui décrit ; lancer une commande reste dans l'interpréteur). */
+  function commandDecrire(ctx, noms, { verbeux, standard }) {
+    const d = { tous: false, sansFonctions: false, mode: verbeux ? 'long' : 'v', forcerChemin: false, cheminDefaut: standard };
+    let trouve = false; let echec = false;
+    for (const nom of noms) {
+      if (decrire(ctx, nom, d)) trouve = true; else { echec = true; if (verbeux) introuvable(ctx, 'command', nom); }
+    }
+    ctx.code = trouve ? 0 : 1;
+  }
+
+  // ------------------------------------------------------------------------------------------------- hash
+  /** Les entrées de la table dans l'ordre de bash : par seau (hachage & 63), le plus récent d'abord dans un seau. */
+  function entreesOrdonnees() {
+    const liste = [...recherche.table.entries()].map(([nom, e], k) => ({ nom, e, seau: hachageBash(nom) & 255, k }));
+    return liste.sort((a, b) => a.seau - b.seau || b.k - a.k);
+  }
+  function hash(ctx) {
+    let reset = false; let liste = false; let supprimer = false; let afficher = false; let fixe = null; let i = 0; const args = ctx.args;
+    const usage = () => { ctx.err('hash: usage: hash [-lr] [-p pathname] [-dt] [name ...]'); ctx.code = 2; };
+    for (; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') { i++; break; }
+      if (!/^-./.test(a)) break;
+      for (let k = 1; k < a.length; k++) {
+        const l = a[k];
+        if (l === 'r') reset = true; else if (l === 'l') liste = true; else if (l === 'd') supprimer = true; else if (l === 't') afficher = true;
+        else if (l === 'p') {
+          const reste = a.slice(k + 1);
+          if (reste !== '') fixe = reste; else if (args[i + 1] === undefined) { ctx.err(T.script.optionSansValeur('hash', 'p')); usage(); return; } else fixe = args[++i];
+          break;
+        } else { ctx.err(T.erreurs.autre('hash', `-${l}: invalid option`)); usage(); return; }
+      }
+    }
+    const noms = args.slice(i);
+    const cheminVar = o.cheminVar();
+    recherche.synchroniser(cheminVar);
+    if (reset) { recherche.table.clear(); }
+    if (fixe !== null && noms.length === 0) { ctx.code = 1; return; }
+    if (supprimer) {
+      if (noms.length === 0) { ctx.code = 1; return; }
+      for (const n of noms) { if (!recherche.table.delete(n)) { introuvable(ctx, 'hash', n); ctx.code = 1; } }
+      return;
+    }
+    if (afficher) {
+      if (noms.length === 0) { ctx.code = 1; return; }
+      for (const n of noms) {
+        const e = recherche.chercherHache(n, cheminVar);
+        if (!e) { introuvable(ctx, 'hash', n); ctx.code = 1; continue; }
+        ctx.out(liste ? `builtin hash -p ${guillemetsPour(e.chemin)} ${n}\n` : (noms.length > 1 ? `${n}\t${e.chemin}\n` : `${e.chemin}\n`));
+      }
+      return;
+    }
+    if (fixe !== null) { for (const n of noms) recherche.table.set(n, { chemin: fixe, systeme: false, fixe: true, hits: 0 }); return; }
+    if (noms.length > 0) {
+      for (const n of noms) {
+        if (n.includes('/')) { recherche.table.set(n, { chemin: n, systeme: false, fixe: true, hits: 0 }); continue; }
+        if (recherche.estBuiltin(n)) continue; // un builtin n'a rien à mémoriser
+        const [r] = cheminVar === undefined ? [] : recherche.dansChemin(n, cheminVar);
+        if (!r) { introuvable(ctx, 'hash', n); ctx.code = 1; continue; }
+        recherche.table.set(n, { chemin: r.chemin, systeme: r.systeme, hits: 0 });
+      }
+      return;
+    }
+    if (reset) return;
+    // sans nom : la liste
+    const toutes = entreesOrdonnees();
+    if (toutes.length === 0) { if (!liste) ctx.out(`${T.erreurs.autre('hash', T.script.hash.vide)}\n`); return; }
+    if (liste) { for (const { nom, e } of toutes) ctx.out(`builtin hash -p ${guillemetsPour(e.chemin)} ${nom}\n`); return; }
+    ctx.out(`${T.script.hash.entete}\n`);
+    for (const { e } of toutes) ctx.out(`${String(e.hits).padStart(4)}\t${e.chemin}\n`);
+  }
+  const guillemetsPour = (v) => (/^[\w@%+=:,./-]*$/.test(v) ? v : guillemetsSimples(v));
+
+  // ------------------------------------------------------------------------------------------------- enable
+  /** `enable [-a] [-n] [-p] [-s] [-d] [-f fichier] [nom…]` */
+  function enable(ctx) {
+    let tous = false; let desactiver = false; let special = false; let i = 0; const args = ctx.args;
+    for (; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') { i++; break; }
+      if (!/^-./.test(a)) break;
+      for (const l of a.slice(1)) {
+        if (l === 'a') tous = true; else if (l === 'n') desactiver = true; else if (l === 's') special = true; else if (l === 'p' || l === 'd') { /* -p : liste (par défaut) ; -d : rien à décharger */ } else if (l === 'f') { ctx.err(T.erreurs.autre('enable', 'dynamic loading not available')); ctx.code = 1; return; } else {
+          ctx.err(T.erreurs.autre('enable', `-${l}: invalid option`)); ctx.err('enable: usage: enable [-a] [-dnps] [-f filename] [name ...]'); ctx.code = 2; return;
+        }
+      }
+    }
+    const noms = args.slice(i);
+    if (noms.length === 0) {
+      for (const n of [...BUILTINS_BASH].sort()) {
+        if (special && !SPECIAUX.has(n)) continue;
+        const off = desactives.has(n);
+        if (tous) ctx.out(`enable ${off ? '-n ' : ''}${n}\n`);
+        else if (desactiver ? off : !off) ctx.out(`enable ${off ? '-n ' : ''}${n}\n`);
+      }
+      return;
+    }
+    for (const n of noms) {
+      if (!BUILTINS_BASH.has(n)) { ctx.err(T.erreurs.autre('enable', T.script.hash.pasBuiltin(n))); ctx.code = 1; continue; }
+      if (desactiver) desactives.add(n); else desactives.delete(n);
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------- builtin
+  /** `builtin nom [args…]` : lance le builtin en ignorant fonctions et alias. */
+  function builtin(ctx) {
+    const args = ctx.args[0] === '--' ? ctx.args.slice(1) : ctx.args;
+    if (args.length === 0) return undefined;
+    const nom = args[0];
+    if (!recherche.estBuiltin(nom)) { ctx.err(T.erreurs.autre('builtin', T.script.hash.pasBuiltin(nom))); ctx.code = 1; return undefined; }
+    return (async () => { ctx.code = await o.lancerBuiltin(nom, args.slice(1), ctx.io); })();
+  }
+
+  // ------------------------------------------------------------------------------------------------- which
+  /** `which [-a] nom…` : GNU which 2.x ; il lit PATH dans l'environnement exporté. */
+  function which(ctx) {
+    const noms = []; let tous = false; let fin = false;
+    for (const a of ctx.args) {
+      if (!fin && a === '--') { fin = true; continue; }
+      if (!fin && a.startsWith('-') && a !== '-') {
+        if (a === '--all') { tous = true; continue; }
+        if (a === '--help') { ctx.out(AIDE_GNU.which.aide); return; }
+        if (a === '--version') { ctx.out(AIDE_GNU.which.version); return; }
+        if (a.startsWith('--')) { if (/^--(skip-dot|skip-tilde|show-dot|show-tilde|tty-only|read-alias|skip-alias|read-functions|skip-functions)$/.test(a) || /^--(?:a|al)$/.test(a)) { if (a.startsWith('--a')) tous = true; continue; } ctx.err(`which: unrecognized option '${a}'`); ctx.err(AIDE_GNU.which.aide.trimEnd()); ctx.code = 255; return; }
+        let ok = true;
+        for (const l of a.slice(1)) {
+          if (l === 'a') tous = true; else if (l === 'i' || l === 'w') { /* sans effet ici */ } else if (l === 'v' || l === 'V') { ctx.out(AIDE_GNU.which.version); return; } else { ctx.err(`which: invalid option -- '${l}'`); ok = false; }
+        }
+        if (!ok) ctx.err(AIDE_GNU.which.aide.trimEnd());
+        continue;
+      }
+      noms.push(a);
+    }
+    if (noms.length === 0) { ctx.err(AIDE_GNU.which.aide.trimEnd()); ctx.code = 255; return; }
+    const chemin = o.cheminExporte();
+    let manquants = 0;
+    for (const nom of noms) {
+      let trouves = [];
+      if (nom.includes('/')) {
+        const sys = recherche.programmeSysteme(nom);
+        const c = o.h.chemin(nom);
+        if (sys !== null || (o.h.existe(c) && o.h.type(c) !== 'dossier' && o.h.droit(c, 1))) trouves = [sys !== null ? nom : c];
+        else { ctx.err(`which: no ${nom.replace(/^.*\//, '')} in (${nom.includes('/') ? (nom.replace(/\/[^/]*$/, '') || '/') : ''})`); manquants++; continue; }
+      } else if (chemin !== undefined) {
+        trouves = recherche.dansChemin(nom, chemin, tous).filter((r) => r.systeme || o.h.droit(o.h.chemin(r.chemin), 1))
+          .map((r) => (r.chemin.startsWith('/') ? r.chemin : o.h.chemin(r.chemin)));
+      }
+      if (trouves.length === 0) { ctx.err(`which: no ${nom} in (${chemin ?? '(null)'})`); manquants++; continue; }
+      for (const t of tous ? trouves : trouves.slice(0, 1)) ctx.out(`${t}\n`);
+    }
+    ctx.code = Math.min(manquants, 255);
+  }
+
+  return { decrire, type, commandDecrire, hash, enable, builtin, which };
+}
+return { creerCommandesNoms };
+};
+__defs['js/shell-commandes-systeme.js'] = () => {
+// Les commandes qui parlent du « système » simulé : id, groups, tty, nice, nohup, ulimit.
+// Le terminal simule un seul utilisateur (la variable USER, uid 1000) et deux comptes système (root, nobody). Options, messages (en anglais, comme GNU)
+// et codes de sortie : coreutils 9.12 et bash 5.3, comparés aux vrais outils.
+
+const { lireOptions } = __m('js/shell-outils-gnu.js');
+const { outilsLecture } = __m('js/shell-commandes-gnu.js');
+
+/** quote() de GNU dans une locale UTF-8 : toujours entre ‘ ’. */
+const citerToujours = (s) => `‘${s}’`;
+const { AIDE_GNU } = __m('js/textes-gnu-aide.js');
+
+const encodeur = new TextEncoder();
+
+/** Les limites de `ulimit` : [option, libellé, unité, valeur souple, valeur dure], dans l'ordre de `ulimit -a`. 'U' = illimité. */
+const U = Infinity;
+const LIMITES = [
+  ['R', 'real-time non-blocking time', 'microseconds', U, U], ['c', 'core file size', 'blocks', U, U], ['d', 'data seg size', 'kbytes', U, U], ['e', 'scheduling priority', null, 0, 0],
+  ['f', 'file size', 'blocks', U, U], ['i', 'pending signals', null, 31451, 31451], ['l', 'max locked memory', 'kbytes', 8192, 8192], ['m', 'max memory size', 'kbytes', U, U],
+  ['n', 'open files', null, 524288, 524288], ['p', 'pipe size', '512 bytes', 8, 8], ['q', 'POSIX message queues', 'bytes', 819200, 819200], ['r', 'real-time priority', null, 0, 0],
+  ['s', 'stack size', 'kbytes', 8192, U], ['t', 'cpu time', 'seconds', U, U], ['u', 'max user processes', null, 31451, 31451], ['v', 'virtual memory', 'kbytes', U, U],
+  ['x', 'file locks', null, U, U],
+];
+
+/**
+ * `o` : { T, h (chemin, existe, type, droit, lireOctets…), env (variables), lancer(argv, io) → code, existeProgramme(nom) → bool }.
+ * Les commandes qui en lancent une autre (nice, nohup) reçoivent `lancer` de l'interpréteur.
+ */
+function creerCommandesSysteme(o) {
+  const { T, h } = o;
+  const { err, essayer } = outilsLecture({ T, chemin: h.chemin, existe: h.existe, type: h.type, lireOctets: h.lireOctets });
+  const utilisateur = () => o.env.get('USER') ?? 'dev';
+  /** Les comptes connus : nom → { uid, gid, groupe }. */
+  const comptes = () => new Map([['root', { uid: 0, gid: 0 }], [utilisateur(), { uid: 1000, gid: 1000 }], ['nobody', { uid: 65534, gid: 65534 }]]);
+  const trouverCompte = (arg, parNumero) => {
+    const c = comptes();
+    if (c.has(arg)) return [arg, c.get(arg)];
+    if (parNumero && /^\d+$/.test(arg)) for (const [n, v] of c) if (v.uid === Number(arg)) return [n, v];
+    return null;
+  };
+
+  // ------------------------------------------------------------------------------------------------- id
+  function id(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: { a: 'a', g: 'g', G: 'G', n: 'n', r: 'r', u: 'u', z: 'z', Z: 'Z' }, longues: { context: 'Z', group: 'g', groups: 'G', name: 'n', real: 'r', user: 'u', zero: 'z', help: 'aide', version: 'version' } });
+    if (lu.erreur) { err(ctx, 'id', lu.erreur); essayer(ctx, 'id'); ctx.code = 1; return; }
+    const op = lu.o;
+    if (op.Z) { err(ctx, 'id', '--context (-Z) works only on an SELinux-enabled kernel'); ctx.code = 1; return; }
+    const choix = [op.u, op.g, op.G].filter(Boolean).length;
+    if (choix > 1) { err(ctx, 'id', 'cannot print "only" of more than one choice'); ctx.code = 1; return; }
+    if (choix === 0 && (op.n || op.r)) { err(ctx, 'id', 'printing only names or real IDs requires -u, -g, or -G'); ctx.code = 1; return; }
+    if (choix === 0 && op.z) { err(ctx, 'id', 'option --zero not permitted in default format'); ctx.code = 1; return; }
+    const sep = op.z ? '\0' : '\n';
+    const cibles = lu.reste.length > 0 ? lu.reste : [null];
+    for (const cible of cibles) {
+      let nom; let c;
+      if (cible === null) { nom = utilisateur(); c = comptes().get(nom); } else {
+        const t = trouverCompte(cible, true);
+        if (!t) { err(ctx, 'id', `${citerToujours(cible)}: no such user`); ctx.code = 1; continue; }
+        [nom, c] = t;
+      }
+      const groupe = nom; // le groupe principal porte le nom du compte
+      if (op.u) ctx.out(`${op.n ? nom : c.uid}${sep}`);
+      else if (op.g) ctx.out(`${op.n ? groupe : c.gid}${sep}`);
+      else if (op.G) ctx.out(`${op.n ? groupe : c.gid}${sep}`);
+      else ctx.out(`uid=${c.uid}(${nom}) gid=${c.gid}(${groupe}) groups=${c.gid}(${groupe})${sep}`);
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------- groups
+  function groups(ctx) {
+    const lu = lireOptions(ctx.args, { longues: { help: 'aide', version: 'version' } });
+    if (lu.erreur) { err(ctx, 'groups', lu.erreur); essayer(ctx, 'groups'); ctx.code = 1; return; }
+    if (lu.reste.length === 0) { ctx.out(`${utilisateur()}\n`); return; }
+    for (const nom of lu.reste) {
+      if (!comptes().has(nom)) { err(ctx, 'groups', `${citerToujours(nom)}: no such user`); ctx.code = 1; continue; }
+      ctx.out(`${nom} : ${nom}\n`);
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------- tty
+  function tty(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: { s: 's' }, longues: { silent: 's', quiet: 's', help: 'aide', version: 'version' } });
+    if (lu.erreur) { err(ctx, 'tty', lu.erreur); essayer(ctx, 'tty'); ctx.code = 2; return; }
+    if (lu.reste.length > 0) { err(ctx, 'tty', `extra operand ${citerToujours(lu.reste[0])}`); essayer(ctx, 'tty'); ctx.code = 2; return; }
+    const terminal = ctx.tty === true && !ctx.entree;
+    if (!lu.o.s) ctx.out(terminal ? '/dev/pts/0\n' : 'not a tty\n');
+    ctx.code = terminal ? 0 : 1;
+  }
+
+  // ------------------------------------------------------------------------------------------------- nice
+  let gentillesse = 0; // la « niceness » courante, héritée par les commandes lancées par nice
+  const bornee = (v) => Math.max(-20, Math.min(19, v));
+  /** Une commande du terminal que `execvp` trouverait (pas un builtin ni une fonction) : { code } en cas d'échec, `null` si elle existe. */
+  function verifierProgramme(nom) {
+    if (o.existeProgramme(nom)) return null;
+    if (nom.includes('/')) { const c = h.chemin(nom); if (h.existe(c) && h.type(c) !== 'dossier' && !h.droit(c, 1)) return { code: 126, raison: 'Permission denied' }; }
+    return { code: 127, raison: 'No such file or directory' };
+  }
+  async function nice(ctx) {
+    const args = [...ctx.args]; let ajust = null; let i = 0;
+    const erreurEntier = (v) => { ctx.err(T.erreurs.autre('nice', `invalid adjustment ${citerToujours(v)}`)); ctx.code = 125; };
+    const lire = (v) => { const m = /^[ \t\n\v\f\r]*([+-]?\d+)$/.exec(v); return m ? Number(m[1]) : null; };
+    for (; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') { i++; break; }
+      if (/^-[0-9]+$/.test(a) || /^--[0-9]+$/.test(a)) { ajust = Number(a.replace(/^-+/, '')) * (a.startsWith('--') ? 1 : 1); continue; }
+      if (a === '-n' || a === '--adjustment') {
+        if (args[i + 1] === undefined) { ctx.err(T.erreurs.autre('nice', `option requires an argument -- 'n'`)); essayer(ctx, 'nice'); ctx.code = 125; return; }
+        const v = lire(args[++i]); if (v === null) { erreurEntier(args[i]); return; } ajust = v; continue;
+      }
+      if (/^-n./.test(a)) { const v = lire(a.slice(2)); if (v === null) { erreurEntier(a.slice(2)); return; } ajust = v; continue; }
+      if (/^--adjustment=/.test(a)) { const v = lire(a.slice(13)); if (v === null) { erreurEntier(a.slice(13)); return; } ajust = v; continue; }
+      if (/^--adj/.test(a) && !a.includes('=')) { // abréviation de --adjustment
+        if (args[i + 1] === undefined) { ctx.err(T.erreurs.autre('nice', `option '${a}' requires an argument`)); essayer(ctx, 'nice'); ctx.code = 125; return; }
+        const v = lire(args[++i]); if (v === null) { erreurEntier(args[i]); return; } ajust = v; continue;
+      }
+      if (a === '--help') { ctx.out(AIDE_GNU.nice?.aide ?? ''); return; }
+      if (a === '--version') { ctx.out(AIDE_GNU.nice?.version ?? ''); return; }
+      if (a.startsWith('-') && a !== '-') {
+        ctx.err(T.erreurs.autre('nice', a.startsWith('--') ? `unrecognized option '${a}'` : `invalid option -- '${a[1]}'`)); essayer(ctx, 'nice'); ctx.code = 125; return;
+      }
+      break;
+    }
+    const commande = args.slice(i);
+    if (commande.length === 0) {
+      if (ajust !== null) { ctx.err(T.erreurs.autre('nice', 'a command must be given with an adjustment')); essayer(ctx, 'nice'); ctx.code = 125; return; }
+      ctx.out(`${gentillesse}\n`); return;
+    }
+    const avant = gentillesse;
+    const voulu = bornee(avant + (ajust ?? 10));
+    if (voulu < avant) ctx.err(T.erreurs.autre('nice', 'cannot set niceness: Permission denied')); // seul root peut baisser la valeur
+    else gentillesse = voulu;
+    const echec = verifierProgramme(commande[0]);
+    if (echec) { ctx.err(T.erreurs.autre('nice', `${citerToujours(commande[0])}: ${echec.raison}`)); ctx.code = echec.code; gentillesse = avant; return; }
+    try { ctx.code = await o.lancer(commande, ctx.io); } finally { gentillesse = avant; }
+  }
+
+  // ------------------------------------------------------------------------------------------------- nohup
+  async function nohup(ctx) {
+    const args = [...ctx.args];
+    if (args[0] === '--help') { ctx.out(AIDE_GNU.nohup?.aide ?? ''); return; }
+    if (args[0] === '--version') { ctx.out(AIDE_GNU.nohup?.version ?? ''); return; }
+    if (args[0] === '--') args.shift();
+    else if (args[0]?.startsWith('-') && args[0] !== '-') {
+      ctx.err(T.erreurs.autre('nohup', args[0].startsWith('--') ? `unrecognized option '${args[0]}'` : `invalid option -- '${args[0][1]}'`)); essayer(ctx, 'nohup'); ctx.code = 125; return;
+    }
+    if (args.length === 0) { ctx.err(T.erreurs.autre('nohup', 'missing operand')); essayer(ctx, 'nohup'); ctx.code = 125; return; }
+    const ecran = ctx.tty === true;
+    const entreeTerminal = ecran && !ctx.entree;
+    const echec = verifierProgramme(args[0]);
+    // les messages de nohup, avant de lancer la commande
+    if (ecran || entreeTerminal) {
+      const m = entreeTerminal && ecran ? "ignoring input and appending output to 'nohup.out'" : ecran ? "appending output to 'nohup.out'" : 'ignoring input';
+      ctx.err(T.erreurs.autre('nohup', m));
+    }
+    if (echec) { ctx.err(T.erreurs.autre('nohup', `failed to run command '${args[0]}': ${echec.raison}`)); ctx.code = echec.code === 126 ? 126 : 127; return; }
+    if (!ecran) { ctx.code = await o.lancer(args, ctx.io); return; }
+    // sortie à l'écran : tout va dans nohup.out (en fin de fichier)
+    let texte = '';
+    const io = { ...ctx.io, tty: false, out: (s) => { texte += s; }, err: (s) => { texte += s; } };
+    try { ctx.code = await o.lancer(args, io); } finally {
+      const fichier = h.chemin('nohup.out');
+      const ancien = h.existe(fichier) ? new TextDecoder().decode(h.lireOctets(fichier)) : '';
+      try { await o.ecrire(fichier, encodeur.encode(ancien + texte), h.existe(fichier) ? undefined : 0o600); } catch { /* disque plein ou refusé : la sortie est perdue, comme sur un disque refusé */ }
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------- ulimit
+  /** Les limites courantes : option → { s, d } (souple et dure). */
+  const etat = new Map(LIMITES.map(([k, , , s, d]) => [k, { s, d }]));
+  const libelle = new Map(LIMITES.map(([k, nom, unite]) => [k, { nom, unite }]));
+  const texteLimite = (v) => (v === U ? 'unlimited' : String(v));
+  const USAGE_ULIMIT = 'ulimit: usage: ulimit [-SHabcdefiklmnpqrstuvxPRT] [limit]';
+  function ulimit(ctx) {
+    const args = ctx.args; let dure = false; let souple = false; let tout = false; const choisies = []; let valeur = null; let i = 0;
+    const invalide = (l) => { ctx.err(T.erreurs.autre('ulimit', `-${l}: invalid option`)); ctx.err(USAGE_ULIMIT); ctx.code = 2; };
+    for (; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') { i++; break; }
+      if (!/^-./.test(a)) break;
+      for (let k = 1; k < a.length; k++) {
+        const l = a[k];
+        if (l === 'S') souple = true; else if (l === 'H') dure = true; else if (l === 'a') tout = true; else if (libelle.has(l)) {
+          choisies.push(l);
+          if (k + 1 < a.length) { valeur = a.slice(k + 1); break; } // « -n100 » : la fin du mot est la valeur (et « -fH » : valeur « H », invalide)
+        } else { invalide(l); return; }
+      }
+      if (valeur !== null) { i++; break; }
+    }
+    if (valeur === null && i < args.length) valeur = args[i];
+    if (tout) {
+      for (const [k] of LIMITES) ctx.out(`${ligne(k, libelle.get(k).nom, libelle.get(k).unite)} ${texteLimite(dure ? etat.get(k).d : etat.get(k).s)}\n`);
+      return;
+    }
+    const liste = choisies.length > 0 ? choisies : ['f'];
+    if (valeur === null) {
+      for (const k of liste) {
+        const v = dure && !souple ? etat.get(k).d : etat.get(k).s;
+        if (liste.length > 1) ctx.out(`${ligne(k, libelle.get(k).nom, libelle.get(k).unite)} ${texteLimite(v)}\n`); else ctx.out(`${texteLimite(v)}\n`);
+      }
+      return;
+    }
+    for (const k of liste) {
+      const e = etat.get(k); let v;
+      if (valeur === 'unlimited') v = U; else if (valeur === 'hard') v = e.d; else if (valeur === 'soft') v = e.s;
+      else if (/^[0-9]+$/.test(valeur)) v = Number(valeur);
+      else { ctx.err(T.erreurs.autre('ulimit', `${valeur}: invalid number`)); ctx.code = 1; return; }
+      const nouvelleDure = souple && !dure ? e.d : v;
+      const nouvelleSouple = dure && !souple ? e.s : v;
+      const refus = (raison) => { ctx.err(T.erreurs.autre('ulimit', `${libelle.get(k).nom}: cannot modify limit: ${raison}`)); ctx.code = 1; };
+      if (nouvelleDure > e.d) { refus('Operation not permitted'); return; }
+      if (nouvelleSouple > nouvelleDure) { refus('Invalid argument'); return; }
+      e.s = nouvelleSouple; e.d = nouvelleDure;
+    }
+  }
+  /** « core file size              (blocks, -c) » : le libellé et l'unité, alignés sur 40 colonnes comme dans bash (au moins deux espaces). */
+  function ligne(k, nom, unite) {
+    const fin = unite === null ? `(-${k})` : `(${unite}, -${k})`;
+    return `${nom}${' '.repeat(Math.max(2, 40 - nom.length - fin.length))}${fin}`;
+  }
+
+  return { id, groups, tty, nice, nohup, ulimit };
+}
+return { creerCommandesSysteme };
+};
+__defs['js/shell-completion.js'] = () => {
+// La complétion programmable de bash : compgen, complete, compopt ; et quelques builtins « interactifs » : bind, suspend, logout.
+// Les listes (fonctions readline, sujets d'aide, signaux, options) sont celles de bash 5.3.
+
+const { BUILTINS_BASH } = __m('js/shell-recherche.js');
+
+const FONCTIONS_READLINE = `abort accept-line alias-expand-line arrow-key-prefix backward-byte backward-char backward-delete-char backward-kill-line backward-kill-word backward-word bash-vi-complete beginning-of-history beginning-of-line bracketed-paste-begin call-last-kbd-macro capitalize-word character-search character-search-backward clear-display clear-screen complete complete-command complete-filename complete-hostname complete-into-braces complete-username complete-variable copy-backward-word copy-forward-word copy-region-as-kill dabbrev-expand delete-char delete-char-or-list delete-horizontal-space digit-argument display-shell-version do-lowercase-version downcase-word dump-functions dump-macros dump-variables dynamic-complete-history edit-and-execute-command emacs-editing-mode end-kbd-macro end-of-history end-of-line exchange-point-and-mark execute-named-command export-completions fetch-history forward-backward-delete-char forward-byte forward-char forward-search-history forward-word glob-complete-word glob-expand-word glob-list-expansions history-and-alias-expand-line history-expand-line history-search-backward history-search-forward history-substring-search-backward history-substring-search-forward insert-comment insert-completions insert-last-argument kill-line kill-region kill-whole-line kill-word magic-space menu-complete menu-complete-backward next-history next-screen-line non-incremental-forward-search-history non-incremental-forward-search-history-again non-incremental-reverse-search-history non-incremental-reverse-search-history-again old-menu-complete operate-and-get-next overwrite-mode possible-command-completions possible-completions possible-filename-completions possible-hostname-completions possible-username-completions possible-variable-completions previous-history previous-screen-line print-last-kbd-macro quoted-insert redraw-current-line re-read-init-file reverse-search-history revert-line self-insert set-mark shell-backward-kill-word shell-backward-word shell-expand-line shell-forward-word shell-kill-word shell-transpose-words skip-csi-sequence spell-correct-word start-kbd-macro tab-insert tilde-expand transpose-chars transpose-words tty-status undo universal-argument unix-filename-rubout unix-line-discard unix-word-rubout upcase-word vi-append-eol vi-append-mode vi-arg-digit vi-back-to-indent vi-backward-bigword vi-backward-word vi-bword vi-bWord vi-change-case vi-change-char vi-change-to vi-char-search vi-column vi-complete vi-delete vi-delete-to vi-edit-and-execute-command vi-editing-mode vi-end-bigword vi-end-word vi-eof-maybe vi-eword vi-eWord vi-fetch-history vi-first-print vi-forward-bigword vi-forward-word vi-fword vi-fWord vi-goto-mark vi-insert-beg vi-insertion-mode vi-match vi-movement-mode vi-next-word vi-overstrike vi-overstrike-delete vi-prev-word vi-put vi-redo vi-replace vi-rubout vi-search vi-search-again vi-set-mark vi-subst vi-tilde-expand vi-undo vi-unix-word-rubout vi-yank-arg vi-yank-pop vi-yank-to yank yank-last-arg yank-nth-arg yank-pop`.split(' ');
+const SUJETS_AIDE = '! % (( ... )) . : [ [[ ... ]] alias bg bind break builtin caller case cd command compgen complete compopt continue coproc declare dirs disown echo enable eval exec exit export false fc fg for for (( function getopts hash help history if jobs kill let local logout mapfile popd printf pushd pwd read readarray readonly return select set shift shopt source suspend test time times trap true type typeset ulimit umask unalias unset until variables wait while { ... }'.split(' ');
+const SERVICES = ['tcpmux', 'echo', 'discard', 'systat', 'daytime', 'netstat', 'qotd', 'chargen', 'ftp-data', 'ftp', 'ssh', 'telnet', 'smtp', 'time', 'whois', 'domain', 'tftp', 'gopher', 'finger', 'http', 'kerberos', 'pop3', 'sunrpc', 'nntp', 'ntp', 'imap2', 'snmp', 'ldap', 'https', 'syslog', 'imaps', 'pop3s'];
+const OPTIONS_O = ['bashdefault', 'default', 'dirnames', 'filenames', 'noquote', 'nosort', 'nospace', 'plusdirs'];
+const ACTIONS = ['alias', 'arrayvar', 'binding', 'builtin', 'command', 'directory', 'disabled', 'enabled', 'export', 'file', 'function', 'group', 'helptopic', 'hostname', 'job', 'keyword', 'running', 'service', 'setopt', 'shopt', 'signal', 'stopped', 'user', 'variable'];
+/** Les options courtes de compgen/complete et l'action qu'elles désignent (dans l'ordre où bash les affiche). */
+const COURTES = [['a', 'alias'], ['b', 'builtin'], ['c', 'command'], ['d', 'directory'], ['e', 'export'], ['f', 'file'], ['g', 'group'], ['j', 'job'], ['k', 'keyword'], ['s', 'service'], ['u', 'user'], ['v', 'variable']];
+const VARIABLES_SPECIALES = ['BASH', 'BASHOPTS', 'BASHPID', 'BASH_ALIASES', 'BASH_ARGC', 'BASH_ARGV', 'BASH_CMDS', 'BASH_COMMAND', 'BASH_LINENO', 'BASH_SOURCE', 'BASH_SUBSHELL', 'BASH_VERSINFO', 'BASH_VERSION', 'DIRSTACK', 'EUID', 'FUNCNAME', 'GROUPS', 'HISTCMD', 'IFS', 'LINENO', 'MACHTYPE', 'OPTERR', 'OSTYPE', 'PIPESTATUS', 'PPID', 'RANDOM', 'SECONDS', 'SHELLOPTS', 'SHLVL', 'UID'];
+
+/** La fonction de hachage de bash (FNV-1) : `complete -p` liste ses règles dans l'ordre de la table de hachage (512 seaux, le plus récent d'abord). */
+function hachageBash(nom) {
+  let i = 2166136261;
+  for (const o of new TextEncoder().encode(nom)) { i = Math.imul(i, 16777619) >>> 0; i = (i ^ o) >>> 0; }
+  return i;
+}
+
+const quoteSimple = (v) => `'${v.replace(/'/g, "'\\''")}'`;
+
+/**
+ * `o` : { T, h (chemin, existe, type, disque), alias: Map, fonctions: Map, vars: Map, exportes: Set, tabs() → noms de tableaux, motsCles: Set, recherche,
+ * desactives: Set, programmes() → noms de programmes, shoptNoms(), setoNoms(), jobs() → [{ texte, fini, arret }], signaux() → noms, utilisateur() }.
+ */
+function creerCompletion(o) {
+  const { T } = o;
+  const uniques = (liste) => liste; // les doublons sont conservés comme dans bash (une commande qui est à la fois alias et builtin…)
+  const regles = new Map(); // nom (ou « -D » / « -E » / « -I ») → { actions: Set, options: Set, G, W, F, C, X, P, S }
+  let enCours = false; // « compopt » n'a de sens que pendant une fonction de complétion
+
+  /** Les fichiers d'un mot comme « /etc/ho » : [dossier du mot, préfixe de nom]. */
+  function candidatsFichiers(mot, seulementDossiers) {
+    const sep = mot.lastIndexOf('/');
+    const dossierMot = sep >= 0 ? mot.slice(0, sep + 1) : '';
+    const debut = mot.slice(sep + 1);
+    const brut = dossierMot === '' ? '.' : dossierMot;
+    const dossier = o.h.chemin(brut.startsWith('~') ? (o.vars.get('HOME') ?? '/') + brut.slice(1) : brut);
+    if (!o.h.existe(dossier) || o.h.type(dossier) !== 'dossier') return [];
+    let entrees; try { entrees = o.h.disque.lister(dossier); } catch { return []; }
+    return entrees.filter((e) => e.nom.startsWith(debut) && (!seulementDossiers || e.type === 'dossier')).map((e) => `${dossierMot}${e.nom}`).sort();
+  }
+
+  /** Les candidats d'une action pour un mot (déjà filtrés par préfixe). */
+  function action(nom, mot) {
+    const pref = (liste) => liste.filter((x) => x.startsWith(mot));
+    switch (nom) {
+      case 'alias': return pref([...o.alias.keys()].sort());
+      case 'arrayvar': return pref(['BASH_ALIASES', 'BASH_ARGC', 'BASH_ARGV', 'BASH_CMDS', 'BASH_LINENO', 'BASH_SOURCE', 'BASH_VERSINFO', 'DIRSTACK', 'FUNCNAME', 'GROUPS', 'PIPESTATUS', ...o.tabs()].sort());
+      case 'binding': return pref(FONCTIONS_READLINE);
+      case 'builtin': return pref([...BUILTINS_BASH].filter((n) => !o.desactives.has(n)).concat([...o.desactives]).sort());
+      case 'command': return pref([...o.alias.keys(), ...o.motsCles, ...o.fonctions.keys(), ...[...BUILTINS_BASH].filter((n) => !o.desactives.has(n)), ...o.programmes()]);
+      case 'directory': return candidatsFichiers(mot, true);
+      case 'disabled': return pref([...o.desactives].sort());
+      case 'enabled': return pref([...BUILTINS_BASH].filter((n) => !o.desactives.has(n)).sort());
+      case 'export': return pref([...o.exportes].filter((n) => /^[A-Za-z_]\w*$/.test(n)).sort());
+      case 'file': return candidatsFichiers(mot, false);
+      case 'function': return pref([...o.fonctions.keys()].sort());
+      case 'group': return pref(['root', o.utilisateur(), 'nobody'].sort());
+      case 'helptopic': return pref(SUJETS_AIDE);
+      case 'hostname': return pref(['localhost', '::1', o.vars.get('HOSTNAME') ?? 'localhost'].filter((x, k, a) => a.indexOf(x) === k));
+      case 'job': return pref(o.jobs().map((j) => j.texte));
+      case 'keyword': return pref([...o.motsCles].sort());
+      case 'running': return pref(o.jobs().filter((j) => !j.fini && !j.arret).map((j) => j.texte));
+      case 'service': return pref(SERVICES);
+      case 'setopt': return pref(o.setoNoms());
+      case 'shopt': return pref(o.shoptNoms());
+      case 'signal': return pref(['EXIT', ...o.signaux().map((s) => `SIG${s}`), 'DEBUG', 'ERR', 'RETURN']);
+      case 'stopped': return pref(o.jobs().filter((j) => !j.fini && j.arret).map((j) => j.texte));
+      case 'user': return pref(['root', o.utilisateur(), 'nobody'].sort());
+      case 'variable': return pref([...new Set([...[...o.vars.keys()].filter((n) => /^[A-Za-z_]\w*$/.test(n)), ...VARIABLES_SPECIALES, ...o.tabs()])].sort());
+      default: return [];
+    }
+  }
+
+  /** Filtre -X : « motif » retire les correspondances, « !motif » ne garde que les correspondances. */
+  function filtrer(liste, motif, mot) {
+    if (motif === undefined || motif === '') return liste;
+    const inverse = motif.startsWith('!');
+    let m = inverse ? motif.slice(1) : motif;
+    m = m.replace(/(?<!\\)&/g, mot);
+    const re = new RegExp(`^${m.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 's');
+    return liste.filter((x) => re.test(x) === inverse);
+  }
+
+  /** Les candidats d'une règle pour un mot, dans l'ordre de bash : actions, motif -G, liste -W ; puis -X, -P, -S. */
+  function generer(regle, mot) {
+    let res = [];
+    for (const a of ACTIONS) if (regle.actions.has(a)) res.push(...action(a, mot));
+    if (regle.G !== undefined) res.push(...(o.glob(regle.G) ?? []).filter((x) => x.startsWith(mot)));
+    if (regle.W !== undefined) {
+      const ifs = o.vars.get('IFS') ?? ' \t\n';
+      const mots = regle.W.split(new RegExp(`[${ifs.replace(/[\]\\^-]/g, '\\$&')}]+`)).filter((x) => x !== '');
+      res.push(...mots.filter((x) => x.startsWith(mot)));
+    }
+    res = filtrer(res, regle.X, mot);
+    if (regle.P !== undefined || regle.S !== undefined) res = res.map((x) => `${regle.P ?? ''}${x}${regle.S ?? ''}`);
+    return uniques(res);
+  }
+
+  const USAGE_COMPGEN = 'compgen: usage: compgen [-V varname] [-abcdefgjksuv] [-o option] [-A action] [-G globpat] [-W wordlist] [-F function] [-C command] [-X filterpat] [-P prefix] [-S suffix] [word]';
+  const USAGE_COMPLETE = 'complete: usage: complete [-abcdefgjksuv] [-pr] [-DEI] [-o option] [-A action] [-G globpat] [-W wordlist] [-F function] [-C command] [-X filterpat] [-P prefix] [-S suffix] [name ...]';
+  const USAGE_COMPOPT = 'compopt: usage: compopt [-o|+o option] [-DEI] [name ...]';
+
+  /**
+   * Lit les options communes à compgen et complete. Retourne { regle, noms, p, r, D, E, I, V, plus } ou null après avoir écrit l'erreur (ctx.code fixé).
+   */
+  function lireRegle(ctx, cmd, usage, permis) {
+    const regle = { actions: new Set(), options: new Set(), W: undefined, G: undefined, F: undefined, C: undefined, X: undefined, P: undefined, S: undefined };
+    const r = { regle, p: false, r: false, D: false, E: false, I: false, V: undefined };
+    const args = ctx.args; let i = 0;
+    const echec = (m, avecUsage, code = 2) => { ctx.err(T.erreurs.autre(cmd, m)); if (avecUsage) ctx.err(usage); ctx.code = code; return null; };
+    const valeur = (l, k, a) => { // la valeur d'une option : fin du mot ou mot suivant
+      const reste = a.slice(k + 1);
+      if (reste !== '') return [reste, true];
+      if (args[i + 1] === undefined) return [null, false];
+      i++; return [args[i], true];
+    };
+    for (; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') { i++; break; }
+      if (!/^-./.test(a)) break;
+      for (let k = 1; k < a.length; k++) {
+        const l = a[k];
+        const court = COURTES.find(([c]) => c === l);
+        if (court) { regle.actions.add(court[1]); continue; }
+        if ('oAGWFCXPSV'.includes(l) && !(l === 'V' && cmd !== 'compgen')) {
+          const [v, ok] = valeur(l, k, a);
+          if (!ok) return echec(`-${l}: option requires an argument`, true);
+          if (l === 'o') { if (!OPTIONS_O.includes(v)) return echec(`${v}: invalid option name`, false); regle.options.add(v); } else if (l === 'A') { if (!ACTIONS.includes(v)) return echec(`${v}: invalid action name`, false); regle.actions.add(v); } else if (l === 'V') r.V = v; else regle[l] = v;
+          break;
+        }
+        if (permis.includes(l)) { r[l] = true; continue; }
+        return echec(`-${l}: invalid option`, true);
+      }
+    }
+    r.noms = args.slice(i);
+    return r;
+  }
+
+  // ------------------------------------------------------------------------------------------------- compgen
+  function compgen(ctx) {
+    const l = lireRegle(ctx, 'compgen', USAGE_COMPGEN, '');
+    if (!l) return;
+    const { regle } = l;
+    if (regle.F !== undefined) ctx.err(T.erreurs.autre('compgen', 'warning: -F option may not work as you expect'));
+    if (regle.C !== undefined) ctx.err(T.erreurs.autre('compgen', 'warning: -C option may not work as you expect'));
+    const mot = l.noms[0] ?? '';
+    const res = generer(regle, mot);
+    if (l.V !== undefined) { ctx.code = res.length > 0 ? 0 : 1; o.poserTableau?.(l.V, res); return; }
+    for (const x of res) ctx.out(`${x}\n`);
+    const sansCritere = regle.actions.size === 0 && regle.W === undefined && regle.G === undefined && regle.F === undefined && regle.C === undefined;
+    ctx.code = res.length > 0 || sansCritere ? 0 : 1;
+  }
+
+  // ------------------------------------------------------------------------------------------------- complete
+  /** « complete -W 'a b' foo » : la commande qui recréerait cette règle (ordre de bash). */
+  function decrire(nom, r) {
+    const p = ['complete'];
+    for (const op of OPTIONS_O) if (r.options.has(op)) p.push(`-o ${op}`);
+    for (const [c, a] of COURTES) if (r.actions.has(a)) p.push(`-${c}`);
+    for (const a of ACTIONS) if (r.actions.has(a) && !COURTES.some(([, x]) => x === a)) p.push(`-A ${a}`);
+    for (const k of ['G', 'W', 'F', 'C', 'P', 'S', 'X']) if (r[k] !== undefined) p.push(k === 'F' ? `-F ${r.F}` : `-${k} ${quoteSimple(r[k])}`);
+    p.push(nom.startsWith('-') ? nom : nom.replace(/^(?!\w)/, (x) => x));
+    return p.join(' ');
+  }
+  function ordre() {
+    return [...regles.entries()].map(([nom, regle], k) => ({ nom, regle, seau: hachageBash(nom) & 511, k })).sort((a, b) => a.seau - b.seau || b.k - a.k);
+  }
+  function complete(ctx) {
+    const l = lireRegle(ctx, 'complete', USAGE_COMPLETE, 'prDEI');
+    if (!l) return;
+    const speciaux = ['D', 'E', 'I'].filter((x) => l[x]).map((x) => `-${x}`);
+    const cibles = speciaux.length > 0 ? speciaux : l.noms;
+    const aucuneOption = l.regle.actions.size === 0 && l.regle.options.size === 0 && ['W', 'G', 'F', 'C', 'X', 'P', 'S'].every((k) => l.regle[k] === undefined);
+    if (l.r) {
+      if (cibles.length === 0) { regles.clear(); return; }
+      for (const n of cibles) if (!regles.delete(n)) { ctx.err(T.erreurs.autre('complete', `${specialNom(n)}: no completion specification`)); ctx.code = 1; }
+      return;
+    }
+    if (l.p || (l.noms.length === 0 && speciaux.length === 0 && aucuneOption)) {
+      if (cibles.length === 0) { for (const { nom, regle } of ordre()) ctx.out(`${decrire(nom, regle)}\n`); return; }
+      for (const n of cibles) {
+        const r = regles.get(n);
+        if (!r) { ctx.err(T.erreurs.autre('complete', `${specialNom(n)}: no completion specification`)); ctx.code = 1; continue; }
+        ctx.out(`${decrire(n, r)}\n`);
+      }
+      return;
+    }
+    if (cibles.length === 0) { ctx.err(USAGE_COMPLETE); ctx.code = 2; return; }
+    for (const n of cibles) regles.set(n, { ...l.regle, actions: new Set(l.regle.actions), options: new Set(l.regle.options) });
+  }
+  const specialNom = (n) => ({ '-D': '_DefaultCmD_', '-E': '_EmptycmD_', '-I': '_InitialWorD_' })[n] ?? n;
+
+  // ------------------------------------------------------------------------------------------------- compopt
+  function compopt(ctx) {
+    const args = ctx.args; const ajouter = new Set(); const retirer = new Set(); const speciaux = []; let i = 0;
+    for (; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') { i++; break; }
+      if (a === '-o' || a === '+o') {
+        const v = args[++i];
+        if (v === undefined) { ctx.err(T.erreurs.autre('compopt', `${a}: option requires an argument`)); ctx.err(USAGE_COMPOPT); ctx.code = 2; return; }
+        if (!OPTIONS_O.includes(v)) { ctx.err(T.erreurs.autre('compopt', `${v}: invalid option name`)); ctx.code = 2; return; }
+        (a === '-o' ? ajouter : retirer).add(v); continue;
+      }
+      if (/^-[DEI]+$/.test(a)) { for (const c of a.slice(1)) speciaux.push(`-${c}`); continue; }
+      if (/^-./.test(a)) { ctx.err(T.erreurs.autre('compopt', `${a.slice(0, 2)}: invalid option`)); ctx.err(USAGE_COMPOPT); ctx.code = 2; return; }
+      break;
+    }
+    const noms = speciaux.length > 0 ? speciaux : args.slice(i);
+    if (noms.length === 0) {
+      if (!enCours) { ctx.err(T.erreurs.autre('compopt', 'not currently executing completion function')); ctx.code = 1; }
+      return;
+    }
+    for (const n of noms) {
+      const r = regles.get(n);
+      if (!r) { ctx.err(T.erreurs.autre('compopt', `${specialNom(n)}: no completion specification`)); ctx.code = 1; continue; }
+      for (const x of ajouter) r.options.add(x);
+      for (const x of retirer) r.options.delete(x);
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------- bind, suspend, logout
+  function bind(ctx) {
+    ctx.err(T.erreurs.autre('bind', 'warning: line editing not enabled'));
+    const args = ctx.args;
+    if (args.includes('-l')) { for (const f of FONCTIONS_READLINE) ctx.out(`${f}\n`); return; }
+    const q = args.indexOf('-q');
+    if (q >= 0 && args[q + 1] !== undefined) {
+      if (!FONCTIONS_READLINE.includes(args[q + 1])) { ctx.err(T.erreurs.autre('bind', `\`${args[q + 1]}': unknown function name`)); ctx.code = 1; } else ctx.out(`${args[q + 1]} is not bound to any keys.\n`);
+    }
+  }
+  function suspend(ctx) {
+    for (const a of ctx.args) {
+      if (a === '--') break;
+      if (a === '-f') continue;
+      if (a.startsWith('-') && a !== '-') { ctx.err(T.erreurs.autre('suspend', `${a.slice(0, 2)}: invalid option`)); ctx.err('suspend: usage: suspend [-f]'); ctx.code = 2; return; }
+    }
+    ctx.err(T.erreurs.autre('suspend', 'cannot suspend: no job control')); ctx.code = 1;
+  }
+  function logout(ctx) { ctx.err(T.erreurs.autre('logout', "not login shell: use `exit'")); ctx.code = 1; }
+
+  /** Les candidats que `complete` a prévus pour `commande` (utilisés par la touche Tab) : null si aucune règle. */
+  function candidatsPour(commande, mot) {
+    const r = regles.get(commande);
+    if (!r) return null;
+    return generer(r, mot);
+  }
+
+  return { compgen, complete, compopt, bind, suspend, logout, candidatsPour, regles, action };
+}
+return { creerCompletion };
+};
 __defs['js/shell-interprete.js'] = () => {
 // L'interpréteur du shell simulé : exécute l'arbre produit par shell-analyse.js. Variables et portées, développements
 // (`$var`, `${…}`, `$(…)`, `$((…))`, `~`, `{a,b}`, jokers), tubes (chaque étape dans un sous-shell, comme bash), redirections,
@@ -25029,6 +25860,10 @@ const { deparserFonction } = __m('js/shell-deparse.js');
 const { analyserOptionsTimeout } = __m('js/shell-timeout.js');
 const { AIDE_GNU } = __m('js/textes-gnu-aide.js');
 const { analyserUmask, umaskOctal, umaskSymbolique } = __m('js/shell-chmod.js');
+const { creerRecherche, CHEMIN_DEFAUT } = __m('js/shell-recherche.js');
+const { creerCommandesNoms } = __m('js/shell-commandes-noms.js');
+const { creerCommandesSysteme } = __m('js/shell-commandes-systeme.js');
+const { creerCompletion } = __m('js/shell-completion.js');
 
 const LIMITE_SORTIE = 1_000_000;
 const MAX_PAS = 5_000_000;
@@ -25122,6 +25957,7 @@ class Ref {
   constructor(cible) { this.cible = cible; }
 }
 const ELEM = /^([A-Za-z_][A-Za-z0-9_]*)\[(.*)\]$/s;
+const tabDepuisListe = (liste) => { const t = new Tab(false); liste.forEach((v, i) => t.m.set(i, v)); return t; };
 const copiePortee = (m) => new Map([...m].map(([k, v]) => [k, v instanceof Tab ? v.copie() : v instanceof Ref ? new Ref(v.cible) : v]));
 const decouperIFS = (t, ifs) => {
   const blanc = (c) => ifs.includes(c) && /\s/.test(c);
@@ -25169,6 +26005,43 @@ function creerInterprete(h) {
   const tabs = new Map(); // les tableaux globaux (ceux d'une fonction sont dans `portees`, avec les variables locales)
   let litterauxCourants = null; // « declare -A m=(…) » : les littéraux de tableau de la commande en cours (nom → { ajout, items })
   const alias = new Map();
+  const desactives = new Set(); // les builtins désactivés par « enable -n »
+  const recherche = creerRecherche({ h, commandes, desactives });
+  /** PATH tel que le voit le shell (undefined s'il n'existe pas) et tel que le voient les programmes lancés (exporté). */
+  const cheminVar = () => vars.get('PATH');
+  /** Un programme que `execvp` trouverait : ni builtin ni fonction, mais un fichier de PATH ou un chemin exécutable. */
+  const existeProgramme = (nom) => {
+    if (nom.includes('/')) {
+      if (recherche.programmeSysteme(nom) !== null) return true;
+      const c = h.chemin(nom); return h.existe(c) && h.type(c) !== 'dossier' && h.droit(c, 1);
+    }
+    const p = cheminVar();
+    return p !== undefined && recherche.dansChemin(nom, p).some((r) => r.systeme || h.droit(h.chemin(r.chemin), 1));
+  };
+  const systeme = creerCommandesSysteme({
+    T, h, env: vars,
+    lancer: (argv, io) => lancerArgv(argv, io, { sansFonctions: true }),
+    ecrire: (c, octets, mode) => h.disque.ecrire(c, octets, mode === undefined ? undefined : { mode }),
+    existeProgramme: (nom) => existeProgramme(nom),
+  });
+  const completion = creerCompletion({
+    T, h, vars, alias, fonctions, exportes, desactives, motsCles: MOTS_CLES,
+    tabs: () => [...tousLesTabs().keys()],
+    programmes: () => Object.keys(commandes).filter((n) => recherche.estProgramme(n)).sort(),
+    shoptNoms: () => Object.keys(SHOPT_DEFAUT).sort(),
+    setoNoms: () => Object.keys(SETO_DEFAUT).sort(),
+    jobs: () => ordreJobs.map((n) => jobs.get(n)).filter(Boolean).map((j) => ({ texte: j.texte, fini: j.fini === true, arret: false })),
+    signaux: () => Object.keys(SIGNAUX),
+    utilisateur: () => vars.get('USER') ?? 'dev',
+    glob: (texte) => h.glob(texte, [...texte].map((c) => '*?['.includes(c)), {}),
+    poserTableau: (nom, liste) => poserTab(nom, tabDepuisListe(liste)),
+  });
+  const noms = creerCommandesNoms({
+    T, h, recherche, desactives, alias, fonctions, motsCles: MOTS_CLES, texteFonction: (n) => texteFonction(n),
+    cheminVar, cheminExporte: () => (exportes.has('PATH') ? vars.get('PATH') : undefined),
+    aliasActifs: () => options.shopt.expand_aliases !== false,
+    lancerBuiltin: (nom, args, io) => appelerCommande(commandes[nom], nom, args, io),
+  });
   const pieges = new Map();
   const debut = Date.now();
   let portees = [];
@@ -25270,6 +26143,7 @@ function creerInterprete(h) {
       if (n !== nom) { const e = ELEM.exec(n); if (e) ecrireElem(e[1], cleDeTexte(trouverTab(e[1]), e[2]), valeur); else affecter(n, valeur); return; }
     }
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    if (nom === 'PATH') recherche.vider(); // bash oublie les chemins mémorisés dès que PATH est affectée
     if (entiers.size > 0 && entiers.has(nom)) valeur = String(calculer(valeur));
     valeur = convCasse(nom, valeur);
     if (nom === 'OPTIND') getoptsSp = 0; // une nouvelle valeur d'OPTIND recommence l'analyse, comme dans bash
@@ -26467,7 +27341,7 @@ function creerInterprete(h) {
     }
   }
 
-  async function lancerArgv(argv, io, { sansFonctions = false, dejaAlias = new Set() } = {}) {
+  async function lancerArgv(argv, io, { sansFonctions = false, dejaAlias = new Set(), standard = false } = {}) {
     const nom = argv[0];
     // alias : remplacé une fois (pas de boucle)
     if (!sansFonctions && alias.has(nom) && !dejaAlias.has(nom) && options.shopt.expand_aliases !== false) { // le terminal est interactif : les alias marchent sauf « shopt -u expand_aliases »
@@ -26480,8 +27354,19 @@ function creerInterprete(h) {
       if (r.ast) return exec(r.ast, io);
     }
     if (!sansFonctions && fonctions.has(nom)) return appelerFonction(fonctions.get(nom), argv.slice(1), io, nom);
-    if (Object.hasOwn(commandes, nom)) return appelerCommande(commandes[nom], nom, argv.slice(1), io);
-    if (nom.includes('/')) {
+    if (recherche.estBuiltin(nom)) return appelerCommande(commandes[nom], nom, argv.slice(1), io);
+    const systeme = nom.includes('/') ? recherche.programmeSysteme(nom) : null; // « /usr/bin/ls » : le programme du terminal
+    if (systeme !== null) return appelerCommande(commandes[systeme], systeme, argv.slice(1), io);
+    if (!nom.includes('/')) { // un nom simple : la table de hachage, puis les dossiers de PATH
+      const r = standard ? (recherche.dansChemin(nom, CHEMIN_DEFAUT)[0] ?? null) : recherche.pourLancer(nom, cheminVar());
+      if (r === null) {
+        io.err(`${cheminVar() === undefined && !standard ? T.erreurs.autre(nom, T.script.aucunFichier) : T.erreurs.inconnue(nom)}\n`);
+        return 127;
+      }
+      if (r.systeme) return appelerCommande(commandes[nom], nom, argv.slice(1), io);
+      return lancerArgv([r.chemin, ...argv.slice(1)], io, { sansFonctions: true });
+    }
+    {
       const c = h.chemin(nom);
       if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
       if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
@@ -26664,12 +27549,17 @@ function creerInterprete(h) {
       }
     },
     export(ctx) {
-      let afficher = ctx.args.length === 0;
+      let afficher = ctx.args.length === 0; let retirer = false; let finOptions = false;
       for (const a of ctx.args) {
-        if (a === '-p') { afficher = true; continue; }
-        if (a.startsWith('-') && a !== '-') continue;
+        if (!finOptions && a === '--') { finOptions = true; continue; }
+        if (!finOptions && /^-[a-zA-Z]+$/.test(a)) {
+          for (const l of a.slice(1)) {
+            if (l === 'p') afficher = true; else if (l === 'n') retirer = true; else if (l === 'f') { /* fonctions exportées : sans effet ici */ } else { ctx.err(T.erreurs.autre('export', `-${l}: invalid option`)); ctx.err('export: usage: export [-fn] [name[=value] ...] or export -p'); ctx.code = 2; return; }
+          }
+          continue;
+        }
         const m = /^([A-Za-z_]\w*)(\+?)=(.*)$/s.exec(a);
-        if (m) { affecter(m[1], (m[2] ? (lire(m[1]) ?? '') : '') + m[3]); exportes.add(m[1]); } else if (estId(a)) { exportes.add(a); if (lire(a) === undefined && !trouverTab(a)) sansValeur.add(a); }
+        if (m) { affecter(m[1], (m[2] ? (lire(m[1]) ?? '') : '') + m[3]); if (retirer) exportes.delete(m[1]); else exportes.add(m[1]); } else if (estId(a)) { if (retirer) exportes.delete(a); else { exportes.add(a); if (lire(a) === undefined && !trouverTab(a)) sansValeur.add(a); } }
         else { ctx.err(T.erreurs.autre('export', T.script.identifiant(a))); ctx.code = 1; }
       }
       if (afficher) for (const k of [...exportes].sort()) { if (vars.has(k)) ctx.out(`declare -x ${k}="${vars.get(k).replace(/(["\\$`])/g, '\\$1')}"\n`); else if (sansValeur.has(k)) ctx.out(`declare -x ${k}\n`); }
@@ -26722,27 +27612,36 @@ function creerInterprete(h) {
     unalias(ctx) {
       for (const a of ctx.args) { if (a === '-a') alias.clear(); else if (!alias.delete(a)) { ctx.err(T.erreurs.autre('unalias', T.script.aliasInconnu(a))); ctx.code = 1; } }
     },
-    type(ctx) {
-      let court = false; let tous = false;
-      for (const a of ctx.args) {
-        if (a === '-t') { court = true; continue; }
-        if (a === '-a') { tous = true; continue; }
-        let trouve = false;
-        const suite = () => tous || !trouve; // sans -a : seulement la première correspondance
-        if (alias.has(a) && suite()) { ctx.out(court ? 'alias\n' : `${T.script.type.alias(a, alias.get(a))}\n`); trouve = true; }
-        if (MOTS_CLES.has(a) && suite()) { ctx.out(court ? 'keyword\n' : `${T.script.type.motCle(a)}\n`); trouve = true; }
-        if (fonctions.has(a) && suite()) { ctx.out(court ? 'function\n' : `${T.script.type.fonction(a)}\n${texteFonction(a)}\n`); trouve = true; }
-        if (Object.hasOwn(commandes, a) && suite()) { ctx.out(court ? 'builtin\n' : `${a}: ${T.type}\n`); trouve = true; }
-        if (!trouve) { if (!court) ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; }
-      }
-    },
+    type(ctx) { noms.type(ctx); },
+    hash(ctx) { noms.hash(ctx); },
+    enable(ctx) { noms.enable(ctx); },
+    builtin(ctx) { return noms.builtin(ctx); },
+    which(ctx) { noms.which(ctx); },
+    id(ctx) { systeme.id(ctx); },
+    groups(ctx) { systeme.groups(ctx); },
+    tty(ctx) { systeme.tty(ctx); },
+    nice(ctx) { return systeme.nice(ctx); },
+    nohup(ctx) { return systeme.nohup(ctx); },
+    ulimit(ctx) { systeme.ulimit(ctx); },
+    compgen(ctx) { completion.compgen(ctx); },
+    complete(ctx) { completion.complete(ctx); },
+    compopt(ctx) { completion.compopt(ctx); },
+    bind(ctx) { completion.bind(ctx); },
+    suspend(ctx) { completion.suspend(ctx); },
+    logout(ctx) { completion.logout(ctx); },
+    exec(ctx) { return execCmd(ctx); },
     command(ctx) {
-      const args = [...ctx.args]; let v = false;
-      while (args[0] && /^-[vV]$/.test(args[0])) { v = true; args.shift(); }
-      while (args[0] === '-p' || args[0] === '--') args.shift();
+      const args = [...ctx.args]; let v = false; let verbeux = false; let standard = false;
+      for (;;) { // les options : -p -v -V (dans n'importe quel ordre, -- les termine)
+        const a = args[0];
+        if (a === '--') { args.shift(); break; }
+        if (!/^-[pvV]+$/.test(a ?? '')) break;
+        for (const l of a.slice(1)) { if (l === 'p') standard = true; else if (l === 'v') v = true; else { v = true; verbeux = true; } }
+        args.shift();
+      }
       if (args.length === 0) return undefined;
-      if (v) { for (const a of args) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else if (MOTS_CLES.has(a) || fonctions.has(a) || Object.hasOwn(commandes, a)) ctx.out(`${a}\n`); else ctx.code = 1; } return undefined; }
-      return (async () => { ctx.code = await lancerArgv(args, ctx.io, { sansFonctions: true }); })();
+      if (v) { noms.commandDecrire(ctx, args, { verbeux, standard }); return undefined; }
+      return (async () => { ctx.code = await lancerArgv(args, ctx.io, { sansFonctions: true, standard }); })();
     },
     eval(ctx) { return (async () => { ctx.code = await executerTexte(ctx.args.join(' '), ctx.io); })(); },
     source(ctx) { return sourceCmd(ctx, 'source'); },
@@ -26804,6 +27703,38 @@ function creerInterprete(h) {
     readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
   };
   let enScript = false;
+
+  /** `exec [-cl] [-a nom] [commande [args…]]` : la commande remplace le shell, qui se termine avec son code. Sans commande, rien à faire ici (les redirections seules sont traitées avec les descripteurs). */
+  async function execCmd(ctx) {
+    const args = [...ctx.args]; let vide = false;
+    while (args.length > 0 && /^-./.test(args[0])) {
+      const a = args.shift();
+      if (a === '--') break;
+      for (let k = 1; k < a.length; k++) {
+        const l = a[k];
+        if (l === 'c') vide = true; else if (l === 'l') { /* argv[0] précédé d'un tiret : sans effet ici */ } else if (l === 'a') { if (k + 1 === a.length) args.shift(); break; } else { ctx.err(T.erreurs.autre('exec', `-${l}: invalid option`)); ctx.err('exec: usage: exec [-cl] [-a name] [command [argument ...]] [redirection ...]'); ctx.code = 2; return; }
+      }
+    }
+    if (args.length === 0) return;
+    const nom = args[0];
+    const echec = (message, code) => {
+      ctx.err(message); ctx.code = code;
+      if (!interactif && !shoptOn('execfail')) throw new Sortie(code); // un shell non interactif s'arrête si l'exec échoue (sauf « shopt -s execfail »)
+    };
+    if (nom.includes('/')) {
+      const c = h.chemin(nom);
+      if (recherche.programmeSysteme(nom) === null) {
+        if (!h.existe(c)) { echec(`${nom}: ${T.script.aucunFichier}`, 127); return; }
+        if (h.type(c) === 'dossier') { echec(`${nom}: ${T.script.estDossier}`, 126); return; }
+        if (!h.droit(c, 1)) { echec(`${nom}: ${T.script.permissionRefusee}`, 126); return; }
+      }
+    } else if (!existeProgramme(nom)) { echec(T.erreurs.autre('exec', T.script.pasTrouve(nom)), 127); return; }
+    const avant = vide ? [...exportes] : null;
+    if (vide) exportes.clear();
+    let code;
+    try { code = await lancerArgv(args, ctx.io, { sansFonctions: true }); } finally { if (avant) for (const x of avant) exportes.add(x); }
+    throw new Sortie(code);
+  }
 
   function rupture(ctx, genre) {
     const k = ctx.args[0] === undefined ? 1 : Number(ctx.args[0]);
@@ -27418,6 +28349,8 @@ function creerInterprete(h) {
 
   return {
     executer,
+    histexpandActif: () => options.autres.histexpand !== false,
+    completionPour: (commande, mot) => completion.candidatsPour(commande, mot),
     executerArbre,
     avisTaches: () => avisJobs(),
     photo, restaurerEnfant(p) { restaurer(p); pieges.clear(); },
@@ -29587,6 +30520,318 @@ function creerAwk(o) {
 }
 return { echapper, creerAwk };
 };
+__defs['js/shell-historique.js'] = () => {
+// L'historique de bash : l'expansion « !! », « !$ », « ^a^b^ »… (bibliothèque readline) et la commande `history`.
+// Fonctions sur une liste de lignes (tableau de textes) : indices à partir de 1 pour l'affichage, comme dans bash.
+
+/** Les mots d'une ligne, comme history_tokenize : séparés par les blancs, guillemets conservés, les opérateurs du shell sont des mots à part. */
+function mots(ligne) {
+  const res = []; let i = 0;
+  while (i < ligne.length) {
+    if (/\s/.test(ligne[i])) { i++; continue; }
+    let j = i;
+    const op = /^(?:&&|\|\||;;|<<-?|>>|>&|<&|&>>?|\|&|[;&|()<>])/.exec(ligne.slice(i));
+    if (op) { res.push(op[0]); i += op[0].length; continue; }
+    while (j < ligne.length && !/\s/.test(ligne[j]) && !/[;&|()<>]/.test(ligne[j])) {
+      const c = ligne[j];
+      if (c === '\\') { j += 2; continue; }
+      if (c === "'" || c === '"') { const f = ligne.indexOf(c, j + 1); j = f < 0 ? ligne.length : f + 1; continue; }
+      j++;
+    }
+    res.push(ligne.slice(i, j)); i = j;
+  }
+  return res;
+}
+
+/** Une erreur d'expansion : le texte est celui de bash après « bash: ». */
+class ErreurHistorique extends Error {}
+
+/**
+ * Développe les « ! » de `ligne` d'après `historique` (tableau de lignes, la plus récente en dernier).
+ * Retourne { texte, change, affichageSeul } ; lève ErreurHistorique (message comme bash : « !x: event not found »).
+ */
+function developper(ligne, historique) {
+  if (!ligne.includes('!') && !ligne.startsWith('^')) return { texte: ligne, change: false, affichageSeul: false };
+  let affichageSeul = false;
+  let derniereRecherche = ''; // « %  » : le mot trouvé par le dernier « !?s? »
+  const fin = historique.length;
+  const recent = (k) => historique[fin - k]; // k = 1 : la dernière ligne
+  let sortie = ''; let i = 0; let change = false;
+  let simple = false; let double = false;
+  const lire = (re) => { const m = re.exec(ligne.slice(i)); if (m) i += m[0].length; return m; };
+
+  // « ^ancien^nouveau^ » en tête de ligne
+  if (ligne.startsWith('^')) {
+    const m = /^\^([^^]*)\^([^^]*)(?:\^|$)(.*)$/s.exec(ligne);
+    if (m) {
+      const base = recent(1);
+      if (base === undefined) throw new ErreurHistorique(`${ligne.split(/\s/)[0]}: event not found`);
+      const idx = base.indexOf(m[1]);
+      if (idx < 0) throw new ErreurHistorique(`${ligne.trimEnd()}: substitution failed`);
+      return { texte: base.slice(0, idx) + m[2] + base.slice(idx + m[1].length) + m[3], change: true, affichageSeul: false };
+    }
+  }
+
+  const evenement = () => {
+    // retourne { ligne, texteEvenement } pour l'événement désigné à la position i (juste après « ! »)
+    let m;
+    if (ligne[i] === '!') { i++; const l = recent(1); if (l === undefined) throw new ErreurHistorique('!!: event not found'); return l; }
+    if ((m = lire(/^-(\d+)/))) { const l = recent(Number(m[1])); if (l === undefined) throw new ErreurHistorique(`!-${m[1]}: event not found`); return l; }
+    if ((m = lire(/^(\d+)/))) { const l = historique[Number(m[1]) - 1]; if (l === undefined || Number(m[1]) < 1) throw new ErreurHistorique(`!${m[1]}: event not found`); return l; }
+    if (ligne[i] === '#') { i++; return sortie; }
+    if (ligne[i] === '?') {
+      const f = ligne.indexOf('?', i + 1);
+      const chaine = ligne.slice(i + 1, f < 0 ? ligne.length : f);
+      i = f < 0 ? ligne.length : f + 1;
+      for (let k = fin; k >= 1; k--) if (historique[k - 1].includes(chaine)) { derniereRecherche = chaine; return historique[k - 1]; }
+      throw new ErreurHistorique(`!?${chaine}${f < 0 ? '' : '?'}: event not found`);
+    }
+    m = /^[^\s:;&|()<>=$^*%'"\\!-][^\s:;&|()<>'"\\!]*/.exec(ligne.slice(i)) ?? /^[^\s:;&|()<>=$^*%'"\\!]/.exec(ligne.slice(i));
+    if (!m) return null;
+    i += m[0].length;
+    for (let k = fin; k >= 1; k--) if (historique[k - 1].startsWith(m[0])) return historique[k - 1];
+    throw new ErreurHistorique(`!${m[0]}: event not found`);
+  };
+
+  /** Désignation de mots (après « : », ou directe pour ^ $ * -) : le texte, ou null s'il n'y a pas de désignation ; lève « bad word specifier ». */
+  const designateur = (base, enTete) => {
+    const ws = mots(base);
+    const m = /^(\d+|\^|\$|%)?(?:(-)(\d+|\$|%|\^)?|(\*))?/.exec(ligne.slice(i));
+    if (!m || m[0] === '') return null;
+    i += m[0].length;
+    const mauvais = () => new ErreurHistorique(`${ligne.slice(finEvenement, i)}: bad word specifier`);
+    const val = (s) => {
+      if (s === '^') return 1;
+      if (s === '$') return ws.length - 1;
+      if (s === '%') { const k = ws.findIndex((w) => derniereRecherche !== '' && w.includes(derniereRecherche)); if (k < 0) throw mauvais(); return k; }
+      return Number(s);
+    };
+    let a = m[1] !== undefined ? val(m[1]) : undefined; let b;
+    if (m[4]) { a ??= 1; b = ws.length - 1; if (a > b) { if (a === ws.length) return ''; throw mauvais(); } } else if (m[2]) { a ??= 0; b = m[3] !== undefined ? val(m[3]) : ws.length - 2; } else b = a;
+    if (ws.length === 0 && (m[1] === '$' || m[1] === '^')) return '';
+    if (a < 0 || b < 0 || a > ws.length - 1 || b > ws.length - 1 || a > b) { if (m[2] && m[3] === undefined && b === a - 1) return ''; throw mauvais(); }
+    return ws.slice(a, b + 1).join(' ');
+  };
+
+  let finEvenement = 0; // position juste après l'événement : les messages d'erreur de bash citent le texte qui suit (« :9: bad word specifier »)
+  const appliquerModificateurs = (texte) => {
+    let global = false; let dernierS = null;
+    while (ligne[i] === ':') {
+      let j = i + 1;
+      if (ligne[j] === 'g' || ligne[j] === 'a') { global = true; j++; }
+      const c = ligne[j];
+      if (c === undefined || !'htreqxpsu&l'.includes(c)) { global = false; break; }
+      i = j + 1;
+      const fonc = {
+        h: (t) => (t.includes('/') ? t.slice(0, t.lastIndexOf('/')) || '/' : t),
+        t: (t) => t.slice(t.lastIndexOf('/') + 1),
+        r: (t) => { const k = t.lastIndexOf('.'); return k > t.lastIndexOf('/') && k > 0 ? t.slice(0, k) : t; },
+        e: (t) => { const k = t.lastIndexOf('.'); return k > t.lastIndexOf('/') && k >= 0 ? t.slice(k) : ''; },
+        u: (t) => t.toUpperCase(), l: (t) => t.toLowerCase(),
+      };
+      const parMots = (f) => (t) => (global ? mots(t).map(f).join(' ') : (() => { const w = mots(t); if (w.length === 0) return t; w[w.length - 1] = f(w[w.length - 1]); return w.join(' '); })());
+      if (c === 'p') { affichageSeul = true; global = false; continue; }
+      if (c === 'q') { texte = `'${texte.replace(/'/g, "'\\''")}'`; global = false; continue; }
+      if (c === 'x') { texte = mots(texte).map((w) => `'${w.replace(/'/g, "'\\''")}'`).join(' '); global = false; continue; }
+      if (fonc[c]) { texte = parMots(fonc[c])(texte); global = false; continue; }
+      if (c === 's' || c === '&') {
+        let ancien; let nouveau;
+        if (c === 's') {
+          const delim = ligne[i]; if (delim === undefined) throw new ErreurHistorique(`${ligne.slice(finEvenement, i)}: bad modifier`);
+          i++;
+          const lireJusque = () => { let r = ''; while (i < ligne.length && ligne[i] !== delim) { if (ligne[i] === '\\' && ligne[i + 1] === delim) { r += delim; i += 2; } else r += ligne[i++]; } const ferme = ligne[i] === delim; if (ferme) i++; return r; };
+          ancien = lireJusque(); nouveau = lireJusque();
+          if (ancien === '') ancien = derniereRecherche;
+          dernierS = { ancien, nouveau };
+        } else {
+          if (!dernierS) throw new ErreurHistorique(`${ligne.slice(finEvenement, i)}: substitution failed`);
+          ({ ancien, nouveau } = dernierS);
+        }
+        const rempl = nouveau.replace(/(?<!\\)&/g, ancien).replace(/\\&/g, '&');
+        if (ancien === '' || !texte.includes(ancien)) throw new ErreurHistorique(`${ligne.slice(finEvenement, i)}: substitution failed`);
+        texte = global ? texte.split(ancien).join(rempl) : texte.replace(ancien, () => rempl);
+        global = false; continue;
+      }
+    }
+    return texte;
+  };
+
+  while (i < ligne.length) {
+    const c = ligne[i];
+    if (c === '\\') { sortie += ligne.slice(i, i + 2); i += 2; continue; }
+    if (c === "'" && !double) { simple = !simple; sortie += c; i++; continue; }
+    if (c === '"' && !simple) { double = !double; sortie += c; i++; continue; }
+    if (c !== '!' || simple) { sortie += c; i++; continue; }
+    const suivant = ligne[i + 1];
+    const avant = sortie.at(-1);
+    if (suivant === undefined || /[\s=(]/.test(suivant) || avant === '$' || (avant === '[' && true) || (avant === '{' && sortie.at(-2) === '$')) { sortie += c; i++; continue; }
+    const depart = i; i++;
+    let base;
+    if (ligne[i] === ':' || ligne[i] === '$' || ligne[i] === '^' || ligne[i] === '*') { // « !$ » « !^ » « !* » « !:1 » : l'événement est la dernière ligne
+      base = recent(1);
+      if (base === undefined) throw new ErreurHistorique(`!${ligne[i]}: event not found`);
+    } else {
+      base = evenement();
+      if (base === null) { sortie += '!'; continue; }
+    }
+    finEvenement = i;
+    let texte = base;
+    if (ligne[i] === ':') {
+      const sauve = i; i++;
+      const d = designateur(base, ligne.slice(depart, sauve + 1));
+      if (d === null) { i = sauve; } else texte = d;
+    } else if (/[$^*]/.test(ligne[i] ?? '')) {
+      const d = designateur(base, ligne.slice(depart, i));
+      if (d !== null) texte = d;
+    }
+    texte = appliquerModificateurs(texte);
+    sortie += texte; change = true;
+  }
+  return { texte: sortie, change, affichageSeul };
+}
+
+
+// ------------------------------------------------------------------------------------------------------- history et fc
+const USAGE_HISTORY = 'history: usage: history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]';
+
+/**
+ * `e` : { T, lignes: string[], heures: number[] (secondes), env: Map, lireFichier(nom) → texte | null, ecrireFichier(nom, texte, ajout),
+ * formaterHeure(secondes, format), executer(texte, io) → code (pour `fc`) }.
+ * La liste contient déjà la ligne en cours (`history` lui-même, comme dans bash).
+ */
+function creerCommandesHistorique(e) {
+  const { T } = e;
+  const err = (ctx, m) => ctx.err(T.erreurs.autre('history', m));
+  const fichierHistorique = (nom) => nom ?? e.env.get('HISTFILE') ?? `${e.env.get('HOME') ?? ''}/.bash_history`;
+
+  function history(ctx) {
+    const args = [...ctx.args]; const flags = new Set(); let k = 0; let offset = null; let plage = null;
+    for (; k < args.length; k++) {
+      const a = args[k];
+      if (a === '--') { k++; break; }
+      if (!/^-./.test(a)) break;
+      for (let j = 1; j < a.length; j++) {
+        const l = a[j];
+        if (l === 'd') {
+          const reste = a.slice(j + 1);
+          if (reste !== '') offset = reste; else if (args[k + 1] === undefined) { err(ctx, '-d: option requires an argument'); ctx.err(USAGE_HISTORY); ctx.code = 2; return; } else offset = args[++k];
+          flags.add('d'); break;
+        }
+        if ('canrwps'.includes(l)) flags.add(l); else { err(ctx, `-${l}: invalid option`); ctx.err(USAGE_HISTORY); ctx.code = 2; return; }
+      }
+    }
+    const reste = args.slice(k);
+    const fichiers = ['a', 'n', 'r', 'w'].filter((f) => flags.has(f));
+    if (fichiers.length > 1 || (fichiers.length === 1 && (flags.has('c') || flags.has('d') || flags.has('p') || flags.has('s')))) {
+      if (fichiers.length > 1 || flags.has('c')) { err(ctx, 'cannot use more than one of -anrw'); ctx.code = 1; return; }
+    }
+    if (flags.has('c')) { e.lignes.length = 0; e.heures.length = 0; if (!flags.has('d')) return; }
+    if (flags.has('d')) {
+      const m = /^(-?\d+)(?:-(-?\d+))?$/.exec(offset);
+      if (!m) { err(ctx, `${offset}: history position out of range`); ctx.code = 1; return; }
+      const n = e.lignes.length;
+      const pos = (v) => { const x = Number(v); return x < 0 ? n + x + 1 : x; }; // négatif : depuis la fin
+      const a = pos(m[1]); const b = m[2] !== undefined ? pos(m[2]) : a;
+      if (a < 1 || b > n || a > b) { err(ctx, `${offset}: history position out of range`); ctx.code = 1; return; }
+      e.lignes.splice(a - 1, b - a + 1); e.heures.splice(a - 1, b - a + 1);
+      return;
+    }
+    if (flags.has('s')) { e.lignes.pop(); e.heures.pop(); if (reste.length > 0) { e.lignes.push(reste.join(' ')); e.heures.push(Math.floor(Date.now() / 1000)); } return; }
+    if (flags.has('p')) { e.lignes.pop(); e.heures.pop(); for (const r of reste) { try { ctx.out(`${developper(r, e.lignes).texte}\n`); } catch (x) { if (!(x instanceof ErreurHistorique)) throw x; err(ctx, x.message); ctx.code = 1; } } return; }
+    if (fichiers.length === 1) {
+      const nom = fichierHistorique(reste[0]);
+      const f = fichiers[0];
+      if (f === 'w') e.ecrireFichier(nom, e.lignes.map((l) => `${l}\n`).join(''), false);
+      else if (f === 'a') { const nouvelles = e.lignes.slice(e.dejaEcrites ?? 0); e.ecrireFichier(nom, nouvelles.map((l) => `${l}\n`).join(''), true); e.dejaEcrites = e.lignes.length; }
+      else { // r, n : lire le fichier
+        const t = e.lireFichier(nom);
+        if (t === null) { err(ctx, `${nom}: cannot read: No such file or directory`); ctx.code = 1; return; }
+        const lus = t.split('\n').filter((l) => l !== '');
+        const courante = e.lignes.pop(); const hc = e.heures.pop();
+        for (const l of lus) { e.lignes.push(l); e.heures.push(Math.floor(Date.now() / 1000)); }
+        if (courante !== undefined) { e.lignes.push(courante); e.heures.push(hc); }
+      }
+      return;
+    }
+    let debut = 0;
+    if (reste.length > 0) {
+      if (!/^\d+$/.test(reste[0])) { err(ctx, `${reste[0]}: numeric argument required`); ctx.code = 1; return; }
+      debut = Math.max(0, e.lignes.length - Number(reste[0]));
+    }
+    if (reste.length > 1) { err(ctx, 'too many arguments'); ctx.code = 1; return; }
+    const fmt = e.env.get('HISTTIMEFORMAT');
+    for (let i = debut; i < e.lignes.length; i++) {
+      const horo = fmt !== undefined && fmt !== '' ? e.formaterHeure(e.heures[i], fmt) : '';
+      ctx.out(`${String(i + 1).padStart(5)}  ${horo}${e.lignes[i]}\n`);
+    }
+  }
+
+  /** `fc [-e éditeur] [-lnr] [début [fin]]` ou `fc -s [ancien=nouveau] [commande]`. */
+  async function fc(ctx) {
+    const errfc = (m) => ctx.err(T.erreurs.autre('fc', m));
+    const usage = 'fc: usage: fc [-e ename] [-lnr] [first] [last] or fc -s [pat=rep] [command]';
+    const args = [...ctx.args]; let liste = false; let sansNum = false; let inverse = false; let sub = false; let editeur = null; let k = 0;
+    for (; k < args.length; k++) {
+      const a = args[k];
+      if (a === '--') { k++; break; }
+      if (!/^-[a-zA-Z]/.test(a)) break;
+      for (let j = 1; j < a.length; j++) {
+        const l = a[j];
+        if (l === 'l') liste = true; else if (l === 'n') sansNum = true; else if (l === 'r') inverse = true; else if (l === 's') sub = true;
+        else if (l === 'e') {
+          const reste = a.slice(j + 1);
+          if (reste !== '') editeur = reste; else if (args[k + 1] === undefined) { errfc('-e: option requires an argument'); ctx.err(usage); ctx.code = 2; return; } else editeur = args[++k];
+          break;
+        } else { errfc(`-${l}: invalid option`); ctx.err(usage); ctx.code = 2; return; }
+      }
+    }
+    if (editeur === '-') sub = true;
+    const reste = args.slice(k);
+    const lignes = e.lignes; const n = lignes.length - 1; // sans la ligne « fc » elle-même
+    if (n < 1 && !sub) { errfc('no command found'); ctx.code = 1; return; }
+    const trouver = (spec, parDefaut) => {
+      if (spec === undefined) return parDefaut;
+      if (/^-?\d+$/.test(spec)) { let v = Number(spec); if (v < 0) v = n + 1 + v; if (v === 0) v = n; return v > n ? 1 : Math.max(1, v); }
+      for (let i = n; i >= 1; i--) if (lignes[i - 1].startsWith(spec)) return i;
+      return null;
+    };
+    if (sub) {
+      let ancien = null; let nouveau = ''; let cmd = reste[0];
+      const m = cmd !== undefined && /^([^=]+)=(.*)$/s.exec(cmd);
+      if (m) { ancien = m[1]; nouveau = m[2]; cmd = reste[1]; }
+      const i = cmd === undefined ? n : trouver(cmd, n);
+      if (i === null || i < 1) { errfc('no command found'); ctx.code = 1; return; }
+      let texte = lignes[i - 1];
+      if (ancien !== null) texte = texte.split(ancien).join(nouveau);
+      ctx.io.err(`${texte}\n`);
+      lignes[lignes.length - 1] = texte; // l'entrée devient la commande rejouée
+      ctx.code = await e.executer(texte, ctx.io);
+      return;
+    }
+    const premier = trouver(reste[0], Math.max(1, n - 15));
+    const dernier = trouver(reste[1], liste ? n : premier);
+    if (premier === null || dernier === null) { errfc('no command found'); ctx.code = 1; return; }
+    let a = premier; let b = dernier;
+    let renverse = inverse;
+    if (a > b) { [a, b] = [b, a]; renverse = !renverse; }
+    const indices = []; for (let i = a; i <= b; i++) indices.push(i);
+    if (renverse) indices.reverse();
+    if (liste) { for (const i of indices) ctx.out(`${sansNum ? '' : i}\t ${lignes[i - 1]}\n`); return; }
+    // édition : un éditeur ouvre un fichier temporaire, puis son contenu est exécuté
+    const ed = editeur ?? e.env.get('FCEDIT') ?? e.env.get('EDITOR') ?? 'ed';
+    const temp = `/tmp/bash-fc.${Math.floor(Math.random() * 1e6)}`;
+    const texte = `${indices.map((i) => lignes[i - 1]).join('\n')}\n`;
+    await e.ecrireFichier(temp, texte, false);
+    const code = await e.executer(`${ed} ${temp}`, ctx.io);
+    if (code !== 0) { ctx.code = code; return; }
+    const apres = e.lireFichier(temp) ?? '';
+    for (const l of apres.split('\n').filter((x) => x !== '')) { ctx.err(l); ctx.code = await e.executer(l, ctx.io); }
+  }
+
+  return { history, fc };
+}
+return { mots, ErreurHistorique, developper, creerCommandesHistorique };
+};
 __defs['js/shell.js'] = () => {
 // Le shell simulé : les commandes courantes qui agissent sur le disque virtuel, et le lien avec l'interpréteur (shell-interprete.js)
 // qui lit les scripts (variables, tubes, redirections, if/for/while, fonctions…). AUCUN programme n'est lancé : tout est écrit ici en
@@ -29615,6 +30860,8 @@ const { creerAwk } = __m('js/shell-awk.js');
 const { motifEtendu, aGroupeEtendu } = __m('js/shell-motif.js');
 const { creerInterprete, LIMITE_SORTIE: LIMITE } = __m('js/shell-interprete.js');
 const { estIncomplet, decoderAnsiC } = __m('js/shell-analyse.js');
+const { CHEMIN_DEPART } = __m('js/shell-recherche.js');
+const { developper: developperHistorique, ErreurHistorique, creerCommandesHistorique } = __m('js/shell-historique.js');
 
 const LIMITE_SORTIE = LIMITE;
 
@@ -29708,13 +30955,37 @@ function creerShell(optionsShell) {
   const partage = optionsShell.partageTaches ?? { vivants: 0, pid: 5000 }; // les tâches de fond de tout le terminal (ce shell et ses copies) : plafond et numéros de processus
   const profondeur = optionsShell.profondeurTaches ?? 0;
   const T = textes;
-  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['?', '0'], ['OPTIND', '1']]);
+  const env = new Map([['HOME', racine], ['PWD', racine], ['USER', utilisateur], ['HOSTNAME', machine], ['SHELL', '/bin/devsh'], ['PATH', CHEMIN_DEPART], ['?', '0'], ['OPTIND', '1']]);
   const comparerNomsShell = comparateurNoms(env); // l'ordre des noms (jokers, complétion) suit LC_ALL / LC_COLLATE / LANG
   for (const [k, v] of Object.entries(optionsShell.variablesDepart ?? {})) env.set(k, v);
   let cwd = racine;
   let precedent = racine;
   const historique = [];
-  const exportes = new Set(['HOME', 'PWD', 'USER', 'HOSTNAME', 'SHELL']);
+  const heuresHistorique = []; // l'heure (en secondes) où chaque ligne a été tapée : HISTTIMEFORMAT
+  const exportes = new Set(['HOME', 'PWD', 'USER', 'HOSTNAME', 'SHELL', 'PATH']);
+  for (const [k, v] of [['HISTCONTROL', 'ignoreboth'], ['HISTSIZE', '1000'], ['HISTFILESIZE', '2000']]) if (!env.has(k)) env.set(k, v);
+  let echoHistorique = null;
+  /** Ajoute une ligne à l'historique selon HISTCONTROL (ignorespace, ignoredups, ignoreboth, erasedups) et HISTSIZE. */
+  function ajouterHistorique(texte) {
+    const ctl = (env.get('HISTCONTROL') ?? '').split(':');
+    if ((ctl.includes('ignorespace') || ctl.includes('ignoreboth')) && /^\s/.test(texte)) return;
+    if ((ctl.includes('ignoredups') || ctl.includes('ignoreboth')) && historique.at(-1) === texte) return;
+    if (ctl.includes('erasedups')) for (let k = historique.length - 1; k >= 0; k--) if (historique[k] === texte) { historique.splice(k, 1); heuresHistorique.splice(k, 1); }
+    historique.push(texte); heuresHistorique.push(Math.floor(Date.now() / 1000));
+    const max = Number(env.get('HISTSIZE'));
+    if (Number.isInteger(max) && max >= 0 && historique.length > max) { historique.splice(0, historique.length - max); heuresHistorique.splice(0, heuresHistorique.length - max); }
+  }
+  const cmdHistorique = creerCommandesHistorique({
+    T, lignes: historique, heures: heuresHistorique, env,
+    lireFichier: (nom) => { const c = resoudreChemin(cwd, nom); return disque.existe(c) && disque.type(c) === 'fichier' ? new TextDecoder().decode(disque.lire(c)) : null; },
+    ecrireFichier: async (nom, texte, ajout) => {
+      const c = resoudreChemin(cwd, nom);
+      const avant = ajout && disque.existe(c) && disque.type(c) === 'fichier' ? new TextDecoder().decode(disque.lire(c)) : '';
+      await disque.ecrire(c, avant + texte);
+    },
+    formaterHeure: (s, format) => formaterDate(new Date(s * 1000), format),
+    executer: (texte, io) => interprete.executerLigne(texte, io),
+  });
 
   const chemin = (arg) => resoudreChemin(cwd, arg);
   const existe = (c) => c === '/' || disque.existe(c);
@@ -30258,7 +31529,8 @@ function creerShell(optionsShell) {
     },
     whoami(ctx) { ctx.out(`${env.get('USER')}\n`); },
     hostname(ctx) { ctx.out(`${env.get('HOSTNAME')}\n`); },
-    history(ctx) { if (historique.length === 0) ctx.out(`${T.historiqueVide}\n`); historique.forEach((l, k) => ctx.out(`${String(k + 1).padStart(5)}  ${l}\n`)); },
+    history(ctx) { cmdHistorique.history(ctx); },
+    fc(ctx) { return cmdHistorique.fc(ctx); },
     clear(ctx) { ctx.effacer = true; },
     /** `git` : voir git-commande.js (la commande est fournie par l'interface, car elle charge la bibliothèque à la demande). */
     async git(ctx) {
@@ -30470,8 +31742,23 @@ function creerShell(optionsShell) {
         for (const sg of segments) surSegment?.(sg);
         return { segments, sortie: '', erreur: segments.map((x) => x.texte).join(''), code: 0, effacer: false, quitter: false };
       }
-      if (historique.at(-1) !== texte) historique.push(texte);
-      const r = await interprete.executer(ligne, { surSegment, interactif });
+      let aExecuter = ligne; let texteHist = texte;
+      if (interactif && interprete.histexpandActif()) { // l'expansion « !! » « !$ » « ^a^b^ » des shells interactifs
+        let d;
+        try { d = developperHistorique(texte, historique); } catch (e) {
+          if (!(e instanceof ErreurHistorique)) throw e;
+          const sg = { flux: 'erreur', texte: `${e.message}\n` }; surSegment?.(sg);
+          return { segments: [sg], sortie: '', erreur: sg.texte, code: 1, effacer: false, quitter: false };
+        }
+        if (d.change) {
+          texteHist = d.texte; aExecuter = d.texte;
+          const sg = { flux: 'erreur', texte: `${d.texte}\n` }; surSegment?.(sg); echoHistorique = [sg];
+          if (d.affichageSeul) { historique.push(d.texte); heuresHistorique.push(Math.floor(Date.now() / 1000)); return { segments: [sg], sortie: '', erreur: sg.texte, code: 0, effacer: false, quitter: false }; }
+        }
+      }
+      ajouterHistorique(texteHist);
+      const r = await interprete.executer(aExecuter, { surSegment, interactif });
+      if (echoHistorique) { r.segments.unshift(...echoHistorique); echoHistorique = null; }
       return {
         segments: r.segments,
         sortie: r.segments.filter((x) => x.flux === 'sortie').map((x) => x.texte).join(''),
@@ -30485,12 +31772,13 @@ function creerShell(optionsShell) {
       const m = /(?:^|[\s|;&<>])([^\s|;&<>]*)$/.exec(avant);
       const mot = m ? m[1] : '';
       const debut = pos - mot.length;
-      let candidats = [];
+      let candidats = []; let candidatsRegle;
       const dernierSep = mot.lastIndexOf('/');
       const dossierMot = dernierSep >= 0 ? mot.slice(0, dernierSep + 1) : '';
       const debutNom = mot.slice(dernierSep + 1);
       const estCommande = /^\s*([^|;&]*[|;&]\s*)*$/.test(avant.slice(0, debut)) && !mot.includes('/');
       if (estCommande) candidats = [...new Set([...Object.keys(commandes), ...interprete.noms()])].filter((c) => c.startsWith(mot));
+      else if ((candidatsRegle = interprete.completionPour(/(?:^|[|;&(]\s*)([^\s|;&()]+)(?:\s+[^|;&()]*)?$/.exec(avant.slice(0, debut))?.[1] ?? '', mot)) !== null) candidats = candidatsRegle; // « complete -W … commande »
       else {
         const dossier = resoudreChemin(cwd, dossierMot === '' ? '.' : dossierMot.startsWith('~') ? (env.get('HOME') ?? '/') + dossierMot.slice(1) : dossierMot);
         if (type(dossier) === 'dossier') {

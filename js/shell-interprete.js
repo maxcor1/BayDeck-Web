@@ -16,6 +16,10 @@ import { deparserFonction } from './shell-deparse.js';
 import { analyserOptionsTimeout } from './shell-timeout.js';
 import { AIDE_GNU } from './textes-gnu-aide.js';
 import { analyserUmask, umaskOctal, umaskSymbolique } from './shell-chmod.js';
+import { creerRecherche, CHEMIN_DEFAUT } from './shell-recherche.js';
+import { creerCommandesNoms } from './shell-commandes-noms.js';
+import { creerCommandesSysteme } from './shell-commandes-systeme.js';
+import { creerCompletion } from './shell-completion.js';
 
 export const LIMITE_SORTIE = 1_000_000;
 const MAX_PAS = 5_000_000;
@@ -109,6 +113,7 @@ class Ref {
   constructor(cible) { this.cible = cible; }
 }
 const ELEM = /^([A-Za-z_][A-Za-z0-9_]*)\[(.*)\]$/s;
+const tabDepuisListe = (liste) => { const t = new Tab(false); liste.forEach((v, i) => t.m.set(i, v)); return t; };
 const copiePortee = (m) => new Map([...m].map(([k, v]) => [k, v instanceof Tab ? v.copie() : v instanceof Ref ? new Ref(v.cible) : v]));
 const decouperIFS = (t, ifs) => {
   const blanc = (c) => ifs.includes(c) && /\s/.test(c);
@@ -156,6 +161,43 @@ export function creerInterprete(h) {
   const tabs = new Map(); // les tableaux globaux (ceux d'une fonction sont dans `portees`, avec les variables locales)
   let litterauxCourants = null; // « declare -A m=(…) » : les littéraux de tableau de la commande en cours (nom → { ajout, items })
   const alias = new Map();
+  const desactives = new Set(); // les builtins désactivés par « enable -n »
+  const recherche = creerRecherche({ h, commandes, desactives });
+  /** PATH tel que le voit le shell (undefined s'il n'existe pas) et tel que le voient les programmes lancés (exporté). */
+  const cheminVar = () => vars.get('PATH');
+  /** Un programme que `execvp` trouverait : ni builtin ni fonction, mais un fichier de PATH ou un chemin exécutable. */
+  const existeProgramme = (nom) => {
+    if (nom.includes('/')) {
+      if (recherche.programmeSysteme(nom) !== null) return true;
+      const c = h.chemin(nom); return h.existe(c) && h.type(c) !== 'dossier' && h.droit(c, 1);
+    }
+    const p = cheminVar();
+    return p !== undefined && recherche.dansChemin(nom, p).some((r) => r.systeme || h.droit(h.chemin(r.chemin), 1));
+  };
+  const systeme = creerCommandesSysteme({
+    T, h, env: vars,
+    lancer: (argv, io) => lancerArgv(argv, io, { sansFonctions: true }),
+    ecrire: (c, octets, mode) => h.disque.ecrire(c, octets, mode === undefined ? undefined : { mode }),
+    existeProgramme: (nom) => existeProgramme(nom),
+  });
+  const completion = creerCompletion({
+    T, h, vars, alias, fonctions, exportes, desactives, motsCles: MOTS_CLES,
+    tabs: () => [...tousLesTabs().keys()],
+    programmes: () => Object.keys(commandes).filter((n) => recherche.estProgramme(n)).sort(),
+    shoptNoms: () => Object.keys(SHOPT_DEFAUT).sort(),
+    setoNoms: () => Object.keys(SETO_DEFAUT).sort(),
+    jobs: () => ordreJobs.map((n) => jobs.get(n)).filter(Boolean).map((j) => ({ texte: j.texte, fini: j.fini === true, arret: false })),
+    signaux: () => Object.keys(SIGNAUX),
+    utilisateur: () => vars.get('USER') ?? 'dev',
+    glob: (texte) => h.glob(texte, [...texte].map((c) => '*?['.includes(c)), {}),
+    poserTableau: (nom, liste) => poserTab(nom, tabDepuisListe(liste)),
+  });
+  const noms = creerCommandesNoms({
+    T, h, recherche, desactives, alias, fonctions, motsCles: MOTS_CLES, texteFonction: (n) => texteFonction(n),
+    cheminVar, cheminExporte: () => (exportes.has('PATH') ? vars.get('PATH') : undefined),
+    aliasActifs: () => options.shopt.expand_aliases !== false,
+    lancerBuiltin: (nom, args, io) => appelerCommande(commandes[nom], nom, args, io),
+  });
   const pieges = new Map();
   const debut = Date.now();
   let portees = [];
@@ -257,6 +299,7 @@ export function creerInterprete(h) {
       if (n !== nom) { const e = ELEM.exec(n); if (e) ecrireElem(e[1], cleDeTexte(trouverTab(e[1]), e[2]), valeur); else affecter(n, valeur); return; }
     }
     if (lectureSeule.has(nom)) throw new ErreurExec(T.script.lectureSeule(nom));
+    if (nom === 'PATH') recherche.vider(); // bash oublie les chemins mémorisés dès que PATH est affectée
     if (entiers.size > 0 && entiers.has(nom)) valeur = String(calculer(valeur));
     valeur = convCasse(nom, valeur);
     if (nom === 'OPTIND') getoptsSp = 0; // une nouvelle valeur d'OPTIND recommence l'analyse, comme dans bash
@@ -1454,7 +1497,7 @@ export function creerInterprete(h) {
     }
   }
 
-  async function lancerArgv(argv, io, { sansFonctions = false, dejaAlias = new Set() } = {}) {
+  async function lancerArgv(argv, io, { sansFonctions = false, dejaAlias = new Set(), standard = false } = {}) {
     const nom = argv[0];
     // alias : remplacé une fois (pas de boucle)
     if (!sansFonctions && alias.has(nom) && !dejaAlias.has(nom) && options.shopt.expand_aliases !== false) { // le terminal est interactif : les alias marchent sauf « shopt -u expand_aliases »
@@ -1467,8 +1510,19 @@ export function creerInterprete(h) {
       if (r.ast) return exec(r.ast, io);
     }
     if (!sansFonctions && fonctions.has(nom)) return appelerFonction(fonctions.get(nom), argv.slice(1), io, nom);
-    if (Object.hasOwn(commandes, nom)) return appelerCommande(commandes[nom], nom, argv.slice(1), io);
-    if (nom.includes('/')) {
+    if (recherche.estBuiltin(nom)) return appelerCommande(commandes[nom], nom, argv.slice(1), io);
+    const systeme = nom.includes('/') ? recherche.programmeSysteme(nom) : null; // « /usr/bin/ls » : le programme du terminal
+    if (systeme !== null) return appelerCommande(commandes[systeme], systeme, argv.slice(1), io);
+    if (!nom.includes('/')) { // un nom simple : la table de hachage, puis les dossiers de PATH
+      const r = standard ? (recherche.dansChemin(nom, CHEMIN_DEFAUT)[0] ?? null) : recherche.pourLancer(nom, cheminVar());
+      if (r === null) {
+        io.err(`${cheminVar() === undefined && !standard ? T.erreurs.autre(nom, T.script.aucunFichier) : T.erreurs.inconnue(nom)}\n`);
+        return 127;
+      }
+      if (r.systeme) return appelerCommande(commandes[nom], nom, argv.slice(1), io);
+      return lancerArgv([r.chemin, ...argv.slice(1)], io, { sansFonctions: true });
+    }
+    {
       const c = h.chemin(nom);
       if (!h.existe(c)) { io.err(`${T.erreurs.autre(nom, T.script.aucunFichier)}\n`); return 127; }
       if (h.type(c) === 'dossier') { io.err(`${T.erreurs.autre(nom, T.script.estDossier)}\n`); return 126; }
@@ -1651,12 +1705,17 @@ export function creerInterprete(h) {
       }
     },
     export(ctx) {
-      let afficher = ctx.args.length === 0;
+      let afficher = ctx.args.length === 0; let retirer = false; let finOptions = false;
       for (const a of ctx.args) {
-        if (a === '-p') { afficher = true; continue; }
-        if (a.startsWith('-') && a !== '-') continue;
+        if (!finOptions && a === '--') { finOptions = true; continue; }
+        if (!finOptions && /^-[a-zA-Z]+$/.test(a)) {
+          for (const l of a.slice(1)) {
+            if (l === 'p') afficher = true; else if (l === 'n') retirer = true; else if (l === 'f') { /* fonctions exportées : sans effet ici */ } else { ctx.err(T.erreurs.autre('export', `-${l}: invalid option`)); ctx.err('export: usage: export [-fn] [name[=value] ...] or export -p'); ctx.code = 2; return; }
+          }
+          continue;
+        }
         const m = /^([A-Za-z_]\w*)(\+?)=(.*)$/s.exec(a);
-        if (m) { affecter(m[1], (m[2] ? (lire(m[1]) ?? '') : '') + m[3]); exportes.add(m[1]); } else if (estId(a)) { exportes.add(a); if (lire(a) === undefined && !trouverTab(a)) sansValeur.add(a); }
+        if (m) { affecter(m[1], (m[2] ? (lire(m[1]) ?? '') : '') + m[3]); if (retirer) exportes.delete(m[1]); else exportes.add(m[1]); } else if (estId(a)) { if (retirer) exportes.delete(a); else { exportes.add(a); if (lire(a) === undefined && !trouverTab(a)) sansValeur.add(a); } }
         else { ctx.err(T.erreurs.autre('export', T.script.identifiant(a))); ctx.code = 1; }
       }
       if (afficher) for (const k of [...exportes].sort()) { if (vars.has(k)) ctx.out(`declare -x ${k}="${vars.get(k).replace(/(["\\$`])/g, '\\$1')}"\n`); else if (sansValeur.has(k)) ctx.out(`declare -x ${k}\n`); }
@@ -1709,27 +1768,36 @@ export function creerInterprete(h) {
     unalias(ctx) {
       for (const a of ctx.args) { if (a === '-a') alias.clear(); else if (!alias.delete(a)) { ctx.err(T.erreurs.autre('unalias', T.script.aliasInconnu(a))); ctx.code = 1; } }
     },
-    type(ctx) {
-      let court = false; let tous = false;
-      for (const a of ctx.args) {
-        if (a === '-t') { court = true; continue; }
-        if (a === '-a') { tous = true; continue; }
-        let trouve = false;
-        const suite = () => tous || !trouve; // sans -a : seulement la première correspondance
-        if (alias.has(a) && suite()) { ctx.out(court ? 'alias\n' : `${T.script.type.alias(a, alias.get(a))}\n`); trouve = true; }
-        if (MOTS_CLES.has(a) && suite()) { ctx.out(court ? 'keyword\n' : `${T.script.type.motCle(a)}\n`); trouve = true; }
-        if (fonctions.has(a) && suite()) { ctx.out(court ? 'function\n' : `${T.script.type.fonction(a)}\n${texteFonction(a)}\n`); trouve = true; }
-        if (Object.hasOwn(commandes, a) && suite()) { ctx.out(court ? 'builtin\n' : `${a}: ${T.type}\n`); trouve = true; }
-        if (!trouve) { if (!court) ctx.err(T.erreurs.inconnue(a)); ctx.code = 1; }
-      }
-    },
+    type(ctx) { noms.type(ctx); },
+    hash(ctx) { noms.hash(ctx); },
+    enable(ctx) { noms.enable(ctx); },
+    builtin(ctx) { return noms.builtin(ctx); },
+    which(ctx) { noms.which(ctx); },
+    id(ctx) { systeme.id(ctx); },
+    groups(ctx) { systeme.groups(ctx); },
+    tty(ctx) { systeme.tty(ctx); },
+    nice(ctx) { return systeme.nice(ctx); },
+    nohup(ctx) { return systeme.nohup(ctx); },
+    ulimit(ctx) { systeme.ulimit(ctx); },
+    compgen(ctx) { completion.compgen(ctx); },
+    complete(ctx) { completion.complete(ctx); },
+    compopt(ctx) { completion.compopt(ctx); },
+    bind(ctx) { completion.bind(ctx); },
+    suspend(ctx) { completion.suspend(ctx); },
+    logout(ctx) { completion.logout(ctx); },
+    exec(ctx) { return execCmd(ctx); },
     command(ctx) {
-      const args = [...ctx.args]; let v = false;
-      while (args[0] && /^-[vV]$/.test(args[0])) { v = true; args.shift(); }
-      while (args[0] === '-p' || args[0] === '--') args.shift();
+      const args = [...ctx.args]; let v = false; let verbeux = false; let standard = false;
+      for (;;) { // les options : -p -v -V (dans n'importe quel ordre, -- les termine)
+        const a = args[0];
+        if (a === '--') { args.shift(); break; }
+        if (!/^-[pvV]+$/.test(a ?? '')) break;
+        for (const l of a.slice(1)) { if (l === 'p') standard = true; else if (l === 'v') v = true; else { v = true; verbeux = true; } }
+        args.shift();
+      }
       if (args.length === 0) return undefined;
-      if (v) { for (const a of args) { if (alias.has(a)) ctx.out(`alias ${a}=${guillemeter(alias.get(a))}\n`); else if (MOTS_CLES.has(a) || fonctions.has(a) || Object.hasOwn(commandes, a)) ctx.out(`${a}\n`); else ctx.code = 1; } return undefined; }
-      return (async () => { ctx.code = await lancerArgv(args, ctx.io, { sansFonctions: true }); })();
+      if (v) { noms.commandDecrire(ctx, args, { verbeux, standard }); return undefined; }
+      return (async () => { ctx.code = await lancerArgv(args, ctx.io, { sansFonctions: true, standard }); })();
     },
     eval(ctx) { return (async () => { ctx.code = await executerTexte(ctx.args.join(' '), ctx.io); })(); },
     source(ctx) { return sourceCmd(ctx, 'source'); },
@@ -1791,6 +1859,38 @@ export function creerInterprete(h) {
     readarray(ctx) { mapfileCmd(ctx, 'readarray'); },
   };
   let enScript = false;
+
+  /** `exec [-cl] [-a nom] [commande [args…]]` : la commande remplace le shell, qui se termine avec son code. Sans commande, rien à faire ici (les redirections seules sont traitées avec les descripteurs). */
+  async function execCmd(ctx) {
+    const args = [...ctx.args]; let vide = false;
+    while (args.length > 0 && /^-./.test(args[0])) {
+      const a = args.shift();
+      if (a === '--') break;
+      for (let k = 1; k < a.length; k++) {
+        const l = a[k];
+        if (l === 'c') vide = true; else if (l === 'l') { /* argv[0] précédé d'un tiret : sans effet ici */ } else if (l === 'a') { if (k + 1 === a.length) args.shift(); break; } else { ctx.err(T.erreurs.autre('exec', `-${l}: invalid option`)); ctx.err('exec: usage: exec [-cl] [-a name] [command [argument ...]] [redirection ...]'); ctx.code = 2; return; }
+      }
+    }
+    if (args.length === 0) return;
+    const nom = args[0];
+    const echec = (message, code) => {
+      ctx.err(message); ctx.code = code;
+      if (!interactif && !shoptOn('execfail')) throw new Sortie(code); // un shell non interactif s'arrête si l'exec échoue (sauf « shopt -s execfail »)
+    };
+    if (nom.includes('/')) {
+      const c = h.chemin(nom);
+      if (recherche.programmeSysteme(nom) === null) {
+        if (!h.existe(c)) { echec(`${nom}: ${T.script.aucunFichier}`, 127); return; }
+        if (h.type(c) === 'dossier') { echec(`${nom}: ${T.script.estDossier}`, 126); return; }
+        if (!h.droit(c, 1)) { echec(`${nom}: ${T.script.permissionRefusee}`, 126); return; }
+      }
+    } else if (!existeProgramme(nom)) { echec(T.erreurs.autre('exec', T.script.pasTrouve(nom)), 127); return; }
+    const avant = vide ? [...exportes] : null;
+    if (vide) exportes.clear();
+    let code;
+    try { code = await lancerArgv(args, ctx.io, { sansFonctions: true }); } finally { if (avant) for (const x of avant) exportes.add(x); }
+    throw new Sortie(code);
+  }
 
   function rupture(ctx, genre) {
     const k = ctx.args[0] === undefined ? 1 : Number(ctx.args[0]);
@@ -2405,6 +2505,8 @@ export function creerInterprete(h) {
 
   return {
     executer,
+    histexpandActif: () => options.autres.histexpand !== false,
+    completionPour: (commande, mot) => completion.candidatsPour(commande, mot),
     executerArbre,
     avisTaches: () => avisJobs(),
     photo, restaurerEnfant(p) { restaurer(p); pieges.clear(); },

@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 
 const COMMANDES = ['ls', 'cat', 'mkdir', 'touch', 'rm', 'rmdir', 'cp', 'mv', 'head', 'tail', 'mktemp', 'timeout', 'yes', 'od', 'wc', 'grep', 'awk', 'find', 'sort', 'uniq', 'cut', 'sed', 'tr', 'diff',
   'tac', 'rev', 'nl', 'paste', 'comm', 'cmp', 'tee', 'seq', 'cal', 'fold', 'column', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'sha512sum', 'uname', 'which', 'file', 'realpath', 'chmod', 'ln', 'readlink',
-  'printenv', 'stat', 'du', 'basename', 'dirname', 'date', 'whoami', 'env', 'sleep', 'expr', 'xargs', 'expand', 'unexpand', 'join', 'factor', 'cksum', 'sum', 'base32', 'sha224sum', 'sha384sum', 'b2sum', 'split', 'truncate', 'link', 'unlink', 'nproc', 'logname', 'tsort', 'strings', 'basenc', 'fmt', 'csplit', 'shuf'];
+  'printenv', 'stat', 'du', 'basename', 'dirname', 'date', 'whoami', 'env', 'sleep', 'expr', 'xargs', 'expand', 'unexpand', 'join', 'factor', 'cksum', 'sum', 'base32', 'sha224sum', 'sha384sum', 'b2sum', 'split', 'truncate', 'link', 'unlink', 'nproc', 'logname', 'tsort', 'strings', 'basenc', 'fmt', 'csplit', 'shuf', 'id', 'groups', 'tty', 'nice', 'nohup'];
 const env = { ...process.env, LC_ALL: 'C.UTF-8' };
 const lignes = [];
 for (const c of COMMANDES) {

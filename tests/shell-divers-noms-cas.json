@@ -1,0 +1,52 @@
+[
+ {
+  "src": "{ type cd; type ls; type if; type -t cd ls if; type -p ls cd; type -P ls cd; type -a echo; type -a ls; type nosuch; type -t nosuch; type -p nosuch; type -P nosuch; echo \"[$?]\"; type -f cd; type; echo \"[$?]\"; type -z; echo \"[$?]\"; type -- ls; type -; echo \"[$?]\"; type ls nosuch; echo \"[$?]\"; type nosuch ls; echo \"[$?]\"; type -p cd; echo \"[$?]\"; type -P cd; echo \"[$?]\"; type -t nosuch; echo \"[$?]\"\n} | cat",
+  "sortie": "cd is a shell builtin\nls is /usr/bin/ls\nif is a shell keyword\nbuiltin\nfile\nkeyword\n/usr/bin/ls\n/usr/bin/ls\necho is a shell builtin\necho is /usr/bin/echo\nls is /usr/bin/ls\n[1]\ncd is a shell builtin\n[0]\n[2]\nls is /usr/bin/ls\n[1]\nls is /usr/bin/ls\n[1]\nls is /usr/bin/ls\n[1]\n[0]\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ f(){ echo hi; }; type f; type -t f; type -f f; type -p f; type -a f; f(){ :; }; type -a f; shopt -s expand_aliases; alias ll='ls -l'; type -t ll; type -P ll; type ls; ls; type ls; type -t ls; type -a ls; type -ta echo; type -at echo; type /bin/ls; type -t /usr/bin/ls; type /nonexistent; echo \"[$?]\"\n} | cat",
+  "sortie": "f is a function\nf () \n{ \n    echo hi\n}\nfunction\nf is a function\nf () \n{ \n    echo hi\n}\nf is a function\nf () \n{ \n    :\n}\nalias\nls is /usr/bin/ls\nls is hashed (/usr/bin/ls)\nfile\nls is /usr/bin/ls\nbuiltin\nfile\nbuiltin\nfile\n/bin/ls is /bin/ls\nfile\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ command -v ls; command -v cd; command -v if; command -v nosuch; echo \"[$?]\"; command -V ls; command -V cd; command -V nosuch; echo \"[$?]\"; command -v; echo \"[$?]\"; command -p -v ls; command -pv ls; command -v ls nosuch; echo \"[$?]\"; command -v nosuch ls; echo \"[$?]\"; command -V ls nosuch; echo \"[$?]\"; f(){ :; }; command -v f; command -V f; command -v /bin/ls; command -V /usr/bin/ls; command -v ./nosuch; echo \"[$?]\"; command -pV ls; command -- ls /nonexistent; command -v -- ls\n} | cat",
+  "sortie": "/usr/bin/ls\ncd\nif\n[1]\nls is /usr/bin/ls\ncd is a shell builtin\n[1]\n[0]\n/bin/ls\n/bin/ls\n/usr/bin/ls\n[0]\n/usr/bin/ls\n[0]\nls is /usr/bin/ls\n[0]\nf\nf is a function\nf () \n{ \n    :\n}\n/bin/ls\n/usr/bin/ls is /usr/bin/ls\n[1]\nls is /bin/ls\n/usr/bin/ls\n",
+  "code": 0
+ },
+ {
+  "src": "{ hash; echo \"[$?]\"; ls >/dev/null; hash; ls >/dev/null; cat </dev/null; hash; hash -l; hash -t ls; echo \"[$?]\"; hash -t nosuch; echo \"[$?]\"; hash -t ls cat; hash -r; hash; hash -p /bin/zz zz; hash; hash -d zz; echo \"[$?]\"; hash -d zz; echo \"[$?]\"; hash nosuch; echo \"[$?]\"; hash ls cat; hash -t ls cat; hash -lt ls; hash -x; echo \"[$?]\"; hash -p; echo \"[$?]\"; hash -r ls; echo \"[$?]\"; hash; hash cd; echo \"[$?]\"; hash echo; hash\n} | cat",
+  "sortie": "hash: hash table empty\n[0]\nhits\tcommand\n   1\t/usr/bin/ls\nhits\tcommand\n   2\t/usr/bin/ls\n   1\t/usr/bin/cat\nbuiltin hash -p /usr/bin/ls ls\nbuiltin hash -p /usr/bin/cat cat\n/usr/bin/ls\n[0]\n[1]\nls\t/usr/bin/ls\ncat\t/usr/bin/cat\nhash: hash table empty\nhits\tcommand\n   0\t/bin/zz\n[0]\n[1]\n[1]\nls\t/usr/bin/ls\ncat\t/usr/bin/cat\nbuiltin hash -p /usr/bin/ls ls\n[2]\n[2]\n[0]\nhits\tcommand\n   0\t/usr/bin/ls\n[0]\nhits\tcommand\n   0\t/usr/bin/ls\n",
+  "code": 0
+ },
+ {
+  "src": "{ for c in ls cat sort head tail wc tr cut seq sed grep awk tee date uniq; do $c </dev/null >/dev/null 2>&1; done; hash; hash -l | head -3; hash -t ls; hash -d ls; hash | wc -l; PATH=$PATH; hash | wc -l; ls </dev/null; PATH=/usr/bin; ls </dev/null; hash\n} | cat",
+  "sortie": "hits\tcommand\n   1\t/usr/bin/tr\n   1\t/usr/bin/head\n   1\t/usr/bin/uniq\n   1\t/usr/bin/tee\n   1\t/usr/bin/grep\n   1\t/usr/bin/cut\n   1\t/usr/bin/tail\n   1\t/usr/bin/ls\n   1\t/usr/bin/date\n   1\t/usr/bin/cat\n   1\t/usr/bin/awk\n   1\t/usr/bin/seq\n   1\t/usr/bin/sort\n   1\t/usr/bin/sed\n   1\t/usr/bin/wc\nbuiltin hash -p /usr/bin/tr tr\nbuiltin hash -p /usr/bin/head head\nbuiltin hash -p /usr/bin/uniq uniq\n/usr/bin/ls\n15\n1\nhits\tcommand\n   1\t/usr/bin/ls\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir bin2; printf '#!/bin/sh\\necho mine\\n' > bin2/mine; chmod +x bin2/mine; printf 'x\\n' > bin2/noexec; PATH=bin2:$PATH; type mine; command -v mine; mine; echo \"[$?]\"; type noexec; noexec; echo \"[$?]\"; command -v noexec; echo \"[$?]\"; hash; PATH=bin2:/usr/bin; hash; hash mine; hash; type -a mine; mine; ./bin2/mine; bin2/mine\n} | cat",
+  "sortie": "mine is bin2/mine\nbin2/mine\nmine\n[0]\nnoexec is bin2/noexec\n[126]\nbin2/noexec\n[0]\nhits\tcommand\n   2\tbin2/noexec\n   1\tbin2/mine\nhash: hash table empty\nhits\tcommand\n   0\tbin2/mine\nmine is bin2/mine\nmine\nmine\nmine\n",
+  "code": 0
+ },
+ {
+  "src": "{ PATH=/nowhere; ls; echo \"[$?]\"; /usr/bin/ls >/dev/null; echo \"[$?]\"; PATH=; ls; echo \"[$?]\"; type ls; echo \"[$?]\"; unset PATH; ls >/dev/null; echo \"[$?]\"; echo \"[${PATH-unset}]\"; type ls; echo \"[$?]\"; command -v ls; echo \"[$?]\"; command -p ls /nonexistent; echo \"[$?]\"; PATH=/usr/bin; ls /nonexistent; PATH=:/usr/bin type ls; PATH=./:/usr/bin type ls; echo \"[$?]\"; (PATH=/x; ls; echo \"[$?]\"); PATH=/nowhere cat </dev/null; echo \"[$?]\"; echo $PATH\n} | cat",
+  "sortie": "[127]\n[0]\n[127]\n[1]\n[127]\n[unset]\n[1]\n[1]\n[2]\nls is /usr/bin/ls\nls is /usr/bin/ls\n[0]\n[127]\n[127]\n/usr/bin\n",
+  "code": 0
+ },
+ {
+  "src": "{ which ls; which -a ls; which cd; echo \"[$?]\"; which nosuch; echo \"[$?]\"; which; echo \"[$?]\"; which ls cat nosuch; echo \"[$?]\"; which -a ls cat nosuch; echo \"[$?]\"; which /bin/ls ./nosuch; echo \"[$?]\"; which --version | head -1; which -v | head -1; which -x ls; echo \"[$?]\"; PATH=/usr/bin which ls; export -n PATH; which ls; echo \"[$?]\"; unset PATH; which ls; echo \"[$?]\"\n} | cat",
+  "sortie": "/usr/bin/ls\n/usr/bin/ls\n[1]\n[1]\n[255]\n/usr/bin/ls\n/usr/bin/cat\n[1]\n/usr/bin/ls\n/usr/bin/cat\n[1]\n/bin/ls\n[1]\nGNU which v2.25, Copyright (C) 1999 - 2026 Carlo Wood.\nGNU which v2.25, Copyright (C) 1999 - 2026 Carlo Wood.\n/usr/bin/ls\n[0]\n/usr/bin/ls\n[1]\n[127]\n",
+  "code": 0
+ },
+ {
+  "src": "{ enable -n echo; echo hi; type echo; builtin echo b; enable echo; type echo; enable -n nosuch; echo \"[$?]\"; enable | head -3; enable -n | head -2; enable -a | wc -l; enable -ps | head -3; enable -s | wc -l; enable -d nosuch; echo \"[$?]\"; enable -n cd; enable -n | head; enable -a | grep -c -e '-n'; type cd; cd /; echo \"[$?]\"; enable cd; builtin cd /; pwd; enable -n pwd; type -a pwd; enable pwd; enable -z; echo \"[$?]\"\n} | cat",
+  "sortie": "hi\necho is hashed (/usr/bin/echo)\necho is a shell builtin\n[1]\nenable .\nenable :\nenable [\n61\nenable .\nenable :\nenable break\n16\n[1]\nenable -n cd\n1\n[127]\n/\npwd is /usr/bin/pwd\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ builtin echo hi; builtin nosuch; echo \"[$?]\"; builtin; echo \"[$?]\"; builtin ls; echo \"[$?]\"; builtin cd /; pwd; function echo(){ command echo \"F:$@\"; }; echo a; builtin echo b; command echo c; unset -f echo; echo d; builtin builtin echo e; builtin type -t cd; builtin -- echo f\n} | cat",
+  "sortie": "hi\n[1]\n[0]\n[1]\n/\nF:a\nb\nc\nd\ne\nbuiltin\nf\n",
+  "code": 0
+ }
+]
