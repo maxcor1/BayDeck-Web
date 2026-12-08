@@ -1,0 +1,72 @@
+[
+ {
+  "src": "{ echo a >&-; echo \"[$?]\"; echo b 2>&-; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\nb\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f1; echo a >&3; exec 3>>f1; echo b >&3; exec 3>&-; cat f1\n} | cat",
+  "sortie": "a\nb\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f1; echo a >&3; exec 3>f1; echo b >&3; exec 3>&-; cat f1\n} | cat",
+  "sortie": "b\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3<>f2; echo hello >&3; exec 3>&-; cat f2; echo more >f2; exec 3<>f2; read -u 3 l; echo \"$l\"; echo X >&3; exec 3>&-; cat f2\n} | cat",
+  "sortie": "hello\nmore\nmore\nX\n",
+  "code": 0
+ },
+ {
+  "src": "{ cat 3<<<hi 4<<<yo <&3; cat <&4\n} | cat",
+  "sortie": "hi\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo a > f1; echo b > f2; cat 3<f1 4<f2 <&4 ; cat <&3\n} | cat",
+  "sortie": "b\n",
+  "code": 0
+ },
+ {
+  "src": "{ f(){ echo \"in f\" >&3; }; f 3>f1; cat f1; g(){ exec 5>f2; }; g; echo q >&5; exec 5>&-; cat f2\n} | cat",
+  "sortie": "in f\nq\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f1; echo a >&3; exec 4<f1; cat <&4; exec 3>&- 4<&-\n} | cat",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "{ while read -r -u 9 l; do echo \"<$l>\"; done 9< <(printf 'a\nb\n')\n} | cat",
+  "sortie": "<a>\n<b>\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 8>f1; echo \"[$(echo sub >&8)]\"; exec 8>&-; cat f1\n} | cat",
+  "sortie": "[]\nsub\n",
+  "code": 0
+ },
+ {
+  "src": "{ i=0; exec 3>f1; while [ $i -lt 3 ]; do echo $i >&3; i=$((i+1)); done; exec 3>&-; cat f1\n} | cat",
+  "sortie": "0\n1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ if exec 3>f1; then echo ok >&3; fi; exec 3>&-; cat f1\n} | cat",
+  "sortie": "ok\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi >&1 2>&2; echo hi 1>&2 2>/dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "hi\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f1; echo x | cat >&3; exec 3>&-; cat f1; echo y | { cat; } >&2\n} | cat",
+  "sortie": "x\n",
+  "code": 0
+ }
+]

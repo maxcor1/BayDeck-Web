@@ -1,0 +1,122 @@
+[
+ {
+  "src": "{ exec 3>f1; echo hi >&3; echo yo >&3; exec 3>&-; cat f1\n} | cat",
+  "sortie": "hi\nyo\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo l1 > f1; echo l2 >> f1; exec 4<f1; read -u 4 a; read -u4 b; echo \"$a|$b\"; exec 4<&-; read -u 4 c; echo \"[$?]\"\n} | cat",
+  "sortie": "l1|l2\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 5>&1; echo viafd5 >&5; exec 5>&-; echo done\n} | cat",
+  "sortie": "viafd5\ndone\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo x >&9; echo \"[$?]\"; echo y 2>&9; echo \"[$?]\"; cat <&7; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ { echo one; echo two >&2; } 2>&1 | cat\n} | cat",
+  "sortie": "one\ntwo\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec >f2; echo into-f2; echo more; exec >&2; cat f2\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3<>f3; echo rw >&3; echo more >&3; exec 3>&-; cat f3\n} | cat",
+  "sortie": "rw\nmore\n",
+  "code": 0
+ },
+ {
+  "src": "{ { echo inner; } 3>f4 >&3; cat f4\n} | cat",
+  "sortie": "inner\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec {fd}>f5; echo \"fd=$fd\"; echo viaVar >&$fd; exec {fd}>&-; cat f5; exec {a}>f6 {b}>f7; echo \"$a $b\"; exec {a}>&- {b}>&-\n} | cat",
+  "sortie": "fd=10\nviaVar\n10 11\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo a b c > f1; while read -u 3 w x; do echo \"[$w][$x]\"; done 3<f1\n} | cat",
+  "sortie": "[a][b c]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hello > f1; exec 3<f1; cat <&3; echo \"[$?]\"; cat <&3; echo \"[$?]\"; exec 3<&-\n} | cat",
+  "sortie": "hello\n[0]\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f8 4>&3; echo both >&4; echo three >&3; exec 3>&- 4>&-; cat f8\n} | cat",
+  "sortie": "both\nthree\n",
+  "code": 0
+ },
+ {
+  "src": "{ f(){ echo infn; } >f6; f; echo after; cat f6\n} | cat",
+  "sortie": "after\ninfn\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f9; (exec 3>&-; echo sub >&3) 2>/dev/null; echo main >&3; exec 3>&-; cat f9\n} | cat",
+  "sortie": "main\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f10; echo a >&3; cat f10; echo b >&3; cat f10; exec 3>&-\n} | cat",
+  "sortie": "a\na\nb\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo one > f1; exec 3<f1 4<f1; read -u 3 x; read -u 4 y; echo \"$x$y\"\n} | cat",
+  "sortie": "oneone\n",
+  "code": 0
+ },
+ {
+  "src": "{ read -u 7 z; echo \"[$?]\"; read -u abc z; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f12; echo $(echo viasub >&3); exec 3>&-; cat f12\n} | cat",
+  "sortie": "\nviasub\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo data > f1; exec 3<f1; exec 0<&3; read line; echo \"got $line\"\n} | cat",
+  "sortie": "got data\n",
+  "code": 0
+ },
+ {
+  "src": "{ n=3; exec 3>f14; echo ok >&$n; exec $n>&-; cat f14\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo foo >/dev/fd/1; exec 3>f11; echo x >&3 >/dev/fd/3; exec 3>&-; cat f11\n} | cat",
+  "sortie": "foo\nx\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 2>f13; echo err >&2; echo \"[$?]\"; exec 2>&1; cat f13\n} | cat",
+  "sortie": "[0]\nerr\n",
+  "code": 0
+ },
+ {
+  "src": "{ exec 3>f15 2>&1; echo e >&2; echo o; cat f15; exec 3>&-\n} | cat",
+  "sortie": "e\no\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo 1 2>&1 >&2 | cat; echo 2 >&2 2>&1 | cat\n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ }
+]

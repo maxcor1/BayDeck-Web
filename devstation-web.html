@@ -4271,6 +4271,11 @@ const terminalFr = {
     optionSansValeur: (p, c) => `${p} : l’option exige un argument -- ${c}`,
     pasTrouve: (n) => `${n} : introuvable`,
     descripteur: 'seuls les flux 1 (sortie) et 2 (erreurs) sont pris en charge',
+    descripteurNonValide: 'descripteur de fichier non valide',
+    descripteurSpec: 'spécification de descripteur de fichier non valide',
+    erreurEcriture: 'erreur d\'écriture : descripteur de fichier incorrect',
+    descripteurInvalide: 'Descripteur de fichier incorrect',
+    redirectionAmbigue: 'redirection ambiguë',
     aucunFichier: 'aucun fichier ou dossier de ce type',
     estDossier: 'c’est un dossier',
     nonExecutable: 'impossible d’exécuter le fichier binaire',
@@ -5908,6 +5913,11 @@ const terminalEn = {
     optionSansValeur: (p, c) => `${p}: option requires an argument -- ${c}`,
     pasTrouve: (n) => `${n}: not found`,
     descripteur: 'only streams 1 (output) and 2 (errors) are supported',
+    descripteurNonValide: 'invalid file descriptor',
+    descripteurSpec: 'invalid file descriptor specification',
+    erreurEcriture: 'write error: Bad file descriptor',
+    descripteurInvalide: 'Bad file descriptor',
+    redirectionAmbigue: 'ambiguous redirect',
     aucunFichier: 'no such file or directory',
     estDossier: 'is a directory',
     nonExecutable: 'cannot execute binary file',
@@ -24022,16 +24032,18 @@ function lexer(src) {
       if (v !== null) { jetons.push({ k: 'op', v, ligne }); i += v.length; continue; }
     }
     // redirections : n> n>> n< n>&m &> &>> << <<- <<<  (« <( » et « >( » sont des substitutions de processus : des mots)
-    const r = (c === '<' || c === '>') && src[i + 1] === '(' ? null : /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
+    // « {fd}> fichier » : bash choisit un descripteur libre (10 ou plus) et le met dans la variable `fd`
+    const vf = c === '{' ? /^\{([A-Za-z_][A-Za-z_0-9]*)\}(?=[<>])(?!<\(|>\()/.exec(src.slice(i, i + 80)) : null;
+    const r = vf ? /^()(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)/.exec(src.slice(i + vf[0].length, i + vf[0].length + 8)) : (c === '<' || c === '>') && src[i + 1] === '(' ? null : /^(\d*)(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
     if (r) {
-      i += r[0].length;
+      i += r[0].length + (vf ? vf[0].length : 0);
       const op = r[2] === '>|' ? '>' : r[2];
       const fd = r[1] === '' ? (op[0] === '<' ? 0 : 1) : Number(r[1]);
       while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
       if (i >= n || '\n|&;()'.includes(src[i]) || ((src[i] === '<' || src[i] === '>') && src[i + 1] !== '(')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
       const mot = lireMot(src, i, 'cmd');
       i = mot.fin;
-      const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne, forcer: r[2] === '>|' };
+      const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne, forcer: r[2] === '>|', varfd: vf ? vf[1] : null };
       if (op === '<<' || op === '<<-') {
         jeton.cible = null;
         heredocs.push({ jeton, delim: mot.parts.map((p) => p.s ?? '').join(''), cite: mot.parts.some((p) => p.q !== 'n'), strip: op === '<<-' });
@@ -24130,14 +24142,14 @@ function analyserJetons(jetons, src) {
     return [mots, ...redirs].filter((x) => x !== '').join(' ');
   }
   function texteRedir(j) {
-    const m = /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)\s*([\s\S]*)$/.exec(src.slice(j.d, j.f).trim());
+    const m = /^(\d*|\{[A-Za-z_][A-Za-z_0-9]*\})(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)\s*([\s\S]*)$/.exec(src.slice(j.d, j.f).trim());
     if (!m) return src.slice(j.d, j.f).trim();
     const [, fd, op, reste] = m;
     if (op === '>&' || op === '<&') return `${fd || (op === '>&' ? '1' : '0')}${op}${reste}`;
     if (op === '<<' || op === '<<-') return `${fd}${op}${reste}\n${j.brutCorps ?? ''}${j.delimBrut ?? reste}\n`;
     return `${fd}${op} ${reste}`;
   }
-  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, forcer: t.forcer === true, texte: texteRedir(t) });
+  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, forcer: t.forcer === true, varfd: t.varfd ?? null, texte: texteRedir(t) });
 
   function commande() {
     const t = pk();
@@ -26325,7 +26337,7 @@ function creerInterprete(h) {
       ast = { ...ast, cmds: [{ ...c, mots: [mot('command'), mot('cat')] }] };
     }
     let tampon = '';
-    const io2 = { entree: io.entree, out: (s) => { tampon += s; }, err: io.err, tty: false };
+    const io2 = { entree: io.entree, out: (s) => { tampon += s; }, err: io.err, tty: false, fds: io.fds, orig: io.orig };
     const code = await sousShell(() => exec(ast, io2), io2);
     vars.set('?', String(code)); codeSub = code;
     return sansFinDeLigne(tampon);
@@ -26338,7 +26350,7 @@ function creerInterprete(h) {
     let octets = new Uint8Array();
     if (part.sens === '<') {
       let tampon = '';
-      const io2 = { entree: { texte: '', pos: 0 }, out: (s) => { tampon += s; }, err: io.err, tty: false };
+      const io2 = { entree: { texte: '', pos: 0 }, out: (s) => { tampon += s; }, err: io.err, tty: false, fds: io.fds, orig: io.orig };
       const avant = vars.get('?');
       await sousShell(() => exec(part.ast, io2), io2);
       if (avant !== undefined) vars.set('?', avant);
@@ -26700,72 +26712,142 @@ function creerInterprete(h) {
 
   // ------------------------------------------------------------------------------------------ redirections
   const DEV_NULL = '/dev/null';
-  async function redirections(redirs, io) {
-    const cibles = { 1: { k: 'parent', vers: 'out' }, 2: { k: 'parent', vers: 'err' } };
+  /**
+   * Les descripteurs. Chaque « cible » de sortie est { k: 'f', f } (une fonction d'écriture : le terminal, un tube…), { k: 'fichier', … } (écrit à la fin de la commande, ou après chaque
+   * commande pour un fichier ouvert par `exec`) ou { k: 'null' }. `io.fds` : les descripteurs 3 à 9 et plus, { sortie, entree } ; les 0, 1 et 2 restent `io.entree`, `io.out` et `io.err`
+   * (la fonction porte alors sa cible dans `.cible`).
+   */
+  const persistants = new Set(); // les fichiers ouverts par « exec 3>f » : leur contenu est écrit après chaque commande
+  let ioPersistant = null; // ce que « exec > f » a changé pour le terminal : il dure d'une ligne à l'autre
+  const outRacine = (s) => racinePousser('sortie', s);
+  const errRacine = (s) => racinePousser('erreur', s);
+  let racinePousser = () => {};
+  const cibleDe = (f, secours) => f?.cible ?? { k: 'f', f: f ?? secours };
+  const ecrireCible = (cible, s) => {
+    if (cible.k === 'null') return;
+    if (cible.k === 'ferme') { ecritureFermee = true; return; }
+    if (cible.k === 'fichier') { cible.tampon += s; return; }
+    cible.f(s);
+  };
+  let ecritureFermee = false; // une commande a écrit sur une sortie fermée (« echo a >&- ») : « write error: Bad file descriptor »
+  const erreurFd = (n) => new ErreurExec(`${n}: ${T.script.descripteurInvalide}`);
+  async function viderFichier(d) {
+    if (d.tampon === '' && d.vide) return;
+    const existe = h.existe(d.chemin) && h.type(d.chemin) === 'fichier';
+    if (h.existe(d.chemin) && h.type(d.chemin) === 'dossier') throw new ErreurDisque('dossier', d.chemin, { chemin: d.chemin });
+    const existant = existe && (d.ajout || d.rw) ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(h.lireOctets(d.chemin)) : ''; // ignoreBOM : le BOM du fichier reste
+    let contenu;
+    if (d.rw) {
+      const pos = d.lien ? d.lien.pos : d.pos ?? 0;
+      contenu = existant.slice(0, pos) + d.tampon + existant.slice(pos + d.tampon.length);
+      if (d.lien) { d.lien.pos = pos + d.tampon.length; d.lien.texte = contenu; } else d.pos = pos + d.tampon.length;
+    } else contenu = existant + d.tampon;
+    await h.disque.ecrire(d.chemin, contenu);
+    d.tampon = ''; d.ajout = true; d.vide = true;
+  }
+  async function viderPersistants() {
+    for (const d of persistants) { try { await viderFichier(d); } catch { /* le fichier a disparu : rien à écrire */ } }
+  }
+  async function redirections(redirs, io, persister = false) {
+    const cib = { 1: cibleDe(io.out), 2: cibleDe(io.err) };
+    const fds = new Map(io.fds ?? []);
     let entree = io.entree;
     const fichiers = new Map();
     const echecs = [];
-    const dest = async (texte, ajout, forcer = false) => {
+    const getSortie = (n) => (n === 1 || n === 2 ? cib[n] : fds.get(n)?.sortie ?? null);
+    const getEntree = (n) => (n === 0 ? entree : fds.get(n)?.entree ?? null);
+    const existeFd = (n) => n <= 2 || fds.has(n);
+    const poser = (n, sortie, ent) => {
+      if (n === 0) { entree = ent ?? { texte: '', pos: 0 }; if (sortie) fds.delete(0); return; }
+      if (n === 1 || n === 2) { cib[n] = sortie ?? { k: 'null' }; return; }
+      fds.set(n, { sortie, entree: ent });
+    };
+    const dest = async (texte, ajout, forcer = false, rw = false) => {
       if (texte === DEV_NULL) return { k: 'null' };
+      const fd = /^\/(?:dev|proc\/self)\/fd\/(\d+)$/.exec(texte);
+      if (fd && getSortie(Number(fd[1]))) return getSortie(Number(fd[1]));
+      if (texte === '/dev/tty') return { k: 'f', f: (io.orig ?? { out: io.out }).out };
       // « set -C » : « > » et « &> » n'écrasent pas un fichier ordinaire existant (« >| » le permet, « >> » aussi)
-      if (!ajout && !forcer && setoOn('noclobber') && texte !== '/dev/stdout' && texte !== '/dev/stderr' && !fichiers.has(h.chemin(texte)) && h.existe(h.chemin(texte)) && h.type(h.chemin(texte)) === 'fichier') {
+      if (!ajout && !forcer && !rw && setoOn('noclobber') && texte !== '/dev/stdout' && texte !== '/dev/stderr' && !fichiers.has(h.chemin(texte)) && h.existe(h.chemin(texte)) && h.type(h.chemin(texte)) === 'fichier') {
         throw new ErreurExec(`${texte}: cannot overwrite existing file`);
       }
-      if (texte === '/dev/stdout') return cibles[1];
-      if (texte === '/dev/stderr') return cibles[2];
+      if (texte === '/dev/stdout') return cib[1];
+      if (texte === '/dev/stderr') return cib[2];
       const c = h.chemin(texte);
       let d = fichiers.get(c);
-      if (!d) { d = { k: 'fichier', chemin: c, arg: texte, ajout, tampon: '' }; fichiers.set(c, d); }
+      if (!d) { d = { k: 'fichier', chemin: c, arg: texte, ajout: ajout || rw, rw, pos: 0, tampon: '' }; fichiers.set(c, d); }
       return d;
+    };
+    const lireEntree = (texte) => {
+      if (texte === DEV_NULL) return { texte: '', pos: 0 };
+      const fd = /^\/(?:dev|proc\/self)\/fd\/(\d+)$/.exec(texte);
+      if (fd && getEntree(Number(fd[1]))) return getEntree(Number(fd[1]));
+      if (texte === '/dev/stdin') return entree ?? { texte: '', pos: 0 };
+      const c = h.chemin(texte);
+      if (!h.existe(c) || h.type(c) === 'dossier') { throw new ErreurExec(h.type(c) === 'dossier' ? T.erreurs.estDossier('', texte).replace(/^ ?: ?/, '') : T.erreurs.introuvable('', texte).replace(/^ ?: ?/, '')); }
+      const octets = h.lireOctets(c); const lu = decoderBrut(octets);
+      if (lu.binaire) throw new ErreurExec(T.erreurs.binaire('', texte).replace(/^ ?: ?/, ''));
+      return { texte: lu.texte, pos: 0, taille: octets.length }; // `taille` : la commande sait que c'est un fichier (largeur des colonnes de `wc`)
     };
     for (const r of redirs) {
       const texte = r.cible === null || r.cible === undefined ? '' : await developperTexteDe(r.cible, io);
-      if (r.op === '<<' || r.op === '<<-') { entree = { texte: await developperTexteDe(r.corps ?? [], io), pos: 0 }; continue; }
-      if (r.op === '<<<') { entree = { texte: `${texte}\n`, pos: 0 }; continue; }
-      if (r.op === '<') {
-        if (texte === DEV_NULL) { entree = { texte: '', pos: 0 }; continue; }
-        const c = h.chemin(texte);
-        if (!h.existe(c) || h.type(c) === 'dossier') { throw new ErreurExec(h.type(c) === 'dossier' ? T.erreurs.estDossier('', texte).replace(/^ ?: ?/, '') : T.erreurs.introuvable('', texte).replace(/^ ?: ?/, '')); }
-        const octets = h.lireOctets(c); const lu = decoderBrut(octets);
-        if (lu.binaire) throw new ErreurExec(T.erreurs.binaire('', texte).replace(/^ ?: ?/, ''));
-        entree = { texte: lu.texte, pos: 0, taille: octets.length }; continue; // `taille` : la commande sait que c'est un fichier (largeur des colonnes de `wc`)
+      let fd = r.fd;
+      let nouveauVar = null;
+      if (r.varfd) {
+        if ((r.op === '>&' || r.op === '<&') && texte === '-') { fd = Number(lire(r.varfd)); if (!Number.isInteger(fd)) throw new ErreurExec(`${r.varfd}: ${T.script.redirectionAmbigue}`); }
+        else { fd = 10; while (fds.has(fd)) fd++; nouveauVar = [r.varfd, String(fd)]; }
       }
-      if (r.op === '<&') continue;
-      if (r.op === '>&' && /^(\d|-)$/.test(texte)) {
-        if (![1, 2].includes(r.fd)) throw new ErreurExec(T.erreurs.redirection(T.script.descripteur));
-        cibles[r.fd] = texte === '-' ? { k: 'null' } : (cibles[Number(texte)] ?? { k: 'null' });
-        continue;
-      }
-      if (r.op === '>&' && !/^\d$/.test(texte)) { const d = await dest(texte, false, r.forcer); cibles[1] = d; cibles[2] = d; continue; }
-      if (r.op === '&>' || r.op === '&>>') { const d = await dest(texte, r.op === '&>>', r.forcer); cibles[1] = d; cibles[2] = d; continue; }
-      if (r.op === '>' || r.op === '>>') {
-        if (![1, 2].includes(r.fd)) throw new ErreurExec(T.erreurs.redirection(T.script.descripteur));
+      if (r.op === '<<' || r.op === '<<-') { poser(fd, null, { texte: await developperTexteDe(r.corps ?? [], io), pos: 0 }); }
+      else if (r.op === '<<<') poser(fd, null, { texte: `${texte}\n`, pos: 0 });
+      else if (r.op === '<') poser(fd, null, lireEntree(texte));
+      else if (r.op === '<>') {
+        const d = await dest(texte, false, true, true);
+        if (d.k === 'fichier') { const c = d.chemin; if (!h.existe(c)) await h.disque.ecrire(c, ''); }
+        const lu = d.k === 'fichier' ? lireEntree(texte) : { texte: '', pos: 0 };
+        if (d.k === 'fichier') d.lien = lu; // la lecture et l'écriture partagent la même position
+        poser(fd, d, lu);
+      } else if (r.op === '<&' || r.op === '>&') {
+        const m = /^(\d+)(-?)$/.exec(texte);
+        if (texte === '-') { if (fd === 0) entree = null; else if (fd === 1) cib[fd] = { k: 'ferme' }; else if (fd === 2) cib[fd] = { k: 'null' }; else fds.delete(fd); }
+        else if (m) {
+          const src = Number(m[1]);
+          if (!existeFd(src) && !(src === 0)) throw erreurFd(src);
+          const e = getEntree(src); const s = getSortie(src);
+          if (src > 2 && e === null && s === null) throw erreurFd(src);
+          if (fd === 0) entree = e ?? entree; else if (fd === 1 || fd === 2) cib[fd] = s ?? cib[fd]; else fds.set(fd, { sortie: s, entree: e });
+          if (m[2] === '-') { if (src === 0) entree = null; else if (src === 1) cib[src] = { k: 'ferme' }; else if (src === 2) cib[src] = { k: 'null' }; else fds.delete(src); }
+        } else if (r.op === '>&') { const d = await dest(texte, false, r.forcer); cib[1] = d; cib[2] = d; } // « >&fichier » : sortie et erreurs
+        else throw new ErreurExec(`${texte}: ${T.script.redirectionAmbigue}`);
+      } else if (r.op === '&>' || r.op === '&>>') { const d = await dest(texte, r.op === '&>>', r.forcer); cib[1] = d; cib[2] = d; }
+      else if (r.op === '>' || r.op === '>>') {
         const d = await dest(texte, r.op === '>>', r.forcer);
         if (d.k === 'fichier' && r.op === '>>') d.ajout = true;
-        cibles[r.fd] = d; continue;
-      }
-      throw new ErreurExec(T.erreurs.redirection(r.op));
+        poser(fd, d, null);
+      } else throw new ErreurExec(T.erreurs.redirection(r.op));
+      if (nouveauVar) affecter(nouveauVar[0], nouveauVar[1]);
     }
-    const ecrire = (cible, s) => {
-      if (cible.k === 'null') return;
-      if (cible.k === 'fichier') { cible.tampon += s; return; }
-      if (cible.vers === 'err') io.err(s); else io.out(s);
-    };
-    const io2 = {
-      entree, tty: cibles[1].k === 'parent' && cibles[1].vers === 'out' && io.tty === true,
-      out: (s) => ecrire(cibles[1], s), err: (s) => ecrire(cibles[2], s),
-    };
+    const out = Object.assign((s) => ecrireCible(cib[1], s), { cible: cib[1] });
+    const err = Object.assign((s) => ecrireCible(cib[2], s), { cible: cib[2] });
+    const io2 = { entree, tty: cib[1].k === 'f' && cib[1].f === io.out && io.tty === true, out, err, fds, orig: io.orig };
     const fin = async () => {
       for (const d of fichiers.values()) {
-        try {
-          const existant = d.ajout && h.type(d.chemin) === 'fichier' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(h.lireOctets(d.chemin)) : ''; // ignoreBOM : le BOM du fichier reste
-          if (h.type(d.chemin) === 'dossier') throw new ErreurDisque('dossier', d.chemin, { chemin: d.chemin });
-          await h.disque.ecrire(d.chemin, existant + d.tampon);
-        } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); echecs.push(d.arg); }
+        if (persister) { persistants.add(d); continue; }
+        try { await viderFichier(d); } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); echecs.push(d.arg); }
       }
       return echecs.length === 0 ? 0 : 1;
     };
     return { io: io2, fin };
+  }
+  /** `exec` sans commande : les redirections changent les descripteurs du shell lui-même, pour la suite. */
+  async function redirectionsDurables(redirs, io) {
+    let R;
+    try { R = await redirections(redirs, io, true); } catch (e) { if (e instanceof ErreurExec) { io.err(`${e.message}\n`); return 1; } throw e; }
+    io.out = R.io.out; io.err = R.io.err; io.entree = R.io.entree; io.fds = R.io.fds; io.tty = R.io.tty;
+    await R.fin();
+    const gardes = new Set([io.out.cible, io.err.cible, ...[...io.fds.values()].map((x) => x.sortie)]);
+    try { for (const d of [...persistants]) { await viderFichier(d); if (io.racine && !gardes.has(d)) persistants.delete(d); } } catch (e) { io.err(`${T.erreurs.redirection(e instanceof ErreurDisque ? h.texteErreurDisque(e) : String(e?.message ?? e))}\n`); return 1; }
+    if (io.racine) ioPersistant = { out: io.out, err: io.err, entree: io.entree, fds: io.fds, tty: io.tty };
+    return 0;
   }
   async function avecRedirs(redirs, io, f) {
     if (!redirs || redirs.length === 0) return f(io);
@@ -26785,6 +26867,10 @@ function creerInterprete(h) {
   const fixerPipe = (code) => { dernierPipe = [code]; return code; };
   const COMPOSEES = new Set(['si', 'pour', 'select', 'pourArith', 'tantque', 'cas', 'groupe', 'fonction']);
   async function exec(n, io) {
+    if (persistants.size === 0) return execInterne(n, io);
+    try { return await execInterne(n, io); } finally { await viderPersistants(); }
+  }
+  async function execInterne(n, io) {
     switch (n.t) {
       case 'seq': return seq(n, io);
       case 'et': case 'ou': return etOu(n, io);
@@ -26798,7 +26884,7 @@ function creerInterprete(h) {
       case 'tantque': return avecRedirs(n.redirs, io, (i) => tantque(n, i));
       case 'cas': return avecRedirs(n.redirs, io, (i) => cas(n, i));
       case 'groupe': return avecRedirs(n.redirs, io, (i) => exec(n.corps, i));
-      case 'sous': return fixerPipe(await avecRedirs(n.redirs, io, (i) => sousShell(() => exec(n.corps, i), i)));
+      case 'sous': return fixerPipe(await avecRedirs(n.redirs, io, (i) => { const copie = { ...i, racine: false, fds: i.fds ? new Map(i.fds) : undefined }; return sousShell(() => exec(n.corps, copie), copie); }));
       case 'fonction': fonctions.set(n.nom, n.corps); fichiersFonctions.set(n.nom, fichierCourant ?? params.nom); return 0;
       case 'arith': return fixerPipe(await avecRedirs(n.redirs, io, async (i) => { ligneCourante = n.ligne; if (!(await avantCommande(n.texte, i))) return 0; return (await calculerDev(n.expr, i)) !== 0 ? 0 : 1; }));
       case 'cond': return fixerPipe(await avecRedirs(n.redirs, io, async (i) => ((await avantCommande(n.texte, i)) ? condition(n, i) : 0)));
@@ -26848,7 +26934,7 @@ function creerInterprete(h) {
     for (let k = 0; k < n.cmds.length; k++) {
       const dernier = k === n.cmds.length - 1;
       let tampon = '';
-      const ioK = { entree, tty: dernier ? io.tty : false, out: dernier ? io.out : (s) => { tampon += s; }, err: io.err };
+      const ioK = n.cmds.length === 1 ? io : { entree, tty: dernier ? io.tty : false, out: dernier ? io.out : (s) => { tampon += s; }, err: io.err, fds: io.fds ? new Map(io.fds) : undefined, orig: io.orig };
       if (n.cmds.length === 1) codes.push(await exec(n.cmds[k], ioK));
       else { // bash lance DEBUG dans le père, avant chaque commande SIMPLE d'un tube (rien pour un groupe ou un sous-shell), et il écrit à l'écran, pas dans le tube
         if (n.cmds[k].t === 'simple') { await verifier(); await avantCommande(n.cmds[k].texte, io); sauterDebug = true; }
@@ -27317,6 +27403,7 @@ function creerInterprete(h) {
     }
     const argv = await developperMots(mots, io);
     if (options.x) io.err(`+ ${[...n.affectations.map((a) => `${a.nom}=`), ...argv].map(guillemeter).join(' ')}\n`);
+    if (argv.length === 1 && argv[0] === 'exec' && n.redirs?.length > 0 && n.affectations.length === 0 && recherche.estBuiltin('exec') && !fonctions.has('exec') && !alias.has('exec')) return redirectionsDurables(n.redirs, io); // « exec 3>f », « exec >f » : pour toute la suite
     if (argv.length === 0) {
       return avecRedirs(n.redirs, io, async () => {
         for (const a of n.affectations) await appliquerAffectation(a, io);
@@ -27454,6 +27541,7 @@ function creerInterprete(h) {
       ctx.err(T.erreurs.autre(nom, String(e?.message ?? e))); ctx.code = 1;
     }
     livrer();
+    if (ecritureFermee) { ecritureFermee = false; io.err(`${T.erreurs.autre(nom, T.script.erreurEcriture)}\n`); if (ctx.code === 0) ctx.code = 1; }
     return ctx.code;
   }
 
@@ -27490,9 +27578,9 @@ function creerInterprete(h) {
   }
 
   // ---------------------------------------------------------------------------------------------- builtins
-  const lireLigneDe = async (ctx, invite) => {
-    if (ctx.entree) {
-      const e = ctx.entree;
+  const lireLigneDe = async (ctx, invite, source = ctx.entree) => {
+    if (source) {
+      const e = source;
       if (e.pos >= e.texte.length) return null;
       let f = e.texte.indexOf('\n', e.pos);
       const fin = f < 0;
@@ -28014,12 +28102,12 @@ function creerInterprete(h) {
   }
 
   async function readCmd(ctx) {
-    let brut = false; let invite = ''; let delim = '\n'; let nbCar = null; let nomTab = null;
+    let brut = false; let invite = ''; let delim = '\n'; let nbCar = null; let nomTab = null; let fdLecture = null;
     const args = [...ctx.args]; const noms = [];
     while (args.length > 0) {
       const a = args.shift();
       if (a === '--') { noms.push(...args.splice(0)); break; }
-      if (/^-[a-zA-Z]+$/.test(a)) {
+      if (/^-[a-zA-Z]/.test(a)) {
         for (let k = 1; k < a.length; k++) {
           const f = a[k];
           if (f === 'r') brut = true; else if (f === 's') { /* pas d'écho : rien à masquer ici */ }
@@ -28027,7 +28115,8 @@ function creerInterprete(h) {
           else if (f === 'd') { delim = a.slice(k + 1) || args.shift() || '\n'; break; }
           else if (f === 'a') { nomTab = a.slice(k + 1) || args.shift() || ''; break; }
           else if (f === 'n' || f === 'N') { const v = a.slice(k + 1) || args.shift(); nbCar = Number(v); if (!Number.isInteger(nbCar) || nbCar < 0) { ctx.err(T.erreurs.nombre('read', v)); ctx.code = 2; return; } break; }
-          else if (f === 't' || f === 'u') { args.shift(); break; }
+          else if (f === 'u') { fdLecture = a.slice(k + 1) || args.shift() || ''; break; }
+          else if (f === 't') { args.shift(); break; }
           else { ctx.err(T.erreurs.option('read', `-${f}`)); ctx.code = 2; return; }
         }
         continue;
@@ -28037,16 +28126,23 @@ function creerInterprete(h) {
     if (nomTab !== null && !estId(nomTab)) { ctx.err(T.erreurs.autre('read', T.script.identifiant(nomTab))); ctx.code = 1; return; }
     for (const nom of noms) if (!estId(nom)) { ctx.err(T.erreurs.autre('read', T.script.identifiant(nom))); ctx.code = 1; return; }
     let l;
-    if (ctx.entree && (delim !== '\n' || nbCar !== null)) {
-      const e = ctx.entree;
+    let source = ctx.entree;
+    if (fdLecture !== null) {
+      const n = /^\d+$/.test(fdLecture) ? Number(fdLecture) : -1;
+      if (n < 0) { ctx.err(T.erreurs.autre('read', `${fdLecture}: ${T.script.descripteurSpec}`)); ctx.code = 1; return; }
+      source = n === 0 ? ctx.entree : ctx.io.fds?.get(n)?.entree;
+      if (source === undefined || source === null && n !== 0) { ctx.err(T.erreurs.autre('read', `${n}: ${T.script.descripteurNonValide}: ${T.script.descripteurInvalide}`)); ctx.code = 1; return; }
+    }
+    if (source && (delim !== '\n' || nbCar !== null)) {
+      const e = source;
       if (e.pos >= e.texte.length) l = null;
       else if (nbCar !== null) { l = { texte: e.texte.slice(e.pos, e.pos + nbCar), complet: true }; e.pos += nbCar; }
       else { let f = e.texte.indexOf(delim, e.pos); const fin = f < 0; if (fin) f = e.texte.length; l = { texte: e.texte.slice(e.pos, f), complet: !fin }; e.pos = fin ? f : f + delim.length; }
     } else {
-      if (invite !== '' && !ctx.entree) { ctx.io.err(invite); }
-      l = await lireLigneDe(ctx, invite);
+      if (invite !== '' && !source) { ctx.io.err(invite); }
+      l = await lireLigneDe(ctx, invite, source);
       if (l && !brut) { // « \ » en fin de ligne : la ligne continue
-        while (l.texte.endsWith('\\') && l.complet) { const s = await lireLigneDe(ctx, ''); if (!s) break; l = { texte: l.texte.slice(0, -1) + s.texte, complet: s.complet }; }
+        while (l.texte.endsWith('\\') && l.complet) { const s = await lireLigneDe(ctx, '', source); if (!s) break; l = { texte: l.texte.slice(0, -1) + s.texte, complet: s.complet }; }
         l = { ...l, texte: l.texte.replace(/\\(.)/g, '$1') };
       }
     }
@@ -28124,7 +28220,7 @@ function creerInterprete(h) {
 
   /** mapfile / readarray [-t] [-n N] [-s N] [-O origine] [-d délim] [nom] : les lignes de l'entrée dans un tableau (MAPFILE par défaut). */
   function mapfileCmd(ctx, nomCmd) {
-    const args = [...ctx.args]; let retirer = false; let max = 0; let saut = 0; let origine = 0; let delim = '\n'; let nom = 'MAPFILE';
+    const args = [...ctx.args]; let retirer = false; let max = 0; let saut = 0; let origine = 0; let delim = '\n'; let nom = 'MAPFILE'; let fdU = null;
     while (args.length > 0) {
       const a = args.shift();
       if (a === '--') { if (args.length) nom = args.shift(); break; }
@@ -28132,9 +28228,10 @@ function creerInterprete(h) {
         for (let k = 1; k < a.length; k++) {
           const f = a[k];
           if (f === 't') retirer = true;
-          else if ('nsOd'.includes(f)) {
+          else if ('nsOdu'.includes(f)) {
             const v = a.slice(k + 1) || args.shift();
-            if (f === 'd') delim = v ?? '\n';
+            if (f === 'u') fdU = v ?? '';
+            else if (f === 'd') delim = v ?? '\n';
             else { const x = Number(v); if (!Number.isInteger(x) || x < 0) { ctx.err(T.erreurs.nombre(nomCmd, v ?? '')); ctx.code = 2; return; } if (f === 'n') max = x; else if (f === 's') saut = x; else origine = x; }
             break;
           } else { ctx.err(T.erreurs.option(nomCmd, `-${f}`)); ctx.code = 2; return; }
@@ -28144,8 +28241,17 @@ function creerInterprete(h) {
       nom = a;
     }
     if (!estId(nom)) { ctx.err(T.erreurs.autre(nomCmd, T.script.identifiant(nom))); ctx.code = 1; return; }
-    if (!ctx.entree) { ctx.err(T.erreurs.manque(nomCmd, 'entrée')); ctx.code = 1; return; }
-    const texte = ctx.stdin ?? '';
+    let texte;
+    if (fdU !== null) {
+      const n = /^\d+$/.test(fdU) ? Number(fdU) : -1;
+      if (n < 0) { ctx.err(T.erreurs.autre(nomCmd, `${fdU}: ${T.script.descripteurSpec}`)); ctx.code = 2; return; }
+      const e = n === 0 ? ctx.entree : ctx.io.fds?.get(n)?.entree;
+      if (!e) { ctx.err(T.erreurs.autre(nomCmd, `${n}: ${T.script.descripteurNonValide}: ${T.script.descripteurInvalide}`)); ctx.code = 1; return; }
+      texte = e.texte.slice(e.pos); e.pos = e.texte.length;
+    } else {
+      if (!ctx.entree) { ctx.err(T.erreurs.manque(nomCmd, 'entrée')); ctx.code = 1; return; }
+      texte = ctx.stdin ?? '';
+    }
     const d = delim === '' ? '\0' : delim;
     const morceaux = [];
     let pos = 0;
@@ -28325,7 +28431,9 @@ function creerInterprete(h) {
       segmentsSortie.push(sg); surSegment?.(sg);
     };
     etat.signalerEffacer = () => { const sg = { flux: 'effacer', texte: '' }; segmentsSortie.push(sg); surSegment?.(sg); };
-    const io = { entree, tty: true, out: (s) => pousser('sortie', s), err: (s) => pousser('erreur', s) };
+    racinePousser = pousser;
+    const io = { entree, tty: true, out: outRacine, err: errRacine, racine: true, orig: { out: outRacine, err: errRacine } };
+    if (ioPersistant) { io.out = ioPersistant.out; io.err = ioPersistant.err; io.fds = ioPersistant.fds; io.tty = ioPersistant.tty; if (ioPersistant.entree) io.entree = ioPersistant.entree; }
     const pousserSecurise = (t) => { try { pousser('erreur', t); } catch { /* sortie trop longue : rien de plus */ } };
     let code = 0;
     const erreur = (m) => { const sg = { flux: 'erreur', texte: `${m}\n` }; segmentsSortie.push(sg); surSegment?.(sg); };

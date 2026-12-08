@@ -357,16 +357,18 @@ function lexer(src) {
       if (v !== null) { jetons.push({ k: 'op', v, ligne }); i += v.length; continue; }
     }
     // redirections : n> n>> n< n>&m &> &>> << <<- <<<  (« <( » et « >( » sont des substitutions de processus : des mots)
-    const r = (c === '<' || c === '>') && src[i + 1] === '(' ? null : /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
+    // « {fd}> fichier » : bash choisit un descripteur libre (10 ou plus) et le met dans la variable `fd`
+    const vf = c === '{' ? /^\{([A-Za-z_][A-Za-z_0-9]*)\}(?=[<>])(?!<\(|>\()/.exec(src.slice(i, i + 80)) : null;
+    const r = vf ? /^()(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)/.exec(src.slice(i + vf[0].length, i + vf[0].length + 8)) : (c === '<' || c === '>') && src[i + 1] === '(' ? null : /^(\d*)(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)/.exec(src.slice(i, i + 8));
     if (r) {
-      i += r[0].length;
+      i += r[0].length + (vf ? vf[0].length : 0);
       const op = r[2] === '>|' ? '>' : r[2];
       const fd = r[1] === '' ? (op[0] === '<' ? 0 : 1) : Number(r[1]);
       while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
       if (i >= n || '\n|&;()'.includes(src[i]) || ((src[i] === '<' || src[i] === '>') && src[i + 1] !== '(')) echec('syntaxe', i >= n ? '' : (src[i] === '\n' ? 'newline' : src[i]), i >= n);
       const mot = lireMot(src, i, 'cmd');
       i = mot.fin;
-      const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne, forcer: r[2] === '>|' };
+      const jeton = { k: 'redir', fd, op, cible: mot.parts, ligne, forcer: r[2] === '>|', varfd: vf ? vf[1] : null };
       if (op === '<<' || op === '<<-') {
         jeton.cible = null;
         heredocs.push({ jeton, delim: mot.parts.map((p) => p.s ?? '').join(''), cite: mot.parts.some((p) => p.q !== 'n'), strip: op === '<<-' });
@@ -465,14 +467,14 @@ function analyserJetons(jetons, src) {
     return [mots, ...redirs].filter((x) => x !== '').join(' ');
   }
   function texteRedir(j) {
-    const m = /^(\d*)(&>>|&>|>>|>&|>\||>|<<<|<<-|<<|<&|<)\s*([\s\S]*)$/.exec(src.slice(j.d, j.f).trim());
+    const m = /^(\d*|\{[A-Za-z_][A-Za-z_0-9]*\})(&>>|&>|>>|>&|>\||<>|>|<<<|<<-|<<|<&|<)\s*([\s\S]*)$/.exec(src.slice(j.d, j.f).trim());
     if (!m) return src.slice(j.d, j.f).trim();
     const [, fd, op, reste] = m;
     if (op === '>&' || op === '<&') return `${fd || (op === '>&' ? '1' : '0')}${op}${reste}`;
     if (op === '<<' || op === '<<-') return `${fd}${op}${reste}\n${j.brutCorps ?? ''}${j.delimBrut ?? reste}\n`;
     return `${fd}${op} ${reste}`;
   }
-  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, forcer: t.forcer === true, texte: texteRedir(t) });
+  const jetonRedir = (t) => ({ fd: t.fd, op: t.op, cible: t.cible, corps: t.corps ?? null, ligne: t.ligne, forcer: t.forcer === true, varfd: t.varfd ?? null, texte: texteRedir(t) });
 
   function commande() {
     const t = pk();

@@ -26,5 +26,17 @@
  {
   "script": "echo a\necho b\necho c\nfc -ln -2 -1\nfc -l 1 1\nfc -s b=q 2\nfc -s nosuch\nfc -l nosuch\nfc -e - echo",
   "attendu": "a\nb\nc\n\t echo b\n\t echo c\n1\t echo a\necho q\nq\nfc: no command found\nfc: no command found\necho q\nq\n"
+ },
+ {
+  "script": "exec 3>f1\necho a >&3\necho b >&3\nexec 3>&-\ncat f1",
+  "attendu": "a\nb\n"
+ },
+ {
+  "script": "exec 3>&1\nexec >f2\necho hidden\necho hidden2\nexec >&3 3>&-\ncat f2\necho visible",
+  "attendu": "hidden\nhidden2\nvisible\n"
+ },
+ {
+  "script": "exec {fd}>f3\necho \"fd=$fd\"\necho v >&$fd\nexec {fd}>&-\ncat f3",
+  "attendu": "fd=10\nv\n"
  }
 ]
