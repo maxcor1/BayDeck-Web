@@ -1,0 +1,62 @@
+[
+ {
+  "src": "{ touch a; u=$(id -un); g=$(id -gn); chown $u a -v; chown $u:$g a -v; chown :$g a -v; chown $u: a -v; chown $u a -c; echo \"[$?]\"\n} | cat",
+  "sortie": "ownership of 'a' retained as dev\nownership of 'a' retained as dev:dev\nownership of 'a' retained as dev:dev\nownership of 'a' retained as dev:dev\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; g=$(id -gn); chown root a; echo \"[$?]\"; chown root:$g a; echo \"[$?]\"; chown 1234 a; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; u=$(id -un); chown $u:root a; echo \"[$?]\"; chown nosuch a; echo \"[$?]\"; chown $u:nosuch a; echo \"[$?]\"; chown :nosuch a; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; chown $(id -u) a -v; chown $(id -un); echo \"[$?]\"; chown; echo \"[$?]\"\n} | cat",
+  "sortie": "ownership of 'a' retained as dev\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ u=$(id -un); chown $u nofile; echo \"[$?]\"; chown -f $u nofile; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; u=$(id -un); chown -R $u a; echo \"[$?]\"; chown --reference=a a -v; chown --reference=nofile a; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\nownership of 'a' retained as dev:dev\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; g=$(id -gn); chgrp $g a -v; chgrp root a; echo \"[$?]\"; chgrp nosuch a; echo \"[$?]\"; chgrp $g nofile; echo \"[$?]\"\n} | cat",
+  "sortie": "group of 'a' retained as dev\n[1]\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ g=$(id -gn); chgrp $g; echo \"[$?]\"; chgrp; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; g=$(id -gn); chgrp -c $g a; chgrp --reference=a a -v\n} | cat",
+  "sortie": "group of 'a' retained as dev\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; chown -x a; echo \"[$?]\"; chown --foo a; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; sync; echo \"[$?]\"; sync a; sync -d a; sync -f a; sync -d; echo \"[$?]\"; sync nofile; echo \"[$?]\"; sync -df a; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n[1]\n[1]\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ touch a; u=$(id -un); g=$(id -gn); chown $u.$g a -v; chown '' a -v; chown -h $u a -v; chown $u a a -v\n} | cat",
+  "sortie": "ownership of 'a' retained as dev:dev\nownership of 'a' retained\nownership of 'a' retained as dev\nownership of 'a' retained as dev\nownership of 'a' retained as dev\n",
+  "code": 0
+ }
+]

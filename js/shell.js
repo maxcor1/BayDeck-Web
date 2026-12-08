@@ -2,13 +2,16 @@
 // qui lit les scripts (variables, tubes, redirections, if/for/while, fonctions…). AUCUN programme n'est lancé : tout est écrit ici en
 // JavaScript. Fonctions sans page web, testées avec `node --test`. Les messages viennent d'un objet de textes (voir textes-terminal-*.js).
 
-import { normaliser, parent, nomDe, joindre, ErreurDisque } from './disque.js';
+import { normaliser, parent, nomDe, joindre, ErreurDisque, LIMITES } from './disque.js';
 import { decoderBrut } from './texte.js';
 import { creerCommandesTexte } from './shell-commandes-texte.js';
 import { analyserOptionsCat, catTexte, lireDate, formaterDate } from './shell-texte.js';
 import { analyserOptionsTouch, lireStampTouch } from './shell-touch.js';
 import { analyserOptionsCmp, comparerCmp } from './shell-cmp.js';
 import { creerCommandesGnu } from './shell-commandes-gnu.js';
+import { creerCommandesDd } from './shell-commandes-dd.js';
+import { creerCommandesEtat } from './shell-commandes-etat.js';
+import { creerNumfmt } from './shell-numfmt.js';
 import { creerCommandesGnuTexte } from './shell-commandes-gnu-texte.js';
 import { comparateurNoms } from './shell-aides.js';
 import { lireOptions, lireTabulations, developperTabs, reduireTabs, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin } from './shell-outils-gnu.js';
@@ -97,15 +100,34 @@ export function creerShell(optionsShell) {
     }
   };
   const dossierOuvert = (c) => { traversee(c); const p = parent(c); if (p !== '/' && disqueReel.type(p) === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`, { chemin: p }); if (p !== '/' && !(droit(p, 2) && droit(p, 1))) refuser(c); }; // créer, supprimer ou renommer : écrire dans le dossier
+  // Les fichiers spéciaux de /dev : ils n'existent pas sur le disque virtuel, mais les commandes les lisent et y écrivent comme sous Linux.
+  const PERIPHERIQUES = { '/dev/null': { majeur: 1, mineur: 3, octets: 0 }, '/dev/zero': { majeur: 1, mineur: 5, octets: 262144 }, '/dev/random': { majeur: 1, mineur: 8, octets: 4096 }, '/dev/urandom': { majeur: 1, mineur: 9, octets: 262144 }, '/dev/tty': { majeur: 5, mineur: 0, octets: 0 } };
+  const estPeriph = (c) => { try { return Boolean(disque.info(c).peripherique); } catch { return false; } };
+  const periph = (c) => (Object.hasOwn(PERIPHERIQUES, c) && !disqueReel.existe(c) ? PERIPHERIQUES[c] : null);
+  const dossierDev = (c) => c === '/dev' && !disqueReel.existe('/dev');
+  const octetsPeriph = (c) => {
+    const p = PERIPHERIQUES[c]; const r = new Uint8Array(p.octets);
+    if (c === '/dev/urandom' || c === '/dev/random') for (let i = 0; i < r.length; i += 65536) crypto.getRandomValues(r.subarray(i, Math.min(i + 65536, r.length)));
+    for (let i = 0; i < r.length; i++) r[i] &= 0x7f; // les flux du terminal sont du texte : des octets ASCII seulement
+    return r;
+  };
+  const infoPeriph = (c) => ({ chemin: c, nom: c.slice(5), type: 'fichier', taille: 0, modifie: new Date(maintenant()).getTime(), mode: 0o666, liens: 1, peripherique: { majeur: PERIPHERIQUES[c].majeur, mineur: PERIPHERIQUES[c].mineur }, lien: false, cible: null });
   const disque = new Proxy(disqueReel, {
     get(cible, cle) {
       const v = Reflect.get(cible, cle);
       if (typeof v !== 'function') return v;
+      if (cle === 'existe') return (c) => periph(c) !== null || dossierDev(c) || (fantomes.size > 0 && fantomes.has(c)) || v.call(cible, c);
+      if (cle === 'type') return (c) => (periph(c) ? 'fichier' : dossierDev(c) ? 'dossier' : fantomes.size > 0 && fantomes.has(c) ? 'fichier' : v.call(cible, c));
+      if (cle === 'info' || cle === 'infoLien') return (c) => (periph(c) ? infoPeriph(c) : dossierDev(c) ? { chemin: '/dev', nom: 'dev', type: 'dossier', taille: 0, modifie: new Date(maintenant()).getTime(), mode: 0o755, liens: 2, lien: false, cible: null } : v.call(cible, c));
+      if (cle === 'mode') return (c) => (periph(c) ? 0o666 : dossierDev(c) ? 0o755 : v.call(cible, c));
+      if (cle === 'inode') return (c) => (periph(c) || dossierDev(c) ? 100 + Object.keys(PERIPHERIQUES).indexOf(c) : v.call(cible, c));
+      if (cle === 'cheminReel') return (c, o) => (periph(c) || dossierDev(c) ? c : v.call(cible, c, o));
       // Les droits (chmod) ne comptent que pour le terminal : l'explorateur et l'éditeur, eux, n'en tiennent pas compte.
-      if (cle === 'lire') return (c) => { if (fantomes.has(c)) return fantomes.get(c).octets; traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
-      if (cle === 'lister') return (c) => { traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
+      if (cle === 'lire') return (c) => { if (periph(c)) return octetsPeriph(c); if (dossierDev(c)) throw new ErreurDisque('dossier', c, { chemin: c }); if (fantomes.has(c)) return fantomes.get(c).octets; traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
+      if (cle === 'lister') return (c) => { if (dossierDev(c)) return Object.keys(PERIPHERIQUES).map(infoPeriph); traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
       if (cle === 'ecrire') {
         return async (c, contenu, opts) => {
+          if (periph(c)) return undefined; // /dev/null et les autres avalent ce qu'on leur écrit
           const f = fantomes.get(c);
           if (f) { f.octets = typeof contenu === 'string' ? encodeur.encode(contenu) : contenu; return undefined; }
           if (cible.existe(c)) { traversee(c); if (!droit(c, 2)) refuser(c); } else dossierOuvert(c);
@@ -115,9 +137,6 @@ export function creerShell(optionsShell) {
       if (cle === 'creerDossier') return async (c, opts) => { dossierOuvert(c); return v.call(cible, c, opts?.mode === undefined && umaskShell !== 0o022 ? { ...opts, mode: 0o777 & ~umaskShell } : opts); };
       if (cle === 'supprimer' || cle === 'creerLien' || cle === 'creerLienDur') return async (...a) => { dossierOuvert(cle === 'creerLien' ? a[1] : cle === 'creerLienDur' ? a[1] : a[0]); return v.apply(cible, a); };
       if (cle === 'renommer') return async (a, n) => { dossierOuvert(a); dossierOuvert(n); return v.call(cible, a, n); };
-      if (fantomes.size === 0) return v.bind(cible);
-      if (cle === 'existe') return (c) => fantomes.has(c) || v.call(cible, c);
-      if (cle === 'type') return (c) => (fantomes.has(c) ? 'fichier' : v.call(cible, c));
       return v.bind(cible);
     },
   });
@@ -175,6 +194,7 @@ export function creerShell(optionsShell) {
     const c = chemin(arg);
     if (!existe(c)) { sortie.err(T.erreurs.introuvable(nomCmd, montrer(arg))); return null; }
     if (type(c) === 'dossier') { sortie.err(T.erreurs.estDossier(nomCmd, montrer(arg))); return null; }
+    if (estPeriph(c)) return new TextDecoder().decode(lireOctets(c)); // /dev/zero : des caractères NUL, pas un fichier binaire à refuser
     const lu = decoderBrut(lireOctets(c), 50 * 1024 * 1024);
     if (lu.binaire) { sortie.err(lu.raison === 'trop-gros' ? T.erreurs.autre(nomCmd, `${montrer(arg)} : trop gros`) : T.erreurs.binaire(nomCmd, montrer(arg))); return null; }
     return lu.texte;
@@ -292,8 +312,8 @@ export function creerShell(optionsShell) {
     const date = (ms) => formaterDate(new Date(ms || 0), '%F %T.%N %z'); // l'heure locale, comme stat
     const taille = i.type === 'dossier' ? 4096 : i.taille;
     const inode = (() => { try { return String(disque.inode(i.chemin ?? '/')); } catch { return '0'; } })();
-    const genre = i.lien ? 'symbolic link' : i.type === 'dossier' ? 'directory' : i.taille === 0 ? 'regular empty file' : 'regular file';
-    const lettre = i.lien ? 'l' : i.type === 'dossier' ? 'd' : '-';
+    const genre = i.lien ? 'symbolic link' : i.peripherique ? 'character special file' : i.type === 'dossier' ? 'directory' : i.taille === 0 ? 'regular empty file' : 'regular file';
+    const lettre = i.lien ? 'l' : i.peripherique ? 'c' : i.type === 'dossier' ? 'd' : '-';
     const mode = i.mode ?? (i.type === 'dossier' ? 0o755 : 0o644);
     const code = (c) => ({
       n: arg, N: i.lien ? `${citerSiBesoin(arg)} -> ${citerSiBesoin(i.cible)}` : citerSiBesoin(arg), s: String(taille), F: genre, a: (mode & 0o7777).toString(8), A: `${lettre}${droitsTexte(mode)}`, h: String(i.liens ?? 1),
@@ -686,12 +706,13 @@ export function creerShell(optionsShell) {
       ctx.out(r.sortie);
     },
     stat(ctx) {
-      const args = [...ctx.args]; let format = null; let suivre = false; let terse = false; let sansLigne = false; const fichiers = []; let fin = false;
+      const args = [...ctx.args]; let format = null; let suivre = false; let terse = false; let sansLigne = false; let systemeFichiers = false; const fichiers = []; let fin = false;
       for (let k = 0; k < args.length; k++) {
         const a = args[k];
         if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
         if (a === '--') { fin = true; continue; }
-        if (a === '-L' || a === '--dereference') suivre = true;
+        if (a === '-f' || a === '--file-system') systemeFichiers = true;
+        else if (a === '-L' || a === '--dereference') suivre = true;
         else if (a === '-t' || a === '--terse') terse = true;
         else if (a === '-c' || a === '--format') format = args[++k] ?? '';
         else if (a.startsWith('--format=')) format = a.slice(9);
@@ -701,6 +722,18 @@ export function creerShell(optionsShell) {
         else { ctx.err(T.erreurs.option('stat', a)); ctx.code = 1; return; }
       }
       if (fichiers.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
+      if (systemeFichiers) { // -f : l'état du « système de fichiers » : le disque virtuel (blocs de 4 Kio, taille et nombre de fichiers limités)
+        const blocs = Math.floor(LIMITES.octetsTotal / 4096); const utilises = Math.ceil((disque.octets ?? 0) / 4096); const libres = Math.max(0, blocs - utilises);
+        const inodes = LIMITES.nombre; const inodesLibres = Math.max(0, inodes - (disque.noeuds?.size ?? 0));
+        for (const arg of fichiers) {
+          if (!existe(chemin(arg))) { ctx.err(T.erreurs.autre('stat', `cannot read file system information for ${citerNom(arg)}: No such file or directory`)); ctx.code = 1; continue; }
+          const v = { a: libres, b: blocs, c: inodes, d: inodesLibres, f: libres, i: '6465767374617469', l: 255, n: arg, s: 4096, S: 4096, t: 'ef53', T: 'ext2/ext3' };
+          if (terse && format === null) format = '%n %i %l %t %s %S %b %f %a %c %d';
+          if (format !== null) { ctx.out(`${format.replace(/%(.)/g, (m, c) => (c === '%' ? '%' : Object.hasOwn(v, c) ? String(v[c]) : m))}${sansLigne ? '' : '\n'}`); continue; }
+          ctx.out(`  File: ${arg}\n    ID: ${v.i} Namelen: ${String(v.l).padEnd(8)}Type: ${v.T}\nBlock size: ${String(v.s).padEnd(11)}Fundamental block size: ${v.S}\nBlocks: Total: ${String(v.b).padEnd(10)} Free: ${String(v.f).padEnd(10)} Available: ${v.a}\nInodes: Total: ${String(v.c).padEnd(10)} Free: ${v.d}\n`);
+        }
+        return;
+      }
       for (const arg of fichiers) {
         const c = chemin(arg);
         const l = suivre ? null : infoLien(c);
@@ -745,7 +778,7 @@ export function creerShell(optionsShell) {
     lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils), creerCommandesGnuTexte(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils), creerCommandesGnuTexte(outils), creerCommandesDd(outils), creerCommandesEtat(outils), creerNumfmt(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {

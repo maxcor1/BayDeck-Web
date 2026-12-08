@@ -148,6 +148,8 @@ export function creerCommandesTexte(o) {
     const L = longues('sort', ctx.args, tableSort, ctx);
     if (!L) return;
     const K = prendre(L.args, 'k');
+    const finOptions = K.args.indexOf('--') < 0 ? K.args.length : K.args.indexOf('--');
+    if (K.args.slice(0, finOptions).some((a) => /^-[a-zA-Z]*k$/.test(a))) { ctx.err(T.erreurs.autre('sort', "option requires an argument -- 'k'")); ctx.err(T.erreurs.gnu.essayer('sort')); ctx.code = 2; return; }
     const op = options('sort', K.args, ['r', 'n', 'u', 'f', 'b', 'h', 'V', 's', 'c', 'd', 'g'], ['t', 'o'], ctx);
     if (!op) return;
     const cles = [];
@@ -235,9 +237,9 @@ export function creerCommandesTexte(o) {
   }
 
   function cut(ctx) {
-    const L = longues('cut', ctx.args, { fields: 'f', delimiter: 'd', characters: 'c', bytes: 'b', 'only-delimited': 's', complement: '=complement', 'output-delimiter': '=sortie' }, ctx);
+    const L = longues('cut', ctx.args, { fields: 'f', delimiter: 'd', characters: 'c', bytes: 'b', 'only-delimited': 's', 'zero-terminated': 'z', complement: '=complement', 'output-delimiter': '=sortie' }, ctx);
     if (!L) return;
-    const op = options('cut', L.args, ['s'], ['f', 'd', 'c', 'b'], ctx);
+    const op = options('cut', L.args, ['s', 'z'], ['f', 'd', 'c', 'b'], ctx);
     if (!op) return;
     const modeCar = op.valeurs.c !== undefined || op.valeurs.b !== undefined;
     const spec = op.valeurs.f ?? op.valeurs.c ?? op.valeurs.b;
@@ -247,11 +249,13 @@ export function creerCommandesTexte(o) {
     const prendre1 = (i) => plages.some(([a, b]) => i >= a && i <= b) !== (L.speciales.complement === true);
     const sep = op.valeurs.d ?? '\t';
     const sortieSep = typeof L.speciales.sortie === 'string' ? L.speciales.sortie : sep;
+    const fin = op.opts.has('z') ? '\0' : '\n'; // -z : les enregistrements finissent par un octet nul
+    const decouper = (texte) => { if (fin === '\n') return lignesDe(texte); const l = texte.split('\0'); if (l.at(-1) === '') l.pop(); return l; };
     for (const e of entrees('cut', op.reste, ctx)) {
-      for (const ligne of lignesDe(e.texte)) {
-        if (modeCar) { ctx.out(`${[...ligne].filter((_, k) => prendre1(k + 1)).join('')}\n`); continue; }
-        if (!ligne.includes(sep)) { if (!op.opts.has('s')) ctx.out(`${ligne}\n`); continue; }
-        ctx.out(`${ligne.split(sep).filter((_, k) => prendre1(k + 1)).join(sortieSep)}\n`);
+      for (const ligne of decouper(e.texte)) {
+        if (modeCar) { ctx.out(`${[...ligne].filter((_, k) => prendre1(k + 1)).join('')}${fin}`); continue; }
+        if (!ligne.includes(sep)) { if (!op.opts.has('s')) ctx.out(`${ligne}${fin}`); continue; }
+        ctx.out(`${ligne.split(sep).filter((_, k) => prendre1(k + 1)).join(sortieSep)}${fin}`);
       }
     }
   }

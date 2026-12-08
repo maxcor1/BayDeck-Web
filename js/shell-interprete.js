@@ -1028,7 +1028,7 @@ export function creerInterprete(h) {
     switch (n.t) {
       case 'seq': return seq(n, io);
       case 'et': case 'ou': return etOu(n, io);
-      case 'pipe': return tube(n, io);
+      case 'pipe': return n.temps ? avecTemps(n, io) : tube(n, io);
       case 'simple': return fixerPipe(await simple(n, io));
       case 'fond': if (n.cmd.t === 'simple') await avantCommande(n.cmd.texte, io); return lancerFond(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
@@ -1083,6 +1083,28 @@ export function creerInterprete(h) {
     return g;
   }
 
+  /** `time [-p] pipeline` : le temps écoulé s'écrit sur la sortie d'erreur, au format de TIMEFORMAT (réglage par défaut de bash sans cette variable). */
+  async function avecTemps(n, io) {
+    const t0 = performance.now(); let code;
+    try { code = await tube(n, io); } finally {
+      const reel = (performance.now() - t0) / 1000;
+      const fmt = lire('TIMEFORMAT') ?? (n.temps.posix ? 'real %2R\nuser %2U\nsys %2S' : '\nreal\t%3lR\nuser\t%3lU\nsys\t%3lS');
+      if (fmt !== '') {
+        const valeurs = { R: reel, U: reel, S: 0 };
+        const texte = fmt.replace(/%(\d?)(l?)([RUSP%])/g, (m, prec, long, c) => {
+          if (c === '%') return '%';
+          if (c === 'P') return (reel > 0 ? 100 : 0).toFixed(Number(prec === '' ? 2 : prec));
+          const p = prec === '' ? 3 : Math.min(3, Number(prec));
+          const v = valeurs[c];
+          if (long === '') return v.toFixed(p);
+          const min = Math.floor(v / 60); const sec = v - min * 60;
+          return `${min}m${sec.toFixed(p)}s`;
+        });
+        io.err(`${texte}\n`);
+      }
+    }
+    return code;
+  }
   async function tube(n, io) {
     let entree = io.entree; const codes = [];
     for (let k = 0; k < n.cmds.length; k++) {
@@ -1128,7 +1150,8 @@ export function creerInterprete(h) {
     for (const v of items) {
       await verifier();
       if (!(await avantCommande(n.texte, io))) break;
-      affecter(n.nom, v);
+      const ref = refsActives ? refDe(n.nom) : null;
+      if (ref !== null) ref.cible = v; else affecter(n.nom, v); // une référence de nom change de cible à chaque tour (comme bash)
       const r = await corpsDeBoucle(n.corps, io);
       code = r.code; vars.set('?', String(code));
       if (r.stop) break;
@@ -1421,8 +1444,9 @@ export function creerInterprete(h) {
     return code;
   }
 
+  const peripherique = (p) => { try { return Boolean(h.disque.info(p).peripherique); } catch { return false; } };
   const hooksTest = () => ({
-    type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
+    type: (c) => { const p = h.chemin(c); return h.existe(p) ? (peripherique(p) ? 'peripherique' : h.type(p)) : null; },
     taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.disque.info(p).taille : 0; },
     lien: (c) => { const i = h.infoLien(h.chemin(c)); return i !== null && i.lien; },
     droit: (c, bit) => { const p = h.chemin(c); return h.existe(p) && h.droit(p, bit); },
@@ -1438,6 +1462,7 @@ export function creerInterprete(h) {
       vars.delete('BASH_REMATCH'); tabs.set('BASH_REMATCH', tab);
       return r !== null;
     },
+    nameref: (nom) => refsActives && refDe(nom) !== null,
     variable: (nom) => {
       const el = /^([A-Za-z_]\w*)\[(.*)\]$/s.exec(nom);
       if (!el) return lire(nom) !== undefined;

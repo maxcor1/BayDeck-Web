@@ -1,0 +1,62 @@
+[
+ {
+  "src": "{ x=1; [[ -R x ]]; echo $?; declare -n r=x; [[ -R r ]]; echo $?; [[ -v x ]]; echo $?\n} | cat",
+  "sortie": "1\n0\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ a=1; b=2; declare -n r; for r in a b; do echo $r; done\n} | cat",
+  "sortie": "1\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ stat -f . > /dev/null; echo $?\n} | cat",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "{ cut -z -d: -f1 <<< \"a:b\"\n} | cat",
+  "sortie": "a\u0000",
+  "code": 0
+ },
+ {
+  "src": "{ sort -k; echo $?\n} | cat",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a:b\\0c:d\\0' | cut -z -d: -f2 | od -c\n} | cat",
+  "sortie": "0000000   b  \\0   d  \\0\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a:b\\0c\\0' | cut -z -s -d: -f1 | od -c\n} | cat",
+  "sortie": "0000000   a  \\0\n0000002\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abc\\0def' | cut -z -c2 | od -c\n} | cat",
+  "sortie": "0000000   b  \\0   e  \\0\n0000004\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a:b\\0' | cut --zero-terminated -d: -f1 | od -c\n} | cat",
+  "sortie": "0000000   a  \\0\n0000002\n",
+  "code": 0
+ },
+ {
+  "src": "{ sort -k; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ sort -n -k; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '2\\n1\\n' | sort -nk1\n} | cat",
+  "sortie": "1\n2\n",
+  "code": 0
+ }
+]

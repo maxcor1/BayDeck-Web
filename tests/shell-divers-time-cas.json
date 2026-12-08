@@ -1,0 +1,97 @@
+[
+ {
+  "src": "{ TIMEFORMAT=fin; time true 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=fin; { time false; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "fin\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=; { time echo a; } 2>&1\n} | cat",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT='t'; { time echo a | cat; } 2>&1\n} | cat",
+  "sortie": "a\nt\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT='%%'; { time true; } 2>&1\n} | cat",
+  "sortie": "%\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT='a%Pb'; { time true; } 2>&1 | tr -d '0-9.' \n} | cat",
+  "sortie": "ab\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; { time { echo a; echo b; }; } 2>&1\n} | cat",
+  "sortie": "a\nb\nx\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; { time ! true; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "x\n[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; { time -p true; } 2>&1 | head -c 0; echo ok\n} | cat",
+  "sortie": "ok\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; { time; } 2>&1\n} | cat",
+  "sortie": "x\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; f() { time echo q; }; { f; } 2>&1\n} | cat",
+  "sortie": "q\nx\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; time true 2>/dev/null; echo done\n} | cat",
+  "sortie": "done\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; { time sleep 0; } 2>&1; echo \"[$?]\"\n} | cat",
+  "sortie": "x\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; (time echo sub) 2>&1\n} | cat",
+  "sortie": "sub\nx\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; { time true && echo and; } 2>&1\n} | cat",
+  "sortie": "x\nand\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo time; echo \"time\"; printf '%s\\n' time\n} | cat",
+  "sortie": "time\ntime\ntime\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT=x; { time echo a > /dev/null; } 2>&1\n} | cat",
+  "sortie": "x\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT='%R' ; { time true; } 2>&1 | grep -c '^[0-9]*\\.[0-9]\\{3\\}$'\n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ },
+ {
+  "src": "{ TIMEFORMAT='%lR'; { time true; } 2>&1 | grep -c '^[0-9]*m[0-9]*\\.[0-9]\\{3\\}s$'\n} | cat",
+  "sortie": "1\n",
+  "code": 0
+ }
+]

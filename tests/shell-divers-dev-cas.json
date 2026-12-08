@@ -1,0 +1,72 @@
+[
+ {
+  "src": "{ cat /dev/null; echo \"[$?]\"; echo hi | tee /dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\nhi\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo x > /dev/null; echo \"[$?]\"; echo x >> /dev/null; echo \"[$?]\"; cat < /dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n[0]\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ cp /dev/null x; wc -c x; ls\n} | cat",
+  "sortie": "0 x\nx\n",
+  "code": 0
+ },
+ {
+  "src": "{ wc -c /dev/null; wc -c < /dev/null\n} | cat",
+  "sortie": "0 /dev/null\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ head -c 3 /dev/zero | od -An -tx1\n} | cat",
+  "sortie": " 00 00 00\n",
+  "code": 0
+ },
+ {
+  "src": "{ head -c 4 /dev/urandom | wc -c; head -c 4 /dev/random | wc -c\n} | cat",
+  "sortie": "4\n4\n",
+  "code": 0
+ },
+ {
+  "src": "{ diff /dev/null /dev/null; echo \"[$?]\"; grep x /dev/null; echo \"[$?]\"; sort /dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n[1]\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ test -e /dev/null; echo $?; test -f /dev/null; echo $?; [ -c /dev/null ]; echo $?; [ -d /dev ]; echo $?; [ -s /dev/null ]; echo $?; [ -r /dev/null ] && [ -w /dev/null ]; echo $?\n} | cat",
+  "sortie": "0\n1\n0\n0\n1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ ls /dev/null /dev/zero\n} | cat",
+  "sortie": "/dev/null\n/dev/zero\n",
+  "code": 0
+ },
+ {
+  "src": "{ cat /dev/zero | head -c 2 | od -An -c\n} | cat",
+  "sortie": "  \\0  \\0\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi | cat /dev/null -\n} | cat",
+  "sortie": "hi\n",
+  "code": 0
+ },
+ {
+  "src": "{ ls /dev/nosuch; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ cat /dev; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ stat -c '%F' /dev/null\n} | cat",
+  "sortie": "character special file\n",
+  "code": 0
+ }
+]

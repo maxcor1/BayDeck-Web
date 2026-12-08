@@ -299,7 +299,7 @@ export function analyserMotBrut(texte, dq = false) {
 }
 
 // -------------------------------------------------------------------------------------------------- lexeur
-const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'for', 'select', 'in']);
+const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'time', 'for', 'select', 'in']);
 
 function lexer(src) {
   const n = src.length; let i = 0; let ligne = 1;
@@ -437,9 +437,15 @@ function analyserJetons(jetons, src) {
   }
 
   function tube() {
-    let nie = false;
+    let nie = false; let temps = null;
+    if (estMot(pk(), 'time')) { // « time [-p] [--] pipeline » : le temps pris est affiché sur la sortie d'erreur
+      p++; temps = { posix: false };
+      while (estMot(pk(), '-p')) { temps.posix = true; p++; }
+      if (estMot(pk(), '--')) p++;
+    }
     while (estMot(pk(), '!')) { nie = !nie; p++; }
-    const cmds = [commande()];
+    const fin = pk();
+    const cmds = [temps !== null && (fin === undefined || (fin.k === 'op' && [';', '&', '\n', ')', '&&', '||'].includes(fin.v)) || fin.k === 'nl') ? { t: 'simple', affectations: [], mots: [], redirs: [], texte: '', ligne: fin?.ligne ?? 1 } : commande()];
     while (estOp(pk(), '|') || estOp(pk(), '|&')) {
       if (estOp(pk(), '|&')) { // « a |& b » : « a 2>&1 | b »
         const dernier = cmds.at(-1);
@@ -447,7 +453,7 @@ function analyserJetons(jetons, src) {
       }
       p++; sauterLignes(); if (pk() === undefined) echec('syntaxe', '', true); cmds.push(commande());
     }
-    return cmds.length === 1 && !nie ? cmds[0] : { t: 'pipe', cmds, nie };
+    return cmds.length === 1 && !nie && temps === null ? cmds[0] : { t: 'pipe', cmds, nie, temps };
   }
 
   function redirections() {

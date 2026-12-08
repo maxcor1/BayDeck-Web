@@ -19697,6 +19697,8 @@ function creerCommandesTexte(o) {
     const L = longues('sort', ctx.args, tableSort, ctx);
     if (!L) return;
     const K = prendre(L.args, 'k');
+    const finOptions = K.args.indexOf('--') < 0 ? K.args.length : K.args.indexOf('--');
+    if (K.args.slice(0, finOptions).some((a) => /^-[a-zA-Z]*k$/.test(a))) { ctx.err(T.erreurs.autre('sort', "option requires an argument -- 'k'")); ctx.err(T.erreurs.gnu.essayer('sort')); ctx.code = 2; return; }
     const op = options('sort', K.args, ['r', 'n', 'u', 'f', 'b', 'h', 'V', 's', 'c', 'd', 'g'], ['t', 'o'], ctx);
     if (!op) return;
     const cles = [];
@@ -19784,9 +19786,9 @@ function creerCommandesTexte(o) {
   }
 
   function cut(ctx) {
-    const L = longues('cut', ctx.args, { fields: 'f', delimiter: 'd', characters: 'c', bytes: 'b', 'only-delimited': 's', complement: '=complement', 'output-delimiter': '=sortie' }, ctx);
+    const L = longues('cut', ctx.args, { fields: 'f', delimiter: 'd', characters: 'c', bytes: 'b', 'only-delimited': 's', 'zero-terminated': 'z', complement: '=complement', 'output-delimiter': '=sortie' }, ctx);
     if (!L) return;
-    const op = options('cut', L.args, ['s'], ['f', 'd', 'c', 'b'], ctx);
+    const op = options('cut', L.args, ['s', 'z'], ['f', 'd', 'c', 'b'], ctx);
     if (!op) return;
     const modeCar = op.valeurs.c !== undefined || op.valeurs.b !== undefined;
     const spec = op.valeurs.f ?? op.valeurs.c ?? op.valeurs.b;
@@ -19796,11 +19798,13 @@ function creerCommandesTexte(o) {
     const prendre1 = (i) => plages.some(([a, b]) => i >= a && i <= b) !== (L.speciales.complement === true);
     const sep = op.valeurs.d ?? '\t';
     const sortieSep = typeof L.speciales.sortie === 'string' ? L.speciales.sortie : sep;
+    const fin = op.opts.has('z') ? '\0' : '\n'; // -z : les enregistrements finissent par un octet nul
+    const decouper = (texte) => { if (fin === '\n') return lignesDe(texte); const l = texte.split('\0'); if (l.at(-1) === '') l.pop(); return l; };
     for (const e of entrees('cut', op.reste, ctx)) {
-      for (const ligne of lignesDe(e.texte)) {
-        if (modeCar) { ctx.out(`${[...ligne].filter((_, k) => prendre1(k + 1)).join('')}\n`); continue; }
-        if (!ligne.includes(sep)) { if (!op.opts.has('s')) ctx.out(`${ligne}\n`); continue; }
-        ctx.out(`${ligne.split(sep).filter((_, k) => prendre1(k + 1)).join(sortieSep)}\n`);
+      for (const ligne of decouper(e.texte)) {
+        if (modeCar) { ctx.out(`${[...ligne].filter((_, k) => prendre1(k + 1)).join('')}${fin}`); continue; }
+        if (!ligne.includes(sep)) { if (!op.opts.has('s')) ctx.out(`${ligne}${fin}`); continue; }
+        ctx.out(`${ligne.split(sep).filter((_, k) => prendre1(k + 1)).join(sortieSep)}${fin}`);
       }
     }
   }
@@ -21077,7 +21081,7 @@ function creerCommandesFichiers(o) {
         const dossier = e.type === 'dossier';
         const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
         const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? sousDossiers(e.chemin) : 0) : (e.liens ?? 1);
-        return { e, perm: `${e.lien ? 'l' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
+        return { e, perm: `${e.lien ? 'l' : e.peripherique ? 'c' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: e.peripherique ? `${e.peripherique.majeur}, ${e.peripherique.mineur}` : op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
       });
       const w = (k) => Math.max(...lignes.map((l) => l[k].length));
       const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
@@ -21112,7 +21116,7 @@ function creerCommandesFichiers(o) {
       const barre = arg.length > 1 && arg.endsWith('/'); // « lien/ » : le dossier visé, pas le lien
       if (li?.lien && !((suivreArgs || barre) && existe(c))) { fichiers.push({ ...entreeDe({ ...li, nom: arg }), nom: arg, chemin: c }); continue; }
       if (type(c) === 'dossier' && !op.opts.has('d')) dossiers.push({ arg, c });
-      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null }); }
+      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null, peripherique: i.peripherique }); }
     }
     afficher(trier(fichiers), false);
     const titres = cibles.length > 1 || op.opts.has('R');
@@ -21888,6 +21892,852 @@ function creerCommandesGnu(o) {
 }
 return { citer, citerToujours, outilsLecture, creerCommandesGnu };
 };
+__defs['js/shell-commandes-dd.js'] = () => {
+// dd, install, sync, chown, chgrp : les commandes « système » de coreutils qui touchent aux fichiers.
+// Options, messages (en anglais, comme GNU) et codes de sortie : coreutils 9.12, comparés au vrai outil (tests/shell-divers-dd-cas.json).
+// Le disque simulé n'a qu'un utilisateur : chown et chgrp vérifient les noms mais ne changent rien (voir leur commentaire).
+// (--help et --version : voir js/textes-gnu-aide.js, géré par l'interpréteur.)
+
+const { lireOptions } = __m('js/shell-outils-gnu.js');
+const { outilsLecture, citerToujours, citer } = __m('js/shell-commandes-gnu.js');
+const { parent } = __m('js/disque.js');
+const { analyserMode, appliquerMode } = __m('js/shell-chmod.js');
+
+const encodeur = new TextEncoder(); const decodeur = new TextDecoder();
+
+/** « 2K », « 1M », « 3x4 », « 5kB »… (suffixes de dd) → un nombre, ou null. */
+function nombreDd(texte) {
+  const MULT = { c: 1, w: 2, b: 512, kB: 1000, K: 1024, KiB: 1024, k: 1024, MB: 1e6, M: 1048576, MiB: 1048576, GB: 1e9, G: 1073741824, GiB: 1073741824, TB: 1e12, T: 1099511627776, TiB: 1099511627776, PB: 1e15, P: 1125899906842624, PiB: 1125899906842624 };
+  let total = 1;
+  for (const facteur of texte.split('x')) {
+    const m = /^(\d+)([A-Za-z]*)$/.exec(facteur);
+    if (!m) return null;
+    if (m[2] !== '' && !Object.hasOwn(MULT, m[2])) return null;
+    total *= Number(m[1]) * (m[2] === '' ? 1 : MULT[m[2]]);
+  }
+  return Number.isSafeInteger(total) ? total : null;
+}
+
+/** La taille à la façon de dd : un chiffre après la virgule sous 10, sinon entière ; arrondie au plus proche. */
+function humain(n, base, unites) {
+  let v = n; let k = 0;
+  while (v >= base && k < unites.length - 1) { v /= base; k++; }
+  const t = v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v));
+  return `${t} ${unites[k]}`;
+}
+const SI = ['B', 'kB', 'MB', 'GB', 'TB', 'PB', 'EB'];
+const IEC = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB'];
+/** « %g » du langage C : 6 chiffres significatifs, sans zéros inutiles. */
+function formeG(x) {
+  if (x === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  if (e < -4 || e >= 6) return x.toExponential(5).replace(/\.?0+e/, 'e').replace(/e([+-])(\d)$/, 'e$10$2');
+  return String(Number(x.toPrecision(6)));
+}
+
+const CONV = new Set(['ascii', 'ebcdic', 'ibm', 'block', 'unblock', 'lcase', 'ucase', 'sparse', 'swab', 'sync', 'excl', 'nocreat', 'notrunc', 'noerror', 'fdatasync', 'fsync']);
+const FLAGS = new Set(['append', 'direct', 'directory', 'dsync', 'sync', 'fullblock', 'nonblock', 'noatime', 'nocache', 'noctty', 'nofollow', 'count_bytes', 'skip_bytes', 'seek_bytes', 'binary', 'text']);
+
+function creerCommandesDd(o) {
+  const { T, chemin, existe, type, lireOctets, disque, maintenant } = o;
+  const { err, essayer, texteDisque } = outilsLecture(o);
+  const comptes = () => new Set(['root', o.env.get('USER') ?? 'dev', 'nobody']);
+
+  // ===================================================================================================== dd
+  async function dd(ctx) {
+    const echec = (m, aide) => { err(ctx, 'dd', m); if (aide) essayer(ctx, 'dd'); ctx.code = 1; };
+    const reglages = { if: null, of: null, ibs: 512, obs: 512, bs: null, cbs: 0, count: null, skip: 0, seek: 0, conv: new Set(), status: 'defaut', iflag: new Set(), oflag: new Set() };
+    for (const a of ctx.args) {
+      const i = a.indexOf('=');
+      const nom = i < 0 ? a : a.slice(0, i); const v = i < 0 ? '' : a.slice(i + 1);
+      if (i < 0 || !['if', 'of', 'ibs', 'obs', 'bs', 'cbs', 'count', 'skip', 'seek', 'iseek', 'oseek', 'conv', 'status', 'iflag', 'oflag'].includes(nom)) { echec(`unrecognized operand ${citerToujours(a)}`, true); return; }
+      if (nom === 'if' || nom === 'of') { reglages[nom] = v; continue; }
+      if (nom === 'conv') {
+        for (const c of v.split(',')) { if (!CONV.has(c)) { echec(`invalid conversion: ‘${c}’`, true); return; } reglages.conv.add(c); }
+        continue;
+      }
+      if (nom === 'iflag' || nom === 'oflag') {
+        for (const c of v.split(',')) { if (!FLAGS.has(c)) { echec(`invalid ${nom === 'iflag' ? 'input' : 'output'} flag: ‘${c}’`, true); return; } reglages[nom].add(c); }
+        continue;
+      }
+      if (nom === 'status') {
+        if (!['none', 'noxfer', 'progress'].includes(v)) { echec(`invalid status level: ‘${v}’`, true); return; }
+        reglages.status = v; continue;
+      }
+      const m = /^(.*?)(B?)$/.exec(v); // « 4B » (count, skip, seek) : des octets plutôt que des blocs
+      let n = nombreDd(v);
+      let octets = false;
+      if (n === null && ['count', 'skip', 'seek', 'iseek', 'oseek'].includes(nom) && m[2] === 'B') { n = nombreDd(m[1]); octets = n !== null; }
+      if (n === null || (['bs', 'ibs', 'obs', 'cbs'].includes(nom) && n === 0 && nom !== 'cbs')) { echec(`invalid number: '${v}'`); return; }
+      const cle = nom === 'iseek' ? 'skip' : nom === 'oseek' ? 'seek' : nom;
+      reglages[cle] = octets ? { octets: n } : n;
+    }
+    const exclusifs = [[['ascii', 'ebcdic', 'ibm'], 'cannot combine any two of {ascii,ebcdic,ibm}'], [['lcase', 'ucase'], 'cannot combine lcase and ucase'], [['block', 'unblock'], 'cannot combine block and unblock'], [['excl', 'nocreat'], 'cannot combine excl and nocreat']];
+    for (const [liste, m] of exclusifs) if (liste.filter((c) => reglages.conv.has(c)).length > 1) { echec(m, false); return; }
+    if (reglages.bs !== null) { reglages.ibs = reglages.bs; reglages.obs = reglages.bs; }
+    const { ibs, obs, conv } = reglages;
+    const nombre = (x, unite) => (x !== null && typeof x === 'object' ? x.octets : x * unite);
+    const octetsPasses = nombre(reglages.skip, ibs);
+    const octetsDecales = nombre(reglages.seek, obs);
+    const compteEnOctets = reglages.iflag.has('count_bytes') || (reglages.count !== null && typeof reglages.count === 'object');
+
+    // l'entrée
+    let entree;
+    let erreurLecture = null;
+    if (reglages.if === null || reglages.if === '') entree = encodeur.encode(ctx.stdin ?? '');
+    else {
+      const c = chemin(reglages.if);
+      if (!existe(c)) { echec(`failed to open ${citerToujours(reglages.if)}: No such file or directory`); return; }
+      if (type(c) === 'dossier') { entree = new Uint8Array(); erreurLecture = `error reading ${citerToujours(reglages.if)}: Is a directory`; } else {
+        try {
+          if (c === '/dev/zero' || c === '/dev/urandom' || c === '/dev/random') {
+            const besoin = reglages.count === null ? 262144 : Math.min(compteEnOctets ? nombre(reglages.count, 1) : nombre(reglages.count, ibs), 1 << 26) + octetsPasses;
+            entree = new Uint8Array(besoin);
+            if (c !== '/dev/zero') for (let k = 0; k < besoin; k += 65536) { globalThis.crypto.getRandomValues(entree.subarray(k, Math.min(k + 65536, besoin))); }
+            if (c !== '/dev/zero') for (let k = 0; k < besoin; k++) entree[k] &= 0x7f;
+          } else entree = lireOctets(c);
+        } catch (e) { echec(`failed to open ${citerToujours(reglages.if)}: ${texteDisque(e)}`); return; }
+      }
+    }
+    // la sortie : on ne la touche qu'une fois l'entrée ouverte, comme dd
+    let base = new Uint8Array(); let cible = null; let existait = false;
+    if (reglages.of !== null && reglages.of !== '') {
+      cible = chemin(reglages.of);
+      existait = existe(cible);
+      if (existait && type(cible) === 'dossier') { echec(`failed to open ${citerToujours(reglages.of)}: Is a directory`); return; }
+      if (existait && conv.has('excl')) { echec(`failed to open ${citerToujours(reglages.of)}: File exists`); return; }
+      if (!existait && conv.has('nocreat')) { echec(`failed to open ${citerToujours(reglages.of)}: No such file or directory`); return; }
+      if (!existait && parent(cible) !== '/' && !existe(parent(cible))) { echec(`failed to open ${citerToujours(reglages.of)}: No such file or directory`); return; }
+      if (existait && cible !== '/dev/null') {
+        const actuel = lireOctets(cible);
+        base = conv.has('notrunc') ? actuel : octetsDecales > 0 ? actuel.slice(0, octetsDecales) : new Uint8Array(); // sans notrunc, le fichier est coupé à la position de seek
+      }
+    }
+
+    // la copie
+    const debut = globalThis.performance.now();
+    const morceaux = []; let entreePleins = 0; let entreePartiels = 0;
+    let lu = Math.min(octetsPasses, entree.length);
+    let pos = lu;
+    const limiteOctets = reglages.count === null ? Infinity : compteEnOctets ? nombre(reglages.count, 1) : null;
+    const limiteBlocs = reglages.count === null || limiteOctets !== null ? Infinity : reglages.count;
+    let restant = limiteOctets ?? Infinity; let blocs = 0;
+    while (pos < entree.length && blocs < limiteBlocs && restant > 0 && erreurLecture === null) {
+      const taille = Math.min(ibs, entree.length - pos, restant);
+      let bloc = entree.slice(pos, pos + taille); pos += taille; blocs++; restant -= taille;
+      if (taille === ibs) entreePleins++; else entreePartiels++;
+      if (taille < ibs && conv.has('sync')) { const plein = new Uint8Array(ibs); if (conv.has('block') || conv.has('unblock')) plein.fill(0x20); plein.set(bloc); bloc = plein; }
+      if (conv.has('swab')) { const s = bloc.slice(); for (let k = 0; k + 1 < s.length; k += 2) { s[k] = bloc[k + 1]; s[k + 1] = bloc[k]; } bloc = s; }
+      if (conv.has('ucase') || conv.has('lcase')) bloc = bloc.map((x) => (conv.has('ucase') ? (x >= 97 && x <= 122 ? x - 32 : x) : (x >= 65 && x <= 90 ? x + 32 : x)));
+      morceaux.push(bloc);
+    }
+    if (reglages.count !== null && typeof reglages.count !== 'object' && !compteEnOctets && reglages.count === 0) { /* rien n'est lu */ }
+    let donnees = concat(morceaux);
+    const cbs = reglages.cbs;
+    if (conv.has('block') && cbs > 0) {
+      const texte = decodeur.decode(donnees); const sortie = [];
+      for (const ligne of texte.split('\n')) { if (ligne === '' && texte.endsWith('\n') && ligne === texte.split('\n').at(-1)) continue; sortie.push(ligne.slice(0, cbs).padEnd(cbs, ' ')); }
+      donnees = encodeur.encode(sortie.join(''));
+    } else if (conv.has('unblock') && cbs > 0) {
+      const sortie = [];
+      for (let k = 0; k < donnees.length; k += cbs) sortie.push(decodeur.decode(donnees.slice(k, k + cbs)).replace(/ +$/, ''));
+      donnees = encodeur.encode(sortie.map((x) => `${x}\n`).join(''));
+    }
+    // la sortie par blocs de obs : les blocs complets, puis le reste
+    let sortiePleins; let sortiePartiels;
+    if (reglages.bs !== null && !conv.has('block') && !conv.has('unblock')) { sortiePleins = entreePleins; sortiePartiels = entreePartiels; } else { sortiePleins = Math.floor(donnees.length / obs); sortiePartiels = donnees.length % obs === 0 ? 0 : 1; }
+
+    if (cible !== null) {
+      if (cible !== '/dev/null') {
+        const debutEcriture = reglages.oflag.has('append') ? base.length : octetsDecales; // avec append, tout s'écrit à la fin
+        const ecrits = new Uint8Array(Math.max(base.length, debutEcriture + donnees.length));
+        ecrits.set(base); ecrits.set(donnees, debutEcriture);
+        try { await disque.ecrire(cible, ecrits, { creerParents: false }); } catch (e) { echec(`failed to open ${citerToujours(reglages.of)}: ${texteDisque(e)}`); return; }
+      }
+    } else ctx.out(decodeur.decode(donnees));
+
+    if (erreurLecture !== null) { err(ctx, 'dd', erreurLecture); ctx.code = 1; }
+    if (reglages.status !== 'none') {
+      ctx.err(`${entreePleins}+${entreePartiels} records in\n${sortiePleins}+${sortiePartiels} records out`);
+      if (reglages.status !== 'noxfer') {
+        const secondes = Math.max((globalThis.performance.now() - debut) / 1000, 1e-6);
+        const n = donnees.length;
+        const gros = n >= 1000 ? ` (${humain(n, 1000, SI)}${n >= 1024 ? `, ${humain(n, 1024, IEC)}` : ''})` : '';
+        const debit = n / secondes;
+        let v = debit / 1000; let k = 1; // le débit s'écrit au moins en kB/s
+        while (v >= 1000 && k < SI.length - 1) { v /= 1000; k++; }
+        ctx.err(`${n} ${n === 1 ? 'byte' : 'bytes'}${gros} copied, ${formeG(secondes)} s, ${v.toFixed(1)} ${SI[k]}/s`);
+      }
+    }
+    void maintenant;
+  }
+  const concat = (parties) => { const t = new Uint8Array(parties.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of parties) { t.set(x, p); p += x.length; } return t; };
+
+  // ===================================================================================================== sync
+  function sync(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: { d: 'donnees', f: 'fs' }, longues: { 'data': 'donnees', 'file-system': 'fs' } });
+    if (lu.erreur) { err(ctx, 'sync', lu.erreur); essayer(ctx, 'sync'); ctx.code = 1; return; }
+    if (lu.o.donnees && lu.o.fs) { err(ctx, 'sync', 'cannot specify both --data and --file-system'); ctx.code = 1; return; }
+    if ((lu.o.donnees || lu.o.fs) && lu.reste.length === 0) { err(ctx, 'sync', `--${lu.o.donnees ? 'data' : 'file-system'} needs at least one argument`); ctx.code = 1; return; }
+    if (lu.reste.length > 0 && !lu.o.donnees && !lu.o.fs) { /* sans -d ni -f : comme --data */ }
+    for (const nom of lu.reste) {
+      const c = chemin(nom);
+      if (!existe(c)) { err(ctx, 'sync', `error opening ${citerToujours(nom)}: No such file or directory`); ctx.code = 1; }
+    }
+  }
+
+  // ===================================================================================================== chown / chgrp
+  const citerSpec = (s) => `‘${s}’`;
+  /** Un seul compte existe sur le disque simulé : on vérifie les noms (et les numéros) comme GNU, mais aucun fichier ne change de propriétaire. */
+  function proprietaire(cmd, ctx) {
+    const lu = lireOptions(ctx.args, {
+      courtes: { R: 'recursif', c: 'changes', f: 'silence', h: 'sansSuivre', v: 'bavard', H: 'H', L: 'L', P: 'P' },
+      longues: { recursive: 'recursif', changes: 'changes', silent: 'silence', quiet: 'silence', 'no-dereference': 'sansSuivre', verbose: 'bavard', dereference: 'suivre', 'preserve-root': 'racine', 'no-preserve-root': 'sansRacine', reference: 'ref:', from: 'de:' },
+    });
+    if (lu.erreur) { err(ctx, cmd, lu.erreur); essayer(ctx, cmd); ctx.code = 1; return null; }
+    const g = lu.o; let reste = lu.reste;
+    let spec = null;
+    if (g.ref === undefined) {
+      if (reste.length === 0) { err(ctx, cmd, 'missing operand'); essayer(ctx, cmd); ctx.code = 1; return null; }
+      spec = reste[0]; reste = reste.slice(1);
+    }
+    if (reste.length === 0) { err(ctx, cmd, `missing operand after ${citerSpec(spec ?? g.ref)}`); essayer(ctx, cmd); ctx.code = 1; return null; }
+    if (g.ref !== undefined && !existe(chemin(g.ref))) { err(ctx, cmd, `failed to get attributes of ${citerToujours(g.ref)}: No such file or directory`); ctx.code = 1; return null; }
+    const noms = comptes(); const moi = o.env.get('USER') ?? 'dev';
+    const numero = (x) => /^\d+$/.test(x);
+    let u = ''; let gr = ''; let deuxPoints = false; let seulementU = false;
+    if (g.ref !== undefined) { u = moi; gr = moi; deuxPoints = true; } else if (spec !== '') {
+      if (cmd === 'chgrp') gr = spec;
+      else if (!spec.includes(':') && noms.has(spec)) { u = spec; seulementU = true; }
+      else {
+        const sep = spec.includes(':') ? ':' : spec.includes('.') ? '.' : null;
+        if (sep === null) { u = spec; seulementU = true; } else {
+          const k = spec.indexOf(sep); u = spec.slice(0, k); gr = spec.slice(k + 1); deuxPoints = true;
+          if (sep === '.') ctx.err(T.erreurs.autre(cmd, `warning: '.' should be ':': ${citerSpec(spec)}`));
+          if (gr === '' && u === '') deuxPoints = false;
+          if (gr === '' && u !== '') gr = moi; // « user: » : le groupe de connexion de user
+        }
+      }
+      if (u !== '' && !numero(u) && !noms.has(u)) { err(ctx, cmd, `invalid user: ${citerSpec(spec)}`); ctx.code = 1; return null; }
+      if (gr !== '' && !numero(gr) && !noms.has(gr)) { err(ctx, cmd, `invalid group: ${citerSpec(spec)}`); ctx.code = 1; return null; }
+    }
+    if (reste.some((r) => r === '/') && g.racine) { err(ctx, cmd, `it is dangerous to operate recursively on ‘/’`); err(ctx, cmd, 'use --no-preserve-root to override this failsafe'); ctx.code = 1; return null; }
+    const estMoi = (x) => x === '' || x === moi || x === '1000';
+    const permis = estMoi(u) && estMoi(gr);
+    const retenu = cmd === 'chgrp' ? (gr === '' ? '' : ` as ${gr === '1000' ? moi : gr}`)
+      : u === '' && gr === '' ? '' : ` as ${[u === '' || u === '1000' ? moi : u, deuxPoints ? (gr === '1000' ? moi : gr) || moi : null].filter((x) => x !== null).join(':')}`;
+    void seulementU;
+    for (const nom of reste) {
+      if (!existe(chemin(nom))) { if (!g.silence) err(ctx, cmd, `cannot access ${citerToujours(nom)}: No such file or directory`); ctx.code = 1; continue; }
+      if (!permis) { if (!g.silence) err(ctx, cmd, `changing ${cmd === 'chown' ? 'ownership' : 'group'} of ${citerToujours(nom)}: Operation not permitted`); ctx.code = 1; continue; }
+      if (g.bavard) ctx.out(`${cmd === 'chown' ? 'ownership' : 'group'} of ${citerToujours(nom)} retained${retenu}\n`);
+    }
+    return g;
+  }
+  function chown(ctx) { proprietaire('chown', ctx); }
+  function chgrp(ctx) { proprietaire('chgrp', ctx); }
+
+  // ===================================================================================================== install
+  const TYPES_SAUVEGARDE = [['none', 'none'], ['off', 'none'], ['simple', 'simple'], ['never', 'simple'], ['existing', 'existing'], ['nil', 'existing'], ['numbered', 'numbered'], ['t', 'numbered']];
+  const nomDe = (c) => c.slice(c.lastIndexOf('/') + 1);
+  const joindre = (d, n) => (d.endsWith('/') ? `${d}${n}` : `${d}/${n}`);
+  async function install(ctx) {
+    const lu = lireOptions(ctx.args, {
+      courtes: { b: 'b', C: 'comparer', c: 'c', d: 'd', D: 'D', g: 'g:', m: 'm:', o: 'o:', p: 'p', s: 's', S: 'S:', t: 't:', T: 'T', v: 'v', Z: 'Z', P: 'P' },
+      longues: { backup: 'backup?', compare: 'comparer', directory: 'd', group: 'g:', mode: 'm:', owner: 'o:', 'preserve-timestamps': 'p', strip: 's', suffix: 'S:', 'target-directory': 't:', 'no-target-directory': 'T', verbose: 'v', debug: 'debug', 'strip-program': 'prog:', 'preserve-context': 'P', context: 'Z?' },
+    });
+    const echec = (m, aide = false) => { err(ctx, 'install', m); if (aide) essayer(ctx, 'install'); ctx.code = 1; };
+    if (lu.erreur) { echec(lu.erreur, true); return; }
+    const g = lu.o; const args = lu.reste; const moi = o.env.get('USER') ?? 'dev';
+    const q = (s) => `'${s}'`;
+    // la sauvegarde
+    let genreSauvegarde = null;
+    if (g.backup !== undefined || g.b) {
+      const demande = typeof g.backup === 'string' ? g.backup : (o.env.get('VERSION_CONTROL') ?? 'existing');
+      const trouves = TYPES_SAUVEGARDE.filter(([n]) => n === demande);
+      const candidats = trouves.length > 0 ? trouves : TYPES_SAUVEGARDE.filter(([n]) => n.startsWith(demande) && demande !== '');
+      if (new Set(candidats.map((x) => x[1])).size !== 1) {
+        ctx.err(`${T.erreurs.autre('install', `${candidats.length > 1 ? 'ambiguous' : 'invalid'} argument ‘${demande}’ for ‘backup type’`)}\nValid arguments are:\n  - ‘none’, ‘off’\n  - ‘simple’, ‘never’\n  - ‘existing’, ‘nil’\n  - ‘numbered’, ‘t’\nTry 'install --help' for more information.`);
+        ctx.code = 1; return;
+      }
+      genreSauvegarde = candidats[0][1];
+    }
+    const suffixe = g.S ?? o.env.get('SIMPLE_BACKUP_SUFFIX') ?? '~';
+    let mode = null;
+    if (g.m !== undefined) {
+      const cl = analyserMode(g.m);
+      if (cl === null) { echec(`invalid mode ‘${g.m}’`); return; }
+      mode = appliquerMode(cl, 0, false, 0);
+    }
+    const noms = comptes();
+    for (const [cle, genre] of [['o', 'user'], ['g', 'group']]) {
+      if (g[cle] !== undefined && !noms.has(g[cle]) && !/^\d+$/.test(g[cle])) { echec(`invalid ${genre} ${q(g[cle])}`); return; }
+    }
+    const autreProprietaire = (g.o !== undefined && g.o !== moi && g.o !== '1000') || (g.g !== undefined && g.g !== moi && g.g !== '1000');
+    if (g.T && g.t !== undefined) { echec('cannot combine --target-directory (-t) and --no-target-directory (-T)'); return; }
+    if (g.d && g.t !== undefined) { echec('target directory not allowed when installing a directory'); return; }
+
+    const creerDossiers = async (arg, ctxMode, dernierMode) => { // crée « arg » et les dossiers qui manquent avant lui ; faux si une erreur a été écrite
+      const parties = arg.split('/'); let acc = '';
+      const absolu = arg.startsWith('/');
+      for (let k = 0; k < parties.length; k++) {
+        if (parties[k] === '' ) { if (k === 0) acc = '/'; continue; }
+        acc = acc === '' ? parties[k] : acc === '/' ? `/${parties[k]}` : `${acc}/${parties[k]}`;
+        const c = chemin(acc);
+        const dernier = parties.slice(k + 1).every((x) => x === '');
+        if (existe(c)) {
+          if (type(c) !== 'dossier') { if (dernier) err(ctx, 'install', `cannot create directory ‘${arg}’: File exists`); else err(ctx, 'install', `cannot create directory ‘${acc}’: Not a directory`); ctx.code = 1; return false; }
+          continue;
+        }
+        try { await disque.creerDossier(c, { mode: dernier ? (dernierMode ?? 0o755) : 0o755 }); } catch (e) { err(ctx, 'install', `cannot create directory ${citerDossier(acc)}: ${texteDisque(e)}`); ctx.code = 1; return false; }
+        if (g.v) ctx.out(`install: creating directory ${q(acc)}\n`);
+      }
+      void absolu; void ctxMode;
+      return true;
+    };
+    const citerDossier = (s) => `‘${s}’`;
+
+    if (g.d) {
+      if (args.length === 0) { echec('missing file operand', true); return; }
+      for (const arg of args) {
+        if (arg === '') { err(ctx, 'install', 'cannot create directory ‘’: No such file or directory'); ctx.code = 1; continue; }
+        const existait = existe(chemin(arg)) && type(chemin(arg)) === 'dossier';
+        const ok = await creerDossiers(arg, null, mode ?? 0o755);
+        if (ok && existait && mode !== null) { try { await disque.definirMode(chemin(arg), mode); } catch { /* sans effet */ } }
+      }
+      return;
+    }
+
+    // les sources et la destination
+    let sources = args; let cibleDossier = null; let destination = null;
+    if (g.t !== undefined) {
+      if (args.length === 0) { echec('missing file operand', true); return; }
+      const c = chemin(g.t);
+      if (g.D && !existe(c)) { if (!(await creerDossiers(g.t, null, 0o755))) return; }
+      if (!existe(c)) { echec(`failed to access ${q(g.t)}: No such file or directory`); return; }
+      if (type(c) !== 'dossier') { echec(`failed to access ${q(g.t)}: Not a directory`); return; }
+      cibleDossier = g.t;
+    } else {
+      if (args.length === 0) { echec('missing file operand', true); return; }
+      if (args.length === 1) { echec(`missing destination file operand after ${q(args[0])}`, true); return; }
+      const dernier = args.at(-1);
+      if (g.T && args.length > 2) { echec(`extra operand ${q(args[2])}`, true); return; }
+      sources = args.slice(0, -1);
+      const c = chemin(dernier);
+      if (!g.T && dernier !== '' && existe(c) && type(c) === 'dossier') cibleDossier = dernier;
+      else if (!g.T && args.length > 2) { echec(existe(c) ? `target ${q(dernier)} is not a directory` : `target ${q(dernier)}: No such file or directory`, false); return; }
+      else destination = dernier;
+    }
+
+    for (const src of sources) {
+      const cs = chemin(src);
+      if (!existe(cs)) { err(ctx, 'install', `cannot stat ${q(src)}: No such file or directory`); ctx.code = 1; continue; }
+      if (type(cs) === 'dossier') { err(ctx, 'install', `omitting directory ${q(src)}`); ctx.code = 1; continue; }
+      const dest = cibleDossier !== null ? joindre(cibleDossier, nomDe(src)) : destination;
+      const cd = chemin(dest);
+      if (cd === cs) { err(ctx, 'install', `${q(src)} and ${q(dest)} are the same file`); ctx.code = 1; continue; }
+      if (cibleDossier === null && dest === '') { err(ctx, 'install', `cannot overwrite directory '' with non-directory ${q(src)}`); ctx.code = 1; continue; }
+      if (existe(cd) && type(cd) === 'dossier') { err(ctx, 'install', `cannot overwrite directory ${q(dest)} with non-directory ${q(src)}`); ctx.code = 1; continue; }
+      if (g.D && cibleDossier === null) {
+        const dossierParent = dest.includes('/') ? dest.slice(0, dest.lastIndexOf('/')) : '';
+        if (dossierParent !== '' && !existe(chemin(dossierParent))) { if (!(await creerDossiers(dossierParent, null, 0o755))) continue; }
+      }
+      const parentDest = parent(cd);
+      if (parentDest !== '/' && !existe(parentDest)) { err(ctx, 'install', `cannot create regular file ${q(dest)}: No such file or directory`); ctx.code = 1; continue; }
+      const contenu = lireOctets(cs);
+      const modeFinal = mode ?? 0o755;
+      if (g.comparer && existe(cd) && type(cd) === 'fichier') {
+        const actuel = lireOctets(cd);
+        if (actuel.length === contenu.length && actuel.every((x, k) => x === contenu[k]) && disque.mode(cd) === modeFinal && !autreProprietaire && !g.s) continue;
+      }
+      let sauvegarde = null;
+      if (existe(cd) && genreSauvegarde !== null && genreSauvegarde !== 'none') {
+        const dossierDest = parent(cd); const base = nomDe(cd);
+        const numerotes = disque.lister(dossierDest).map((e) => new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.~(\\d+)~$`).exec(e.nom)).filter(Boolean).map((m) => Number(m[1]));
+        const genre = genreSauvegarde === 'existing' ? (numerotes.length > 0 ? 'numbered' : 'simple') : genreSauvegarde;
+        const nom = genre === 'numbered' ? `${nomDe(dest)}.~${Math.max(0, ...numerotes) + 1}~` : `${nomDe(dest)}${suffixe}`;
+        sauvegarde = dest.includes('/') ? `${dest.slice(0, dest.lastIndexOf('/') + 1)}${nom}` : nom;
+        try { if (existe(chemin(sauvegarde))) await disque.supprimer(chemin(sauvegarde)); await disque.renommer(cd, chemin(sauvegarde)); } catch (e) { err(ctx, 'install', `cannot backup ${q(dest)}: ${texteDisque(e)}`); ctx.code = 1; continue; }
+      } else if (existe(cd)) {
+        try { await disque.supprimer(cd); } catch (e) { err(ctx, 'install', `cannot remove ${q(dest)}: ${texteDisque(e)}`); ctx.code = 1; continue; }
+        if (g.v) ctx.out(`removed ${q(dest)}\n`);
+      }
+      try { await disque.ecrire(cd, contenu, { creerParents: false, mode: modeFinal }); } catch (e) { err(ctx, 'install', `cannot create regular file ${q(dest)}: ${texteDisque(e)}`); ctx.code = 1; continue; }
+      if (disque.mode(cd) !== modeFinal) { try { await disque.definirMode(cd, modeFinal); } catch { /* sans effet */ } }
+      if (g.p) { try { await disque.definirDate(cd, disque.info(cs).modifie); } catch { /* sans effet */ } }
+      if (g.v) ctx.out(`${q(src)} -> ${q(dest)}${sauvegarde === null ? '' : ` (backup: ${q(sauvegarde)})`}\n`);
+      if (g.s) {
+        err(ctx, 'strip', `${dest}: file format not recognized`);
+        err(ctx, 'install', 'strip process terminated abnormally');
+        try { await disque.supprimer(cd); } catch { /* sans effet */ }
+        ctx.code = 1; continue;
+      }
+      if (autreProprietaire) { err(ctx, 'install', `cannot change ownership of ${q(dest)}: Operation not permitted`); ctx.code = 1; }
+    }
+  }
+
+  void citer;
+  return { dd, sync, chown, chgrp, install };
+}
+return { nombreDd, creerCommandesDd };
+};
+__defs['js/shell-commandes-etat.js'] = () => {
+// Les commandes qui décrivent l'état de la machine : uptime, free, df, ps, who, w.
+// Il n'y a pas de vraie machine derrière le terminal : ces commandes montrent un système SIMULÉ (une machine de 16 Go, un utilisateur, un bash et ses
+// commandes) et l'occupation réelle du disque virtuel (df). Les formats, les options et les messages sont ceux de procps-ng 4.0 et de coreutils 9.12 ;
+// seuls les chiffres de la machine sont inventés (ils ne peuvent pas être comparés au vrai système).
+// (--help et --version de df : voir js/textes-gnu-aide.js, géré par l'interpréteur.)
+
+const { lireOptions } = __m('js/shell-outils-gnu.js');
+const { outilsLecture, citerToujours } = __m('js/shell-commandes-gnu.js');
+const { LIMITES } = __m('js/disque.js');
+
+const p2 = (n) => String(n).padStart(2, '0');
+
+/** La machine simulée (en kio, comme /proc/meminfo). */
+const MEMOIRE = { total: 16318456, utilise: 4021832, libre: 8312716, partage: 281220, cache: 3983908, disponible: 12296624, tampons: 212300, swapTotal: 8388604, swapUtilise: 0 };
+
+/** Un nombre d'octets en « 7.7Gi » (puissances de 1024) ou « 7.9G » (si : puissances de 1000), comme les outils GNU et procps. */
+function lisible(octets, si, sansI = false) {
+  const base = si ? 1000 : 1024; const unites = si ? ['B', 'k', 'M', 'G', 'T', 'P'] : sansI ? ['B', 'K', 'M', 'G', 'T', 'P'] : ['B', 'Ki', 'Mi', 'Gi', 'Ti', 'Pi'];
+  if (sansI && octets === 0) return '0';
+  let v = octets; let k = 0;
+  while (v >= base && k < unites.length - 1) { v /= base; k++; }
+  if (k === 0) return sansI ? String(Math.round(v)) : `${Math.round(v)}B`;
+  const arrondi = Math.ceil(v * 10 - 1e-9) / 10;
+  return `${arrondi < 10 ? arrondi.toFixed(1) : String(Math.ceil(v - 1e-9))}${unites[k]}`;
+}
+
+function creerCommandesEtat(o) {
+  const { T, chemin, existe, disque } = o;
+  const { err, essayer } = outilsLecture(o);
+  const utilisateur = () => o.env.get('USER') ?? 'dev';
+  const maintenant = () => new Date(o.maintenant());
+  const debut = maintenant().getTime();
+  const demarrage = () => new Date(debut - (2 * 3600 + 14 * 60) * 1000); // la machine « tourne » depuis 2 h 14 min avant l'ouverture du terminal
+  const dureeSecondes = () => Math.max(0, Math.floor((maintenant().getTime() - demarrage().getTime()) / 1000));
+  const date = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  const heure = (d, secondes = true) => `${p2(d.getHours())}:${p2(d.getMinutes())}${secondes ? `:${p2(d.getSeconds())}` : ''}`;
+
+  // ===================================================================================================== uptime
+  function uptime(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: { p: 'p', s: 's', V: 'V', h: 'h' }, longues: { pretty: 'p', since: 's', version: 'V', help: 'h' } });
+    if (lu.erreur) { ctx.err(`${lu.erreur.replace(/^(invalid option -- |unrecognized option )/, (m) => (m.startsWith('invalid') ? 'invalid option -- ' : m))}`); ctx.err('Usage:\n uptime [options]\n\nOptions:\n -p, --pretty   show uptime in pretty format\n -h, --help     display this help and exit\n -s, --since    system up since\n -V, --version  output version information and exit\n\nFor more details see uptime(1).'); ctx.code = 1; return; }
+    if (lu.reste.length > 0) { ctx.err('Usage:\n uptime [options]\n\nOptions:\n -p, --pretty   show uptime in pretty format\n -h, --help     display this help and exit\n -s, --since    system up since\n -V, --version  output version information and exit\n\nFor more details see uptime(1).'); ctx.code = 1; return; }
+    const g = lu.o;
+    if (g.h) { ctx.out('\nUsage:\n uptime [options]\n\nOptions:\n -p, --pretty   show uptime in pretty format\n -h, --help     display this help and exit\n -s, --since    system up since\n -V, --version  output version information and exit\n\nFor more details see uptime(1).\n'); return; }
+    if (g.V) { ctx.out('uptime from procps-ng 4.0.7\n'); return; }
+    if (g.s) { ctx.out(`${date(demarrage())} ${heure(demarrage())}\n`); return; }
+    const s = dureeSecondes();
+    const jours = Math.floor(s / 86400); const heures = Math.floor((s % 86400) / 3600); const minutes = Math.floor((s % 3600) / 60);
+    if (g.p) {
+      const morceaux = [];
+      if (jours > 0) morceaux.push(`${jours} ${jours === 1 ? 'day' : 'days'}`);
+      if (heures > 0) morceaux.push(`${heures} ${heures === 1 ? 'hour' : 'hours'}`);
+      if (minutes > 0 || morceaux.length === 0) morceaux.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
+      ctx.out(`up ${morceaux.join(', ')}\n`);
+      return;
+    }
+    const duree = jours > 0 ? `${jours} ${jours === 1 ? 'day' : 'days'}, ${String(heures).padStart(2, ' ')}:${p2(minutes)}` : heures > 0 ? ` ${heures}:${p2(minutes)}` : `${minutes} min`;
+    ctx.out(` ${heure(maintenant())} up ${duree},  1 user,  load average: 0.15, 0.10, 0.05\n`);
+  }
+
+  // ===================================================================================================== free
+  function free(ctx) {
+    const lu = lireOptions(ctx.args, {
+      courtes: { b: 'b', k: 'k', m: 'm', g: 'g', h: 'h', l: 'l', t: 't', v: 'v', w: 'w', s: 's:', c: 'c:' },
+      longues: { bytes: 'b', kilo: 'kilo', mega: 'mega', giga: 'giga', tera: 'tera', peta: 'peta', kibi: 'k', mebi: 'm', gibi: 'g', tebi: 'tebi', pebi: 'pebi', human: 'h', si: 'si', lohi: 'l', total: 't', wide: 'w', seconds: 's:', count: 'c:', help: 'aide', version: 'V' },
+    });
+    if (lu.erreur) { ctx.err(`free: ${lu.erreur}`); ctx.err('\nUsage:\n free [options]\n\nTry \'free --help\' for more information.'); ctx.code = 1; return; }
+    const g = lu.o;
+    if (g.V) { ctx.out('free from procps-ng 4.0.7\n'); return; }
+    if (g.aide) { ctx.out('\nUsage:\n free [options]\n\nOptions:\n -b, --bytes         show output in bytes\n     --kilo          show output in kilobytes\n     --mega          show output in megabytes\n     --giga          show output in gigabytes\n     --tera          show output in terabytes\n     --peta          show output in petabytes\n -k, --kibi          show output in kibibytes\n -m, --mebi          show output in mebibytes\n -g, --gibi          show output in gibibytes\n     --tebi          show output in tebibytes\n     --pebi          show output in pebibytes\n -h, --human         show human-readable output\n     --si            use powers of 1000 not 1024\n -l, --lohi          show detailed low and high memory statistics\n -L, --line          show output on a single line\n -t, --total         show total for RAM + swap\n -v, --committed     show committed memory and commit limit\n -s, --seconds N     repeat printing every N seconds\n -c, --count N       repeat printing N times, then exit\n -w, --wide          wide output\n\n     --help     display this help and exit\n -V, --version  output version information and exit\n\nFor more details see free(1).\n'); return; }
+    const si = Boolean(g.si);
+    let diviseur = 1024; let humain = Boolean(g.h);
+    if (g.b) diviseur = 1 / 1024 * 1; // octets : on multiplie par 1024 plus bas
+    if (g.k) diviseur = 1; if (g.m) diviseur = 1024; if (g.g) diviseur = 1024 * 1024;
+    if (g.kilo) diviseur = 1000 / 1024; if (g.mega) diviseur = (1000 * 1000) / 1024; if (g.giga) diviseur = (1000 ** 3) / 1024; if (g.tera) diviseur = (1000 ** 4) / 1024;
+    if (g.tebi) diviseur = 1024 ** 3; if (g.pebi) diviseur = 1024 ** 4; if (g.peta) diviseur = (1000 ** 5) / 1024;
+    if (g.k && !g.m && !g.g) diviseur = 1;
+    if (si && !g.k && !g.m && !g.g && !g.b && !g.h) diviseur = 1000 / 1024; // --si seul : comme --kilo
+    const nombre = (kio) => {
+      if (humain) return lisible(kio * 1024, si);
+      if (g.b) return String(kio * 1024);
+      return String(Math.floor(kio / diviseur));
+    };
+    const m = MEMOIRE;
+    const swapLibre = m.swapTotal - m.swapUtilise;
+    const colonnes = g.w ? ['total', 'used', 'free', 'shared', 'buffers', 'cache', 'available'] : ['total', 'used', 'free', 'shared', 'buff/cache', 'available'];
+    const ligne = (nom, valeurs) => `${nom.padEnd(8)}${valeurs.map((v) => String(v).padStart(12)).join('')}\n`;
+    const afficher = () => {
+      let texte = `${' '.repeat(8)}${colonnes.map((c) => c.padStart(12)).join('')}\n`;
+      const mem = g.w ? [m.total, m.utilise, m.libre, m.partage, m.tampons, m.cache - m.tampons, m.disponible] : [m.total, m.utilise, m.libre, m.partage, m.cache, m.disponible];
+      texte += ligne('Mem:', mem.map(nombre));
+      if (g.l) { texte += ligne('Low:', [m.total, m.utilise, m.libre].map(nombre)); texte += ligne('High:', [0, 0, 0].map(nombre)); }
+      texte += ligne('Swap:', [m.swapTotal, m.swapUtilise, swapLibre].map(nombre));
+      if (g.t) texte += ligne('Total:', [m.total + m.swapTotal, m.utilise + m.swapUtilise, m.libre + swapLibre].map(nombre));
+      return texte;
+    };
+    const repetitions = g.c !== undefined ? Number(g.c) : 1;
+    if (g.c !== undefined && (!/^\d+$/.test(g.c) || Number(g.c) === 0)) { ctx.err(`free: failed to parse count argument: '${g.c}'`); ctx.code = 1; return; }
+    if (g.s !== undefined && !(Number(g.s) > 0)) { ctx.err(`free: seconds argument '${g.s}' failed`); ctx.code = 1; return; }
+    for (let k = 0; k < repetitions; k++) { if (k > 0) ctx.out('\n'); ctx.out(afficher()); }
+  }
+
+  // ===================================================================================================== df
+  function df(ctx) {
+    const lu = lireOptions(ctx.args, {
+      courtes: { a: 'a', B: 'B:', h: 'h', H: 'H', i: 'i', k: 'k', l: 'l', P: 'P', t: 't:', T: 'T', x: 'x:', m: 'm' },
+      longues: { all: 'a', 'block-size': 'B:', 'human-readable': 'h', si: 'H', inodes: 'i', local: 'l', portability: 'P', 'type': 't:', 'print-type': 'T', 'exclude-type': 'x:', total: 'total', sync: 'sync', 'no-sync': 'nosync', output: 'sortie?' },
+    });
+    if (lu.erreur) { err(ctx, 'df', lu.erreur); essayer(ctx, 'df'); ctx.code = 1; return; }
+    const g = lu.o;
+    // -B : « 1M », « K », « 1000 », « 3 »… ; la taille d'un bloc, l'étiquette de l'en-tête et un suffixe éventuel (« K » seul) derrière les nombres
+    const SUFFIXES = { '': 1, K: 1024, M: 1048576, G: 1073741824, T: 1099511627776, KB: 1000, MB: 1e6, GB: 1e9, TB: 1e12, k: 1024, KiB: 1024, MiB: 1048576, GiB: 1073741824 };
+    let unite = g.m ? 1048576 : 1024; let etiquette = g.m ? '1M-blocks' : '1K-blocks'; let suffixeValeur = '';
+    if (g.B !== undefined) {
+      const m = /^(\d*)([A-Za-z]*)$/.exec(g.B);
+      if (!m || !Object.hasOwn(SUFFIXES, m[2]) || (m[1] === '' && m[2] === '') || (m[1] !== '' && Number(m[1]) === 0)) { err(ctx, 'df', `invalid ${ctx.args.some((a) => a.startsWith('--block-size')) ? '--block-size' : '-B'} argument ‘${g.B}’`); ctx.code = 1; return; }
+      const n = m[1] === '' ? 1 : Number(m[1]);
+      unite = n * SUFFIXES[m[2]];
+      const nom = m[2] === 'KB' ? 'kB' : m[2];
+      etiquette = `${n}${nom === '' ? 'B' : nom}-blocks`;
+      if (m[1] === '' && m[2] !== '') suffixeValeur = m[2];
+    }
+    if (g.P && g.B === undefined && !g.m) etiquette = '1024-blocks';
+    const total = LIMITES.octetsTotal; const utilises = Math.min(total, disque.octets ?? 0);
+    const noeudsTotal = LIMITES.nombre; const noeudsUtilises = disque.noeuds?.size ?? 0;
+    const cible = (arg) => {
+      if (!existe(chemin(arg))) { err(ctx, 'df', `${arg}: No such file or directory`); ctx.code = 1; return false; }
+      return true;
+    };
+    for (const a of lu.reste) cible(a);
+    if (lu.reste.length > 0 && lu.reste.every((a) => !existe(chemin(a)))) return;
+    if (g.t !== undefined && g.t !== 'devstation') { ctx.err('df: no file systems processed'); ctx.code = 1; return; }
+    if (g.x !== undefined && g.x === 'devstation') { ctx.err('df: no file systems processed'); ctx.code = 1; return; }
+    const humain = g.h || g.H;
+    const cel = (n) => (humain ? lisible(n, Boolean(g.H), true) : `${Math.ceil(n / unite)}${suffixeValeur}`);
+    let lignes; let entetes; let alignements;
+    const nomUnite = g.h || g.H ? 'Size' : etiquette;
+    if (g.i) {
+      const libres = noeudsTotal - noeudsUtilises;
+      entetes = ['Filesystem', ...(g.T ? ['Type'] : []), 'Inodes', 'IUsed', 'IFree', 'IUse%', 'Mounted on'];
+      lignes = [['devstation', ...(g.T ? ['ext4'] : []), String(noeudsTotal), String(noeudsUtilises), String(libres), `${Math.ceil((noeudsUtilises * 100) / noeudsTotal)}%`, '/']];
+      alignements = ['g', ...(g.T ? ['g'] : []), 'd', 'd', 'd', 'd', 'g'];
+    } else {
+      entetes = ['Filesystem', ...(g.T ? ['Type'] : []), nomUnite, 'Used', humain ? 'Avail' : 'Available', 'Use%', 'Mounted on'];
+      lignes = [['devstation', ...(g.T ? ['ext4'] : []), cel(total), cel(utilises), cel(total - utilises), `${Math.ceil((utilises * 100) / total)}%`, '/']];
+      alignements = ['g', ...(g.T ? ['g'] : []), 'd', 'd', 'd', 'd', 'g'];
+    }
+    if (g.P) entetes[entetes.length - 2] = 'Capacity';
+    if (g.total) lignes.push(lignes[0].map((v, k) => (k === 0 ? 'total' : k === lignes[0].length - 1 ? '-' : g.T && k === 1 ? '-' : v)));
+    const minimum = humain ? [14, ...(g.T ? [4] : []), 5, 5, 5, 4, 0] : [14, ...(g.T ? [4] : []), 9, 8, 9, 4, 0];
+    const largeurs = entetes.map((e, k) => Math.max(e.length, minimum[k] ?? 0, ...lignes.map((l) => l[k].length)));
+    const formater = (cases) => `${cases.map((c, k) => (k === cases.length - 1 ? c : alignements[k] === 'g' ? c.padEnd(largeurs[k]) : c.padStart(largeurs[k]))).join(' ')}\n`;
+    ctx.out(formater(entetes));
+    for (const l of lignes) ctx.out(formater(l));
+  }
+
+  // ===================================================================================================== ps
+  /** Les processus de la machine simulée : le système, le bash du terminal, et `ps` lui-même. */
+  const PID_SHELL = 4242;
+  function processus() {
+    const u = utilisateur(); const ps = PID_SHELL + 17;
+    const hDemarrage = heure(demarrage(), false); const hShell = heure(new Date(debut), false);
+    return [
+      { uid: 'root', pid: 1, ppid: 0, tty: '?', stat: 'Ss', debut: hDemarrage, temps: 3, cmd: '/sbin/init', court: 'systemd', terminal: false },
+      { uid: 'root', pid: 2, ppid: 0, tty: '?', stat: 'S', debut: hDemarrage, temps: 0, cmd: '[kthreadd]', court: 'kthreadd', terminal: false },
+      { uid: u, pid: 809, ppid: 1, tty: '?', stat: 'Ss', debut: hDemarrage, temps: 1, cmd: '/usr/lib/systemd/systemd --user', court: 'systemd', terminal: false },
+      { uid: u, pid: PID_SHELL, ppid: 809, tty: 'pts/0', stat: 'Ss', debut: hShell, temps: 0, cmd: '-bash', court: 'bash', terminal: true },
+      { uid: u, pid: ps, ppid: PID_SHELL, tty: 'pts/0', stat: 'R+', debut: heure(maintenant(), false), temps: 0, cmd: 'ps', court: 'ps', terminal: true },
+    ];
+  }
+  const horloge = (s) => `${p2(Math.floor(s / 3600))}:${p2(Math.floor((s % 3600) / 60))}:${p2(s % 60)}`;
+  function ps(ctx) {
+    let args = ctx.args.slice(); const opts = new Set(); let colonnes = null; let pids = null; let utilisateurs = null; let sansEntete = false; let format = 'defaut';
+    const echec = (m) => { ctx.err(m); ctx.err('\nUsage:\n ps [options]\n\n Try \'ps --help <simple|list|output|threads|misc|all>\'\n  or \'ps --help <s|l|o|t|m|a>\'\n for additional help text.\n\nFor more details see ps(1).'); ctx.code = 1; };
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--no-headers' || a === '--no-heading') { sansEntete = true; continue; }
+      if (a === '--help') { ctx.out('\nUsage:\n ps [options]\n\n Try \'ps --help <simple|list|output|threads|misc|all>\'\n  or \'ps --help <s|l|o|t|m|a>\'\n for additional help text.\n\nFor more details see ps(1).\n'); return; }
+      if (a === '--version' || a === '-V') { ctx.out('ps from procps-ng 4.0.7\n'); return; }
+      if (/^-[A-Za-z]+$/.test(a)) {
+        for (let k = 1; k < a.length; k++) {
+          const c = a[k];
+          if ('eAaxfFlj'.includes(c)) opts.add(c);
+          else if (c === 'o' || c === 'p' || c === 'u' || c === 'U') {
+            const v = a.slice(k + 1) || args[++i];
+            if (v === undefined) { echec('error: improper list'); return; }
+            if (c === 'o') colonnes = v.split(/[ ,]+/).filter(Boolean); else if (c === 'p') pids = v.split(',').map(Number); else utilisateurs = v.split(',');
+            break;
+          } else { echec(`ps: invalid option -- '${c}'`); return; }
+        }
+        continue;
+      }
+      if (/^[a-zA-Z]+$/.test(a) && i === 0) { // le style BSD : « ps aux »
+        for (const c of a) { if ('auxfw'.includes(c)) { if (c === 'a' || c === 'x') opts.add(c === 'a' ? 'a' : 'x'); if (c === 'u') format = 'u'; } else { ctx.err('error: unsupported SysV option'); ctx.code = 1; return; } }
+        continue;
+      }
+      if (/^\d+(,\d+)*$/.test(a)) { pids = a.split(',').map(Number); continue; }
+      ctx.err('error: garbage option'); ctx.code = 1; return;
+    }
+    if (opts.has('f')) format = format === 'u' ? 'u' : 'f';
+    if (opts.has('l')) format = 'l';
+    let liste = processus();
+    const tous = opts.has('e') || opts.has('A') || opts.has('x') || (opts.has('a') && !pids);
+    if (pids !== null) liste = liste.filter((p) => pids.includes(p.pid));
+    else if (utilisateurs !== null) liste = liste.filter((p) => utilisateurs.includes(p.uid));
+    else if (!tous) liste = liste.filter((p) => p.terminal);
+    const lignes = []; const entetes = [];
+    const lien = { PID: ['PID', (p) => String(p.pid), 'd'], PPID: ['PPID', (p) => String(p.ppid), 'd'], TTY: ['TTY', (p) => p.tty, 'g'], TIME: ['TIME', (p) => horloge(p.temps), 'd'],
+      CMD: ['CMD', (p) => p.court, 'g'], COMMAND: ['COMMAND', (p) => p.cmd.replace(/^-/, ''), 'g'], USER: ['USER', (p) => p.uid, 'g'], COMM: ['COMMAND', (p) => p.court, 'g'], ARGS: ['COMMAND', (p) => p.cmd.replace(/^-/, ''), 'g'], STAT: ['STAT', (p) => p.stat, 'g'], PCPU: ['%CPU', () => '0.0', 'd'], PMEM: ['%MEM', () => '0.0', 'd'], '%CPU': ['%CPU', () => '0.0', 'd'], '%MEM': ['%MEM', () => '0.0', 'd'] };
+    let defs;
+    if (colonnes !== null) {
+      defs = [];
+      for (const c of colonnes) {
+        const [nom, titre] = c.split('=');
+        const cle = nom.toUpperCase() === 'CMD' || nom === 'cmd' ? 'CMD' : nom.toUpperCase();
+        if (!lien[cle] && !(cle === 'ARGS' || cle === 'COMM')) { ctx.err(`error: unknown user-defined format specifier "${nom}"`); ctx.err('\nUsage:\n ps [options]\n\n Try \'ps --help <simple|list|output|threads|misc|all>\'\n  or \'ps --help <s|l|o|t|m|a>\'\n for additional help text.\n\nFor more details see ps(1).'); ctx.code = 1; return; }
+        const d = [...lien[cle]]; if (titre !== undefined) d[0] = titre; defs.push(d);
+      }
+      if (colonnes.every((c) => c.includes('='))) sansEntete = sansEntete || colonnes.every((c) => c.split('=')[1] === '');
+    } else if (format === 'u') defs = [['USER', (p) => p.uid, 'g'], ['PID', (p) => String(p.pid), 'd'], ['%CPU', () => '0.0', 'd'], ['%MEM', () => '0.0', 'd'], ['VSZ', (p) => String(p.pid === 2 ? 0 : 12000 + p.pid), 'd'], ['RSS', (p) => String(p.pid === 2 ? 0 : 4000 + (p.pid % 1000)), 'd'], ['TTY', (p) => p.tty, 'g'], ['STAT', (p) => p.stat, 'g'], ['START', (p) => p.debut, 'd'], ['TIME', (p) => `${Math.floor(p.temps / 60)}:${p2(p.temps % 60)}`, 'd'], ['COMMAND', (p) => p.cmd, 'g']];
+    else if (format === 'f') defs = [['UID', (p) => p.uid, 'g'], ['PID', (p) => String(p.pid), 'd'], ['PPID', (p) => String(p.ppid), 'd'], ['C', () => '0', 'd'], ['STIME', (p) => p.debut, 'd'], ['TTY', (p) => p.tty, 'g'], ['TIME', (p) => horloge(p.temps), 'd'], ['CMD', (p) => p.cmd, 'g']];
+    else if (format === 'l') defs = [['F', () => '0', 'd'], ['S', (p) => p.stat[0], 'g'], ['UID', (p) => (p.uid === 'root' ? '0' : '1000'), 'd'], ['PID', (p) => String(p.pid), 'd'], ['PPID', (p) => String(p.ppid), 'd'], ['C', () => '0', 'd'], ['PRI', () => '80', 'd'], ['NI', () => '0', 'd'], ['ADDR', () => '-', 'd'], ['SZ', (p) => String(3000 + (p.pid % 1000)), 'd'], ['WCHAN', () => '-', 'g'], ['TTY', (p) => p.tty, 'g'], ['TIME', (p) => horloge(p.temps), 'd'], ['CMD', (p) => p.court, 'g']];
+    else defs = [lien.PID, lien.TTY, lien.TIME, lien.CMD];
+    for (const d of defs) entetes.push(d[0]);
+    for (const p of liste) lignes.push(defs.map((d) => d[1](p)));
+    // les largeurs minimales de procps : les numéros de processus sur 7 caractères (pid_max à 7 chiffres), le terminal sur 8…
+    const MIN = { USER: 8, UID: format === 'l' ? 5 : 8, PID: 7, PPID: 7, '%CPU': 4, '%MEM': 4, VSZ: 6, RSS: 5, TTY: 8, STAT: 4, START: 5, TIME: format === 'u' ? 6 : 8, C: 2, STIME: 5, PRI: 3, NI: 3, ADDR: 4, SZ: 5, WCHAN: 6 };
+    const largeurs = entetes.map((e, k) => Math.max(e.length, MIN[e] ?? 0, ...lignes.map((l) => l[k].length)));
+    const fmt = (cases) => `${cases.map((c, k) => (k === cases.length - 1 && defs[k][2] === 'g' ? c : defs[k][2] === 'g' ? c.padEnd(largeurs[k]) : c.padStart(largeurs[k]))).join(' ')}\n`;
+    if (!sansEntete) ctx.out(fmt(entetes));
+    for (const l of lignes) ctx.out(fmt(l));
+    if (liste.length === 0 && (pids !== null || utilisateurs !== null)) ctx.code = 1;
+  }
+
+  // ===================================================================================================== who / w
+  const connexion = () => new Date(debut);
+  function who(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: { H: 'H', q: 'q', b: 'b', u: 'u', a: 'a', m: 'm', s: 's', T: 'T', w: 'w', r: 'r', d: 'd', l: 'l', p: 'p', t: 't', i: 'u' }, longues: { heading: 'H', count: 'q', boot: 'b', users: 'u', all: 'a', mesg: 'T', message: 'T', writable: 'T', runlevel: 'r', dead: 'd', login: 'l', process: 'p', time: 't', lookup: 'lookup', 'ips': 'ips' } });
+    if (lu.erreur) { err(ctx, 'who', lu.erreur); essayer(ctx, 'who'); ctx.code = 1; return; }
+    const g = lu.o;
+    if (lu.reste.length > 2) { err(ctx, 'who', `extra operand ${citerToujours(lu.reste[2])}`); essayer(ctx, 'who'); ctx.code = 1; return; }
+    if (g.q) { ctx.out(`${utilisateur()}\n# users=1\n`); return; }
+    if (g.b) { ctx.out(`         system boot ${date(demarrage())} ${heure(demarrage(), false)}\n`); return; }
+    const moiSeulement = g.m || (lu.reste.length === 2);
+    if (g.H) ctx.out(`${'NAME'.padEnd(8)} ${g.T ? '  ' : ''}${'LINE'.padEnd(12)} ${'TIME'.padEnd(16)}${g.u ? ' IDLE          PID ' : ' '}COMMENT\n`);
+    void moiSeulement;
+    ctx.out(`${utilisateur().padEnd(8)} ${g.T ? '+ ' : ''}${'pts/0'.padEnd(12)} ${date(connexion())} ${heure(connexion(), false)}${g.u ? '   .          4242' : ''} (:0)\n`);
+  }
+  function w(ctx) {
+    const lu = lireOptions(ctx.args, { courtes: { h: 'h', u: 'u', s: 's', f: 'f', i: 'i', n: 'n', o: 'o', V: 'V' }, longues: { 'no-header': 'h', 'short': 's', 'from': 'f', 'ip-addr': 'i', 'old-style': 'o', version: 'V' } });
+    if (lu.erreur) { ctx.err(`w: ${lu.erreur}`); ctx.code = 1; return; }
+    const g = lu.o;
+    if (g.V) { ctx.out('w from procps-ng 4.0.7\n'); return; }
+    if (!g.h) { uptime({ ...ctx, args: [], out: ctx.out, err: ctx.err }); ctx.out(g.s ? 'USER     TTY      IDLE WHAT\n' : 'USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT\n'); }
+    const hLogin = heure(connexion(), false);
+    ctx.out(g.s ? `${utilisateur().padEnd(8)} ${'pts/0'.padEnd(8)} ${'0.00s'.padStart(5)} -bash\n` : `${utilisateur().padEnd(8)} ${'pts/0'.padEnd(8)} ${':0'.padEnd(16)} ${hLogin.padEnd(8)} ${'0.00s'.padStart(6)} ${'0.01s'.padStart(6)} ${'0.00s'.padStart(5)} -bash\n`);
+  }
+
+  void T;
+  return { uptime, free, df, ps, who, w };
+}
+return { creerCommandesEtat };
+};
+__defs['js/shell-numfmt.js'] = () => {
+// numfmt comme GNU coreutils 9.12 : convertit des nombres vers et depuis des tailles lisibles (1.5K, 2Mi…). Options, messages (en anglais) et codes de sortie
+// comparés au vrai outil (tests/shell-divers-numfmt-cas.json). (--help et --version : voir js/textes-gnu-aide.js, géré par l'interpréteur.)
+
+const { lireOptions } = __m('js/shell-outils-gnu.js');
+const { outilsLecture } = __m('js/shell-commandes-gnu.js');
+
+const LETTRES = ['K', 'M', 'G', 'T', 'P', 'E', 'Z', 'Y', 'R', 'Q'];
+const SORTIE = { si: ['', 'k', 'M', 'G', 'T', 'P', 'E', 'Z', 'Y', 'R', 'Q'], iec: ['', 'K', 'M', 'G', 'T', 'P', 'E', 'Z', 'Y', 'R', 'Q'], 'iec-i': ['', 'Ki', 'Mi', 'Gi', 'Ti', 'Pi', 'Ei', 'Zi', 'Yi', 'Ri', 'Qi'] };
+const ARRONDIS = ['up', 'down', 'from-zero', 'towards-zero', 'nearest'];
+const guill = (s) => `‘${s}’`;
+
+/** Arrondit `x` à `chiffres` décimales selon la méthode (« up » : vers +∞, « down » : vers −∞, « from-zero » : éloigné de zéro…). */
+function arrondir(x, chiffres, methode) {
+  const f = 10 ** chiffres; const v = x * f; const e = 1e-9 * Math.max(1, Math.abs(v));
+  const entier = Math.abs(v - Math.round(v)) < e ? Math.round(v) : null;
+  if (entier !== null) return entier / f;
+  let r;
+  if (methode === 'up') r = Math.ceil(v); else if (methode === 'down') r = Math.floor(v);
+  else if (methode === 'towards-zero') r = Math.trunc(v);
+  else if (methode === 'nearest') r = Math.sign(v) * Math.round(Math.abs(v));
+  else r = Math.sign(v) * Math.ceil(Math.abs(v)); // from-zero (le défaut)
+  return r / f;
+}
+
+/** Comme printf("%.Nf") : les égalités exactes (2.5 → « 2 ») sont arrondies au pair, pas toujours vers le haut comme toFixed. */
+function imprimer(x, chiffres) {
+  const f = 10 ** chiffres; const v = Math.abs(x) * f;
+  if (Math.abs(v - Math.trunc(v) - 0.5) < 1e-9 * Math.max(1, v) && v < 1e15) {
+    const bas = Math.trunc(v); const r = (bas % 2 === 0 ? bas : bas + 1) / f;
+    return `${x < 0 && r !== 0 ? '-' : ''}${r.toFixed(chiffres)}`;
+  }
+  return x.toFixed(chiffres);
+}
+
+/** « 1,3-5 », « 2- », « -3 », « - » → fonction (n) → dans la liste ?, ou null si la liste est invalide. */
+function lireChamps(texte) {
+  const plages = [];
+  for (const m of texte.split(',')) {
+    const r = /^(\d*)(?:(-)(\d*))?$/.exec(m);
+    if (!r || m === '') return null;
+    if (r[2] === undefined) { if (r[1] === '') return null; plages.push([Number(r[1]), Number(r[1])]); } else plages.push([r[1] === '' ? 1 : Number(r[1]), r[3] === '' ? Infinity : Number(r[3])]);
+  }
+  return (n) => plages.some(([a, b]) => n >= a && n <= b);
+}
+
+function creerNumfmt(o) {
+  const { T } = o;
+  const { err, essayer } = outilsLecture(o);
+
+  async function numfmt(ctx) {
+    const lu = lireOptions(ctx.args, {
+      courtes: { d: 'd:', z: 'z' },
+      longues: { delimiter: 'd:', field: 'champ:', format: 'format:', from: 'from:', 'from-unit': 'fromUnit:', grouping: 'grouping', header: 'header?', invalid: 'invalid:', padding: 'padding:', round: 'round:', suffix: 'suffix:', to: 'to:', 'to-unit': 'toUnit:', 'zero-terminated': 'z', debug: 'debug' },
+    });
+    const echec = (m, aide = false) => { err(ctx, 'numfmt', m); if (aide) essayer(ctx, 'numfmt'); ctx.code = 1; };
+    if (lu.erreur) { echec(lu.erreur, true); return; }
+    const g = lu.o;
+    const valides = (nom, valeur, liste) => {
+      if (valeur === undefined || liste.includes(valeur)) return true;
+      ctx.err(`${T.erreurs.autre('numfmt', `invalid argument ${guill(valeur)} for ‘--${nom}’`)}\nValid arguments are:\n${liste.map((x) => `  - ${guill(x)}`).join('\n')}\nTry 'numfmt --help' for more information.`);
+      ctx.code = 1; return false;
+    };
+    if (!valides('from', g.from, ['none', 'auto', 'si', 'iec', 'iec-i']) || !valides('to', g.to, ['none', 'si', 'iec', 'iec-i']) || !valides('round', g.round, ARRONDIS) || !valides('invalid', g.invalid, ['abort', 'fail', 'warn', 'ignore'])) return;
+    const entierPositif = (v, nom, message) => { if (v === undefined) return undefined; if (!/^\d+$/.test(v) || Number(v) === 0) { echec(message(v)); return null; } return Number(v); };
+    const deUnite = entierPositif(g.fromUnit, 'from-unit', (v) => `invalid unit size: ${guill(v)}`);
+    if (deUnite === null) return;
+    const versUnite = entierPositif(g.toUnit, 'to-unit', (v) => `invalid unit size: ${guill(v)}`);
+    if (versUnite === null) return;
+    let bourrage = null;
+    if (g.padding !== undefined) { if (!/^-?\d+$/.test(g.padding) || Number(g.padding) === 0) { echec(`invalid padding value ${guill(g.padding)}`); return; } bourrage = Number(g.padding); }
+    let champs = (n) => n === 1;
+    if (g.champ !== undefined) {
+      if (g.champ.startsWith('0') && /^0+$/.test(g.champ)) { echec('fields are numbered from 1', true); return; }
+      if (/(^|[,-])0(?!\d)/.test(g.champ)) { echec('fields are numbered from 1', true); return; }
+      champs = lireChamps(g.champ);
+      if (champs === null) { echec(`invalid field value ${guill(g.champ)}`, true); return; }
+    }
+    let delim = null;
+    if (g.d !== undefined) { if ([...g.d].length !== 1) { echec('the delimiter must be a single character', true); return; } delim = g.d; }
+    let format = null;
+    if (g.format !== undefined) {
+      const sansDouble = g.format.replaceAll('%%', '');
+      if (!sansDouble.includes('%')) { echec(`format ${guill(g.format)} has no % directive`); return; }
+      if ((sansDouble.match(/%/g) ?? []).length > 1) { echec(`format ${guill(g.format)} has too many % directives`); return; }
+      const m = /^((?:[^%]|%%)*)%([-0']*)(\d*)(?:\.(\d+))?f((?:[^%]|%%)*)$/.exec(g.format);
+      if (!m) { echec(`invalid format ${guill(g.format)}, ${/%.*%/.test(g.format.replaceAll('%%', '')) ? 'format string may not have more than one conversion specification' : 'directive must be %[0][\'][-][N][.][N]f'}`); return; }
+      if (g.padding !== undefined) { echec('--format and --padding options are mutually exclusive', true); return; }
+      format = { avant: m[1].replaceAll('%%', '%'), drapeaux: m[2], largeur: m[3] === '' ? 0 : Number(m[3]), precision: m[4] === undefined ? null : Number(m[4]), apres: m[5].replaceAll('%%', '%') };
+    }
+    const groupe = false; // la locale du terminal n'a pas de séparateur de milliers : --grouping et « ' » ne changent rien, comme avec LC_ALL=C
+    if (g.grouping && g.to !== undefined && g.to !== 'none') { echec('grouping cannot be combined with --to'); return; }
+    const suffixe = g.suffix ?? '';
+    const methode = g.round ?? 'from-zero';
+    const enEntete = g.header === undefined ? 0 : g.header === true ? 1 : Number(g.header);
+    if (typeof g.header === 'string' && (!/^\d+$/.test(g.header) || Number(g.header) === 0)) { echec(`invalid header value ${guill(g.header)}`); return; }
+    const mode = g.invalid ?? 'abort';
+    const separateurLigne = g.z ? '\0' : '\n';
+
+    // lire un nombre : retourne { valeur, decimales } ou { erreur }
+    const lire = (brut) => {
+      const texte = brut.replace(/^\s+/, '');
+      const m = /^(-?)(\d+(?:\.\d+)?|\.\d+)(.*)$/s.exec(texte);
+      if (!m) return { erreur: `invalid number: ${guill(brut)}` };
+      const [, signe, nombre, fin] = m; let reste = fin;
+      let valeur = Number(nombre) * (signe === '-' ? -1 : 1);
+      if (fin.startsWith('.')) return { erreur: `invalid number: ${guill(brut)}` };
+      let decimales = nombre.includes('.') ? nombre.length - nombre.indexOf('.') - 1 : 0;
+      const de = g.from ?? 'none';
+      const lettre = /^[KkMGTPEZYRQ]/.exec(reste);
+      if (lettre !== null) {
+        if (de === 'none') { if (reste === lettre[0] || reste === suffixe || reste.slice(1) === suffixe || (reste[1] === 'i' && (reste.length === 2 || reste.slice(2) === suffixe))) return { erreur: `rejecting suffix in input: ${guill(texte)} (consider using --from)` }; return { erreur: `invalid suffix in input ${guill(texte)}: ${guill(reste.slice(lettre[0].length + (reste[1] === 'i' ? 1 : 0)))}` }; }
+        const rang = LETTRES.indexOf(lettre[0].toUpperCase()) + 1;
+        let apres = reste.slice(1); let base = 1000;
+        const avecI = apres.startsWith('i');
+        if (avecI && (de === 'iec-i' || de === 'auto')) { apres = apres.slice(1); base = 1024; } else if (de === 'iec-i') return { erreur: `missing 'i' suffix in input: ${guill(texte)} (e.g Ki/Mi/Gi)` };
+        else if (de === 'iec') base = 1024;
+        if (lettre[0] === 'k' && de === 'iec') return { erreur: `invalid suffix in input ${guill(texte)}: ${guill(reste.slice(1))}` };
+        if (apres !== '' && apres !== suffixe) return { erreur: `invalid suffix in input ${guill(texte)}: ${guill(apres)}` };
+        valeur *= base ** rang; reste = ''; decimales = 0;
+      } else if (reste !== '' && reste !== suffixe) return { erreur: `invalid suffix in input: ${guill(texte)}` };
+      if (deUnite !== undefined) valeur *= deUnite;
+      return { valeur, decimales };
+    };
+    const grouper = (s) => s.replace(/^(-?)(\d+)/, (_, sg, ent) => sg + ent.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+    // produire le texte du nombre
+    const ecrire = (valeur, decimalesEntree) => {
+      let x = valeur; if (versUnite !== undefined) x /= versUnite;
+      const vers = g.to ?? 'none';
+      let corps; let lettre = '';
+      const prec = format?.precision ?? null;
+      if (vers === 'none') {
+        if (prec === null) corps = format === null && versUnite === undefined && deUnite === undefined ? x.toFixed(decimalesEntree) : imprimer(arrondir(x, Math.max(decimalesEntree, Math.abs(x) < 10 ? 1 : 0), methode), Math.max(decimalesEntree, 0));
+        else corps = imprimer(arrondir(x, prec, methode), prec);
+      } else {
+        const base = vers === 'si' ? 1000 : 1024; const lettres = SORTIE[vers];
+        let v = Math.abs(x); let p = 0;
+        while (v >= base && p < lettres.length - 1) { v /= base; p++; }
+        let chiffres = v < 10 ? 1 : 0;
+        let r = arrondir(v, prec === null ? chiffres : Math.max(prec, chiffres), methode);
+        if (r >= base && p < lettres.length - 1) { p++; v = r / base; chiffres = v < 10 ? 1 : 0; r = arrondir(v, prec === null ? chiffres : Math.max(prec, chiffres), methode); }
+        if (prec === null && r >= 10) chiffres = 0;
+        corps = imprimer(r, prec ?? (p > 0 ? (r < 10 ? 1 : 0) : 0)); lettre = lettres[p];
+        if (x < 0 && r !== 0) corps = `-${corps}`;
+      }
+      let texte = `${corps}${lettre}${suffixe}`;
+      if (format !== null) {
+        const largeur = format.largeur;
+        if (format.drapeaux.includes('-')) texte = texte.padEnd(largeur);
+        else if (format.drapeaux.includes('0')) texte = texte.replace(/^(-?)(.*)$/, (_, sg, r) => sg + r.padStart(largeur - sg.length, '0'));
+        else texte = texte.padStart(largeur);
+        texte = `${format.avant}${texte}${format.apres}`;
+      } else if (bourrage !== null) texte = bourrage < 0 ? texte.padEnd(-bourrage) : texte.padStart(bourrage);
+      return texte;
+    };
+
+    // traiter une ligne : { texte, erreurs, partiel } (« partiel » : ce qui était écrit avant la première erreur)
+    const traiter = (ligne) => {
+      let jetons;
+      if (delim !== null) jetons = ligne.split(delim).map((x, k) => ({ blanc: k === 0 ? '' : delim, texte: x }));
+      else { jetons = []; const re = /(\s*)(\S*)/g; let m; while ((m = re.exec(ligne)) !== null) { if (m[0] === '') break; jetons.push({ blanc: m[1], texte: m[2] }); } }
+      let sortie = ''; const erreurs = []; let partiel = null;
+      if (delim === null && jetons.every((j) => j.texte === '') && champs(1)) { erreurs.push(`invalid number: ${guill('')}`); partiel = ''; }
+      jetons.forEach((j, k) => {
+        const n = k + 1;
+        if (!champs(n) || (j.texte === '' && delim === null)) { sortie += j.blanc + j.texte; return; }
+        const r = lire(j.texte);
+        if (r.erreur) { erreurs.push(r.erreur); if (partiel === null) partiel = sortie + j.blanc; sortie += j.blanc + j.texte; return; }
+        const blanc = delim !== null ? j.blanc : (bourrage === null && format === null ? j.blanc : (k === 0 || j.blanc === '' ? '' : ' '));
+        sortie += blanc + ecrire(r.valeur, r.decimales);
+      });
+      return { texte: sortie, erreurs, partiel };
+    };
+
+    const lignes = []; let derniereSansFin = false;
+    if (lu.reste.length > 0) lignes.push(...lu.reste);
+    else { const texte = ctx.stdin ?? ''; const morceaux = texte.split(separateurLigne); if (morceaux.at(-1) === '') morceaux.pop(); else derniereSansFin = true; lignes.push(...morceaux); }
+    let k = 0; let echecs = 0;
+    for (const ligne of lignes) {
+      k++;
+      if (lu.reste.length === 0 && k <= enEntete) { ctx.out(`${ligne}${separateurLigne}`); continue; }
+      const r = traiter(ligne);
+      if (r.erreurs.length > 0 && mode === 'abort') { ctx.out(r.partiel); err(ctx, 'numfmt', r.erreurs[0]); ctx.code = 2; return; }
+      if (mode === 'warn' || mode === 'fail') for (const e of r.erreurs) err(ctx, 'numfmt', e);
+      if (r.erreurs.length > 0) echecs++;
+      ctx.out(`${r.texte}${derniereSansFin && k === lignes.length ? '' : separateurLigne}`);
+    }
+    if (echecs > 0 && mode === 'fail') ctx.code = 2;
+  }
+  return { numfmt };
+}
+return { creerNumfmt };
+};
 __defs['js/textes-gnu-aide.js'] = () => {
 // GÉNÉRÉ par tests/generer-aide-gnu.mjs : ce que affichent « commande --help » et « commande --version » avec les vrais outils GNU (en anglais).
 
@@ -21977,6 +22827,12 @@ const AIDE_GNU = {
   tty: { aide: "Usage: tty [OPTION]...\nPrint the file name of the terminal connected to standard input.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#tty-s\u001b\\\u001b[1m-s, --silent, --quiet\u001b[0m\u001b]8;;\u001b\\\n         print nothing, only return an exit status\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/tty#tty--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/tty#tty--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/tty>\nor available locally via: info '(coreutils) tty invocation'\n", version: "tty (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
   nice: { aide: "Usage: nice [OPTION] [COMMAND [ARG]...]\nRun COMMAND with an adjusted niceness, which affects process scheduling.\nWith no COMMAND, print the current niceness.  Niceness values range from\n-20 (most favorable to the process) to 19 (least favorable to the process).\n\nMandatory arguments to long options are mandatory for short options too.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#nice-n\u001b\\\u001b[1m-n, --adjustment=N\u001b[0m\u001b]8;;\u001b\\\n         add integer N to the niceness (default 10)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nice#nice--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nice#nice--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nYour shell may have its own version of nice, which usually supersedes\nthe version described here.  Please refer to your shell's documentation\nfor details about the options it supports.\n\nExit status:\n  125  if the nice command itself fails\n  126  if COMMAND is found but cannot be invoked\n  127  if COMMAND cannot be found\n  -    the exit status of COMMAND otherwise\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/nice>\nor available locally via: info '(coreutils) nice invocation'\n", version: "nice (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
   nohup: { aide: "Usage: nohup COMMAND [ARG]...\n  or:  nohup OPTION\nRun COMMAND, ignoring hangup signals.\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nohup#nohup--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/nohup#nohup--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nIf standard input is a terminal, redirect it from an unreadable file.\nIf standard output is a terminal, append output to 'nohup.out' if possible,\n'$HOME/nohup.out' otherwise.\nIf standard error is a terminal, redirect it to standard output.\nTo save output to FILE, use 'nohup COMMAND > FILE'.\n\nYour shell may have its own version of nohup, which usually supersedes\nthe version described here.  Please refer to your shell's documentation\nfor details about the options it supports.\n\nExit status:\n  125  if the nohup command itself fails\n  126  if COMMAND is found but cannot be invoked\n  127  if COMMAND cannot be found\n  -    the exit status of COMMAND otherwise\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/nohup>\nor available locally via: info '(coreutils) nohup invocation'\n", version: "nohup (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Jim Meyering.\n" },
+  dd: { aide: "Usage: dd [OPERAND]...\n  or:  dd OPTION\nCopy a file, converting and formatting according to the operands.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddbs\u001b\\\u001b[1mbs=BYTES\u001b[0m\u001b]8;;\u001b\\        read and write up to BYTES bytes at a time (default: 512);\n                  overrides ibs and obs\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddcbs\u001b\\\u001b[1mcbs=BYTES\u001b[0m\u001b]8;;\u001b\\       convert BYTES bytes at a time\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddconv\u001b\\\u001b[1mconv=CONVS\u001b[0m\u001b]8;;\u001b\\      convert the file as per the comma separated symbol list\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddcount\u001b\\\u001b[1mcount=N\u001b[0m\u001b]8;;\u001b\\         copy only N input blocks\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddibs\u001b\\\u001b[1mibs=BYTES\u001b[0m\u001b]8;;\u001b\\       read up to BYTES bytes at a time (default: 512)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddif\u001b\\\u001b[1mif=FILE\u001b[0m\u001b]8;;\u001b\\         read from FILE instead of standard input\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddiflag\u001b\\\u001b[1miflag=FLAGS\u001b[0m\u001b]8;;\u001b\\     read as per the comma separated symbol list\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddobs\u001b\\\u001b[1mobs=BYTES\u001b[0m\u001b]8;;\u001b\\       write BYTES bytes at a time (default: 512)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddof\u001b\\\u001b[1mof=FILE\u001b[0m\u001b]8;;\u001b\\         write to FILE instead of standard output\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddoflag\u001b\\\u001b[1moflag=FLAGS\u001b[0m\u001b]8;;\u001b\\     write as per the comma separated symbol list\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddseek\u001b\\\u001b[1mseek=N\u001b[0m\u001b]8;;\u001b\\          (or oseek=N) skip N obs sized output blocks\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddskip\u001b\\\u001b[1mskip=N\u001b[0m\u001b]8;;\u001b\\          (or iseek=N) skip N ibs sized input blocks\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#ddstatus\u001b\\\u001b[1mstatus=LEVEL\u001b[0m\u001b]8;;\u001b\\    The LEVEL of information to print to standard error;\n                  'none' suppresses everything but error messages,\n                  'noxfer' suppresses the final transfer statistics,\n                  'progress' shows periodic transfer statistics\n\nN and BYTES may be followed by the following multiplicative suffixes:\nc=1, w=2, b=512, kB=1000, K=1024, MB=1000*1000, M=1024*1024, xM=M,\nGB=1000*1000*1000, G=1024*1024*1024, and so on for T, P, E, Z, Y, R, Q.\nBinary prefixes can be used, too: KiB=K, MiB=M, and so on.\nIf N ends in 'B', it counts bytes not blocks.\n\nEach CONV symbol may be:\n\n  ascii     from EBCDIC to ASCII\n  ebcdic    from ASCII to EBCDIC\n  ibm       from ASCII to alternate EBCDIC\n  block     pad newline-terminated records with spaces to cbs-size\n  unblock   replace trailing spaces in cbs-size records with newline\n  lcase     change upper case to lower case\n  ucase     change lower case to upper case\n  sparse    try to seek rather than write all-NUL output blocks\n  swab      swap every pair of input bytes\n  sync      pad every input block with NULs to ibs-size; when used\n            with block or unblock, pad with spaces rather than NULs\n  excl      fail if the output file already exists\n  nocreat   do not create the output file\n  notrunc   do not truncate the output file\n  noerror   continue after read errors\n  fdatasync  physically write output file data before finishing\n  fsync     likewise, but also write metadata\n\nEach FLAG symbol may be:\n\n  append    append mode (makes sense only for output; conv=notrunc suggested)\n  direct    use direct I/O for data\n  directory  fail unless a directory\n  dsync     use synchronized I/O for data\n  sync      likewise, but also for metadata\n  fullblock  accumulate full blocks of input (iflag only)\n  nonblock  use non-blocking I/O\n  noatime   do not update access time\n  nocache   Request to drop cache.  See also oflag=sync\n  noctty    do not assign controlling terminal from file\n  nofollow  do not follow symlinks\n\nSending a USR1 signal to a running 'dd' process makes it\nprint I/O statistics to standard error and then resume copying.\n\nOptions are:\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/dd#dd--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/dd#dd--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/dd>\nor available locally via: info '(coreutils) dd invocation'\n", version: "dd (coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Paul Rubin, David MacKenzie, and Stuart Kemp.\n" },
+  sync: { aide: "Usage: sync [OPTION] [FILE]...\nSynchronize cached writes to persistent storage\n\nIf one or more files are specified, sync only them,\nor their containing file systems.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#sync-d\u001b\\\u001b[1m-d, --data\u001b[0m\u001b]8;;\u001b\\             sync only file data, no unneeded metadata\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#sync-f\u001b\\\u001b[1m-f, --file-system\u001b[0m\u001b]8;;\u001b\\      sync the file systems that contain the files\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sync#sync--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/sync#sync--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/sync>\nor available locally via: info '(coreutils) sync invocation'\n", version: "sync (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Jim Meyering and Giuseppe Scrivano.\n" },
+  chown: { aide: "Usage: chown [OPTION]... [OWNER][:[GROUP]] FILE...\n  or:  chown [OPTION]... --reference=RFILE FILE...\nChange the owner and/or group of each FILE to OWNER and/or GROUP.\nWith --reference, change the owner and group of each FILE to those of RFILE.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-c\u001b\\\u001b[1m-c, --changes\u001b[0m\u001b]8;;\u001b\\\n         like verbose but report only when a change is made\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-f\u001b\\\u001b[1m-f, --silent, --quiet\u001b[0m\u001b]8;;\u001b\\\n         suppress most error messages\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-v\u001b\\\u001b[1m-v, --verbose\u001b[0m\u001b]8;;\u001b\\\n         output a diagnostic for every file processed\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown--dereference\u001b\\\u001b[1m--dereference\u001b[0m\u001b]8;;\u001b\\\n         affect the referent of each symbolic link (this is\n         the default), rather than the symbolic link itself\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-h\u001b\\\u001b[1m-h, --no-dereference\u001b[0m\u001b]8;;\u001b\\\n         affect symbolic links instead of any referenced file;\n         useful only on systems that can change the ownership of a symlink\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown--from\u001b\\\u001b[1m--from=CURRENT_OWNER:CURRENT_GROUP\u001b[0m\u001b]8;;\u001b\\\n         change the ownership of each file only if its\n         current owner and/or group match those specified here.\n         Either may be omitted, in which case a match\n         is not required for the omitted attribute\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown--no-preserve-root\u001b\\\u001b[1m--no-preserve-root\u001b[0m\u001b]8;;\u001b\\\n         do not treat '/' specially (the default)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown--preserve-root\u001b\\\u001b[1m--preserve-root\u001b[0m\u001b]8;;\u001b\\\n         fail to operate recursively on '/'\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown--reference\u001b\\\u001b[1m--reference=RFILE\u001b[0m\u001b]8;;\u001b\\\n         use RFILE's ownership rather than specifying values.\n         RFILE is always dereferenced if a symbolic link.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-R\u001b\\\u001b[1m-R, --recursive\u001b[0m\u001b]8;;\u001b\\\n         operate on files and directories recursively\n\nThe following options modify how a hierarchy is traversed when the -R\noption is also specified.  If more than one is specified, only the final\none takes effect. -P is the default.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-H\u001b\\\u001b[1m-H\u001b[0m\u001b]8;;\u001b\\\n         if a command line argument is a symlink to a directory, traverse it\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-L\u001b\\\u001b[1m-L\u001b[0m\u001b]8;;\u001b\\\n         traverse every symbolic link to a directory encountered\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chown-P\u001b\\\u001b[1m-P\u001b[0m\u001b]8;;\u001b\\\n         do not traverse any symbolic links\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/chown#chown--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/chown#chown--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nOwner is unchanged if missing.  Group is unchanged if missing, but changed\nto login group if implied by a ':' following a symbolic OWNER.\nOWNER and GROUP may be numeric as well as symbolic.\n\nExamples:\n  chown root /u        Change the owner of /u to \"root\".\n  chown root:staff /u  Likewise, but also change its group to \"staff\".\n  chown -hR root /u    Change the owner of /u and subfiles to \"root\".\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/chown>\nor available locally via: info '(coreutils) chown invocation'\n", version: "chown (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie and Jim Meyering.\n" },
+  chgrp: { aide: "Usage: chgrp [OPTION]... GROUP FILE...\n  or:  chgrp [OPTION]... --reference=RFILE FILE...\nChange the group of each FILE to GROUP.\nWith --reference, change the group of each FILE to that of RFILE.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-c\u001b\\\u001b[1m-c, --changes\u001b[0m\u001b]8;;\u001b\\\n         like verbose but report only when a change is made\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-f\u001b\\\u001b[1m-f, --silent, --quiet\u001b[0m\u001b]8;;\u001b\\\n         suppress most error messages\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-v\u001b\\\u001b[1m-v, --verbose\u001b[0m\u001b]8;;\u001b\\\n         output a diagnostic for every file processed\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp--dereference\u001b\\\u001b[1m--dereference\u001b[0m\u001b]8;;\u001b\\\n         affect the referent of each symbolic link (this is\n         the default), rather than the symbolic link itself\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-h\u001b\\\u001b[1m-h, --no-dereference\u001b[0m\u001b]8;;\u001b\\\n         affect symbolic links instead of any referenced file;\n         useful only on systems that can change the ownership of a symlink\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp--from\u001b\\\u001b[1m--from=CURRENT_OWNER:CURRENT_GROUP\u001b[0m\u001b]8;;\u001b\\\n         change the ownership of each file only if its\n         current owner and/or group match those specified here.\n         Either may be omitted, in which case a match\n         is not required for the omitted attribute\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp--no-preserve-root\u001b\\\u001b[1m--no-preserve-root\u001b[0m\u001b]8;;\u001b\\\n         do not treat '/' specially (the default)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp--preserve-root\u001b\\\u001b[1m--preserve-root\u001b[0m\u001b]8;;\u001b\\\n         fail to operate recursively on '/'\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp--reference\u001b\\\u001b[1m--reference=RFILE\u001b[0m\u001b]8;;\u001b\\\n         use RFILE's ownership rather than specifying values.\n         RFILE is always dereferenced if a symbolic link.\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-R\u001b\\\u001b[1m-R, --recursive\u001b[0m\u001b]8;;\u001b\\\n         operate on files and directories recursively\n\nThe following options modify how a hierarchy is traversed when the -R\noption is also specified.  If more than one is specified, only the final\none takes effect. -P is the default.\n\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-H\u001b\\\u001b[1m-H\u001b[0m\u001b]8;;\u001b\\\n         if a command line argument is a symlink to a directory, traverse it\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-L\u001b\\\u001b[1m-L\u001b[0m\u001b]8;;\u001b\\\n         traverse every symbolic link to a directory encountered\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#chgrp-P\u001b\\\u001b[1m-P\u001b[0m\u001b]8;;\u001b\\\n         do not traverse any symbolic links\n\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/chgrp#chgrp--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/chgrp#chgrp--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nExamples:\n  chgrp staff /u      Change the group of /u to \"staff\".\n  chgrp -hR staff /u  Change the group of /u and subfiles to \"staff\".\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/chgrp>\nor available locally via: info '(coreutils) chgrp invocation'\n", version: "chgrp (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie and Jim Meyering.\n" },
+  install: { aide: "Usage: install [OPTION]... [-T] SOURCE DEST\n  or:  install [OPTION]... SOURCE... DIRECTORY\n  or:  install [OPTION]... -t DIRECTORY SOURCE...\n  or:  install [OPTION]... -d DIRECTORY...\n\nThis install program copies files (often just compiled) into destination\nlocations you choose.  If you want to download and install a ready-to-use\npackage on a GNU/Linux system, you should instead be using a package manager\nlike yum(1) or apt-get(1).\n\nIn the first three forms, copy SOURCE to DEST or multiple SOURCE(s) to\nthe existing DIRECTORY, while setting permission modes and owner/group.\nIn the 4th form, create all components of the given DIRECTORY(ies).\n\nMandatory arguments to long options are mandatory for short options too.\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install--backup\u001b\\\u001b[1m--backup[=CONTROL]\u001b[0m\u001b]8;;\u001b\\\n         make a backup of each existing destination file\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-b\u001b\\\u001b[1m-b\u001b[0m\u001b]8;;\u001b\\\n         like --backup but does not accept an argument\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-c\u001b\\\u001b[1m-c\u001b[0m\u001b]8;;\u001b\\\n         (ignored)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-C\u001b\\\u001b[1m-C, --compare\u001b[0m\u001b]8;;\u001b\\\n         compare content of source and destination files,\n         and if no change to content, ownership, and permissions,\n         do not modify the destination at all\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-d\u001b\\\u001b[1m-d, --directory\u001b[0m\u001b]8;;\u001b\\\n         treat all arguments as directory names;\n         create all components of the specified directories\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-D\u001b\\\u001b[1m-D\u001b[0m\u001b]8;;\u001b\\\n         create all leading components of DEST except the last,\n         or all components of --target-directory,\n         then copy SOURCE to DEST\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install--debug\u001b\\\u001b[1m--debug\u001b[0m\u001b]8;;\u001b\\\n         explain how a file is copied.  Implies -v\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-g\u001b\\\u001b[1m-g, --group=GROUP\u001b[0m\u001b]8;;\u001b\\\n         set group ownership, instead of process' current group\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-m\u001b\\\u001b[1m-m, --mode=MODE\u001b[0m\u001b]8;;\u001b\\\n         set permission mode (as in chmod), instead of rwxr-xr-x\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-o\u001b\\\u001b[1m-o, --owner=OWNER\u001b[0m\u001b]8;;\u001b\\\n         set ownership (super-user only)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-p\u001b\\\u001b[1m-p, --preserve-timestamps\u001b[0m\u001b]8;;\u001b\\\n         apply access/modification times of SOURCE files\n         to corresponding destination files\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-s\u001b\\\u001b[1m-s, --strip\u001b[0m\u001b]8;;\u001b\\\n         strip symbol tables\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install--strip-program\u001b\\\u001b[1m--strip-program=PROGRAM\u001b[0m\u001b]8;;\u001b\\\n         program used to strip binaries\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-S\u001b\\\u001b[1m-S, --suffix=SUFFIX\u001b[0m\u001b]8;;\u001b\\\n         override the usual backup suffix\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-t\u001b\\\u001b[1m-t, --target-directory=DIRECTORY\u001b[0m\u001b]8;;\u001b\\\n         copy all SOURCE arguments into DIRECTORY\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-T\u001b\\\u001b[1m-T, --no-target-directory\u001b[0m\u001b]8;;\u001b\\\n         treat DEST as a normal file\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-v\u001b\\\u001b[1m-v, --verbose\u001b[0m\u001b]8;;\u001b\\\n         print the name of each created file or directory\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install--preserve-context\u001b\\\u001b[1m--preserve-context\u001b[0m\u001b]8;;\u001b\\\n         preserve SELinux security context\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install-Z\u001b\\\u001b[1m-Z\u001b[0m\u001b]8;;\u001b\\\n         set SELinux security context of destination file\n         and each created directory, to default type\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#install--context\u001b\\\u001b[1m--context[=CTX]\u001b[0m\u001b]8;;\u001b\\\n         like -Z, or if CTX is specified then set the\n         SELinux or SMACK security context to CTX\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/install#install--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/install#install--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nThe backup suffix is '~', unless set with --suffix or SIMPLE_BACKUP_SUFFIX.\nThe version control method may be selected via the --backup option or through\nthe VERSION_CONTROL environment variable.  Here are the values:\n\n  none, off       never make backups (even if --backup is given)\n  numbered, t     make numbered backups\n  existing, nil   numbered if numbered backups exist, simple otherwise\n  simple, never   always make simple backups\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/install>\nor available locally via: info '(coreutils) install invocation'\n", version: "install (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n" },
+  numfmt: { aide: "Usage: numfmt [OPTION]... [NUMBER]...\nReformat NUMBER(s), or the numbers from standard input if none are specified.\n\nMandatory arguments to long options are mandatory for short options too.\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--debug\u001b\\\u001b[1m--debug\u001b[0m\u001b]8;;\u001b\\\n         print warnings about invalid input\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt-d\u001b\\\u001b[1m-d, --delimiter=X\u001b[0m\u001b]8;;\u001b\\\n         use X instead of whitespace for field delimiter\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--field\u001b\\\u001b[1m--field=FIELDS\u001b[0m\u001b]8;;\u001b\\\n         replace the numbers in these input fields (default=1);\n         see FIELDS below for details\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--format\u001b\\\u001b[1m--format=FORMAT\u001b[0m\u001b]8;;\u001b\\\n         use printf style floating-point FORMAT;\n         see FORMAT below for details\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--from\u001b\\\u001b[1m--from=UNIT\u001b[0m\u001b]8;;\u001b\\\n         auto-scale input numbers to UNITs; default is 'none';\n         see UNIT below for details\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--from-unit\u001b\\\u001b[1m--from-unit=N\u001b[0m\u001b]8;;\u001b\\\n         specify the input unit size (instead of the default 1)\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--grouping\u001b\\\u001b[1m--grouping\u001b[0m\u001b]8;;\u001b\\\n         use locale-defined grouping of digits, e.g. 1,000,000.\n         This has no effect in the C/POSIX locale\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--header\u001b\\\u001b[1m--header[=N]\u001b[0m\u001b]8;;\u001b\\\n         print (without converting) the first N header lines;\n         N defaults to 1 if not specified\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--invalid\u001b\\\u001b[1m--invalid=MODE\u001b[0m\u001b]8;;\u001b\\\n         failure mode for invalid numbers;\n         MODE can be: abort (default), fail, warn, ignore\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--padding\u001b\\\u001b[1m--padding=N\u001b[0m\u001b]8;;\u001b\\\n         pad the output to N characters;\n         positive N will right-align, negative N will left-align;\n         padding is ignored if the output is wider than N;\n         the default is to automatically pad if a whitespace is found\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--round\u001b\\\u001b[1m--round=METHOD\u001b[0m\u001b]8;;\u001b\\\n         use METHOD for rounding when scaling; METHOD can be:\n         up, down, from-zero (default), towards-zero, nearest\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--suffix\u001b\\\u001b[1m--suffix=SUFFIX\u001b[0m\u001b]8;;\u001b\\\n         add SUFFIX to output numbers,\n         and accept an optional SUFFIX in input numbers\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--unit-separator\u001b\\\u001b[1m--unit-separator=SEP\u001b[0m\u001b]8;;\u001b\\\n         insert SEP between number and unit on output,\n         and accept an optional SEP in input numbers\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--to\u001b\\\u001b[1m--to=UNIT\u001b[0m\u001b]8;;\u001b\\\n         auto-scale output numbers to UNITs; see UNIT below\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt--to-unit\u001b\\\u001b[1m--to-unit=N\u001b[0m\u001b]8;;\u001b\\\n         the output unit size (instead of the default 1)\n  \u001b]8;;https:\/\/www.gnu.org/software/coreutils/manual/coreutils.html#numfmt-z\u001b\\\u001b[1m-z, --zero-terminated\u001b[0m\u001b]8;;\u001b\\\n         line delimiter is NUL, not newline\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/numfmt#numfmt--help\u001b\\\u001b[1m--help\u001b[0m\u001b]8;;\u001b\\\n         display this help and exit\n      \u001b]8;;https:\/\/www.gnu.org/software/coreutils/numfmt#numfmt--version\u001b\\\u001b[1m--version\u001b[0m\u001b]8;;\u001b\\\n         output version information and exit\n\nUNIT options:\n  none       no auto-scaling is done; suffixes will trigger an error\n  auto       accept optional single/two letter suffix:\n               1K = 1000, 1k = 1000,\n               1Ki = 1024,\n               1M = 1000000,\n               1Mi = 1048576,\n  si         accept optional single letter suffix:\n               1k = 1000, 1K = 1000,\n               1M = 1000000,\n               ...\n  iec        accept optional single letter suffix:\n               1K = 1024, 1k = 1024,\n               1M = 1048576,\n               ...\n  iec-i      accept optional two-letter suffix:\n               1Ki = 1024, 1ki = 1024,\n               1Mi = 1048576,\n               ...\n\nFIELDS supports cut(1) style field ranges:\n  N    N'th field, counted from 1\n  N-   from N'th field, to end of line\n  N-M  from N'th to M'th field (inclusive)\n  -M   from first to M'th field (inclusive)\n  -    all fields\nMultiple fields/ranges can be separated with commas\n\nFORMAT must be suitable for printing one floating-point argument '%f'.\nOptional quote (%'f) will enable --grouping (if supported by current locale).\nOptional width value (%10f) will pad output. Optional zero (%010f) width\nwill zero pad the number. Optional negative values (%-10f) will left align.\nOptional precision (%.1f) will override the input determined precision.\n\nExit status is 0 if all input numbers were successfully converted.\nBy default, numfmt will stop at the first conversion error with exit status 2.\nWith --invalid='fail' a warning is printed for each conversion error\nand the exit status is 2.  With --invalid='warn' each conversion error is\ndiagnosed, but the exit status is 0.  With --invalid='ignore' conversion\nerrors are not diagnosed and the exit status is 0.\n\nExamples:\n  $ numfmt --to=si 1000\n            -> \"1.0k\"\n  $ numfmt --to=iec 2048\n           -> \"2.0K\"\n  $ numfmt --to=iec-i 4096\n           -> \"4.0Ki\"\n  $ echo 1K | numfmt --from=si\n           -> \"1000\"\n  $ echo 1K | numfmt --from=iec\n           -> \"1024\"\n  $ df -B1 | numfmt --header --field 2-4 --to=si\n  $ ls -l  | numfmt --header --field 5 --to=iec\n  $ ls -lh | numfmt --header --field 5 --from=iec --padding=10\n  $ ls -lh | numfmt --header --field 5 --from=iec --format %10f\n\nReport bugs to: <bug-coreutils@gnu.org>.\nGNU coreutils home page: <https:\/\/www.gnu.org/software/coreutils/>\nGeneral help using GNU software: <https:\/\/www.gnu.org/gethelp/>\nFull documentation <https:\/\/www.gnu.org/software/coreutils/numfmt>\nor available locally via: info '(coreutils) numfmt invocation'\n", version: "numfmt (GNU coreutils) 9.12\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https:\/\/gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Assaf Gordon.\n" },
 };
 return { AIDE_GNU };
 };
@@ -24227,7 +25083,7 @@ function analyserMotBrut(texte, dq = false) {
 }
 
 // -------------------------------------------------------------------------------------------------- lexeur
-const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'for', 'select', 'in']);
+const RESERVES_DEBUT = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '{', '!', 'time', 'for', 'select', 'in']);
 
 function lexer(src) {
   const n = src.length; let i = 0; let ligne = 1;
@@ -24365,9 +25221,15 @@ function analyserJetons(jetons, src) {
   }
 
   function tube() {
-    let nie = false;
+    let nie = false; let temps = null;
+    if (estMot(pk(), 'time')) { // « time [-p] [--] pipeline » : le temps pris est affiché sur la sortie d'erreur
+      p++; temps = { posix: false };
+      while (estMot(pk(), '-p')) { temps.posix = true; p++; }
+      if (estMot(pk(), '--')) p++;
+    }
     while (estMot(pk(), '!')) { nie = !nie; p++; }
-    const cmds = [commande()];
+    const fin = pk();
+    const cmds = [temps !== null && (fin === undefined || (fin.k === 'op' && [';', '&', '\n', ')', '&&', '||'].includes(fin.v)) || fin.k === 'nl') ? { t: 'simple', affectations: [], mots: [], redirs: [], texte: '', ligne: fin?.ligne ?? 1 } : commande()];
     while (estOp(pk(), '|') || estOp(pk(), '|&')) {
       if (estOp(pk(), '|&')) { // « a |& b » : « a 2>&1 | b »
         const dernier = cmds.at(-1);
@@ -24375,7 +25237,7 @@ function analyserJetons(jetons, src) {
       }
       p++; sauterLignes(); if (pk() === undefined) echec('syntaxe', '', true); cmds.push(commande());
     }
-    return cmds.length === 1 && !nie ? cmds[0] : { t: 'pipe', cmds, nie };
+    return cmds.length === 1 && !nie && temps === null ? cmds[0] : { t: 'pipe', cmds, nie, temps };
   }
 
   function redirections() {
@@ -24978,7 +25840,7 @@ class ErreurTest extends Error {
   constructor(code, detail = '') { super(code); this.code = code; this.detail = detail; }
 }
 
-const UNAIRES = new Set(['-n', '-z', '-e', '-f', '-d', '-r', '-w', '-x', '-s', '-L', '-h', '-b', '-c', '-p', '-S', '-t', '-v']);
+const UNAIRES = new Set(['-n', '-z', '-e', '-f', '-d', '-r', '-w', '-x', '-s', '-L', '-h', '-b', '-c', '-p', '-S', '-t', '-v', '-R']);
 const BINAIRES = new Set(['=', '==', '!=', '<', '>', '-eq', '-ne', '-lt', '-le', '-gt', '-ge', '-nt', '-ot', '-ef', '=~']);
 
 function entier(v, op) {
@@ -24998,7 +25860,9 @@ function unaire(op, v, h) {
     case '-x': return h.droit ? h.droit(v, 1) : h.type(v) === 'dossier';
     case '-L': case '-h': return h.lien ? h.lien(v) : false;
     case '-s': return h.type(v) === 'fichier' && h.taille(v) > 0;
+    case '-c': return h.type(v) === 'peripherique';
     case '-v': return h.variable ? h.variable(v) : false;
+    case '-R': return h.nameref ? h.nameref(v) : false;
     default: return false; // -b -c -p -S -t : rien de tel sur le disque virtuel
   }
 }
@@ -25128,6 +25992,7 @@ function deparserFonction(nom, corps, { imbriquee = false } = {}) {
       case 'fond': commandeSansRetrait(n.cmd); ecrire(' &'); break;
       case 'et': case 'ou': commandeSansRetrait(n.g); ecrire(n.t === 'et' ? ' && ' : ' || '); commandeSansRetrait(n.d); break;
       case 'pipe': {
+        if (n.temps) ecrire(n.temps.posix ? 'time -p ' : 'time ');
         if (n.nie) ecrire('! ');
         n.cmds.forEach((c, k) => {
           if (k > 0) ecrire(avecDocument ? '  ' : ' | ');
@@ -27047,7 +27912,7 @@ function creerInterprete(h) {
     switch (n.t) {
       case 'seq': return seq(n, io);
       case 'et': case 'ou': return etOu(n, io);
-      case 'pipe': return tube(n, io);
+      case 'pipe': return n.temps ? avecTemps(n, io) : tube(n, io);
       case 'simple': return fixerPipe(await simple(n, io));
       case 'fond': if (n.cmd.t === 'simple') await avantCommande(n.cmd.texte, io); return lancerFond(n, io);
       case 'si': return avecRedirs(n.redirs, io, (i) => si(n, i));
@@ -27102,6 +27967,28 @@ function creerInterprete(h) {
     return g;
   }
 
+  /** `time [-p] pipeline` : le temps écoulé s'écrit sur la sortie d'erreur, au format de TIMEFORMAT (réglage par défaut de bash sans cette variable). */
+  async function avecTemps(n, io) {
+    const t0 = performance.now(); let code;
+    try { code = await tube(n, io); } finally {
+      const reel = (performance.now() - t0) / 1000;
+      const fmt = lire('TIMEFORMAT') ?? (n.temps.posix ? 'real %2R\nuser %2U\nsys %2S' : '\nreal\t%3lR\nuser\t%3lU\nsys\t%3lS');
+      if (fmt !== '') {
+        const valeurs = { R: reel, U: reel, S: 0 };
+        const texte = fmt.replace(/%(\d?)(l?)([RUSP%])/g, (m, prec, long, c) => {
+          if (c === '%') return '%';
+          if (c === 'P') return (reel > 0 ? 100 : 0).toFixed(Number(prec === '' ? 2 : prec));
+          const p = prec === '' ? 3 : Math.min(3, Number(prec));
+          const v = valeurs[c];
+          if (long === '') return v.toFixed(p);
+          const min = Math.floor(v / 60); const sec = v - min * 60;
+          return `${min}m${sec.toFixed(p)}s`;
+        });
+        io.err(`${texte}\n`);
+      }
+    }
+    return code;
+  }
   async function tube(n, io) {
     let entree = io.entree; const codes = [];
     for (let k = 0; k < n.cmds.length; k++) {
@@ -27147,7 +28034,8 @@ function creerInterprete(h) {
     for (const v of items) {
       await verifier();
       if (!(await avantCommande(n.texte, io))) break;
-      affecter(n.nom, v);
+      const ref = refsActives ? refDe(n.nom) : null;
+      if (ref !== null) ref.cible = v; else affecter(n.nom, v); // une référence de nom change de cible à chaque tour (comme bash)
       const r = await corpsDeBoucle(n.corps, io);
       code = r.code; vars.set('?', String(code));
       if (r.stop) break;
@@ -27440,8 +28328,9 @@ function creerInterprete(h) {
     return code;
   }
 
+  const peripherique = (p) => { try { return Boolean(h.disque.info(p).peripherique); } catch { return false; } };
   const hooksTest = () => ({
-    type: (c) => { const p = h.chemin(c); return h.existe(p) ? h.type(p) : null; },
+    type: (c) => { const p = h.chemin(c); return h.existe(p) ? (peripherique(p) ? 'peripherique' : h.type(p)) : null; },
     taille: (c) => { const p = h.chemin(c); return h.existe(p) && h.type(p) === 'fichier' ? h.disque.info(p).taille : 0; },
     lien: (c) => { const i = h.infoLien(h.chemin(c)); return i !== null && i.lien; },
     droit: (c, bit) => { const p = h.chemin(c); return h.existe(p) && h.droit(p, bit); },
@@ -27457,6 +28346,7 @@ function creerInterprete(h) {
       vars.delete('BASH_REMATCH'); tabs.set('BASH_REMATCH', tab);
       return r !== null;
     },
+    nameref: (nom) => refsActives && refDe(nom) !== null,
     variable: (nom) => {
       const el = /^([A-Za-z_]\w*)\[(.*)\]$/s.exec(nom);
       if (!el) return lire(nom) !== undefined;
@@ -31129,13 +32019,16 @@ __defs['js/shell.js'] = () => {
 // qui lit les scripts (variables, tubes, redirections, if/for/while, fonctions…). AUCUN programme n'est lancé : tout est écrit ici en
 // JavaScript. Fonctions sans page web, testées avec `node --test`. Les messages viennent d'un objet de textes (voir textes-terminal-*.js).
 
-const { normaliser, parent, nomDe, joindre, ErreurDisque } = __m('js/disque.js');
+const { normaliser, parent, nomDe, joindre, ErreurDisque, LIMITES } = __m('js/disque.js');
 const { decoderBrut } = __m('js/texte.js');
 const { creerCommandesTexte } = __m('js/shell-commandes-texte.js');
 const { analyserOptionsCat, catTexte, lireDate, formaterDate } = __m('js/shell-texte.js');
 const { analyserOptionsTouch, lireStampTouch } = __m('js/shell-touch.js');
 const { analyserOptionsCmp, comparerCmp } = __m('js/shell-cmp.js');
 const { creerCommandesGnu } = __m('js/shell-commandes-gnu.js');
+const { creerCommandesDd } = __m('js/shell-commandes-dd.js');
+const { creerCommandesEtat } = __m('js/shell-commandes-etat.js');
+const { creerNumfmt } = __m('js/shell-numfmt.js');
 const { creerCommandesGnuTexte } = __m('js/shell-commandes-gnu-texte.js');
 const { comparateurNoms } = __m('js/shell-aides.js');
 const { lireOptions, lireTabulations, developperTabs, reduireTabs, ligneFactor, crcPosix, sommeSum, encoderBase32, decoderBase32, joindreFichiers, analyserOptionsJoin } = __m('js/shell-outils-gnu.js');
@@ -31224,15 +32117,34 @@ function creerShell(optionsShell) {
     }
   };
   const dossierOuvert = (c) => { traversee(c); const p = parent(c); if (p !== '/' && disqueReel.type(p) === 'fichier') throw new ErreurDisque('fichier', `« ${p} » est un fichier, pas un dossier`, { chemin: p }); if (p !== '/' && !(droit(p, 2) && droit(p, 1))) refuser(c); }; // créer, supprimer ou renommer : écrire dans le dossier
+  // Les fichiers spéciaux de /dev : ils n'existent pas sur le disque virtuel, mais les commandes les lisent et y écrivent comme sous Linux.
+  const PERIPHERIQUES = { '/dev/null': { majeur: 1, mineur: 3, octets: 0 }, '/dev/zero': { majeur: 1, mineur: 5, octets: 262144 }, '/dev/random': { majeur: 1, mineur: 8, octets: 4096 }, '/dev/urandom': { majeur: 1, mineur: 9, octets: 262144 }, '/dev/tty': { majeur: 5, mineur: 0, octets: 0 } };
+  const estPeriph = (c) => { try { return Boolean(disque.info(c).peripherique); } catch { return false; } };
+  const periph = (c) => (Object.hasOwn(PERIPHERIQUES, c) && !disqueReel.existe(c) ? PERIPHERIQUES[c] : null);
+  const dossierDev = (c) => c === '/dev' && !disqueReel.existe('/dev');
+  const octetsPeriph = (c) => {
+    const p = PERIPHERIQUES[c]; const r = new Uint8Array(p.octets);
+    if (c === '/dev/urandom' || c === '/dev/random') for (let i = 0; i < r.length; i += 65536) crypto.getRandomValues(r.subarray(i, Math.min(i + 65536, r.length)));
+    for (let i = 0; i < r.length; i++) r[i] &= 0x7f; // les flux du terminal sont du texte : des octets ASCII seulement
+    return r;
+  };
+  const infoPeriph = (c) => ({ chemin: c, nom: c.slice(5), type: 'fichier', taille: 0, modifie: new Date(maintenant()).getTime(), mode: 0o666, liens: 1, peripherique: { majeur: PERIPHERIQUES[c].majeur, mineur: PERIPHERIQUES[c].mineur }, lien: false, cible: null });
   const disque = new Proxy(disqueReel, {
     get(cible, cle) {
       const v = Reflect.get(cible, cle);
       if (typeof v !== 'function') return v;
+      if (cle === 'existe') return (c) => periph(c) !== null || dossierDev(c) || (fantomes.size > 0 && fantomes.has(c)) || v.call(cible, c);
+      if (cle === 'type') return (c) => (periph(c) ? 'fichier' : dossierDev(c) ? 'dossier' : fantomes.size > 0 && fantomes.has(c) ? 'fichier' : v.call(cible, c));
+      if (cle === 'info' || cle === 'infoLien') return (c) => (periph(c) ? infoPeriph(c) : dossierDev(c) ? { chemin: '/dev', nom: 'dev', type: 'dossier', taille: 0, modifie: new Date(maintenant()).getTime(), mode: 0o755, liens: 2, lien: false, cible: null } : v.call(cible, c));
+      if (cle === 'mode') return (c) => (periph(c) ? 0o666 : dossierDev(c) ? 0o755 : v.call(cible, c));
+      if (cle === 'inode') return (c) => (periph(c) || dossierDev(c) ? 100 + Object.keys(PERIPHERIQUES).indexOf(c) : v.call(cible, c));
+      if (cle === 'cheminReel') return (c, o) => (periph(c) || dossierDev(c) ? c : v.call(cible, c, o));
       // Les droits (chmod) ne comptent que pour le terminal : l'explorateur et l'éditeur, eux, n'en tiennent pas compte.
-      if (cle === 'lire') return (c) => { if (fantomes.has(c)) return fantomes.get(c).octets; traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
-      if (cle === 'lister') return (c) => { traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
+      if (cle === 'lire') return (c) => { if (periph(c)) return octetsPeriph(c); if (dossierDev(c)) throw new ErreurDisque('dossier', c, { chemin: c }); if (fantomes.has(c)) return fantomes.get(c).octets; traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
+      if (cle === 'lister') return (c) => { if (dossierDev(c)) return Object.keys(PERIPHERIQUES).map(infoPeriph); traversee(c); return droit(c, 4) ? v.call(cible, c) : refuser(c); };
       if (cle === 'ecrire') {
         return async (c, contenu, opts) => {
+          if (periph(c)) return undefined; // /dev/null et les autres avalent ce qu'on leur écrit
           const f = fantomes.get(c);
           if (f) { f.octets = typeof contenu === 'string' ? encodeur.encode(contenu) : contenu; return undefined; }
           if (cible.existe(c)) { traversee(c); if (!droit(c, 2)) refuser(c); } else dossierOuvert(c);
@@ -31242,9 +32154,6 @@ function creerShell(optionsShell) {
       if (cle === 'creerDossier') return async (c, opts) => { dossierOuvert(c); return v.call(cible, c, opts?.mode === undefined && umaskShell !== 0o022 ? { ...opts, mode: 0o777 & ~umaskShell } : opts); };
       if (cle === 'supprimer' || cle === 'creerLien' || cle === 'creerLienDur') return async (...a) => { dossierOuvert(cle === 'creerLien' ? a[1] : cle === 'creerLienDur' ? a[1] : a[0]); return v.apply(cible, a); };
       if (cle === 'renommer') return async (a, n) => { dossierOuvert(a); dossierOuvert(n); return v.call(cible, a, n); };
-      if (fantomes.size === 0) return v.bind(cible);
-      if (cle === 'existe') return (c) => fantomes.has(c) || v.call(cible, c);
-      if (cle === 'type') return (c) => (fantomes.has(c) ? 'fichier' : v.call(cible, c));
       return v.bind(cible);
     },
   });
@@ -31302,6 +32211,7 @@ function creerShell(optionsShell) {
     const c = chemin(arg);
     if (!existe(c)) { sortie.err(T.erreurs.introuvable(nomCmd, montrer(arg))); return null; }
     if (type(c) === 'dossier') { sortie.err(T.erreurs.estDossier(nomCmd, montrer(arg))); return null; }
+    if (estPeriph(c)) return new TextDecoder().decode(lireOctets(c)); // /dev/zero : des caractères NUL, pas un fichier binaire à refuser
     const lu = decoderBrut(lireOctets(c), 50 * 1024 * 1024);
     if (lu.binaire) { sortie.err(lu.raison === 'trop-gros' ? T.erreurs.autre(nomCmd, `${montrer(arg)} : trop gros`) : T.erreurs.binaire(nomCmd, montrer(arg))); return null; }
     return lu.texte;
@@ -31419,8 +32329,8 @@ function creerShell(optionsShell) {
     const date = (ms) => formaterDate(new Date(ms || 0), '%F %T.%N %z'); // l'heure locale, comme stat
     const taille = i.type === 'dossier' ? 4096 : i.taille;
     const inode = (() => { try { return String(disque.inode(i.chemin ?? '/')); } catch { return '0'; } })();
-    const genre = i.lien ? 'symbolic link' : i.type === 'dossier' ? 'directory' : i.taille === 0 ? 'regular empty file' : 'regular file';
-    const lettre = i.lien ? 'l' : i.type === 'dossier' ? 'd' : '-';
+    const genre = i.lien ? 'symbolic link' : i.peripherique ? 'character special file' : i.type === 'dossier' ? 'directory' : i.taille === 0 ? 'regular empty file' : 'regular file';
+    const lettre = i.lien ? 'l' : i.peripherique ? 'c' : i.type === 'dossier' ? 'd' : '-';
     const mode = i.mode ?? (i.type === 'dossier' ? 0o755 : 0o644);
     const code = (c) => ({
       n: arg, N: i.lien ? `${citerSiBesoin(arg)} -> ${citerSiBesoin(i.cible)}` : citerSiBesoin(arg), s: String(taille), F: genre, a: (mode & 0o7777).toString(8), A: `${lettre}${droitsTexte(mode)}`, h: String(i.liens ?? 1),
@@ -31813,12 +32723,13 @@ function creerShell(optionsShell) {
       ctx.out(r.sortie);
     },
     stat(ctx) {
-      const args = [...ctx.args]; let format = null; let suivre = false; let terse = false; let sansLigne = false; const fichiers = []; let fin = false;
+      const args = [...ctx.args]; let format = null; let suivre = false; let terse = false; let sansLigne = false; let systemeFichiers = false; const fichiers = []; let fin = false;
       for (let k = 0; k < args.length; k++) {
         const a = args[k];
         if (fin || a === '-' || a[0] !== '-') { fichiers.push(a); continue; }
         if (a === '--') { fin = true; continue; }
-        if (a === '-L' || a === '--dereference') suivre = true;
+        if (a === '-f' || a === '--file-system') systemeFichiers = true;
+        else if (a === '-L' || a === '--dereference') suivre = true;
         else if (a === '-t' || a === '--terse') terse = true;
         else if (a === '-c' || a === '--format') format = args[++k] ?? '';
         else if (a.startsWith('--format=')) format = a.slice(9);
@@ -31828,6 +32739,18 @@ function creerShell(optionsShell) {
         else { ctx.err(T.erreurs.option('stat', a)); ctx.code = 1; return; }
       }
       if (fichiers.length === 0) { ctx.err(T.erreurs.manque('stat', 'chemin')); ctx.code = 1; return; }
+      if (systemeFichiers) { // -f : l'état du « système de fichiers » : le disque virtuel (blocs de 4 Kio, taille et nombre de fichiers limités)
+        const blocs = Math.floor(LIMITES.octetsTotal / 4096); const utilises = Math.ceil((disque.octets ?? 0) / 4096); const libres = Math.max(0, blocs - utilises);
+        const inodes = LIMITES.nombre; const inodesLibres = Math.max(0, inodes - (disque.noeuds?.size ?? 0));
+        for (const arg of fichiers) {
+          if (!existe(chemin(arg))) { ctx.err(T.erreurs.autre('stat', `cannot read file system information for ${citerNom(arg)}: No such file or directory`)); ctx.code = 1; continue; }
+          const v = { a: libres, b: blocs, c: inodes, d: inodesLibres, f: libres, i: '6465767374617469', l: 255, n: arg, s: 4096, S: 4096, t: 'ef53', T: 'ext2/ext3' };
+          if (terse && format === null) format = '%n %i %l %t %s %S %b %f %a %c %d';
+          if (format !== null) { ctx.out(`${format.replace(/%(.)/g, (m, c) => (c === '%' ? '%' : Object.hasOwn(v, c) ? String(v[c]) : m))}${sansLigne ? '' : '\n'}`); continue; }
+          ctx.out(`  File: ${arg}\n    ID: ${v.i} Namelen: ${String(v.l).padEnd(8)}Type: ${v.T}\nBlock size: ${String(v.s).padEnd(11)}Fundamental block size: ${v.S}\nBlocks: Total: ${String(v.b).padEnd(10)} Free: ${String(v.f).padEnd(10)} Available: ${v.a}\nInodes: Total: ${String(v.c).padEnd(10)} Free: ${v.d}\n`);
+        }
+        return;
+      }
       for (const arg of fichiers) {
         const c = chemin(arg);
         const l = suivre ? null : infoLien(c);
@@ -31872,7 +32795,7 @@ function creerShell(optionsShell) {
     lancer: (argv, io) => interprete.lancerArgv(argv, io), cwd: () => cwd,
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
-  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils), creerCommandesGnuTexte(outils));
+  Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils), creerCommandesGnuTexte(outils), creerCommandesDd(outils), creerCommandesEtat(outils), creerNumfmt(outils));
   if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {

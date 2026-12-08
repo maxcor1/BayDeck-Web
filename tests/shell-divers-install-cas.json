@@ -1,0 +1,447 @@
+[
+ {
+  "src": "{ echo hi > a; mkdir dd; install a b; ls -l b | cut -c1-10\n} | cat",
+  "sortie": "-rwxr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m 755 a b; ls -l b | cut -c1-10\n} | cat",
+  "sortie": "-rwxr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m u+x,g+r a b; ls -l b|cut -c1-10\n} | cat",
+  "sortie": "---xr-----\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -v a b\n} | cat",
+  "sortie": "'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -v a b; install -v a b\n} | cat",
+  "sortie": "'a' -> 'b'\nremoved 'b'\n'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d x/y/z -v; ls -R x\n} | cat",
+  "sortie": "install: creating directory 'x'\ninstall: creating directory 'x/y'\ninstall: creating directory 'x/y/z'\nx:\ny\n\nx/y:\nz\n\nx/y/z:\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d -m 700 q; ls -ld q | cut -c1-10\n} | cat",
+  "sortie": "drwx------\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a dd; ls dd\n} | cat",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -t dd a; ls dd\n} | cat",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -D a p/q/r; ls p/q\n} | cat",
+  "sortie": "r\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -D a p/q/r -v\n} | cat",
+  "sortie": "install: creating directory 'p'\ninstall: creating directory 'p/q'\n'a' -> 'p/q/r'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install nofile b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a a\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a dd/ ; ls dd\n} | cat",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a b c\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d a\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install dd b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m zzz a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -C a b; install -C -v a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -b a b; install -b a b; ls\n} | cat",
+  "sortie": "a\nb\nb~\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -S .bak -b a b; install -S .bak -b a b; ls\n} | cat",
+  "sortie": "a\nb\nb.bak\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -p a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -T a dd\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -T a b; ls\n} | cat",
+  "sortie": "a\nb\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a b -t dd\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -o root a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -o $(id -un) -g $(id -gn) a b -v\n} | cat",
+  "sortie": "'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -s a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -x\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --foo\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -D a\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -D a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -t nodir a\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -t a a\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -T a b c\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a nodir/b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --backup=numbered a b; install --backup=numbered a b; ls\n} | cat",
+  "sortie": "a\nb\nb.~1~\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m 0644 -v a b\n} | cat",
+  "sortie": "'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d -v dd2 dd3\n} | cat",
+  "sortie": "install: creating directory 'dd2'\ninstall: creating directory 'dd3'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d dd\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d -m 4755 sx; ls -ld sx | cut -c1-10\n} | cat",
+  "sortie": "drwsr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m 4755 a sb; ls -l sb | cut -c1-10\n} | cat",
+  "sortie": "-rwsr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -c a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -b -v a b; install -b -v a b; ls\n} | cat",
+  "sortie": "'a' -> 'b'\n'a' -> 'b' (backup: 'b~')\na\nb\nb~\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -v a a2 dd; ls dd\n} | cat",
+  "sortie": "'a' -> 'dd/a'\na\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -v -t dd a a2\n} | cat",
+  "sortie": "'a' -> 'dd/a'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; echo x > a2; install -v a a2 dd; ls dd\n} | cat",
+  "sortie": "'a' -> 'dd/a'\n'a2' -> 'dd/a2'\na\na2\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -D -t p/q a -v; ls p/q\n} | cat",
+  "sortie": "install: creating directory 'p'\ninstall: creating directory 'p/q'\n'a' -> 'p/q/a'\na\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m 600 a b; install a b; ls -l b | cut -c1-10\n} | cat",
+  "sortie": "-rwxr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m a+x a b; ls -l b | cut -c1-10\n} | cat",
+  "sortie": "---x--x--x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m 0 a b; ls -l b | cut -c1-10\n} | cat",
+  "sortie": "----------\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -p a b; stat -c %Y b a | tr -d '0-9' | wc -c\n} | cat",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a b; install -C a b -v; echo hi > a; install -C a b -v; install -C -m 700 a b -v\n} | cat",
+  "sortie": "removed 'b'\n'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --backup=simple a b; install --backup=simple a b -v; ls\n} | cat",
+  "sortie": "'a' -> 'b' (backup: 'b~')\na\nb\nb~\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --backup=existing a b; install --backup=existing a b; install -b a b; ls\n} | cat",
+  "sortie": "a\nb\nb~\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --backup=none a b; install --backup=none a b; ls\n} | cat",
+  "sortie": "a\nb\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --backup=bad a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -S x a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --suffix=.o -b a b; install --suffix=.o -b a b; ls\n} | cat",
+  "sortie": "a\nb\nb.o\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a b; chmod 000 b; install a b; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a dd/a; install a dd/a -v; ls dd\n} | cat",
+  "sortie": "removed 'dd/a'\n'a' -> 'dd/a'\na\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -D a ./x/../y/z; ls\n} | cat",
+  "sortie": "a\ndd\nx\ny\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install dd/ b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a b b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -t dd -T a\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d -t x\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -d \"\"\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install a \"\"\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m 7777 a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -m 0755 -d dd4; ls -ld dd4 | cut -c1-10\n} | cat",
+  "sortie": "drwxr-xr-x\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --mode=700 a b; ls -l b | cut -c1-10\n} | cat",
+  "sortie": "-rwx------\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --target-directory=dd a; ls dd\n} | cat",
+  "sortie": "a\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --directory q1 q2; ls\n} | cat",
+  "sortie": "a\ndd\nq1\nq2\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --no-target-directory a b; ls\n} | cat",
+  "sortie": "a\nb\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --verbose a b\n} | cat",
+  "sortie": "'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --owner=$(id -un) --group=$(id -gn) a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -g root a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -g nosuch a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -o nosuch a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -o 1000 a b -v\n} | cat",
+  "sortie": "'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --preserve-timestamps a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --strip a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -s a b; ls\n} | cat",
+  "sortie": "a\ndd\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install --compare a b -v\n} | cat",
+  "sortie": "'a' -> 'b'\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install -c -c a b\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ echo hi > a; mkdir dd; install ./a ./b; ls\n} | cat",
+  "sortie": "a\nb\ndd\n",
+  "code": 0
+ }
+]

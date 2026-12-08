@@ -45,6 +45,7 @@ export function deparserFonction(nom, corps, { imbriquee = false } = {}) {
       case 'fond': commandeSansRetrait(n.cmd); ecrire(' &'); break;
       case 'et': case 'ou': commandeSansRetrait(n.g); ecrire(n.t === 'et' ? ' && ' : ' || '); commandeSansRetrait(n.d); break;
       case 'pipe': {
+        if (n.temps) ecrire(n.temps.posix ? 'time -p ' : 'time ');
         if (n.nie) ecrire('! ');
         n.cmds.forEach((c, k) => {
           if (k > 0) ecrire(avecDocument ? '  ' : ' | ');

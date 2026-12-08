@@ -1,0 +1,207 @@
+[
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a of=b 2>/dev/null; cat b; dd if=a of=b bs=5 2>&1 | head -2\n} | cat",
+  "sortie": "hello world\n2+1 records in\n2+1 records out\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a bs=4 count=1 status=none; echo\n} | cat",
+  "sortie": "hell\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd if=nosuch; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd foo; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd bs=x; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a conv=bad; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a skip=2 bs=3 status=none\n} | cat",
+  "sortie": "world\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a of=c seek=2 bs=1 status=none; od -c c | head -3\n} | cat",
+  "sortie": "0000000  \\0  \\0   h   e   l   l   o       w   o   r   l   d  \\n\n0000016\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a conv=ucase status=none; dd if=a conv=ucase,lcase status=none\n} | cat",
+  "sortie": "HELLO WORLD\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a count=0 status=none; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd status=bad; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd bs=0; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'x\\n' > a; printf 'y\\n' > b; dd if=a of=b conv=excl; echo \"[$?]\"; cat b\n} | cat",
+  "sortie": "[1]\ny\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'x\\n' > a; dd if=a of=nodir/x; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a bs=1K count=1 status=noxfer; echo \"[$?]\"\n} | cat",
+  "sortie": "hello world\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'x\\n' > a; dd if=a of=nonexistent conv=nocreat; echo \"[$?]\"; ls\n} | cat",
+  "sortie": "[1]\na\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a bs=2 count=2x; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a skip=100 status=none; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo abc | dd status=none\n} | cat",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a bs=3 conv=sync status=none | od -c | head -3\n} | cat",
+  "sortie": "0000000   h   e   l   l   o       w   o   r   l   d  \\n\n0000014\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello\\n' > a; printf 'WORLD\\n' > b; dd if=a of=b conv=notrunc status=none; cat b\n} | cat",
+  "sortie": "hello\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; dd if=d 2>&1 | head -2; echo \"[$?]\"\n} | cat",
+  "sortie": "dd: error reading 'd': Is a directory\n0+0 records in\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ mkdir d; dd of=d </dev/null; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd if=/dev/zero bs=1M count=1 of=big status=none; wc -c big\n} | cat",
+  "sortie": "1048576 big\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd if=/dev/zero bs=100 count=3 2>&1 >/dev/null | head -2\n} | cat",
+  "sortie": "3+0 records in\n3+0 records out\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello world\\n' > a; dd if=a of=/dev/null 2>&1 | head -2\n} | cat",
+  "sortie": "0+1 records in\n0+1 records out\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef' | dd bs=4 status=none | od -c | head -2\n} | cat",
+  "sortie": "0000000   a   b   c   d   e   f\n0000006\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef' | dd ibs=2 obs=4 2>&1 >/dev/null | head -2\n} | cat",
+  "sortie": "3+0 records in\n1+1 records out\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef' | dd ibs=4 obs=2 2>&1 >/dev/null | head -2\n} | cat",
+  "sortie": "1+1 records in\n3+0 records out\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef' | dd bs=4 skip=1B status=none; echo\n} | cat",
+  "sortie": "bcdef\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef' | dd bs=1 skip=2 count=2 status=none; echo\n} | cat",
+  "sortie": "cd\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef' | dd iflag=count_bytes count=3 status=none; echo\n} | cat",
+  "sortie": "abc\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'abcdef' | dd conv=swab status=none; echo\n} | cat",
+  "sortie": "badcfe\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a  \\nbc\\n' | dd cbs=4 conv=block status=none | od -c | head -3\n} | cat",
+  "sortie": "0000000   a               b   c        \n0000010\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'a   bc  ' | dd cbs=4 conv=unblock status=none | od -c | head -3\n} | cat",
+  "sortie": "0000000   a  \\n   b   c  \\n\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello' | dd of=out status=none; cat out; printf 'AB' | dd of=out seek=1 bs=1 status=none; cat out; echo\n} | cat",
+  "sortie": "hellohAB\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello' > out; printf 'AB' | dd of=out seek=1 bs=1 conv=notrunc status=none; cat out; echo\n} | cat",
+  "sortie": "hABlo\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello' > out; printf 'AB' | dd of=out oflag=append conv=notrunc status=none; cat out; echo\n} | cat",
+  "sortie": "helloAB\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'hello' > out; printf 'AB' | dd of=out oflag=nosuch status=none; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd if=/dev/null of=empty 2>/dev/null; ls; wc -c empty\n} | cat",
+  "sortie": "empty\n0 empty\n",
+  "code": 0
+ },
+ {
+  "src": "{ dd --help | head -2; dd --version | head -1\n} | cat",
+  "sortie": "Usage: dd [OPERAND]...\n  or:  dd OPTION\ndd (coreutils) 9.12\n",
+  "code": 0
+ }
+]

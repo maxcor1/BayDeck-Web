@@ -135,7 +135,7 @@ export function creerCommandesFichiers(o) {
         const dossier = e.type === 'dossier';
         const sousDossiers = (c) => { try { return disque.lister(c).filter((x) => x.type === 'dossier').length; } catch { return 0; } }; // un dossier illisible : on ne compte pas ce qu'il contient
         const liens = dossier ? 2 + (e.chemin && type(e.chemin) === 'dossier' ? sousDossiers(e.chemin) : 0) : (e.liens ?? 1);
-        return { e, perm: `${e.lien ? 'l' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
+        return { e, perm: `${e.lien ? 'l' : e.peripherique ? 'c' : dossier ? 'd' : '-'}${droitsTexte(e.mode ?? (dossier ? 0o755 : 0o644))}`, liens: String(liens), taille: e.peripherique ? `${e.peripherique.majeur}, ${e.peripherique.mineur}` : op.opts.has('h') ? humainTaille(e.taille) : String(e.taille), date: formatDate(e.modifie) };
       });
       const w = (k) => Math.max(...lignes.map((l) => l[k].length));
       const [wl, wt, wd] = [w('liens'), w('taille'), w('date')];
@@ -170,7 +170,7 @@ export function creerCommandesFichiers(o) {
       const barre = arg.length > 1 && arg.endsWith('/'); // « lien/ » : le dossier visé, pas le lien
       if (li?.lien && !((suivreArgs || barre) && existe(c))) { fichiers.push({ ...entreeDe({ ...li, nom: arg }), nom: arg, chemin: c }); continue; }
       if (type(c) === 'dossier' && !op.opts.has('d')) dossiers.push({ arg, c });
-      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null }); }
+      else { const i = infoDe(c); fichiers.push({ nom: arg, type: i.type, taille: i.type === 'dossier' ? 4096 : i.taille, modifie: i.modifie, chemin: c, mode: i.mode, liens: i.liens ?? 1, lien: false, cible: null, peripherique: i.peripherique }); }
     }
     afficher(trier(fichiers), false);
     const titres = cibles.length > 1 || op.opts.has('R');

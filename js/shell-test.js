@@ -5,7 +5,7 @@ export class ErreurTest extends Error {
   constructor(code, detail = '') { super(code); this.code = code; this.detail = detail; }
 }
 
-const UNAIRES = new Set(['-n', '-z', '-e', '-f', '-d', '-r', '-w', '-x', '-s', '-L', '-h', '-b', '-c', '-p', '-S', '-t', '-v']);
+const UNAIRES = new Set(['-n', '-z', '-e', '-f', '-d', '-r', '-w', '-x', '-s', '-L', '-h', '-b', '-c', '-p', '-S', '-t', '-v', '-R']);
 const BINAIRES = new Set(['=', '==', '!=', '<', '>', '-eq', '-ne', '-lt', '-le', '-gt', '-ge', '-nt', '-ot', '-ef', '=~']);
 
 function entier(v, op) {
@@ -25,7 +25,9 @@ function unaire(op, v, h) {
     case '-x': return h.droit ? h.droit(v, 1) : h.type(v) === 'dossier';
     case '-L': case '-h': return h.lien ? h.lien(v) : false;
     case '-s': return h.type(v) === 'fichier' && h.taille(v) > 0;
+    case '-c': return h.type(v) === 'peripherique';
     case '-v': return h.variable ? h.variable(v) : false;
+    case '-R': return h.nameref ? h.nameref(v) : false;
     default: return false; // -b -c -p -S -t : rien de tel sur le disque virtuel
   }
 }

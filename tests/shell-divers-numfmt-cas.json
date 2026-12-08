@@ -1,0 +1,662 @@
+[
+ {
+  "src": "{ numfmt --to=si 1000 1500 999999 1000000\n} | cat",
+  "sortie": "1.0k\n1.5k\n1.0M\n1.0M\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=iec 1024 1536 1048576 123456789\n} | cat",
+  "sortie": "1.0K\n1.5K\n1.0M\n118M\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=iec-i 1024 2048\n} | cat",
+  "sortie": "1.0Ki\n2.0Ki\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si 1K 2M 1.5G\n} | cat",
+  "sortie": "1000\n2000000\n1500000000\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=iec 1K 2M\n} | cat",
+  "sortie": "1024\n2097152\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=auto 1K 1Ki 2M\n} | cat",
+  "sortie": "1000\n1024\n2000000\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=down 1999\n} | cat",
+  "sortie": "1.9k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=nearest 1950 1949\n} | cat",
+  "sortie": "2.0k\n1.9k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=towards-zero -- -1999\n} | cat",
+  "sortie": "-1.9k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=from-zero 1001\n} | cat",
+  "sortie": "1.1k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --padding=10 5\n} | cat",
+  "sortie": "         5\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --padding=-10 5 | cat -A\n} | cat",
+  "sortie": "5         $\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --suffix=B --to=si 2000\n} | cat",
+  "sortie": "2.0kB\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from-unit=1024 5\n} | cat",
+  "sortie": "5120\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to-unit=1000 5000\n} | cat",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%05f 5\n} | cat",
+  "sortie": "00005\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%.2f 3.14159\n} | cat",
+  "sortie": "3.15\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --grouping 1234567\n} | cat",
+  "sortie": "1234567\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo '1000 abc 2000' | numfmt --field=1,3 --to=si\n} | cat",
+  "sortie": "1.0k abc 2.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo '1000 abc 2000' | numfmt --field=2 --to=si\n} | cat",
+  "sortie": "1000 ",
+  "code": 0
+ },
+ {
+  "src": "{ echo 'a 1000' | numfmt --header --field=2 --to=si\n} | cat",
+  "sortie": "a 1000\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '1000\\n2000\\n' | numfmt --to=si\n} | cat",
+  "sortie": "1.0k\n2.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo 1000 | numfmt --to=si\n} | cat",
+  "sortie": "1.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt abc; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo abc | numfmt --invalid=ignore; echo \"[$?]\"\n} | cat",
+  "sortie": "abc\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo abc | numfmt --invalid=warn; echo \"[$?]\"\n} | cat",
+  "sortie": "abc\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo abc | numfmt --invalid=fail; echo \"[$?]\"\n} | cat",
+  "sortie": "abc\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=bad 1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=bad 1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt 1K; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si 1X; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 99999999999999999999\n} | cat",
+  "sortie": "100E\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si -- -1000\n} | cat",
+  "sortie": "-1.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 0 1\n} | cat",
+  "sortie": "0\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 1e3; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 1.5\n} | cat",
+  "sortie": "2\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si --to=iec 2K\n} | cat",
+  "sortie": "2.0K\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo '10:1000' | numfmt -d: --field=2 --to=si\n} | cat",
+  "sortie": "10:1.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt -z --to=si 1000 | od -c | head -2\n} | cat",
+  "sortie": "0000000   1   .   0   k  \\0\n0000005\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt; echo \"[$?]\"\n} | cat",
+  "sortie": "[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --padding=5 --to=si 1000 1\n} | cat",
+  "sortie": " 1.0k\n    1\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --suffix=B 1000\n} | cat",
+  "sortie": "1.0kB\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si --suffix=B 1KB\n} | cat",
+  "sortie": "1000B\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si --suffix=B 1K\n} | cat",
+  "sortie": "1000B\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to-unit=2 --to=si 10\n} | cat",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from-unit=0 1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --padding=0 1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --field=0 1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=iec --round=up 1025\n} | cat",
+  "sortie": "1.1K\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 123456789012\n} | cat",
+  "sortie": "124G\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --format=%10f 1000\n} | cat",
+  "sortie": "      1.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt -h; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 999 1000 1049 9999 10000 99999 999999 9999999\n} | cat",
+  "sortie": "999\n1.0k\n1.1k\n10k\n10k\n100k\n1.0M\n10M\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=iec 1023 1024 1025 10239 10240 1048575\n} | cat",
+  "sortie": "1023\n1.0K\n1.1K\n10K\n10K\n1.0M\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=iec-i 1Ki 1K; echo \"[$?]\"\n} | cat",
+  "sortie": "1024\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si 1Ki; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=auto 1Ki 1K 1.5Mi\n} | cat",
+  "sortie": "1024\n1000\n1572864\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=nearest 1450 1451 1500\n} | cat",
+  "sortie": "1.5k\n1.5k\n1.5k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=down 1999 1099 999999\n} | cat",
+  "sortie": "1.9k\n1.0k\n999k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=up 1001 1100\n} | cat",
+  "sortie": "1.1k\n1.1k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si -- -1500 -1999\n} | cat",
+  "sortie": "-1.5k\n-2.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format='%6.1f' 3.14159\n} | cat",
+  "sortie": "   3.2\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format='[%-8f]' 12\n} | cat",
+  "sortie": "[12      ]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format='%+f' 5\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 1 2 3 4\n} | cat",
+  "sortie": "1\n2\n3\n4\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'x 10\\ny 20\\n' | numfmt --field=2 --to=si\n} | cat",
+  "sortie": "x 10\ny 20\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'x 10\\ny 20\\n' | numfmt --field=2- --to=si\n} | cat",
+  "sortie": "x 10\ny 20\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'x,10\\ny,20\\n' | numfmt -d, --field=2 --to=si\n} | cat",
+  "sortie": "x,10\ny,20\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '1K 2K\\n' | numfmt --from=si --field=1-\n} | cat",
+  "sortie": "1000 2000\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf 'h1\\nh2\\n1000\\n' | numfmt --header=2 --to=si\n} | cat",
+  "sortie": "h1\nh2\n1.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --header=0 1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --grouping 1234567 12 -1234\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --grouping 1; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si 1.5K 0.5M\n} | cat",
+  "sortie": "1500\n500000\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=none 12\n} | cat",
+  "sortie": "12\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt -- 5\n} | cat",
+  "sortie": "5\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt 5 abc 6; echo \"[$?]\"\n} | cat",
+  "sortie": "5\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '5\\nabc\\n6\\n' | numfmt --invalid=ignore\n} | cat",
+  "sortie": "5\nabc\n6\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '5\\nabc\\n6\\n' | numfmt --invalid=warn; echo \"[$?]\"\n} | cat",
+  "sortie": "5\nabc\n6\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '5\\nabc\\n6\\n' | numfmt --invalid=fail; echo \"[$?]\"\n} | cat",
+  "sortie": "5\nabc\n6\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '5\\nabc\\n6\\n' | numfmt; echo \"[$?]\"\n} | cat",
+  "sortie": "5\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si \"\"; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si \" 1000\"\n} | cat",
+  "sortie": " 1.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si \"1000 \"; echo \"[$?]\"\n} | cat",
+  "sortie": "1.0k \n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si +1000\n} | cat",
+  "sortie": "",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si .5; echo \"[$?]\"\n} | cat",
+  "sortie": "0\n[0]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 5.; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 0.001\n} | cat",
+  "sortie": "0\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 1000000000000000000000000000000\n} | cat",
+  "sortie": "1.0Q\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=iec 1180591620717411303424\n} | cat",
+  "sortie": "1.0Z\n",
+  "code": 0
+ },
+ {
+  "src": "{ for v in 0.1 0.4 0.49 0.5 0.51 0.6 0.99 1.2 1.49 1.5 1.51 2.5 3.5 2.4 9.5 10.1 10.4 10.5 99.5 100.4 100.5 999.5 1000.5 1500.2; do numfmt --to=si $v; done\n} | cat",
+  "sortie": "0\n0\n0\n0\n1\n1\n1\n1\n2\n2\n2\n2\n4\n2\n10\n11\n11\n11\n100\n101\n101\n1.0k\n1.1k\n1.6k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=iec 0.5 1.5 2.5 1.2\n} | cat",
+  "sortie": "0\n2\n2\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si --to=si 1.04 1.05 1.06 1.5k\n} | cat",
+  "sortie": "1\n1\n1\n1.5k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=nearest 1.5 2.5 0.5\n} | cat",
+  "sortie": "2\n2\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=down 1.9 0.9\n} | cat",
+  "sortie": "2\n1\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --round=up 1.1 0.1\n} | cat",
+  "sortie": "1\n0\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%.0f 0.5 1.5 2.5 1.1\n} | cat",
+  "sortie": "1\n2\n3\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=none --format=%.0f 0.5 1.5 2.5 1.1\n} | cat",
+  "sortie": "1\n2\n3\n2\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt 1.2 1.50 3 0.5\n} | cat",
+  "sortie": "1.2\n1.50\n3\n0.5\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from-unit=2 1.5 3\n} | cat",
+  "sortie": "3.0\n6\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --round=down --from-unit=3 1.5\n} | cat",
+  "sortie": "4.5\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo '1000 abc 2000' | numfmt --field=2 --to=si --invalid=warn\n} | cat",
+  "sortie": "1000 abc 2000\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo '1000 abc 2000' | numfmt --field=2 --to=si --invalid=ignore\n} | cat",
+  "sortie": "1000 abc 2000\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo '1000 abc 2000' | numfmt --field=1,2 --to=si --invalid=fail; echo \"[$?]\"\n} | cat",
+  "sortie": "1.0k abc 2000\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo '1000 abc 2000' | numfmt --field=1,2 --to=si; echo \"[$?]\"\n} | cat",
+  "sortie": "1.0k [2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo ' 1000   2000' | numfmt --to=si\n} | cat",
+  "sortie": " 1.0k   2000\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo ' 1000   2000' | numfmt --to=si --padding=8\n} | cat",
+  "sortie": "    1.0k   2000\n",
+  "code": 0
+ },
+ {
+  "src": "{ echo ' 1000   2000' | numfmt --to=si --field=2 --padding=8\n} | cat",
+  "sortie": " 1000     2.0k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=iec 1Ki; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=iec 1KB; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si 1KB; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si 1K; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=auto 1KiB; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=none 1X; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%.3f 2 2.5 12.3456\n} | cat",
+  "sortie": "2.000\n2.500\n12.346\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%6.2f 3.14159\n} | cat",
+  "sortie": "  3.15\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --format=%.2f 1500 123456\n} | cat",
+  "sortie": "1.50k\n123.46k\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --from=si --to=iec-i 2K 3M\n} | cat",
+  "sortie": "2.0Ki\n2.9Mi\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si -- -0.4 -0.6\n} | cat",
+  "sortie": "-0\n-1\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '\\n' | numfmt; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '1000\\n\\n2000\\n' | numfmt --to=si; echo \"[$?]\"\n} | cat",
+  "sortie": "1.0k\n[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '   \\n' | numfmt; echo \"[$?]\"\n} | cat",
+  "sortie": "[2]\n",
+  "code": 0
+ },
+ {
+  "src": "{ printf '1000' | numfmt --to=si\n} | cat",
+  "sortie": "1.0k",
+  "code": 0
+ },
+ {
+  "src": "{ printf '1000 \\n' | numfmt --to=si | od -c | head -2\n} | cat",
+  "sortie": "0000000   1   .   0   k      \\n\n0000006\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --to=si --padding=3 1000000\n} | cat",
+  "sortie": "1.0M\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%8.1f 12.345\n} | cat",
+  "sortie": "    12.4\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%-8.1f 12.345 | cat -A\n} | cat",
+  "sortie": "12.4    $\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=a%fb 5\n} | cat",
+  "sortie": "a5b\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%% 5; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%d 5; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=%f%f 5; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ },
+ {
+  "src": "{ numfmt --format=abc 5; echo \"[$?]\"\n} | cat",
+  "sortie": "[1]\n",
+  "code": 0
+ }
+]
