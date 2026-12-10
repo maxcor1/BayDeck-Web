@@ -11,3 +11,5 @@ H (cut -f 1-N énorme), I (joker `*a*a*…` polynomial), J (sleep non interrupti
 tout le disque ; envisager de confiner au projet), M (dossiers créés par faute de frappe : touch/cp/redirection), N (cp -r non atomique),
 O (mv écrase en deux temps), P (le shell n'utilise pas Disque.groupe : 3 000 notifications pour cp -r), Q (`"\$HOME"` affiche un NUL),
 R (plafond de sortie par commande seulement), U (U+202E accepté dans les noms), V, W (aucune CSP), X (\t ou \n dans un href).
+
+**Mise à jour du 10 décembre 2026** : audit complet refait, voir `resultat-securite-2026-12-10.md` (D, G, K, U, W confirmés ; F, H, Q non reproduits).
