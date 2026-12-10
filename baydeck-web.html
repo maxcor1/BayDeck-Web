@@ -4477,6 +4477,7 @@ const terminalFr = {
     syntaxe: (m) => `erreur de syntaxe : ${m}`,
     guillemet: 'erreur de syntaxe : guillemet non fermé',
     pres: (o) => `près de « ${o} »`,
+    motifLourd: (c, m) => `${c} : motif refusé (il pourrait bloquer la page : une répétition « + » ou « * » dans une autre répétition, ou des alternatives qui commencent pareil) : ${m}`,
     motif: (c, m) => `${c} : motif invalide : ${m}`,
     nombre: (c, v) => `${c} : nombre invalide : « ${v} »`,
     autre: (c, m) => `${c}: ${m}`,
@@ -4500,6 +4501,7 @@ const terminalFr = {
       tableau: (n) => `« ${n} » est un tableau, pas une variable simple`,
       pasDeProgramme: 'aucun programme donné (usage : awk [-F sép] [-v var=val] « programme » [fichier…])',
       version: 'awk simulé de BayDeck (compatible gawk pour l’essentiel)',
+      motifRefuse: (m) => `expression régulière refusée (elle pourrait bloquer la page) : ${m}`,
       motifInvalide: (m) => `expression régulière invalide : ${m}`,
       fichierSortie: (f) => `impossible d’écrire dans « ${f} »`,
     },
@@ -4656,6 +4658,7 @@ const terminalFr = {
     classe: 'classe de caractères inconnue',
     crochet: 'crochet « [ » non fermé',
     barre: 'barre oblique inversée en fin d’expression',
+    regexLourde: 'expression refusée : elle pourrait bloquer la page (répétition dans une répétition, ou alternatives qui commencent pareil)',
     regex: 'expression régulière invalide',
     intervalle: (d) => `intervalle « ${d} » à l’envers`,
     inachevee: 'commande inachevée',
@@ -6142,6 +6145,7 @@ const terminalEn = {
     syntaxe: (m) => `syntax error: ${m}`,
     guillemet: 'syntax error: unclosed quote',
     pres: (o) => `near “${o}”`,
+    motifLourd: (c, m) => `${c}: pattern refused (it could freeze the page: a '+' or '*' repetition inside another repetition, or alternatives that start alike): ${m}`,
     motif: (c, m) => `${c}: invalid pattern: ${m}`,
     nombre: (c, v) => `${c}: invalid number: “${v}”`,
     autre: (c, m) => `${c}: ${m}`,
@@ -6165,6 +6169,7 @@ const terminalEn = {
       tableau: (n) => `“${n}” is an array, not a scalar`,
       pasDeProgramme: 'no program given (usage: awk [-F sep] [-v var=val] \'program\' [file…])',
       version: 'BayDeck simulated awk (mostly gawk-compatible)',
+      motifRefuse: (m) => `regular expression refused (it could freeze the page): ${m}`,
       motifInvalide: (m) => `invalid regular expression: ${m}`,
       fichierSortie: (f) => `cannot write to “${f}”`,
     },
@@ -6321,6 +6326,7 @@ const terminalEn = {
     classe: 'unknown character class',
     crochet: 'unterminated “[”',
     barre: 'trailing backslash',
+    regexLourde: 'expression refused: it could freeze the page (a repetition inside a repetition, or alternatives that start alike)',
     regex: 'invalid regular expression',
     intervalle: (d) => `range “${d}” is reversed`,
     inachevee: 'unterminated command',
@@ -19168,10 +19174,104 @@ function creerApercu(racineEl, { disque }) {
 }
 return { creerApercu };
 };
+__defs['js/regex-sure.js'] = () => {
+// Repère les expressions régulières qui peuvent figer l'onglet : le moteur de JavaScript revient en arrière sans limite, et un calcul de
+// ce genre ne s'interrompt pas (pas de Ctrl+C possible). Les vrais `grep`, `sed`, `awk` n'ont pas ce défaut ; ici on REFUSE le motif plutôt
+// que de bloquer la page (audit du 10 décembre 2026 : `grep -E "(a+)+$"` sur une ligne de 100 caractères ne répondait plus en 25 s).
+//
+// Ce que l'on repère (sur le texte de l'expression JavaScript) :
+//   1. une répétition illimitée (`*`, `+`, `{n,}`) appliquée à un groupe qui en contient déjà une : `(a+)+`, `(\w+\s*)*`, `(a*)*b`, `(.*a){9,}` ;
+//   2. une répétition illimitée appliquée à un groupe aux branches qui peuvent commencer pareil : `(a|a)*`, `(a|ab)+`, `(\d+|\w)*`.
+// Limite connue : une suite de plusieurs `.*` (temps polynomial) n'est pas repérée ; elle ne devient lente que sur de très longues lignes.
+
+const SANS_FIN = new Set(['*', '+']);
+
+/** Début possible d'une branche : un caractère précis, ou « * » quand il peut s'agir de presque n'importe quoi (`.`, classe, `\w`, groupe…). */
+function debutDeBranche(source, i) {
+  const c = source[i];
+  if (c === undefined || c === '|' || c === ')') return ''; // branche vide
+  if (c === '\\') { const d = source[i + 1]; return /[dDwWsSbB0-9kpP]/.test(d ?? '') ? '*' : `\\${d}`; }
+  if (c === '.' || c === '[' || c === '(') return '*';
+  return c;
+}
+
+/** Longueur du quantificateur qui commence en `i` (0 s'il n'y en a pas) et s'il est sans limite. */
+function quantificateur(source, i) {
+  const c = source[i];
+  let longueur = 0; let illimite = false;
+  if (SANS_FIN.has(c)) { longueur = 1; illimite = true; }
+  else if (c === '?') longueur = 1;
+  else if (c === '{') {
+    const m = /^\{(\d+)(,(\d*))?\}/.exec(source.slice(i, i + 24));
+    if (m) { longueur = m[0].length; illimite = m[2] !== undefined && m[3] === ''; }
+  }
+  if (longueur > 0 && (source[i + longueur] === '?' || source[i + longueur] === '+')) longueur++; // paresseux
+  return { longueur, illimite };
+}
+
+/**
+ * @param {string} source  le texte d'une expression régulière JavaScript (`RegExp.source`)
+ * @returns {boolean} vrai si elle risque un temps de calcul exponentiel
+ */
+function risqueDeBlocage(source) {
+  const pile = [{ illimite: false, debuts: [], debutCourant: true }];
+  let i = 0;
+  const haut = () => pile[pile.length - 1];
+  const noterDebut = (t) => { const h = haut(); if (h.debutCourant) { h.debuts.push(t); h.debutCourant = false; } };
+  while (i < source.length) {
+    const c = source[i];
+    if (c === '\\') { // un caractère échappé = un atome
+      noterDebut(debutDeBranche(source, i));
+      i += 2;
+    } else if (c === '[') { // une classe = un atome
+      noterDebut('*');
+      i++;
+      if (source[i] === '^') i++;
+      if (source[i] === ']') i++;
+      while (i < source.length && source[i] !== ']') i += source[i] === '\\' ? 2 : 1;
+      i++;
+    } else if (c === '(') {
+      noterDebut('*');
+      const m = /^\(\?(?::|=|!|<=|<!|<[A-Za-z_$][\w$]*>)/.exec(source.slice(i, i + 40));
+      i += m ? m[0].length : 1;
+      pile.push({ illimite: false, debuts: [], debutCourant: true });
+      continue;
+    } else if (c === ')') {
+      if (pile.length === 1) { i++; continue; } // parenthèse fermante isolée : le moteur la refusera
+      const g = pile.pop();
+      i++;
+      const q = quantificateur(source, i);
+      i += q.longueur;
+      const doublons = new Set(g.debuts).size !== g.debuts.length || (g.debuts.length > 1 && g.debuts.includes('*'));
+      if (q.illimite && (g.illimite || doublons)) return true;
+      haut().illimite ||= g.illimite || q.illimite;
+      continue;
+    } else if (c === '|') {
+      haut().debutCourant = true;
+      i++;
+      continue;
+    } else if (c === '^' || c === '$') {
+      i++;
+      continue;
+    } else {
+      noterDebut(c === '.' ? '*' : c);
+      i++;
+    }
+    // un atome vient d'être lu : son quantificateur éventuel
+    const q = quantificateur(source, i);
+    i += q.longueur;
+    if (q.illimite) haut().illimite = true;
+  }
+  return false;
+}
+return { risqueDeBlocage };
+};
 __defs['js/shell-texte.js'] = () => {
 // Algorithmes de texte du shell simulé, SANS rapport avec la page : expressions régulières POSIX (BRE / ERE), printf, echo -e,
 // tr, sed, diff, dates (strftime), calendrier. Testés avec `node --test`. Les erreurs sont des `ErreurTexte` (message technique
 // court) que les commandes habillent avec leur nom.
+
+const { risqueDeBlocage } = __m('js/regex-sure.js');
 
 /** Une erreur d'un algorithme de texte : `code` (traduit par l'interface via `textes.erreursTexte[code]`) et `detail` facultatif. */
 class ErreurTexte extends Error {
@@ -19248,7 +19348,10 @@ function regexPosix(motif, { etendu = false, insensible = false, global = false,
     sortie += echapper(c);
     debutPossible = false;
   }
-  try { return new RegExp(sortie, `${global ? 'g' : ''}${insensible ? 'i' : ''}${multiligne ? 'm' : ''}`); } catch { throw erreur('regex'); }
+  let re;
+  try { re = new RegExp(sortie, `${global ? 'g' : ''}${insensible ? 'i' : ''}${multiligne ? 'm' : ''}`); } catch { throw erreur('regex'); }
+  if (risqueDeBlocage(sortie)) throw erreur('regexLourde'); // refusée : elle pourrait figer l'onglet (voir regex-sure.js)
+  return re;
 }
 
 // ------------------------------------------------------------------------------------------------------- échappements
@@ -19572,7 +19675,7 @@ function executerSed(instructions, lignes, { silencieux = false, sansNlFinal = f
     return ok !== ins.nie;
   };
   instructions.forEach((x) => { x.actif = false; });
-  let garde = 0;
+  let garde = 0; let travail = 0;
   let relire = true;
   while ((pos < total || !relire) && !arret) {
     if (relire) { attente = lignes[pos]; numero = ++pos; } else relire = true; // « D » : on recommence sans lire de nouvelle ligne
@@ -19580,6 +19683,9 @@ function executerSed(instructions, lignes, { silencieux = false, sansNlFinal = f
     let pc = 0;
     cycle: while (pc < instructions.length) {
       if (++garde > 5_000_000) throw erreur('boucle');
+      // Une boucle qui fait grossir le texte (`:a;s/a/aa/;ta`) recopie de plus en plus : on borne aussi le travail (en caractères traités).
+      travail += attente.length + 1;
+      if (travail > 400_000_000) throw erreur('boucle');
       const ins = instructions[pc];
       if (ins.cmd === '}' || ins.cmd === ':') { pc++; continue; }
       if (!selectionne(ins, attente)) { pc = ins.cmd === '{' ? ins.fin + 1 : pc + 1; continue; }
@@ -19978,6 +20084,7 @@ __defs['js/shell-commandes-texte.js'] = () => {
 
 const { regexPosix, echappements, formaterPrintf, tr: trTexte, analyserSed, executerSed, diffNormal, diffUnifie, operationsDiff, formaterDate, lireDate, calendrier, ErreurTexte } = __m('js/shell-texte.js');
 const { decoderBrut } = __m('js/texte.js');
+const { risqueDeBlocage } = __m('js/regex-sure.js');
 const { nomDe } = __m('js/disque.js');
 const { creerAides } = __m('js/shell-aides.js');
 
@@ -20017,10 +20124,10 @@ function creerCommandesTexte(o) {
     try {
       for (const m of motifs.flatMap((x) => x.split('\n'))) {
         if (op.opts.has('F')) morceaux.push(echapperRegex(m));
-        else if (op.opts.has('P')) { new RegExp(m); morceaux.push(m); }
+        else if (op.opts.has('P')) { new RegExp(m); if (risqueDeBlocage(m)) throw new ErreurTexte('regexLourde'); morceaux.push(m); }
         else morceaux.push(regexPosix(m, { etendu: op.opts.has('E'), insensible }).source);
       }
-    } catch (e) { ctx.err(T.erreurs.motif('grep', motifs.join(' | '))); ctx.code = 2; return; }
+    } catch (e) { ctx.err(e instanceof ErreurTexte && e.code === 'regexLourde' ? T.erreurs.motifLourd('grep', motifs.join(' | ')) : T.erreurs.motif('grep', motifs.join(' | '))); ctx.code = 2; return; }
     let src = morceaux.length === 1 ? morceaux[0] : morceaux.map((m) => `(?:${m})`).join('|');
     if (op.opts.has('x')) src = `^(?:${src})$`; else if (op.opts.has('w')) src = `(?<![\\w])(?:${src})(?![\\w])`;
     let reTest; let reTous;
@@ -31731,7 +31838,7 @@ function creerAwk(o) {
         try {
           const brut = src.replace(/\\([tnrfvab])/g, (_, c) => ({ t: '\t', n: '\n', r: '\r', f: '\f', v: '\v', a: '\u0007', b: '\b' })[c]);
           r = regexPosix(brut, { etendu: true });
-        } catch (e) { throw new ErreurAwk(T.awk.motifInvalide(src)); }
+        } catch (e) { throw new ErreurAwk(e?.code === 'regexLourde' ? T.awk.motifRefuse(src) : T.awk.motifInvalide(src)); }
         if (regexCache.size > 500) regexCache.clear();
         regexCache.set(src, r);
       }

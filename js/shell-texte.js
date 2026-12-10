@@ -2,6 +2,8 @@
 // tr, sed, diff, dates (strftime), calendrier. Testés avec `node --test`. Les erreurs sont des `ErreurTexte` (message technique
 // court) que les commandes habillent avec leur nom.
 
+import { risqueDeBlocage } from './regex-sure.js';
+
 /** Une erreur d'un algorithme de texte : `code` (traduit par l'interface via `textes.erreursTexte[code]`) et `detail` facultatif. */
 export class ErreurTexte extends Error {
   constructor(code, detail = '') { super(code); this.code = code; this.detail = detail; }
@@ -77,7 +79,10 @@ export function regexPosix(motif, { etendu = false, insensible = false, global =
     sortie += echapper(c);
     debutPossible = false;
   }
-  try { return new RegExp(sortie, `${global ? 'g' : ''}${insensible ? 'i' : ''}${multiligne ? 'm' : ''}`); } catch { throw erreur('regex'); }
+  let re;
+  try { re = new RegExp(sortie, `${global ? 'g' : ''}${insensible ? 'i' : ''}${multiligne ? 'm' : ''}`); } catch { throw erreur('regex'); }
+  if (risqueDeBlocage(sortie)) throw erreur('regexLourde'); // refusée : elle pourrait figer l'onglet (voir regex-sure.js)
+  return re;
 }
 
 // ------------------------------------------------------------------------------------------------------- échappements
@@ -401,7 +406,7 @@ export function executerSed(instructions, lignes, { silencieux = false, sansNlFi
     return ok !== ins.nie;
   };
   instructions.forEach((x) => { x.actif = false; });
-  let garde = 0;
+  let garde = 0; let travail = 0;
   let relire = true;
   while ((pos < total || !relire) && !arret) {
     if (relire) { attente = lignes[pos]; numero = ++pos; } else relire = true; // « D » : on recommence sans lire de nouvelle ligne
@@ -409,6 +414,9 @@ export function executerSed(instructions, lignes, { silencieux = false, sansNlFi
     let pc = 0;
     cycle: while (pc < instructions.length) {
       if (++garde > 5_000_000) throw erreur('boucle');
+      // Une boucle qui fait grossir le texte (`:a;s/a/aa/;ta`) recopie de plus en plus : on borne aussi le travail (en caractères traités).
+      travail += attente.length + 1;
+      if (travail > 400_000_000) throw erreur('boucle');
       const ins = instructions[pc];
       if (ins.cmd === '}' || ins.cmd === ':') { pc++; continue; }
       if (!selectionne(ins, attente)) { pc = ins.cmd === '{' ? ins.fin + 1 : pc + 1; continue; }

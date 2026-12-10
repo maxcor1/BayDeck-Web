@@ -8,6 +8,7 @@ import {
   formaterDate, lireDate, calendrier, ErreurTexte,
 } from './shell-texte.js';
 import { decoderBrut } from './texte.js';
+import { risqueDeBlocage } from './regex-sure.js';
 import { nomDe } from './disque.js';
 import { creerAides } from './shell-aides.js';
 
@@ -47,10 +48,10 @@ export function creerCommandesTexte(o) {
     try {
       for (const m of motifs.flatMap((x) => x.split('\n'))) {
         if (op.opts.has('F')) morceaux.push(echapperRegex(m));
-        else if (op.opts.has('P')) { new RegExp(m); morceaux.push(m); }
+        else if (op.opts.has('P')) { new RegExp(m); if (risqueDeBlocage(m)) throw new ErreurTexte('regexLourde'); morceaux.push(m); }
         else morceaux.push(regexPosix(m, { etendu: op.opts.has('E'), insensible }).source);
       }
-    } catch (e) { ctx.err(T.erreurs.motif('grep', motifs.join(' | '))); ctx.code = 2; return; }
+    } catch (e) { ctx.err(e instanceof ErreurTexte && e.code === 'regexLourde' ? T.erreurs.motifLourd('grep', motifs.join(' | ')) : T.erreurs.motif('grep', motifs.join(' | '))); ctx.code = 2; return; }
     let src = morceaux.length === 1 ? morceaux[0] : morceaux.map((m) => `(?:${m})`).join('|');
     if (op.opts.has('x')) src = `^(?:${src})$`; else if (op.opts.has('w')) src = `(?<![\\w])(?:${src})(?![\\w])`;
     let reTest; let reTous;

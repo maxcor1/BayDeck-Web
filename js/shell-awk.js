@@ -713,7 +713,7 @@ export function creerAwk(o) {
         try {
           const brut = src.replace(/\\([tnrfvab])/g, (_, c) => ({ t: '\t', n: '\n', r: '\r', f: '\f', v: '\v', a: '\u0007', b: '\b' })[c]);
           r = regexPosix(brut, { etendu: true });
-        } catch (e) { throw new ErreurAwk(T.awk.motifInvalide(src)); }
+        } catch (e) { throw new ErreurAwk(e?.code === 'regexLourde' ? T.awk.motifRefuse(src) : T.awk.motifInvalide(src)); }
         if (regexCache.size > 500) regexCache.clear();
         regexCache.set(src, r);
       }
