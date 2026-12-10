@@ -280,13 +280,13 @@ export function creerAccueil(racine, api) {
     if (tous.length === 0) {
       exemples.append(el('h3', '', A.exemplesTitre), el('p', 'aide', A.exemplesAide));
       const liste = el('div', 'accueil-exemples-liste');
-      for (const id of Object.keys(EXEMPLES)) {
+      for (const id of Object.keys(EXEMPLES.fr)) {
         const e = el('button', 'exemple');
         e.type = 'button';
         e.dataset.exemple = id;
         e.append(el('strong', '', A.exemplesListe[id].titre), el('small', '', A.exemplesListe[id].aide));
         e.addEventListener('click', async () => {
-          try { api.ouvrirProjet(await creerExemple(disque, id, (d, base) => nomLibre(d, base))); } catch (err) { direErreur(err); }
+          try { api.ouvrirProjet(await creerExemple(disque, id, (d, base) => nomLibre(d, base), T.langue.code)); } catch (err) { direErreur(err); }
         });
         liste.append(e);
       }
