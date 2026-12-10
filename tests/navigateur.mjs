@@ -153,11 +153,12 @@ try {
   await recharger();
 
   // ------------------------------------------------------------------------------- accueil
-  await essai('accueil vide (français) : titre, IDE, boutons, exemple proposé', async () => {
+  await essai('accueil vide (français) : titre sans badge IDE, boutons, exemple proposé', async () => {
     assert.equal(await evaluer('!document.getElementById("barre-accueil").hidden'), true);
     assert.equal(await evaluer('document.getElementById("espace").hidden'), true);
     assert.equal(await texteDe('.accueil-titre'), 'Mes projets');
-    assert.equal(await texteDe('#titre-accueil sup'), 'IDE');
+    assert.equal(await evaluer('document.querySelector("#titre-accueil sup") === null'), true);
+    assert.equal(await texteDe('#titre-accueil'), 'DevStation');
     assert.equal(await evaluer('document.documentElement.lang'), 'fr');
     assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'cloner', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
     assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), false, 'le bouton Cloner est actif');
@@ -2630,7 +2631,7 @@ try {
     await pause(500);
     assert.equal(await evaluer(`${termMs}.etat().racine`), '/term-test');
     assert.equal(await texteDe(`${SESSION} .terminal-saisie .terminal-invite`), '~ $');
-    assert.match(await sortieTerm(), /Terminal simulé/);
+    assert.doesNotMatch(await sortieTerm(), /simulé|simulated/i, 'aucune explication « terminal simulé » à l’ouverture');
     await termCmd('ls');
     assert.match(await sortieTerm(), /~ \$ ls\nlisez\.md {2}src\n/);
     await termCmd('pwd');

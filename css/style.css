@@ -31,7 +31,6 @@ button { font: inherit; color: inherit; }
 .barre-accueil-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 #logo-accueil svg { width: 34px; height: 34px; display: block; }
 #titre-accueil { margin: 0; font-size: 32px; font-weight: 400; }
-#titre-accueil sup { margin-left: 3px; color: var(--accent); font-size: 14px; vertical-align: super; line-height: 0; }
 .titre { display: inline-flex; align-items: center; gap: 8px; padding: 2px 6px; background: transparent; border: 1px solid transparent; font-size: 18px; white-space: nowrap; cursor: pointer; }
 .titre:hover { background: var(--survol); }
 .titre-logo svg { width: 22px; height: 22px; display: block; }

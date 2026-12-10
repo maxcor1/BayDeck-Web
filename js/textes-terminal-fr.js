@@ -20,7 +20,6 @@ export const terminalFr = {
   entree: 'Ligne de commande',
   sortie: 'Sortie du terminal',
   aucunProjet: 'Ouvre un projet : le terminal démarre dans son dossier.',
-  bienvenue: 'Terminal simulé : les commandes agissent sur les fichiers de ton projet (dans le navigateur). Tape « help » pour la liste.',
   interrompu: '^C',
   type: 'commande',
   jeton: { titre: 'Jeton d’accès', etiquette: (u) => `Jeton d’accès pour ${u} (gardé en mémoire pour cette session seulement, jamais enregistré)`, vide: 'Le jeton ne peut pas être vide.' },

@@ -145,7 +145,6 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     element.hidden = true;
     corps.append(element);
     projet.sessions.push(s);
-    ecrire(s, `${X.bienvenue}\n`, 'terminal-info');
     majInvite(s);
 
     sortie.addEventListener('mouseup', () => { if (window.getSelection().toString() === '') champ.focus(); });

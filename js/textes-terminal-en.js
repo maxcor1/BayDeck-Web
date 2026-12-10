@@ -20,7 +20,6 @@ export const terminalEn = {
   entree: 'Command line',
   sortie: 'Terminal output',
   aucunProjet: 'Open a project: the terminal starts in its folder.',
-  bienvenue: 'Simulated terminal: commands act on your project’s files (in the browser). Type “help” for the list.',
   interrompu: '^C',
   type: 'command',
   jeton: { titre: 'Access token', etiquette: (u) => `Access token for ${u} (kept in memory for this session only, never saved)`, vide: 'The token cannot be empty.' },

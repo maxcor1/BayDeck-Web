@@ -41,7 +41,6 @@ button { font: inherit; color: inherit; }
 .barre-accueil-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 #logo-accueil svg { width: 34px; height: 34px; display: block; }
 #titre-accueil { margin: 0; font-size: 32px; font-weight: 400; }
-#titre-accueil sup { margin-left: 3px; color: var(--accent); font-size: 14px; vertical-align: super; line-height: 0; }
 .titre { display: inline-flex; align-items: center; gap: 8px; padding: 2px 6px; background: transparent; border: 1px solid transparent; font-size: 18px; white-space: nowrap; cursor: pointer; }
 .titre:hover { background: var(--survol); }
 .titre-logo svg { width: 22px; height: 22px; display: block; }
@@ -4413,7 +4412,6 @@ const terminalFr = {
   entree: 'Ligne de commande',
   sortie: 'Sortie du terminal',
   aucunProjet: 'Ouvre un projet : le terminal démarre dans son dossier.',
-  bienvenue: 'Terminal simulé : les commandes agissent sur les fichiers de ton projet (dans le navigateur). Tape « help » pour la liste.',
   interrompu: '^C',
   type: 'commande',
   jeton: { titre: 'Jeton d’accès', etiquette: (u) => `Jeton d’accès pour ${u} (gardé en mémoire pour cette session seulement, jamais enregistré)`, vide: 'Le jeton ne peut pas être vide.' },
@@ -6064,7 +6062,6 @@ const terminalEn = {
   entree: 'Command line',
   sortie: 'Terminal output',
   aucunProjet: 'Open a project: the terminal starts in its folder.',
-  bienvenue: 'Simulated terminal: commands act on your project’s files (in the browser). Type “help” for the list.',
   interrompu: '^C',
   type: 'command',
   jeton: { titre: 'Access token', etiquette: (u) => `Access token for ${u} (kept in memory for this session only, never saved)`, vide: 'The token cannot be empty.' },
@@ -35344,7 +35341,6 @@ function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
     element.hidden = true;
     corps.append(element);
     projet.sessions.push(s);
-    ecrire(s, `${X.bienvenue}\n`, 'terminal-info');
     majInvite(s);
 
     sortie.addEventListener('mouseup', () => { if (window.getSelection().toString() === '') champ.focus(); });
@@ -37404,9 +37400,6 @@ const boutonAimant = $('bouton-aimant');
 $('logo-accueil').innerHTML = ICONES.logo;
 const titreAccueil = $('titre-accueil');
 titreAccueil.append(document.createTextNode(T.app.nom));
-const exposant = document.createElement('sup');
-exposant.textContent = T.app.badge;
-titreAccueil.append(exposant);
 
 const titre = $('titre');
 titre.title = T.app.retourAccueil;

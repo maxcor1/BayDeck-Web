@@ -58,9 +58,6 @@ const boutonAimant = $('bouton-aimant');
 $('logo-accueil').innerHTML = ICONES.logo;
 const titreAccueil = $('titre-accueil');
 titreAccueil.append(document.createTextNode(T.app.nom));
-const exposant = document.createElement('sup');
-exposant.textContent = T.app.badge;
-titreAccueil.append(exposant);
 
 const titre = $('titre');
 titre.title = T.app.retourAccueil;
