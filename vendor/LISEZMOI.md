@@ -1,6 +1,6 @@
 # Bibliothèques tierces
 
-DevStation IDE n'a **qu'une dépendance** (Git) et le petit polyfill de `Buffer` qu'elle exige. Tout est copié dans ce dossier, sans téléchargement au lancement :
+BayDeck IDE n'a **qu'une dépendance** (Git) et le petit polyfill de `Buffer` qu'elle exige. Tout est copié dans ce dossier, sans téléchargement au lancement :
 
 | Fichier | Origine | Version | Licence |
 |---|---|---|---|

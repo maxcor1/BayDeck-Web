@@ -59,3 +59,32 @@ d'essai étaient dans le dossier temporaire de la session (non conservés dans l
 - Git réseau (serveur relais hostile, jeton), `fetch`/`pull` : lecture du code seulement.
 - Épuisement de mémoire dans le Worker de `node` (`new Array(1e9)`), fenêtres ouvertes par la page d'aperçu (`allow-popups`), quota IndexedDB,
   import `.zip` avec des archives fabriquées autrement que par les tests existants, accessibilité, plusieurs onglets de l'IDE ouverts en même temps.
+
+
+## Corrections faites le même jour (« corrige tout »)
+
+Chaque correction a ses tests (4 132 tests de logique ; 173 vérifications dans Chromium, en mode sources ET en fichier unique, 0 échec) ;
+les scénarios de l'audit ont été rejoués sur le code corrigé.
+
+1. **Aperçu inondé** : `js/limite-debit.js` (seau à jetons : 600 messages de départ, puis 300 par seconde) ; au-delà, les messages sont ignorés ; après
+   3 000 messages ignorés la page est ARRÊTÉE (son cadre est retiré, « Recharger » en remet un) ; le défilement de la console est regroupé par image.
+   Mesures : 46 s → de 0,3 à 1 s (messages `console`), plus de 120 s → de 1 à 3,4 s (messages `erreur`) ; une boucle infinie de messages ne gèle plus rien.
+   Reste le coût de réception des messages par le navigateur lui-même (quelques secondes pour des centaines de milliers de messages).
+2. **`node` confiné au projet** : le script ne reçoit que la copie de SON projet (celui où se trouve le terminal) ; ses écritures hors du projet, y compris à travers un
+   lien symbolique, sont refusées (« écriture refusée : en dehors du projet », code 1) ; le message d'avertissement est maintenant exact. **Non traité** : le
+   terminal lui-même (`rm -rf /*`, `cd ..`) agit toujours sur tout le disque, comme un vrai shell : décision de conception du propriétaire, point K de l'ancien audit.
+3. **Expressions régulières dangereuses** : `js/regex-sure.js` refuse (avec un message clair, code 2) une répétition illimitée dans une répétition (`(a+)+`, `(\w+\s*)*`)
+   et des alternatives qui commencent pareil (`(a|ab)+`), dans `grep`, `grep -P`, `sed`, `awk`, `[[ =~ ]]` et `expr`. **Faux positifs assumés** : `([a-z]+ )*` est refusé
+   alors que sûr ; une suite de plusieurs `.*` (temps polynomial) n'est pas repérée. Les boucles `sed` qui font grossir le texte s'arrêtent (travail borné).
+4. **CSP** : **non faite, et ne peut pas l'être proprement aujourd'hui** : les cadres d'aperçu (`srcdoc`) héritent de la règle de la page qui les contient, ce qui
+   bloquerait les scripts en ligne, les styles et les images des projets ; les passer en URL `data:` limiterait la taille des pages à environ 2 Mo. À la place,
+   `tests/surface-injection.test.js` fige la liste des 40 endroits où du texte devient du HTML ou du code (tous relus : icônes, textes de l'interface ou texte échappé) et
+   **échoue dès qu'un endroit s'ajoute** ; il vérifie aussi qu'`index.html` n'a ni ressource externe ni gestionnaire en ligne.
+5. **U+202A à U+202E et U+2066 à U+2069** refusés dans les NOUVEAUX noms (fichier, dossier, lien, renommage, copie, import) ; un nom déjà enregistré reste
+   lisible, renommable et supprimable ; les marques U+200E / U+200F (hébreu, arabe) restent permises.
+6. `vendor/LISEZMOI.md` : « DevStation IDE » devient « BayDeck IDE » (les empreintes SHA-256 des fichiers de la bibliothèque n'ont pas changé).
+
+**Rejoué après correction** : noms et contenus piégés (aucune exécution), aperçu hostile (aucune lecture hors cadre, console bornée à 500 messages), script `node` hostile
+(aucune requête sortante, ne voit que son projet : `readdirSync('/')` donne le seul projet ; `/autre/secret.txt` intact, rien créé dans `/autre`).
+À noter : la page d'aperçu peut toujours contacter Internet (une requête `fetch` vers un serveur local est arrivée) : c'est voulu, un aperçu doit pouvoir charger des images ou des
+bibliothèques externes ; elle reste sans accès à l'IDE.

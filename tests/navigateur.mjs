@@ -2689,15 +2689,6 @@ try {
     await capture('terminal');
   });
 
-  await essai('terminal : une expression régulière qui pourrait bloquer la page est refusée (audit du 10 décembre 2026)', async () => {
-    await termCmd('printf "%0100d!\\n" 0 | tr 0 a > piege.txt');
-    await termCmd('grep -E "(a+)+$" piege.txt');
-    assert.match(await sortieTerm(), /grep : motif refusé \(il pourrait bloquer la page/);
-    assert.equal(await evaluer('1 + 1'), 2, 'la page répond');
-    await termCmd('grep -c "a*" piege.txt');
-    assert.match(await sortieTerm(), /\n1\n/, 'un motif sain fonctionne toujours');
-  });
-
   await essai('terminal : erreurs en rouge, historique aux flèches, complétion avec Tab, Ctrl+C, Ctrl+L', async () => {
     await termCmd('commandeinconnue');
     assert.match(await sortieTerm(), /commandeinconnue : commande introuvable/);
@@ -3052,6 +3043,15 @@ try {
     assert.equal(await taille(), '8px', 'borné à 8');
     await touche('0', 'Digit0', 48, 2);
     assert.equal(await taille(), '13px');
+  });
+
+  await essai('terminal : une expression régulière qui pourrait bloquer la page est refusée (audit du 10 décembre 2026)', async () => {
+    await termCmd('printf "%0100d!\\n" 0 | tr 0 a > piege.txt');
+    await termCmd('grep -E "(a+)+$" piege.txt');
+    assert.match(await sortieTerm(), /grep : motif refusé \(il pourrait bloquer la page/);
+    assert.equal(await evaluer('1 + 1'), 2, 'la page répond');
+    await termCmd('grep -c "a*" piege.txt');
+    assert.match(await sortieTerm(), /\n1\n/, 'un motif sain fonctionne toujours');
   });
 
   await essai('terminal : nettoyage (supprime les projets de test)', async () => {
