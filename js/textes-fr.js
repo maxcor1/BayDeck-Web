@@ -493,6 +493,7 @@ export const fr = {
     espaces: 'Le nom ne doit pas commencer ni finir par une espace.',
     point: 'Ce nom n’est pas permis.',
     separateur: 'Le nom ne peut pas contenir « / » ni « \\ ».',
+    sens: 'Le nom contient un caractère qui change le sens d’écriture.',
     controle: 'Le nom contient un caractère de contrôle.',
     long: 'Le nom est trop long (255 caractères au plus).',
   },

@@ -492,6 +492,7 @@ export const en = {
     espaces: 'The name must not start or end with a space.',
     point: 'This name is not allowed.',
     separateur: 'The name cannot contain “/” or “\\”.',
+    sens: 'The name contains a character that changes the writing direction.',
     controle: 'The name contains a control character.',
     long: 'The name is too long (255 characters at most).',
   },
