@@ -2,7 +2,7 @@
 
 Version web de BayDeck (anciennement DevStation) : même espace de travail que la version **lite**, en HTML, CSS et JavaScript.
 Dépôt séparé de `Projects/DevStation` (code natif, fermé) ; celui-ci est sous **GPL-3.0**.
-**Dossier renommé le 10 décembre 2026** : `Projects/DevStation WEB` → `Projects/BayDeck WEB` (les anciennes entrées ci-dessous gardent l'ancien chemin et l'ancien nom). Dépôt GitHub distant toujours nommé `DevStation-Web`. Ancien logo `icones/baydeck.svg` supprimé le 10 décembre 2026 (inutilisé ; récupérable dans l'historique Git).
+**Dossier renommé le 10 décembre 2026** : `Projects/DevStation WEB` → `Projects/BayDeck WEB` (les anciennes entrées ci-dessous gardent l'ancien chemin et l'ancien nom). **Dépôt GitHub renommé** `DevStation-Web` → `BayDeck-Web` (nom affiché par GitHub, la casse n'a pas d'importance pour l'adresse) ; les 10 commits locaux ont été poussés sur `main` le 10 décembre 2026 (`eec758c..ba9b592`). Ancien logo `icones/baydeck.svg` supprimé le 10 décembre 2026 (inutilisé ; récupérable dans l'historique Git).
 
 ## Décisions validées (30 novembre 2026, par le propriétaire)
 - Périmètre : « refaire la même chose que le lite » et « reproduire les outils disponibles en HTML, CSS, JS ».
