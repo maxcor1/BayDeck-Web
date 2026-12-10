@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { THEMES, trouverTheme, teinte, rotationLogo, appliquerTheme, FOND_TUILE_LOGO } from '../js/themes.js';
+import { THEMES, trouverTheme, teinte, rotationLogo, appliquerTheme } from '../js/themes.js';
 import { LOGO_PNG } from '../js/logo-donnees.js';
 import { ICONES } from '../js/icones.js';
 
@@ -29,7 +29,7 @@ test('rotationLogo : le logo (teinte 221°) suit l’accent de chaque thème', (
   assert.equal(rotationLogo([255, 0, 0]), 139, 'rouge : 0 - 221 = -221, soit +139 (la rotation la plus courte)');
 });
 
-test('appliquerTheme : variables du logo (teinte, halo, tuile sombre seulement sur un thème clair)', () => {
+test('appliquerTheme : la teinte du logo suit l’accent de chaque thème (et rien d’autre : ni halo, ni tuile)', () => {
   const poser = (id) => {
     const v = {};
     const racineFausse = { style: { setProperty: (k, x) => { v[k] = x; } }, dataset: {} };
@@ -38,12 +38,13 @@ test('appliquerTheme : variables du logo (teinte, halo, tuile sombre seulement s
   };
   const menthe = poser('menthe');
   assert.equal(menthe['--logo-teinte'], `${rotationLogo(trouverTheme('menthe').couleurs.accent)}deg`);
-  assert.equal(menthe['--logo-halo'], 'rgb(107, 220, 183)');
-  assert.equal(menthe['--logo-fond'], 'transparent');
-  assert.equal(menthe['--logo-marge'], '0px');
-  const clair = poser('clair');
-  assert.equal(clair['--logo-fond'], FOND_TUILE_LOGO);
-  assert.notEqual(clair['--logo-marge'], '0px');
+  assert.equal(poser('minuit')['--logo-teinte'], '-3deg');
+  assert.equal(poser('clair')['--logo-teinte'], '-58deg');
+  for (const t of THEMES) assert.deepEqual(Object.keys(poser(t.id)).filter((k) => k.startsWith('--logo')), ['--logo-teinte'], `${t.id} : seule la teinte est posée`);
+  // Le nom : dégradé éclairci sur un thème sombre, assombri sur un thème clair.
+  assert.equal(poser('menthe')['--marque-lum'], '1.25');
+  assert.equal(poser('minuit')['--marque-lum'], '1.25');
+  assert.equal(poser('clair')['--marque-lum'], '0.75');
 });
 
 test('le logo : icones/logo.png (192 × 143) est bien celui qui est embarqué dans js/logo-donnees.js', () => {
@@ -61,10 +62,10 @@ test('le logo : le HTML fourni est une image locale (aucune adresse extérieure)
 });
 
 test('l’icône de l’onglet (favicon) est un PNG carré', () => {
-  const png = lirePng('icones/devstation.png');
+  const png = lirePng('icones/baydeck.png');
   assert.deepEqual(png.subarray(0, 8), SIGNATURE_PNG);
   const { l, h } = dimensions(png);
   assert.equal(l, h);
   assert.ok(l >= 32);
-  assert.match(fs.readFileSync(path.join(racine, 'index.html'), 'utf8'), /<link rel="icon" href="icones\/devstation\.png" type="image\/png">/);
+  assert.match(fs.readFileSync(path.join(racine, 'index.html'), 'utf8'), /<link rel="icon" href="icones\/baydeck\.png" type="image\/png">/);
 });

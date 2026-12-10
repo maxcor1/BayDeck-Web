@@ -1,5 +1,5 @@
 // Charge la bibliothèque Git (isomorphic-git, copiée dans vendor/) la première fois qu'on en a besoin. Dans le fichier unique
-// (devstation-web.html) elle est embarquée dans la page ; sinon elle est lue dans le dossier vendor/ du site.
+// (baydeck-web.html) elle est embarquée dans la page ; sinon elle est lue dans le dossier vendor/ du site.
 
 const FICHIERS = [
   { id: 'vendor-buffer', src: 'vendor/buffer.js', global: 'Buffer' }, // la bibliothèque Git en a besoin (absent des navigateurs)

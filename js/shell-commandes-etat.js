@@ -129,8 +129,8 @@ export function creerCommandesEtat(o) {
     };
     for (const a of lu.reste) cible(a);
     if (lu.reste.length > 0 && lu.reste.every((a) => !existe(chemin(a)))) return;
-    if (g.t !== undefined && g.t !== 'devstation') { ctx.err('df: no file systems processed'); ctx.code = 1; return; }
-    if (g.x !== undefined && g.x === 'devstation') { ctx.err('df: no file systems processed'); ctx.code = 1; return; }
+    if (g.t !== undefined && g.t !== 'baydeck') { ctx.err('df: no file systems processed'); ctx.code = 1; return; }
+    if (g.x !== undefined && g.x === 'baydeck') { ctx.err('df: no file systems processed'); ctx.code = 1; return; }
     const humain = g.h || g.H;
     const cel = (n) => (humain ? lisible(n, Boolean(g.H), true) : `${Math.ceil(n / unite)}${suffixeValeur}`);
     let lignes; let entetes; let alignements;
@@ -138,11 +138,11 @@ export function creerCommandesEtat(o) {
     if (g.i) {
       const libres = noeudsTotal - noeudsUtilises;
       entetes = ['Filesystem', ...(g.T ? ['Type'] : []), 'Inodes', 'IUsed', 'IFree', 'IUse%', 'Mounted on'];
-      lignes = [['devstation', ...(g.T ? ['ext4'] : []), String(noeudsTotal), String(noeudsUtilises), String(libres), `${Math.ceil((noeudsUtilises * 100) / noeudsTotal)}%`, '/']];
+      lignes = [['baydeck', ...(g.T ? ['ext4'] : []), String(noeudsTotal), String(noeudsUtilises), String(libres), `${Math.ceil((noeudsUtilises * 100) / noeudsTotal)}%`, '/']];
       alignements = ['g', ...(g.T ? ['g'] : []), 'd', 'd', 'd', 'd', 'g'];
     } else {
       entetes = ['Filesystem', ...(g.T ? ['Type'] : []), nomUnite, 'Used', humain ? 'Avail' : 'Available', 'Use%', 'Mounted on'];
-      lignes = [['devstation', ...(g.T ? ['ext4'] : []), cel(total), cel(utilises), cel(total - utilises), `${Math.ceil((utilises * 100) / total)}%`, '/']];
+      lignes = [['baydeck', ...(g.T ? ['ext4'] : []), cel(total), cel(utilises), cel(total - utilises), `${Math.ceil((utilises * 100) / total)}%`, '/']];
       alignements = ['g', ...(g.T ? ['g'] : []), 'd', 'd', 'd', 'd', 'g'];
     }
     if (g.P) entetes[entetes.length - 2] = 'Capacity';

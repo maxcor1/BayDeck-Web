@@ -20,7 +20,7 @@ for (const c of cas) {
     const principal = Object.keys(c.fichiers).find((n) => n !== 'stdin' && /^main\./.test(n));
     const r = await sh.executer(`node ${principal} arg1 arg2${c.fichiers.stdin !== undefined ? ' < stdin.in' : ''}`);
     assert.equal(r.sortie, c.sortie);
-    assert.equal(normaliser(r.erreur.replace(/^DevStation : node .*\n/, '')), c.erreur);
+    assert.equal(normaliser(r.erreur.replace(/^BayDeck : node .*\n/, '')), c.erreur);
     assert.equal(r.code, c.code);
   });
 }

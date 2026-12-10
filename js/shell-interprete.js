@@ -577,7 +577,7 @@ export function creerInterprete(h) {
       if (oct) return String.fromCharCode(parseInt(oct, 8));
       switch (c) {
         case 'a': return '\u0007'; case 'e': return '\u001b'; case 'n': return '\n'; case 'r': return '\r'; case '\\': return '\\';
-        case 'u': return vars.get('USER') ?? 'user'; case 'h': return (vars.get('HOSTNAME') ?? 'devstation').split('.')[0]; case 'H': return vars.get('HOSTNAME') ?? 'devstation';
+        case 'u': return vars.get('USER') ?? 'user'; case 'h': return (vars.get('HOSTNAME') ?? 'baydeck').split('.')[0]; case 'H': return vars.get('HOSTNAME') ?? 'baydeck';
         case 'w': return court; case 'W': return court === '/' || court === '~' ? court : court.slice(court.lastIndexOf('/') + 1);
         case '$': return '$'; case 's': return 'bash'; case 'v': return '5.3'; case 'V': return '5.3.20';
         case 't': return date('%H:%M:%S'); case 'T': return date('%I:%M:%S'); case '@': return date('%I:%M %p'); case 'A': return date('%H:%M'); case 'd': return date('%a %b %d');

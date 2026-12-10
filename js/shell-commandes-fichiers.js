@@ -476,7 +476,7 @@ export function creerCommandesFichiers(o) {
   function uname(ctx) {
     const op = options('uname', ctx.args, ['a', 's', 'n', 'r', 'm', 'o'], [], ctx);
     if (!op) return;
-    const infos = { s: 'DevStation', n: env.get('HOSTNAME') ?? 'devstation', r: 'web', m: 'browser', o: 'DevStation' };
+    const infos = { s: 'BayDeck', n: env.get('HOSTNAME') ?? 'baydeck', r: 'web', m: 'browser', o: 'BayDeck' };
     if (op.opts.has('a')) { ctx.out(`${infos.s} ${infos.n} ${infos.r} ${infos.m}\n`); return; }
     const choisis = ['s', 'n', 'r', 'm', 'o'].filter((k) => op.opts.has(k));
     ctx.out(`${(choisis.length > 0 ? choisis : ['s']).map((k) => infos[k]).join(' ')}\n`);

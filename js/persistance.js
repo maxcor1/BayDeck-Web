@@ -3,7 +3,7 @@
 // de s'ouvrir (navigation privée de certains navigateurs), `ouvrirBase` retourne null : le disque
 // fonctionne alors en mémoire et prévient l'utilisateur.
 
-const BASE = 'devstation-web-disque';
+const BASE = 'baydeck-web-disque';
 const MAGASIN = 'noeuds';
 
 export async function ouvrirBase(nom = BASE, usine = globalThis.indexedDB) {

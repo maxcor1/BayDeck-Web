@@ -12,8 +12,8 @@ Thumbs.db
 
 # Captures et profils créés par les tests (les tests utilisent aussi des dossiers temporaires hors du dépôt)
 captures/
-devstation-web-test-*/
-devstation-web-fichiers-*/
+baydeck-web-test-*/
+baydeck-web-fichiers-*/
 
 # Fichiers locaux de Claude Code (conversations, réglages locaux) : jamais dans le dépôt
 .claude/

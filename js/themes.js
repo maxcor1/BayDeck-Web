@@ -1,4 +1,4 @@
-// Les trois thèmes figés de DevStation (comme la version lite) : Menthe, Minuit, Clair.
+// Les trois thèmes figés de BayDeck (comme la version lite) : Menthe, Minuit, Clair.
 // Les couleurs viennent de la version native ; les nuances intermédiaires sont calculées.
 // Les noms et descriptions sont dans les textes (textes-fr.js / textes-en.js), selon la langue.
 
@@ -95,9 +95,6 @@ export function rotationLogo(accent) {
   return ((Math.round(teinte(accent) - TEINTE_DU_LOGO) + 540) % 360) - 180;
 }
 
-/** Le fond de la petite tuile derrière le logo sur les thèmes clairs : le néon ne se voit que sur du sombre. */
-export const FOND_TUILE_LOGO = 'rgb(11, 16, 32)';
-
 const NOMS_VARIABLES = {
   fond: '--fond', panneau: '--panneau', surface: '--surface', releve: '--releve', survol: '--survol',
   bordure: '--bordure', texte: '--texte', discret: '--discret', accent: '--accent',
@@ -110,12 +107,10 @@ export function appliquerTheme(racine, theme) {
   for (const [cle, variable] of Object.entries(NOMS_VARIABLES)) {
     racine.style.setProperty(variable, css(theme.couleurs[cle]));
   }
-  // Le logo (une image) est teinté par un filtre CSS qui suit l'accent du thème, avec un halo néon de la même couleur ;
-  // sur un thème clair, il est posé sur une petite tuile sombre.
+  // Le logo (une image) est teinté par un filtre CSS qui suit l'accent du thème : ses dégradés de couleur changent avec le thème.
   racine.style.setProperty('--logo-teinte', `${rotationLogo(theme.couleurs.accent)}deg`);
-  racine.style.setProperty('--logo-halo', css(theme.couleurs.accent));
-  racine.style.setProperty('--logo-fond', theme.sombre ? 'transparent' : FOND_TUILE_LOGO);
-  racine.style.setProperty('--logo-marge', theme.sombre ? '0px' : '3px 4px');
+  // Le nom (dégradé de la même couleur) est éclairci sur un thème sombre et assombri sur un thème clair, pour rester lisible.
+  racine.style.setProperty('--marque-lum', theme.sombre ? '1.25' : '0.75');
   racine.dataset.theme = theme.id;
   racine.style.colorScheme = theme.sombre ? 'dark' : 'light';
 }

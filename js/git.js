@@ -447,13 +447,13 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
   }
 
   async function lireConfig(dir, cle, { global = false } = {}) {
-    if (global) { const a = auteur() ?? {}; return cle === 'user.name' ? a.name : cle === 'user.email' ? a.email : cle === 'devstation.relay' ? relais() : undefined; }
+    if (global) { const a = auteur() ?? {}; return cle === 'user.name' ? a.name : cle === 'user.email' ? a.email : cle === 'baydeck.relay' ? relais() : undefined; }
     const { git } = await outils();
     return git.getConfig({ fs, dir, path: cle });
   }
   async function ecrireConfig(dir, cle, valeur, { global = false } = {}) {
     if (global) {
-      if (cle === 'devstation.relay') {
+      if (cle === 'baydeck.relay') {
         if (valeur !== '' && !/^https?:\/\/[^\s]{1,500}$/.test(valeur)) throw new ErreurGit('configGlobale', { cle: `${cle} (adresse web du relais)` });
         definirRelais(valeur);
         return;
@@ -580,8 +580,8 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
   }
 
   // ---------------------------------------------------------------------------------------------- mises de côté (stash)
-  // Rangées dans .git/devstation-stash.json (le vrai Git ne les voit pas) : les fichiers modifiés, supprimés ou nouveaux.
-  const FICHIER_STASH = (dir) => `${dir}/.git/devstation-stash.json`;
+  // Rangées dans .git/baydeck-stash.json (le vrai Git ne les voit pas) : les fichiers modifiés, supprimés ou nouveaux.
+  const FICHIER_STASH = (dir) => `${dir}/.git/baydeck-stash.json`;
   const versBase64 = (octets) => { let t = ''; for (let i = 0; i < octets.length; i += 0x8000) t += String.fromCharCode(...octets.subarray(i, i + 0x8000)); return btoa(t); };
   const depuisBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const lireStash = (dir) => { try { return JSON.parse(disque.lireTexte(FICHIER_STASH(dir))); } catch { return []; } };

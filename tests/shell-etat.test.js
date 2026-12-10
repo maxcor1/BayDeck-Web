@@ -35,9 +35,9 @@ test('free : en-tête et lignes alignées sur 12 colonnes ; -h, -m, -t, -w', asy
 
 test('df : le disque virtuel est vraiment mesuré (taille limite, octets utilisés, inodes)', async () => {
   const vide = await lancer('df -k /p | tail -1');
-  assert.match(vide.sortie, /^devstation +51200 +\d+ +\d+ +\d+% \/$/m);
+  assert.match(vide.sortie, /^baydeck +51200 +\d+ +\d+ +\d+% \/$/m);
   const plein = await lancer('df -B1 . | tail -1', async (d) => { await d.ecrire('/p/gros', new Uint8Array(4 * 1024 * 1024)); });
-  const m = /^devstation +(\d+) +(\d+) +(\d+) +(\d+)%/.exec(plein.sortie);
+  const m = /^baydeck +(\d+) +(\d+) +(\d+) +(\d+)%/.exec(plein.sortie);
   assert.equal(Number(m[1]), 50 * 1024 * 1024);
   assert.ok(Number(m[2]) >= 4 * 1024 * 1024);
   assert.equal(Number(m[1]), Number(m[2]) + Number(m[3]));

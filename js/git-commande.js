@@ -72,7 +72,7 @@ export function creerCommandeGit({ git, textes }) {
       if (sous === 'config' && (reste.includes('--global') || dir === null)) {
         const { o, pos } = options(reste);
         const cle = pos[0];
-        if (o.has('--list') || cle === undefined) { for (const k of ['user.name', 'user.email', 'devstation.relay']) { const x = await git.lireConfig(dir ?? '/', k, { global: true }); if (x) out(`${k}=${x}\n`); } return 0; }
+        if (o.has('--list') || cle === undefined) { for (const k of ['user.name', 'user.email', 'baydeck.relay']) { const x = await git.lireConfig(dir ?? '/', k, { global: true }); if (x) out(`${k}=${x}\n`); } return 0; }
         if (pos.length >= 2) { await git.ecrireConfig(dir ?? '/', cle, pos.slice(1).join(' '), { global: true }); out(`${G.configEcrite(cle, pos.slice(1).join(' '))}\n`); return 0; }
         const x = await git.lireConfig(dir ?? '/', cle, { global: true });
         if (x === undefined || x === '') { err(`${G.configAbsente(cle)}\n`); return 1; }

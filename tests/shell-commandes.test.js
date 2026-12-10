@@ -259,8 +259,8 @@ test('date, cal, uname, which, file, realpath, printenv, xxd', async () => {
   assert.match(cal, /décembre 2026\nlu ma me je ve sa di\n {4}1  2  3  4  5  6\n/);
   assert.match(cal, / 7  8  9 10 11 12 13\n/);
   assert.equal((await sortie(m, 'cal 2 2026')).split('\n').length, 8, 'février 2026 : titre, jours, 4 semaines + fin');
-  assert.equal(await sortie(m, 'uname'), 'DevStation\n');
-  assert.equal(await sortie(m, 'uname -n'), 'devstation\n');
+  assert.equal(await sortie(m, 'uname'), 'BayDeck\n');
+  assert.equal(await sortie(m, 'uname -n'), 'baydeck\n');
   assert.match(await sortie(m, 'which ls'), /^\/usr\/bin\/ls\n$/);
   assert.equal((await m.lancer('which rienrien')).code, 1);
   assert.equal(await sortie(m, 'file c.txt'), 'c.txt: ASCII text\n');

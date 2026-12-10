@@ -4,7 +4,7 @@
 import { THEME_PAR_DEFAUT, THEMES } from './themes.js';
 import { DISPOSITION_PAR_DEFAUT, DISPOSITIONS, FENETRES, etatDeDisposition } from './layouts.js';
 
-export const CLE = 'devstation-web:reglages:v1';
+export const CLE = 'baydeck-web:reglages:v1';
 
 /** Les trois indicateurs de problèmes (soulignement, icône dans la marge, liste) et la catégorie des avertissements. */
 export function diagnosticsParDefaut() {

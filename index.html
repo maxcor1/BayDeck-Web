@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DevStation IDE</title>
-  <meta name="description" content="DevStation IDE dans le navigateur : projets, fenêtres déplaçables, thèmes et dispositions, sans rien installer.">
-  <link rel="icon" href="icones/devstation.png" type="image/png">
+  <title>BayDeck IDE</title>
+  <meta name="description" content="BayDeck IDE dans le navigateur : projets, fenêtres déplaçables, thèmes et dispositions, sans rien installer.">
+  <link rel="icon" href="icones/baydeck.png" type="image/png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -22,7 +22,7 @@
   </header>
   <main id="accueil" aria-label="Accueil" hidden></main>
   <main id="espace" aria-label="Espace de travail" hidden></main>
-  <noscript><p class="sans-js">DevStation IDE needs JavaScript. / DevStation IDE a besoin de JavaScript.</p></noscript>
+  <noscript><p class="sans-js">BayDeck IDE needs JavaScript. / BayDeck IDE a besoin de JavaScript.</p></noscript>
   <script>
     // Ouverte en double-cliquant sur le fichier (file://), la page ne peut pas charger ses modules :
     // on explique quoi faire au lieu de laisser une page vide.
@@ -34,11 +34,11 @@
         e.innerHTML = fr
           ? '<div class="sans-js"><h2>Il faut servir la page</h2>' +
             '<p>Les navigateurs refusent de charger les modules JavaScript d\u2019un fichier ouvert directement.</p>' +
-            '<p>Ouvre plut\u00f4t <code>devstation-web.html</code> (le fichier unique), ou dans le dossier lance <code>./servir.sh</code>, ' +
+            '<p>Ouvre plut\u00f4t <code>baydeck-web.html</code> (le fichier unique), ou dans le dossier lance <code>./servir.sh</code>, ' +
             'puis ouvre <code>http://localhost:8000</code>.</p></div>'
           : '<div class="sans-js"><h2>The page has to be served</h2>' +
             '<p>Browsers refuse to load the JavaScript modules of a file opened directly.</p>' +
-            '<p>Open <code>devstation-web.html</code> (the single file) instead, or run <code>./servir.sh</code> in the folder ' +
+            '<p>Open <code>baydeck-web.html</code> (the single file) instead, or run <code>./servir.sh</code> in the folder ' +
             'and open <code>http://localhost:8000</code>.</p></div>';
       });
     }

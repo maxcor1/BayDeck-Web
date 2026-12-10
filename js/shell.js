@@ -74,7 +74,7 @@ export function jokerVersRegex(motif, nocase = false, masque = null) {
  *                    executerNode(ent, options) : lance `node` dans un cadre isolé (voir node-isole.js) ; null : la commande `node` n'existe pas }
  */
 export function creerShell(optionsShell) {
-  const { disque: disqueReel, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'devstation', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs, surSortieFond = null } = optionsShell;
+  const { disque: disqueReel, textes, racine = '/', texteErreurDisque = (e) => e.message, maintenant = () => new Date(), ouvrir = null, utilisateur = 'dev', machine = 'baydeck', git = null, couleurs = true, lireLigne = null, executerNode = null, delaiNodeMs, surSortieFond = null } = optionsShell;
   // Fichiers « fantômes » : « <(cmd) » et « >(cmd) » donnent un chemin /dev/fd/N que les commandes lisent ou écrivent comme un fichier.
   // Ils vivent en mémoire (jamais sur le disque ni dans l'arbre des projets) et sont libérés à la fin de la commande qui les utilise.
   const fantomes = new Map(); // chemin → { octets }

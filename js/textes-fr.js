@@ -5,7 +5,7 @@ import { terminalFr } from './textes-terminal-fr.js';
 // textes-en.js, avec EXACTEMENT les mêmes clés (un test le vérifie).
 export const fr = {
   langue: { code: 'fr', nom: 'Français', changer: 'Changer de langue', choisir: 'Langue' },
-  app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Retour à l’accueil' },
+  app: { nom: 'BayDeck', badge: 'IDE', retourAccueil: 'Retour à l’accueil' },
   fenetres: {
     explorateur: 'Explorateur', editeur: 'Éditeur', diagnostics: 'Diagnostics',
     terminal: 'Terminal', apercu: 'Aperçu', git: 'Git',
@@ -23,7 +23,7 @@ export const fr = {
     sousTitre: 'Reprends un projet récent, ou commence quelque chose de nouveau.',
     sousTitreVide: 'Crée ton premier projet, importe un dossier ou un .zip.',
     cloner: 'Cloner un dépôt Git',
-    clonerAide: 'Copie un dépôt dans un nouveau projet : un dépôt d’exercice créé dans la fenêtre Git (exercice://nom), ou un vrai dépôt via un relais (git config --global devstation.relay dans le terminal).',
+    clonerAide: 'Copie un dépôt dans un nouveau projet : un dépôt d’exercice créé dans la fenêtre Git (exercice://nom), ou un vrai dépôt via un relais (git config --global baydeck.relay dans le terminal).',
     clonerTitre: 'Cloner un dépôt Git',
     clonerEtiquette: (liste) => (liste !== '' ? `Adresse du dépôt (dépôts d’exercice : ${liste})` : 'Adresse du dépôt (ex. : exercice://mon-depot ; crée-le d’abord dans la fenêtre Git)'),
     clonerVide: 'Entre l’adresse d’un dépôt.',
@@ -42,7 +42,7 @@ export const fr = {
     aucunResultat: 'Aucun projet ne correspond.',
     raccourcis: (touche) => `${touche}  Paramètres`,
     exemplesTitre: 'Commencer avec un exemple',
-    exemplesAide: 'Choisis un exemple : DevStation crée le projet avec ses fichiers et l’ouvre. Tes projets apparaîtront ensuite ici.',
+    exemplesAide: 'Choisis un exemple : BayDeck crée le projet avec ses fichiers et l’ouvre. Tes projets apparaîtront ensuite ici.',
     exemplesListe: {
       site: { titre: 'Site web', aide: 'Une page HTML avec son style et son script.' },
       javascript: { titre: 'JavaScript', aide: 'Un programme Node.js : fonction, tableau, boucle.' },
@@ -548,7 +548,7 @@ export const fr = {
     precedente: 'Page précédente',
     suivante: 'Page suivante',
     reglages: 'Réglages de l’aperçu',
-    ouvrirOnglet: 'Ouvrir l’aperçu dans un nouvel onglet (il suit tes modifications tant que cet onglet de DevStation reste ouvert)',
+    ouvrirOnglet: 'Ouvrir l’aperçu dans un nouvel onglet (il suit tes modifications tant que cet onglet de BayDeck reste ouvert)',
     ongletBloque: 'Le navigateur a bloqué l’ouverture du nouvel onglet : autorise les fenêtres surgissantes pour ce site, puis réessaie.',
     titreOnglet: (page) => `Aperçu : ${page}`,
     tailleAdaptee: 'Taille adaptée au panneau',
@@ -628,8 +628,8 @@ export const fr = {
   aide: {
     titre: 'Aide',
     paragraphes: [
-      "DevStation IDE fonctionne entièrement dans ton navigateur : rien n'est envoyé nulle part.",
-      'L’accueil liste tes projets : un projet est un dossier du disque virtuel. Clique sur une carte pour l’ouvrir, sur le titre DevStation pour revenir à l’accueil.',
+      "BayDeck IDE fonctionne entièrement dans ton navigateur : rien n'est envoyé nulle part.",
+      'L’accueil liste tes projets : un projet est un dossier du disque virtuel. Clique sur une carte pour l’ouvrir, sur le titre BayDeck pour revenir à l’accueil.',
       'Glisse la barre de titre d’une fenêtre pour la déplacer, ses bords pour la redimensionner. Au clavier : flèches pour déplacer, Ctrl + flèches pour redimensionner (Maj pour aller plus vite).',
       'Le bouton aimant colle les fenêtres entre elles et aux bords quand tu les déplaces ; sans lui, elles se placent librement.',
       'Les boutons de la barre du haut ouvrent ou ferment chaque fenêtre.',

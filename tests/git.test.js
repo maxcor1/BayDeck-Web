@@ -340,7 +340,7 @@ test('dépôt d’exercice (faux distant) : envoyer, récupérer, tirer, cloner 
   assert.deepEqual((await m.g.distants('/v')).map((r) => r.remote), ['origin']);
   // le dossier caché n'est pas un projet ; le vrai Git relit le dépôt d'exercice sans erreur
   if (hasGit) {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-exo-'));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-exo-'));
     try {
       exporter(m.d, '/.depots-exercice/demo.git', path.join(tmp, 'demo.git'));
       assert.equal(git(tmp, path.join(tmp, 'demo.git'), 'fsck', '--strict').includes('error'), false);
@@ -488,7 +488,7 @@ test('compatibilité : un dépôt fait ici est lu par le VRAI git (fsck, log, st
   await m.g.creerBranche(m.dir, 'dev', { basculer: true });
   await m.d.ecrire('/p/c.txt', 'c\n'); await m.g.ajouter(m.dir, ['c.txt']); await m.g.commit(m.dir, 'sur dev');
   await m.d.ecrire('/p/a.txt', 'modifié après\n');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-git-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-git-'));
   try {
     exporter(m.d, '/p', tmp);
     assert.equal(git(tmp, tmp, 'fsck', '--strict', '--full').includes('error'), false, 'git fsck ne trouve aucune erreur');
@@ -502,7 +502,7 @@ test('compatibilité : un dépôt fait ici est lu par le VRAI git (fsck, log, st
 });
 
 test('compatibilité : un dépôt fait par le VRAI git est lu ici (statut, journal, diff, branches), puis complété ici et relu par git', { skip: !hasGit }, async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-git-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-git-'));
   try {
     git(tmp, tmp, 'init', '-b', 'main', '-q');
     git(tmp, tmp, 'config', 'user.name', 'Réel'); git(tmp, tmp, 'config', 'user.email', 'reel@example.org');
@@ -522,7 +522,7 @@ test('compatibilité : un dépôt fait par le VRAI git est lu ici (statut, journ
     assert.match((await g.diff('/p')).fichiers[0].texte, /-x1\n\+x2/);
     await g.ajouter('/p', ['x.txt']); await g.commit('/p', 'complété ici');
     // on remet le résultat dans le vrai dossier et on demande au vrai git
-    const sortie = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-git-'));
+    const sortie = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-git-'));
     try {
       exporter(d, '/p', sortie);
       assert.equal(git(sortie, sortie, 'log', '--format=%s').trim().split('\n').join('|'), 'complété ici|commit du vrai git');
@@ -542,7 +542,7 @@ function clientHttp() {
 }
 
 test('réseau : clone, modification, push, fetch et pull avec un vrai serveur Git (relais local, jeton demandé une fois)', { skip: !hasGit }, async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-git-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-git-'));
   const serveurs = path.join(tmp, 'depots');
   fs.mkdirSync(serveurs);
   let serveur;

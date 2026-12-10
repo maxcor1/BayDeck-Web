@@ -81,7 +81,7 @@ function scriptDExecution(page, fichiers) {
     .split(String.fromCharCode(0x2029)).join('\\u2029');
   return `<script>(function () {
   var D = ${donnees};
-  function envoyer(type, d) { try { parent.postMessage(Object.assign({ devstation: 'apercu', type: type }, d), '*'); } catch (e) { /* pas de parent */ } }
+  function envoyer(type, d) { try { parent.postMessage(Object.assign({ baydeck: 'apercu', type: type }, d), '*'); } catch (e) { /* pas de parent */ } }
   function texte(v) {
     if (typeof v === 'string') return v;
     if (v instanceof Error) return v.stack || (v.name + ': ' + v.message);
@@ -138,7 +138,7 @@ function scriptDExecution(page, fichiers) {
   }, { passive: true });
   window.addEventListener('message', function (e) {
     var m = e.data;
-    if (e.source !== parent || !m || m.devstation !== 'css' || !Array.isArray(m.css)) return;
+    if (e.source !== parent || !m || m.baydeck !== 'css' || !Array.isArray(m.css)) return;
     var s = document.querySelectorAll('style[data-ds-css]');
     if (s.length !== m.css.length) { envoyer('recharger', {}); return; }
     for (var i = 0; i < s.length; i++) if (s[i].textContent !== m.css[i]) s[i].textContent = m.css[i];

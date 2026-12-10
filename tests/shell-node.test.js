@@ -14,7 +14,7 @@ async function monter(fichiers = {}, options = {}) {
   const sh = creerShell({ disque: d, textes: options.textes ?? terminalFr, racine: '/p', couleurs: false, executerNode: executerNodeTest, ...options.shell });
   return { d, sh };
 }
-const sans = (t) => t.replace(/^DevStation : node .*\n/m, '').replace(/^DevStation: node .*\n/m, '');
+const sans = (t) => t.replace(/^BayDeck : node .*\n/m, '').replace(/^BayDeck: node .*\n/m, '');
 
 test('node : version, -p, -e, script reçu par un tube', async () => {
   const { sh } = await monter();
@@ -77,7 +77,7 @@ test('node : les tubes et les redirections voient la sortie du script', async ()
   const { d, sh } = await monter({ 'a.js': `console.log('un'); console.log('deux'); console.error('err');` });
   assert.equal((await sh.executer('node a.js 2>/dev/null | wc -l')).sortie.trim(), '2');
   await sh.executer('node a.js > out.txt 2> err.txt');
-  assert.equal(d.lireTexte('/p/out.txt'), 'un\ndeux\n'); assert.equal(d.lireTexte('/p/err.txt').replace(/^DevStation.*\n/, ''), 'err\n');
+  assert.equal(d.lireTexte('/p/out.txt'), 'un\ndeux\n'); assert.equal(d.lireTexte('/p/err.txt').replace(/^BayDeck.*\n/, ''), 'err\n');
 });
 
 test('node : les arguments et le dossier courant du shell passent au script', async () => {

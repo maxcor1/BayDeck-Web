@@ -1,4 +1,4 @@
-// Les six fenêtres de DevStation et les dispositions prêtes à l'emploi (les mêmes que la version
+// Les six fenêtres de BayDeck et les dispositions prêtes à l'emploi (les mêmes que la version
 // lite ; leurs noms sont dans les textes). Une disposition donne, pour chaque fenêtre, sa position et sa taille en FRACTIONS de
 // l'espace de travail [x, y, largeur, hauteur] : elle suit donc la taille de la page.
 

@@ -136,7 +136,7 @@ export function creerTerminal(racineEl, { disque, ouvrir, git = null }) {
       s.champ.focus();
     });
     const shell = creerShell({
-      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'devstation', git, lireLigne, executerNode: lancerNodeIsole,
+      disque, textes: X, racine: dossier, texteErreurDisque: texteErreur, ouvrir, machine: 'baydeck', git, lireLigne, executerNode: lancerNodeIsole,
       // « commande & » : ce qu'une tâche de fond écrit quand aucune commande ne tourne arrive ici, dans la même zone de sortie
       surSortieFond: (seg) => ecrire(s, seg.texte, seg.flux === 'erreur' ? 'terminal-erreur' : ''),
     });

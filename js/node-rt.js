@@ -528,8 +528,8 @@ export async function executerScriptNode(R, ent, hote) {
 
   // =================================================================================================================== modules
   const os = {
-    EOL: '\n', platform: () => 'linux', type: () => 'Linux', arch: () => 'x64', release: () => '6.0.0-devstation', version: () => '#1 DevStation', endianness: () => 'LE', machine: () => 'x86_64',
-    homedir: () => ENV.HOME ?? '/', tmpdir: () => '/tmp', hostname: () => ent.nomMachine ?? 'devstation', uptime: () => 12345.67, loadavg: () => [0, 0, 0],
+    EOL: '\n', platform: () => 'linux', type: () => 'Linux', arch: () => 'x64', release: () => '6.0.0-baydeck', version: () => '#1 BayDeck', endianness: () => 'LE', machine: () => 'x86_64',
+    homedir: () => ENV.HOME ?? '/', tmpdir: () => '/tmp', hostname: () => ent.nomMachine ?? 'baydeck', uptime: () => 12345.67, loadavg: () => [0, 0, 0],
     totalmem: () => 8589934592, freemem: () => 4294967296, cpus: () => [], availableParallelism: () => 1, networkInterfaces: () => ({}),
     userInfo: () => ({ uid: 1000, gid: 1000, username: ent.utilisateur ?? 'dev', homedir: ENV.HOME ?? '/', shell: '/bin/devsh' }), devNull: '/dev/null',
     constants: { signals: { SIGINT: 2, SIGTERM: 15, SIGKILL: 9 }, errno: {} },
@@ -643,7 +643,7 @@ export async function executerScriptNode(R, ent, hote) {
   }
   const readline = { createInterface: creerInterface, promises: null, clearLine: () => true, cursorTo: () => true, moveCursor: () => true, clearScreenDown: () => true, emitKeypressEvents() {} };
   readline.promises = { createInterface: (o) => { const rl = creerInterface(o); const q = rl.question; rl.question = (txt) => new Promise((ok) => q(txt, ok)); return rl; } };
-  const childProcess = new Proxy({}, { get() { throw erreurNode('child_process n\'est pas disponible dans le terminal de DevStation (aucun programme ne peut être lancé depuis un script).', 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'); } });
+  const childProcess = new Proxy({}, { get() { throw erreurNode('child_process n\'est pas disponible dans le terminal de BayDeck (aucun programme ne peut être lancé depuis un script).', 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'); } });
 
   const integres = {
     fs, 'fs/promises': fsPromesses, path: P, 'path/posix': P, os, util: R.util, events: R.EventEmitter, assert: R.assert, 'assert/strict': R.assert.strict, buffer: { Buffer: R.Buffer, constants: { MAX_LENGTH: 4294967296 } },

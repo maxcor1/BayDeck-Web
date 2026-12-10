@@ -1,4 +1,4 @@
-// Le fichier unique `devstation-web.html` est fabriqué à partir des sources : il ne doit jamais
+// Le fichier unique `baydeck-web.html` est fabriqué à partir des sources : il ne doit jamais
 // rester en retard sur elles. Si ce test échoue : `node construire.mjs`, puis recommiter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,9 +11,9 @@ import { assembler } from '../vendor/assembler-buffer.mjs';
 
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('devstation-web.html est à jour par rapport aux sources', () => {
-  const actuel = fs.readFileSync(path.join(racine, 'devstation-web.html'), 'utf8');
-  assert.equal(actuel, construire(), 'lance « node construire.mjs » puis recommite devstation-web.html');
+test('baydeck-web.html est à jour par rapport aux sources', () => {
+  const actuel = fs.readFileSync(path.join(racine, 'baydeck-web.html'), 'utf8');
+  assert.equal(actuel, construire(), 'lance « node construire.mjs » puis recommite baydeck-web.html');
 });
 
 /** La page sans les bibliothèques tierces embarquées comme texte (vendor/) : c'est le code de l'application. */

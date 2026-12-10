@@ -4,7 +4,7 @@ import { terminalEn } from './textes-terminal-en.js';
 
 export const en = {
   langue: { code: 'en', nom: 'English', changer: 'Change language', choisir: 'Language' },
-  app: { nom: 'DevStation', badge: 'IDE', retourAccueil: 'Back to the home page' },
+  app: { nom: 'BayDeck', badge: 'IDE', retourAccueil: 'Back to the home page' },
   fenetres: {
     explorateur: 'Explorer', editeur: 'Editor', diagnostics: 'Diagnostics',
     terminal: 'Terminal', apercu: 'Preview', git: 'Git',
@@ -22,7 +22,7 @@ export const en = {
     sousTitre: 'Pick up a recent project, or start something new.',
     sousTitreVide: 'Create your first project, or import a folder or a .zip.',
     cloner: 'Clone a Git repository',
-    clonerAide: 'Copies a repository into a new project: a practice repository made in the Git window (exercice://name), or a real repository through a relay (git config --global devstation.relay in the terminal).',
+    clonerAide: 'Copies a repository into a new project: a practice repository made in the Git window (exercice://name), or a real repository through a relay (git config --global baydeck.relay in the terminal).',
     clonerTitre: 'Clone a Git repository',
     clonerEtiquette: (liste) => (liste !== '' ? `Repository address (practice repositories: ${liste})` : 'Repository address (e.g. exercice://my-repo; create it first in the Git window)'),
     clonerVide: 'Enter a repository address.',
@@ -41,7 +41,7 @@ export const en = {
     aucunResultat: 'No project matches.',
     raccourcis: (touche) => `${touche}  Settings`,
     exemplesTitre: 'Start with an example',
-    exemplesAide: 'Pick an example: DevStation creates the project with its files and opens it. Your projects will then appear here.',
+    exemplesAide: 'Pick an example: BayDeck creates the project with its files and opens it. Your projects will then appear here.',
     exemplesListe: {
       site: { titre: 'Website', aide: 'An HTML page with its style and script.' },
       javascript: { titre: 'JavaScript', aide: 'A Node.js program: function, array, loop.' },
@@ -546,7 +546,7 @@ export const en = {
     precedente: 'Previous page',
     suivante: 'Next page',
     reglages: 'Preview settings',
-    ouvrirOnglet: 'Open the preview in a new tab (it follows your changes as long as this DevStation tab stays open)',
+    ouvrirOnglet: 'Open the preview in a new tab (it follows your changes as long as this BayDeck tab stays open)',
     ongletBloque: 'The browser blocked the new tab: allow pop-ups for this site, then try again.',
     titreOnglet: (page) => `Preview: ${page}`,
     tailleAdaptee: 'Size fitted to the panel',
@@ -626,8 +626,8 @@ export const en = {
   aide: {
     titre: 'Help',
     paragraphes: [
-      'DevStation IDE runs entirely in your browser: nothing is sent anywhere.',
-      'The home page lists your projects: a project is a folder of the virtual disk. Click a card to open it, or the DevStation title to come back to the home page.',
+      'BayDeck IDE runs entirely in your browser: nothing is sent anywhere.',
+      'The home page lists your projects: a project is a folder of the virtual disk. Click a card to open it, or the BayDeck title to come back to the home page.',
       'Drag a window’s title bar to move it, its edges to resize it. With the keyboard: arrow keys to move, Ctrl + arrows to resize (Shift to go faster).',
       'The magnet button snaps windows to each other and to the edges as you move them; without it, they move freely.',
       'The buttons in the top bar open or close each window.',

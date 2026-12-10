@@ -132,7 +132,7 @@ export function creerAccueil(racine, api) {
     api.ouvrirProjet(nom);
   }
 
-  /** Clone un dépôt Git dans un nouveau projet (passe par le relais réglé dans le terminal : `git config --global devstation.relay`). */
+  /** Clone un dépôt Git dans un nouveau projet (passe par le relais réglé dans le terminal : `git config --global baydeck.relay`). */
   async function clonerDepot() {
     let nomProjet = '';
     const url = await demanderNom({

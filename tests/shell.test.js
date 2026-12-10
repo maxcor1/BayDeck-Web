@@ -242,7 +242,7 @@ test('sort, uniq, cut, basename, dirname, stat, du, type, history, env', async (
   assert.equal(await sortie(m, 'type ls cat'), 'ls est /usr/bin/ls\ncat est /usr/bin/cat\n');
   assert.match((await m.lancer('type nulle')).erreur, /nulle : introuvable/);
   assert.match(await sortie(m, 'history'), /1 {2}sort l\.txt[\s\S]*type ls cat/);
-  assert.match(await sortie(m, 'env'), /^HOME=\/p\nHOSTNAME=devstation\nPATH=\/usr\/local\/sbin:\/usr\/local\/bin:\/usr\/bin\nPWD=\/p\nSHELL=\/bin\/devsh\nUSER=dev\n$/);
+  assert.match(await sortie(m, 'env'), /^HOME=\/p\nHOSTNAME=baydeck\nPATH=\/usr\/local\/sbin:\/usr\/local\/bin:\/usr\/bin\nPWD=\/p\nSHELL=\/bin\/devsh\nUSER=dev\n$/);
   assert.equal(await sortie(m, 'whoami'), 'dev\n');
   assert.equal(await sortie(m, 'printf "%s a %d\\n" x 7'), 'x a 7\n');
 });

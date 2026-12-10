@@ -24,12 +24,12 @@ const serveur = http.createServer((req, res) => {
   fs.createReadStream(chemin).pipe(res);
 });
 await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
-// PAGE=construite : teste le fichier unique `devstation-web.html` ouvert comme par un double-clic (file://).
+// PAGE=construite : teste le fichier unique `baydeck-web.html` ouvert comme par un double-clic (file://).
 const url = process.env.PAGE === 'construite'
-  ? `file://${path.join(racine, 'devstation-web.html')}`
+  ? `file://${path.join(racine, 'baydeck-web.html')}`
   : `http://127.0.0.1:${serveur.address().port}/`;
 
-const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-test-'));
+const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-test-'));
 const chrome = spawn(process.env.CHROMIUM ?? 'chromium', [
   '--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
@@ -78,8 +78,8 @@ const evaluer = async (expression) => {
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 async function attendrePret() {
-  for (let i = 0; i < 100 && !(await evaluer('typeof window.devstationWeb !== "undefined"').catch(() => false)); i++) await pause(50);
-  await evaluer('window.devstationWeb.pret');
+  for (let i = 0; i < 100 && !(await evaluer('typeof window.baydeckWeb !== "undefined"').catch(() => false)); i++) await pause(50);
+  await evaluer('window.baydeckWeb.pret');
   await evaluer('document.fonts.ready.then(() => true)');
 }
 async function ouvrir(largeur = 1270, hauteur = 760, route = '') {
@@ -114,7 +114,7 @@ async function cliquer(selecteur) {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: c.x, y: c.y, button: 'left', clickCount: 1 });
   await pause(150); // la page a plus à faire qu'avant (aperçu, terminal) : on lui laisse le temps de réagir
 }
-const reglages = () => evaluer('JSON.parse(localStorage.getItem("devstation-web:reglages:v1") ?? "null")');
+const reglages = () => evaluer('JSON.parse(localStorage.getItem("baydeck-web:reglages:v1") ?? "null")');
 
 // Si CAPTURES=dossier : enregistre des captures d'écran des étapes importantes.
 async function capture(nom) {
@@ -134,7 +134,7 @@ const echap = () => touche('Escape', 'Escape', 27);
 const taper = async (texte) => { await cdp('Input.insertText', { text: texte }); await pause(120); };
 const noeuds = () => evaluer('[...document.querySelectorAll(".explorateur-arbre .noeud")].map((n) => n.dataset.chemin)');
 const texteDe = (sel) => evaluer(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
-const dossierTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devstation-web-fichiers-'));
+const dossierTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-fichiers-'));
 
 let reussis = 0;
 const FILTRE = process.env.ESSAIS ? new RegExp(process.env.ESSAIS) : null; // ESSAIS='regex' : ne joue que ces vérifications (mise au point)
@@ -158,7 +158,13 @@ try {
     assert.equal(await evaluer('document.getElementById("espace").hidden'), true);
     assert.equal(await texteDe('.accueil-titre'), 'Mes projets');
     assert.equal(await evaluer('document.querySelector("#titre-accueil sup") === null'), true);
-    assert.equal(await texteDe('#titre-accueil'), 'DevStation');
+    assert.equal(await texteDe('#titre-accueil'), 'BayDeck');
+    // Le nom est écrit en deux temps, dans la police du nom (embarquée), aux couleurs du thème.
+    assert.equal(await texteDe('#titre-accueil .marque-debut'), 'Bay');
+    assert.equal(await texteDe('#titre-accueil .marque-fin'), 'Deck');
+    assert.equal(await evaluer('document.fonts.ready.then(() => document.fonts.check("32px \\"Marque Titre\\""))'), true, 'la police du nom est chargée');
+    assert.match(await evaluer('getComputedStyle(document.querySelector("#titre-accueil .marque")).fontFamily'), /Marque Titre/);
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#titre-accueil .marque-fin")).filter'), 'hue-rotate(-61deg) brightness(1.25)', 'Menthe : dégradé tourné vers l’accent et éclairci');
     assert.equal(await evaluer('document.documentElement.lang'), 'fr');
     assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.dataset.action)'), ['nouveau-projet', 'cloner', 'ouvrir-dossier', 'ouvrir-fichier', 'importer-zip']);
     assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), false, 'le bouton Cloner est actif');
@@ -184,20 +190,20 @@ try {
     assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0, 'aucun projet créé');
   });
 
-  await essai('l’exemple crée un projet et l’ouvre dans l’espace de travail (titre : DevStation + badge IDE)', async () => {
+  await essai('l’exemple crée un projet et l’ouvre dans l’espace de travail (titre : BayDeck + badge IDE)', async () => {
     await cliquer('.exemple[data-exemple="site"]');
     await pause(200);
     assert.equal(await evaluer('location.hash'), '#projet/mon-site');
     assert.equal(await evaluer('document.getElementById("barre-accueil").hidden'), true);
     assert.equal(await evaluer('!document.getElementById("espace").hidden'), true);
-    assert.equal(await texteDe('#titre .titre-nom'), 'DevStation');
+    assert.equal(await texteDe('#titre .titre-nom'), 'BayDeck');
     assert.equal(await texteDe('#titre .badge-ide'), 'IDE');
     assert.deepEqual(await noeuds(), ['/mon-site/index.html', '/mon-site/README.md', '/mon-site/script.js', '/mon-site/style.css']);
   });
 
   // ------------------------------------------------------------------------------- fenêtres
   await essai('les cinq fenêtres sont visibles (Git est fermée au départ), thème Menthe', async () => {
-    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("git")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.fenetres.visible("git")'), false);
     for (const n of ['explorateur', 'editeur', 'diagnostics', 'terminal', 'apercu']) {
       assert.equal(await evaluer(`!document.querySelector('section[data-fenetre="${n}"]').hidden`), true, n);
     }
@@ -244,7 +250,7 @@ try {
   await essai('avec l’aimantation, un bord proche colle (ici : bord droit de l’explorateur)', async () => {
     await cliquer('#bouton-aimant');
     assert.equal(await evaluer('document.getElementById("bouton-aimant").getAttribute("aria-pressed")'), 'true');
-    await evaluer('window.devstationWeb.fenetres.appliquerEtat(window.devstationWeb.fenetres.etat())');
+    await evaluer('window.baydeckWeb.fenetres.appliquerEtat(window.baydeckWeb.fenetres.etat())');
     const expl = await rect('explorateur');
     const edit = await rect('editeur');
     const c = await centre('[data-fenetre="editeur"] .fenetre-entete');
@@ -255,7 +261,7 @@ try {
   });
 
   await essai('redimensionner par le coin bas-droit', async () => {
-    await evaluer('window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), editeur: { rect: [0.2, 0.1, 0.4, 0.4], visible: true } })');
+    await evaluer('window.baydeckWeb.fenetres.appliquerEtat({ ...window.baydeckWeb.fenetres.etat(), editeur: { rect: [0.2, 0.1, 0.4, 0.4], visible: true } })');
     await cliquer('#bouton-aimant');
     const avant = await rect('editeur');
     const c = await centre('[data-fenetre="editeur"] .poignee-se');
@@ -298,19 +304,21 @@ try {
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'minuit', `au centre de la carte : ${dessus}`);
     assert.equal(await evaluer('getComputedStyle(document.body).backgroundColor'), 'rgb(11, 16, 32)');
     await capture('themes-minuit');
-    // Le logo (une image) suit l'accent du thème : teinte tournée, halo de la couleur d'accent, aucune tuile sur un thème sombre.
+    // Le logo (une image) suit l'accent du thème : teinte tournée, sans halo ni tuile.
     assert.equal(await evaluer('document.querySelector("#barre .titre-logo img.logo-marque").naturalWidth'), 192, 'le logo est chargé');
     assert.equal(await evaluer('getComputedStyle(document.documentElement).getPropertyValue("--logo-teinte").trim()'), '-3deg');
-    assert.equal(await evaluer('getComputedStyle(document.documentElement).getPropertyValue("--logo-halo").trim()'), 'rgb(95, 155, 255)');
-    assert.match(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo img")).filter'), /hue-rotate\(-3deg\).*drop-shadow/);
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo img")).filter'), 'hue-rotate(-3deg)', 'seulement la teinte : pas de halo');
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-nom .marque-fin")).filter'), 'hue-rotate(-3deg) brightness(1.25)', 'le nom suit le thème comme le logo');
     assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo")).backgroundColor'), 'rgba(0, 0, 0, 0)');
     await pause(300);
     assert.equal((await reglages()).theme, 'minuit');
     await cliquer('.carte[data-theme="clair"]');
     assert.equal(await evaluer('getComputedStyle(document.body).backgroundColor'), 'rgb(244, 247, 250)');
     await capture('themes-clair');
-    // Thème clair : le logo est posé sur une petite tuile sombre (le néon ne se voit que sur du sombre).
-    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo")).backgroundColor'), 'rgb(11, 16, 32)');
+    // Thème clair : toujours pas de tuile derrière le logo, et sa teinte suit l'accent du thème.
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo")).backgroundColor'), 'rgba(0, 0, 0, 0)');
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-nom .marque-fin")).filter'), 'hue-rotate(-58deg) brightness(0.75)', 'thème clair : dégradé assombri');
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-nom .marque-debut")).color'), 'rgb(28, 36, 48)', 'thème clair : « Dev » prend la couleur du texte');
     assert.equal(await evaluer('getComputedStyle(document.documentElement).getPropertyValue("--logo-teinte").trim()'), '-58deg');
   });
 
@@ -419,7 +427,7 @@ try {
     await touche('Delete', 'Delete', 46);
     await cliquer('dialog.petite .bouton.danger');
     assert.ok(!(await noeuds()).includes('/mon-site/idees.txt'));
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-site/idees.txt")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/mon-site/idees.txt")'), false);
   });
 
   await essai('explorateur : un dossier se crée, se remplit, et sa suppression annonce le nombre d’éléments', async () => {
@@ -451,15 +459,15 @@ try {
     await pause(400);
     assert.match(await texteDe('.explorateur-message[role=status]'), /3 éléments importés dans « \/mon-site\/projet-import »/);
     await capture('explorateur-import');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/projet-import/img/a.txt")'), 'é');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/index.html").includes("Bonjour")'), true, 'le fichier existant est intact');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/mon-site/projet-import/img/a.txt")'), 'é');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/mon-site/index.html").includes("Bonjour")'), true, 'le fichier existant est intact');
     await cdp('DOM.setFileInputFiles', { files: [chemin], nodeId });
     await pause(400);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-site/projet-import (2)/index.html")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/mon-site/projet-import (2)/index.html")'), true);
   });
 
   await essai('explorateur : une archive fausse est refusée en français, sans rien ajouter', async () => {
-    const avant = await evaluer('window.devstationWeb.disque.nombre()');
+    const avant = await evaluer('window.baydeckWeb.disque.nombre()');
     const doc = await cdp('DOM.getDocument', { depth: 0 });
     const { nodeId } = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '.explorateur input[type=file]' });
     const faux = path.join(dossierTmp, 'faux.zip');
@@ -467,7 +475,7 @@ try {
     await cdp('DOM.setFileInputFiles', { files: [faux], nodeId });
     await pause(400);
     assert.match(await texteDe('.explorateur-message[role=status]'), /Import impossible : ce n’est pas un fichier \.zip/);
-    assert.equal(await evaluer('window.devstationWeb.disque.nombre()'), avant);
+    assert.equal(await evaluer('window.baydeckWeb.disque.nombre()'), avant);
   });
 
   await essai('explorateur : exporter télécharge un .zip valide (dossier sélectionné, puis tout le projet)', async () => {
@@ -486,7 +494,7 @@ try {
       await evaluer('window.__telecharge = window.__telecharge && null; document.querySelector(\'[data-action="exporter"]\').click()');
       return { nom: await evaluer('window.__telecharge?.nom'), entrees: await lireZip(new Uint8Array(await evaluer('window.__telecharge.promesse'))) };
     };
-    assert.equal(await evaluer('window.devstationWeb.disque.type(document.querySelector(\'.noeud[aria-selected="true"]\')?.dataset.chemin)'), 'dossier');
+    assert.equal(await evaluer('window.baydeckWeb.disque.type(document.querySelector(\'.noeud[aria-selected="true"]\')?.dataset.chemin)'), 'dossier');
     const dossier = await exporter();
     assert.match(dossier.nom, /^projet-import( \(2\))?\.zip$/);
     assert.deepEqual(dossier.entrees.map((e) => e.chemin).sort(), ['/img', '/img/a.txt', '/index.html']);
@@ -508,7 +516,7 @@ try {
       const barre = document.querySelector('.explorateur-outils').getBoundingClientRect();
       return { importer: b('importer'), exporter: b('exporter'), nf: b('nouveau-fichier'), bord: Math.round(barre.right) };
     })()`);
-    const etat = (largeur, hauteur = 0.5) => `window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), explorateur: { rect: [0, 0, ${largeur} / 1270, ${hauteur}], visible: true } })`;
+    const etat = (largeur, hauteur = 0.5) => `window.baydeckWeb.fenetres.appliquerEtat({ ...window.baydeckWeb.fenetres.etat(), explorateur: { rect: [0, 0, ${largeur} / 1270, ${hauteur}], visible: true } })`;
     for (const largeur of [260, 180, 130]) {
       await evaluer(etat(largeur));
       await pause(80);
@@ -536,7 +544,7 @@ try {
   const messageExpl = () => evaluer('document.querySelector(".explorateur-message[role=\\"status\\"]")?.textContent ?? ""');
 
   await essai('explorateur : nom du projet en tête, icône par type de fichier, fichiers cachés (menu du vide, réglage gardé)', async () => {
-    await evaluer(`(async () => { const d = window.devstationWeb.disque; for (const [c, t] of Object.entries({ 'index.html': '<p>x</p>', 'style.css': 'a{}', 'app.js': 'let a;', 'data.json': '{}', 'README.md': '# x', 'logo.png': 'png', 'notes.txt': 'n', '.env': 'A=1', 'src/main.js': 'let b;' })) await d.ecrire('/exo-test/' + c, t); })()`);
+    await evaluer(`(async () => { const d = window.baydeckWeb.disque; for (const [c, t] of Object.entries({ 'index.html': '<p>x</p>', 'style.css': 'a{}', 'app.js': 'let a;', 'data.json': '{}', 'README.md': '# x', 'logo.png': 'png', 'notes.txt': 'n', '.env': 'A=1', 'src/main.js': 'let b;' })) await d.ecrire('/exo-test/' + c, t); })()`);
     await evaluer('location.hash = "#projet/exo-test"');
     await pause(600);
     assert.equal(await texteDe('.explorateur-projet'), 'exo-test');
@@ -582,7 +590,7 @@ try {
     await capture('explorateur-menu');
     await choisirMenu('Dupliquer');
     assert.ok((await noeuds()).includes('/exo-test/notes (copie).txt'));
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/notes (copie).txt")'), 'n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/notes (copie).txt")'), 'n');
     await clicDroit(ligneExpl('/exo-test/notes.txt'));
     await choisirMenu('Dupliquer');
     assert.ok((await noeuds()).includes('/exo-test/notes (copie 2).txt'), 'les copies se numérotent');
@@ -594,8 +602,8 @@ try {
     await clicDroit(ligneExpl('/exo-test/src'));
     assert.ok((await elementsMenu()).includes('Coller ici'));
     await choisirMenu('Coller ici');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/style.css")'), 'a{}');
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/style.css")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/src/style.css")'), 'a{}');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/exo-test/style.css")'), true);
     // Ctrl + C puis Ctrl + V sur un fichier de ce dossier : une copie à côté (le nom existe déjà)
     await cliquer(ligneExpl('/exo-test/src/style.css'));
     await touche('c', 'KeyC', 67, 2);
@@ -608,8 +616,8 @@ try {
     await cliquer(ligneExpl('/exo-test/src'));
     await touche('v', 'KeyV', 86, 2);
     await pause(200);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/data.json")'), false);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/data.json")'), '{}');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/exo-test/data.json")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/src/data.json")'), '{}');
     await touche('v', 'KeyV', 86, 2); // le presse-papiers est vide après un « couper »
     assert.equal(await messageExpl(), 'Rien à coller : copie ou coupe d’abord un fichier ou un dossier.');
     // un dossier dans lui-même est refusé
@@ -638,8 +646,8 @@ try {
     const r = await glisserExpl('/exo-test/notes.txt', '/exo-test/src');
     assert.deepEqual(r, { accepte: true, marque: true });
     await pause(300);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/src/notes.txt")'), true);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/notes.txt")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/exo-test/src/notes.txt")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/exo-test/notes.txt")'), false);
     assert.equal(await evaluer(`!document.querySelector('${EXPL} .depot')`), true, 'la marque de dépôt disparaît');
     // un dossier ne se dépose pas dans lui-même, ni un fichier dans son dossier actuel
     assert.equal((await glisserExpl('/exo-test/src', '/exo-test/src')).accepte, false);
@@ -648,13 +656,13 @@ try {
     const v = await glisserExpl('/exo-test/src/notes.txt', null);
     assert.equal(v.accepte, true);
     await pause(300);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/notes.txt")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/exo-test/notes.txt")'), true);
     // le dossier src est déplié et son contenu suit : un nouveau nom libre est cherché si besoin n'est pas nécessaire ici (jamais d'écrasement)
-    await evaluer('window.devstationWeb.disque.ecrire("/exo-test/src/notes.txt", "autre")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/exo-test/src/notes.txt", "autre")');
     const e = await glisserExpl('/exo-test/src/notes.txt', null);
     await pause(300);
     assert.match(await messageExpl(), /existe déjà/);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/notes.txt")'), 'n', 'rien n’est écrasé');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/notes.txt")'), 'n', 'rien n’est écrasé');
     void e;
   });
 
@@ -671,22 +679,22 @@ try {
     })()`);
     assert.equal(await deposer('/exo-test/src', `dt.items.add(new File(['bonjour'], 'depose.txt'));`), true);
     await pause(400);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/depose.txt")'), 'bonjour');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/src/depose.txt")'), 'bonjour');
     assert.match(await messageExpl(), /1 élément déposé dans « src »/);
     // même nom : une copie à côté, jamais d'écrasement
-    await evaluer('window.devstationWeb.disque.ecrire("/exo-test/src/depose.txt", "changé")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/exo-test/src/depose.txt", "changé")');
     await deposer('/exo-test/src', `dt.items.add(new File(['bonjour'], 'depose.txt'));`);
     await pause(400);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/depose.txt")'), 'changé');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/depose (copie).txt")'), 'bonjour');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/src/depose.txt")'), 'changé');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/src/depose (copie).txt")'), 'bonjour');
     // un fichier déposé sur une ligne de fichier va dans le dossier de ce fichier ; sur le vide : la racine du projet
     await deposer('/exo-test/logo.png', `dt.items.add(new File(['x'], 'a.bin'));`);
     await pause(300);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/exo-test/a.bin")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/exo-test/a.bin")'), true);
     // un .zip déposé est importé comme dossier (comme le bouton « Importer »), ici dans le dossier visé
     await deposer('/exo-test/src', `const o = Uint8Array.from(atob('${zip}'), (c) => c.charCodeAt(0)); dt.items.add(new File([o], 'pack.zip'));`);
     await pause(500);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/exo-test/src/pack/a.txt")'), 'dans le zip');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/exo-test/src/pack/a.txt")'), 'dans le zip');
     // le glisser venu d'ailleurs sans fichier (du texte par exemple) n'est pas accepté
     assert.equal(await deposer(null, `dt.setData('text/plain', 'bonjour');`), false);
     await capture('explorateur-depose');
@@ -695,7 +703,7 @@ try {
   await essai('explorateur : nettoyage du projet d’essai et retour à mon-site', async () => {
     await evaluer('location.hash = "#projet/mon-site"');
     await pause(500);
-    await evaluer('window.devstationWeb.disque.supprimer("/exo-test")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/exo-test")');
     await pause(200);
   });
 
@@ -704,10 +712,10 @@ try {
   const champ = (expr) => evaluer(`(() => { const t = document.querySelector('${CHAMP}'); return ${expr}; })()`);
   const onglet = (chemin) => `.editeur:not([hidden]) .onglet[data-chemin="${chemin}"]`;
   const ouvrirFichier = async (chemin) => {
-    await evaluer(`window.devstationWeb.editeurs.get('mon-site').ouvrir(${JSON.stringify(chemin)})`);
+    await evaluer(`window.baydeckWeb.editeurs.get('mon-site').ouvrir(${JSON.stringify(chemin)})`);
     await pause(80);
   };
-  const disque = (expr) => evaluer(`window.devstationWeb.disque.${expr}`);
+  const disque = (expr) => evaluer(`window.baydeckWeb.disque.${expr}`);
   /** Fait défiler le champ et attend l'événement « scroll » (Chromium le livre à l'image suivante, pas tout de suite). */
   const defiler = (affectations) => evaluer(`new Promise((ok) => { const t = document.querySelector('${CHAMP}'); const fin = () => setTimeout(ok, 60); t.addEventListener('scroll', fin, { once: true }); setTimeout(ok, 1500); ${affectations}; })`);
   const placer = (debut, fin = debut) => evaluer(`(() => { const t = document.querySelector('${CHAMP}'); t.focus(); t.setSelectionRange(${debut}, ${fin}); })()`);
@@ -792,8 +800,8 @@ try {
   });
 
   await essai('éditeur : commenter, dupliquer, déplacer, supprimer une ligne, fermeture automatique, aller à la ligne', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/edition.css", "body {\\n  margin: 0;\\n}\\n")');
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/edition.css")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/edition.css", "body {\\n  margin: 0;\\n}\\n")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/edition.css")');
     await pause(400);
     const t0 = await champ('t.value');
     const lignes0 = t0.split('\n');
@@ -857,7 +865,7 @@ try {
   });
 
   await essai('éditeur : les numéros de ligne suivent le défilement', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/long.txt", Array.from({ length: 300 }, (_, i) => "ligne " + (i + 1)).join("\\n"))');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/long.txt", Array.from({ length: 300 }, (_, i) => "ligne " + (i + 1)).join("\\n"))');
     await ouvrirFichier('/mon-site/long.txt');
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere-texte").textContent.split("\\n").length'), 300);
     assert.equal(await champ('getComputedStyle(document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .gouttiere")).getPropertyValue("width") !== ""'), true);
@@ -872,7 +880,7 @@ try {
   });
 
   await essai('éditeur : fins de ligne CRLF et BOM conservés à l’enregistrement', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/win.txt", new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("a\\r\\nb\\r\\nc")]))');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/win.txt", new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("a\\r\\nb\\r\\nc")]))');
     await ouvrirFichier('/mon-site/win.txt');
     assert.equal(await champ('t.value'), 'a\nb\nc', 'le champ ne contient que des \\n');
     assert.match(await texteDe('.editeur:not([hidden]) .statut-droite'), /CRLF/);
@@ -880,9 +888,9 @@ try {
     await taper('X');
     await touche('s', 'KeyS', 83, 2);
     await pause(150);
-    assert.deepEqual(await evaluer('Array.from(window.devstationWeb.disque.lire("/mon-site/win.txt"))'), [0xef, 0xbb, 0xbf, 0x61, 0x58, 0x0d, 0x0a, 0x62, 0x0d, 0x0a, 0x63]);
+    assert.deepEqual(await evaluer('Array.from(window.baydeckWeb.disque.lire("/mon-site/win.txt"))'), [0xef, 0xbb, 0xbf, 0x61, 0x58, 0x0d, 0x0a, 0x62, 0x0d, 0x0a, 0x63]);
     // Et un fichier aux fins de ligne mélangées est annoncé, puis uniformisé.
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/mixte.txt", "a\\r\\nb\\r\\nc\\nd")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/mixte.txt", "a\\r\\nb\\r\\nc\\nd")');
     await ouvrirFichier('/mon-site/mixte.txt');
     assert.equal(await evaluer('document.querySelector(".editeur-bandeau").hidden'), false);
     await placer(0);
@@ -894,19 +902,19 @@ try {
   });
 
   await essai('éditeur : un fichier binaire, non UTF-8 ou trop gros n’est pas ouvert (message, pas de champ)', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/image.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]))');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/image.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]))');
     await ouvrirFichier('/mon-site/image.png');
     assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .editeur-zone:not([hidden])").length'), 0, 'pas de champ de saisie');
     assert.match(await texteDe('.editeur:not([hidden]) .editeur-nontexte:not([hidden])'), /n’est pas du texte/);
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/latin1.txt", new Uint8Array([0x63, 0x61, 0x66, 0xe9]))');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/latin1.txt", new Uint8Array([0x63, 0x61, 0x66, 0xe9]))');
     await ouvrirFichier('/mon-site/latin1.txt');
     assert.match(await texteDe('.editeur:not([hidden]) .editeur-nontexte:not([hidden])'), /pas en UTF-8/);
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/gros.txt", new Uint8Array(1100000).fill(97))');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/gros.txt", new Uint8Array(1100000).fill(97))');
     await ouvrirFichier('/mon-site/gros.txt');
     assert.match(await texteDe('.editeur:not([hidden]) .editeur-nontexte:not([hidden])'), /trop gros.*1,0 Mo/);
     assert.match(await texteDe('.editeur:not([hidden]) .statut-gauche') || '', /^$/, 'pas de position pour un fichier non texte');
     await capture('editeur-binaire');
-    for (const f of ['image.png', 'latin1.txt', 'gros.txt']) await evaluer(`window.devstationWeb.editeurs.get('mon-site').fermer("/mon-site/${f}")`);
+    for (const f of ['image.png', 'latin1.txt', 'gros.txt']) await evaluer(`window.baydeckWeb.editeurs.get('mon-site').fermer("/mon-site/${f}")`);
     await pause(100);
   });
 
@@ -948,7 +956,7 @@ try {
     assert.equal(await evaluer('document.querySelector("dialog.petite")?.open'), true, 'la boîte de renommage s’ouvre');
     await taper('LISEZMOI');
     await entree();
-    assert.equal(await evaluer(`!!document.querySelector('${onglet('/mon-site/LISEZMOI.md')}')`), true, `l’onglet suit le nouveau nom (onglets : ${await evaluer('window.devstationWeb.editeurs.get("mon-site").ouverts().join(", ")')} ; disque : ${await evaluer('window.devstationWeb.disque.lister("/mon-site").map((n) => n.nom).join(", ")')})`);
+    assert.equal(await evaluer(`!!document.querySelector('${onglet('/mon-site/LISEZMOI.md')}')`), true, `l’onglet suit le nouveau nom (onglets : ${await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouverts().join(", ")')} ; disque : ${await evaluer('window.baydeckWeb.disque.lister("/mon-site").map((n) => n.nom).join(", ")')})`);
     assert.equal(await champ('t.value.startsWith("Salut ")'), true, 'les modifications ne sont pas perdues par le renommage');
     await cliquer('.noeud[data-chemin="/mon-site/LISEZMOI.md"] .noeud-nom');
     await touche('Delete', 'Delete', 46);
@@ -1000,7 +1008,7 @@ try {
     await pause(300);
     assert.equal(await evaluer('location.hash'), '');
     assert.equal(await evaluer('document.getElementById("accueil").hidden'), false);
-    assert.equal((await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/style.css")')).startsWith('/* deux */ '), true);
+    assert.equal((await evaluer('window.baydeckWeb.disque.lireTexte("/mon-site/style.css")')).startsWith('/* deux */ '), true);
     assert.equal(await evt(), false);
     await cliquer('.projet[data-projet="mon-site"] .projet-nom');
     await pause(250);
@@ -1013,7 +1021,7 @@ try {
     await cliquer('dialog.petite .bouton:nth-child(2)');
     await pause(300);
     assert.equal(await evaluer('document.getElementById("accueil").hidden'), false);
-    assert.equal((await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/style.css")')).includes('trois'), false);
+    assert.equal((await evaluer('window.baydeckWeb.disque.lireTexte("/mon-site/style.css")')).includes('trois'), false);
     assert.equal(await evt(), false);
     await cliquer('.projet[data-projet="mon-site"] .projet-nom');
     await pause(250);
@@ -1029,7 +1037,7 @@ try {
   });
 
   await essai('éditeur : fermer le dernier onglet rend l’état vide ; la barre d’état se vide', async () => {
-    for (const f of await evaluer('window.devstationWeb.editeurs.get("mon-site").ouverts()')) await evaluer(`window.devstationWeb.editeurs.get("mon-site").fermer(${JSON.stringify(f)})`);
+    for (const f of await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouverts()')) await evaluer(`window.baydeckWeb.editeurs.get("mon-site").fermer(${JSON.stringify(f)})`);
     await pause(150);
     assert.equal(await evaluer('document.querySelectorAll(".editeur:not([hidden]) .onglet").length'), 0);
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-vide").hidden'), false);
@@ -1038,7 +1046,7 @@ try {
     for (const sel of ['.editeur:not([hidden]) .editeur-vide', '.editeur:not([hidden]) .editeur-statut', '[data-fenetre="diagnostics"] .diagnostics-vide']) {
       assert.equal(await evaluer(`getComputedStyle(document.querySelector('${sel}')).userSelect`), 'none', `${sel} : le texte ne se sélectionne pas`);
     }
-    // le titre du message n'a pas l'allure d'un bouton (il avait pris le style du titre « DevStation » de la barre du haut)
+    // le titre du message n'a pas l'allure d'un bouton (il avait pris le style du titre « BayDeck » de la barre du haut)
     const t = await centre('.editeur:not([hidden]) .editeur-vide .titre-vide');
     await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: t.x, y: t.y });
     await pause(150);
@@ -1053,7 +1061,7 @@ try {
 
   // ------------------------------------------------------------------------------- coloration et diagnostics
   const COUCHE = '.editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration-pre';
-  const ecrire = (nom, texte) => evaluer(`window.devstationWeb.disque.ecrire("/mon-site/${nom}", ${JSON.stringify(texte)})`);
+  const ecrire = (nom, texte) => evaluer(`window.baydeckWeb.disque.ecrire("/mon-site/${nom}", ${JSON.stringify(texte)})`);
   const couleurDe = (selecteur) => evaluer(`getComputedStyle(document.querySelector(${JSON.stringify(selecteur)})).color`);
   const variable = (nom) => evaluer(`(() => { const d = document.createElement('i'); d.style.color = getComputedStyle(document.documentElement).getPropertyValue('${nom}'); document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()`);
   /** Position à l'écran du caractère (ligne, colonne) dans la COUCHE colorée, et celle qu'il devrait avoir d'après le champ de saisie. */
@@ -1085,7 +1093,7 @@ try {
 
   await essai('coloration : le champ est transparent et la couche montre le même texte, aux couleurs du thème', async () => {
     await ecrire('couleurs.js', "const nom = 'Ada'; // commentaire\nfunction salut(x) { return `a ${x}` + 42; }\n");
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
     await pause(150);
     assert.equal(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)', 'le texte du champ est transparent (la couche le montre)');
     assert.equal(await evaluer(`document.querySelector('${COUCHE}').textContent`), await champ('t.value'), 'la couche contient exactement le texte');
@@ -1103,7 +1111,7 @@ try {
   await essai('coloration : la couche est superposée au champ au pixel près (police, position, défilement)', async () => {
     const lignes = Array.from({ length: 300 }, (_, i) => `const variable${i} = ${i}; // ${'x'.repeat(i % 7)}${i === 150 ? ' ' + 'très long '.repeat(40) : ''}`);
     await ecrire('long.js', lignes.join('\n'));
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.js")');
     await pause(150);
     const memePolice = await evaluer(`(() => { const a = getComputedStyle(document.querySelector('${CHAMP}')); const b = getComputedStyle(document.querySelector('${COUCHE}')); return ['fontFamily', 'fontSize', 'lineHeight', 'tabSize', 'whiteSpace', 'letterSpacing'].every((k) => a[k] === b[k]); })()`);
     assert.equal(memePolice, true, 'même police, même interligne, même tabulation');
@@ -1131,7 +1139,7 @@ try {
   });
 
   await essai('coloration : taper recolore tout de suite', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
     await pause(100);
     await placer(0);
     await taper('let zz = 1234;\n');
@@ -1152,24 +1160,24 @@ try {
   });
 
   await essai('coloration : un texte brut passe par la couche sans couleur (pour marquer les recherches) ; un très gros fichier n’en a pas', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.txt")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.txt")');
     await pause(100);
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration").hidden'), false);
     assert.equal(await evaluer(`!!document.querySelector('${COUCHE} [class^="t-"]')`), false, 'aucune couleur');
     assert.match(await texteDe(COUCHE), /^ligne 1\nligne 2/, 'le texte affiché est celui du fichier');
     await ecrire('enorme.js', 'a = 1;\n'.repeat(60000));
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/enorme.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/enorme.js")');
     await pause(250);
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-zone:not([hidden]) .coloration").hidden'), true, 'au-delà de 300 000 caractères : pas de coloration');
     assert.notEqual(await champ('getComputedStyle(t).color'), 'rgba(0, 0, 0, 0)', 'et le texte reste lisible');
     assert.match(await texteDe('#diagnostics-test, .diagnostics'), /n’est pas analysé/);
-    for (const f of ['enorme.js', 'long.js']) await evaluer(`window.devstationWeb.editeurs.get('mon-site').fermer("/mon-site/${f}")`);
+    for (const f of ['enorme.js', 'long.js']) await evaluer(`window.baydeckWeb.editeurs.get('mon-site').fermer("/mon-site/${f}")`);
     await pause(100);
   });
 
   await essai('diagnostics : le JSON invalide est signalé (message, position, ligne, conseil), marqué dans la gouttière et souligné', async () => {
     await ecrire('bad.json', '{\n  "a": 1,\n}\n');
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad.json")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad.json")');
     await pause(600);
     assert.equal(await evaluer('document.querySelectorAll(".diagnostics .diagnostic").length'), 1);
     assert.equal(await evaluer('document.querySelector(".diagnostic").dataset.code'), 'json-virgule-finale');
@@ -1202,10 +1210,10 @@ try {
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-message'), 'Ligne 3 : Virgule en trop avant la fermeture. (clic : voir dans Diagnostics)');
     await evaluer(`document.querySelector('${MARQUE}').dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))`);
     assert.equal(await texteDe('.editeur:not([hidden]) .statut-message'), '');
-    await evaluer('window.devstationWeb.fenetres.visible("diagnostics") && window.devstationWeb.fenetres.basculer("diagnostics")');
-    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("diagnostics")'), false);
+    await evaluer('window.baydeckWeb.fenetres.visible("diagnostics") && window.baydeckWeb.fenetres.basculer("diagnostics")');
+    assert.equal(await evaluer('window.baydeckWeb.fenetres.visible("diagnostics")'), false);
     await cliquer(MARQUE);
-    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("diagnostics")'), true, 'la fenêtre s’ouvre');
+    assert.equal(await evaluer('window.baydeckWeb.fenetres.visible("diagnostics")'), true, 'la fenêtre s’ouvre');
     assert.equal(await evaluer('document.querySelectorAll(".diagnostic.en-valeur").length'), 1, 'le problème de la ligne est mis en valeur');
     assert.equal(await evaluer('document.querySelector(".diagnostic.en-valeur").dataset.code'), 'json-virgule-finale');
   });
@@ -1227,7 +1235,7 @@ try {
   await essai('diagnostics : JavaScript (signes, chaînes), HTML (balises) et CSS, avec des messages écrits en toutes lettres', async () => {
     const verifier = async (nom, texte, code, message, severite = 'erreur') => {
       await ecrire(nom, texte);
-      await evaluer(`window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/${nom}")`);
+      await evaluer(`window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/${nom}")`);
       await pause(550);
       assert.equal(await evaluer('document.querySelector(".diagnostic")?.dataset.code'), code, nom);
       assert.equal(await texteDe('.diagnostic .diagnostic-message'), message, nom);
@@ -1245,26 +1253,26 @@ try {
   });
 
   await essai('diagnostics : le soulignement dans le code se règle (erreurs seulement) ; la marge et la liste restent affichées', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad.json")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad.json")');
     await ecrire('bad2.json', '{"a": 1,}');
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad2.json")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/bad2.json")');
     await pause(550);
     assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-erreur')`), false);
     assert.equal(await evaluer('!!document.querySelector(".editeur-zone:not([hidden]) .g-erreur")'), true, 'icône dans la marge : affichée par défaut');
-    await evaluer('window.devstationWeb.reglages.diagnostics.soulignement = true; window.devstationWeb.editeurs.get("mon-site").rafraichirDiagnostics()');
+    await evaluer('window.baydeckWeb.reglages.diagnostics.soulignement = true; window.baydeckWeb.editeurs.get("mon-site").rafraichirDiagnostics()');
     await pause(100);
     assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-erreur')`), true, 'soulignement activé');
     await capture('diagnostics-souligne');
-    await evaluer('window.devstationWeb.reglages.diagnostics.soulignement = false; window.devstationWeb.editeurs.get("mon-site").rafraichirDiagnostics()');
+    await evaluer('window.baydeckWeb.reglages.diagnostics.soulignement = false; window.baydeckWeb.editeurs.get("mon-site").rafraichirDiagnostics()');
     await pause(100);
     assert.equal(await evaluer(`!!document.querySelector('${COUCHE} .diag-erreur')`), false);
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").fermer("/mon-site/bad2.json")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").fermer("/mon-site/bad2.json")');
     await pause(100);
   });
 
   await essai('diagnostics : les avertissements ont leur catégorie, ne sont pas cliquables, ne sont pas signalés dans le code et se masquent', async () => {
     await ecrire('avert.html', '<p id="x">a</p><p id="x">b</p>\n');
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/avert.html")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/avert.html")');
     await pause(550);
     assert.match(await texteDe('.diagnostics [data-categorie=erreurs]'), /Aucune erreur/);
     assert.match(await texteDe('.diagnostics [data-categorie=avertissements] .diagnostics-titre'), /Avertissements \(1\)/);
@@ -1276,42 +1284,42 @@ try {
     // Masquer la catégorie, sans toucher aux erreurs.
     await cliquer('.diagnostics [data-categorie=avertissements] .diagnostics-titre');
     assert.equal(await evaluer('document.querySelectorAll(".diagnostic.avertissement").length'), 0, 'la catégorie est repliée');
-    assert.equal(await evaluer('window.devstationWeb.reglages.diagnostics.avertissements'), false);
+    assert.equal(await evaluer('window.baydeckWeb.reglages.diagnostics.avertissements'), false);
     assert.match(await texteDe('.diagnostics [data-categorie=avertissements] .diagnostics-titre'), /Avertissements \(1\)/, 'le compte reste visible');
     await cliquer('.diagnostics [data-categorie=avertissements] .diagnostics-titre');
     assert.equal(await evaluer('document.querySelectorAll(".diagnostic.avertissement").length'), 1);
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").fermer("/mon-site/avert.html")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").fermer("/mon-site/avert.html")');
     await pause(100);
   });
 
   await essai('diagnostics : les signes dans une chaîne, un commentaire ou une expression régulière ne comptent pas', async () => {
     await ecrire('ok.js', "const a = '(' + \"[\" + `{`; // ) ] }\nconst r = /[(]/;\nfunction f() { return [a, r]; }\n");
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/ok.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/ok.js")');
     await pause(550);
     assert.match(await texteDe('.diagnostics'), /Aucun problème/);
   });
 
   await essai('diagnostics : le panneau suit l’onglet actif ; texte brut, fichier non texte et éditeur vide ont leur message', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/e.css")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/e.css")');
     await pause(150);
     assert.equal(await evaluer('document.querySelector(".diagnostic")?.dataset.code'), 'ouvert-non-ferme');
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/ok.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/ok.js")');
     await pause(150);
     assert.match(await texteDe('.diagnostics'), /Aucun problème/);
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.txt")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/long.txt")');
     await pause(150);
     assert.match(await texteDe('.diagnostics'), /n’est pas analysé/);
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/image2.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1]))');
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/image2.png")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/image2.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1]))');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/image2.png")');
     await pause(150);
     assert.match(await texteDe('.diagnostics'), /n’est pas un texte modifiable/);
-    for (const f of await evaluer('window.devstationWeb.editeurs.get("mon-site").ouverts()')) await evaluer(`window.devstationWeb.editeurs.get("mon-site").fermer(${JSON.stringify(f)})`);
+    for (const f of await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouverts()')) await evaluer(`window.baydeckWeb.editeurs.get("mon-site").fermer(${JSON.stringify(f)})`);
     await pause(200);
     assert.match(await texteDe('.diagnostics'), /Ouvre un fichier/);
   });
 
   await essai('coloration : les couleurs suivent le thème', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").ouvrir("/mon-site/couleurs.js")');
     await pause(150);
     const avant = await couleurDe(`${COUCHE} .t-motcle`);
     await cliquer('#barre .bouton-reglages');
@@ -1326,14 +1334,14 @@ try {
     await cliquer('.carte[data-theme="clair"]');
     await echap();
     assert.equal(await couleurDe(`${COUCHE} .t-motcle`), avant, 'et revient');
-    await evaluer('window.devstationWeb.editeurs.get("mon-site").fermer("/mon-site/couleurs.js")');
+    await evaluer('window.baydeckWeb.editeurs.get("mon-site").fermer("/mon-site/couleurs.js")');
     await pause(100);
   });
 
   // ------------------------------------------------------------------------------- éditeur : réglages et langue
-  const lireTexte = (nom) => evaluer(`window.devstationWeb.disque.lireTexte("/mon-site/${nom}")`);
+  const lireTexte = (nom) => evaluer(`window.baydeckWeb.disque.lireTexte("/mon-site/${nom}")`);
   const ouvrirReglages = async (section) => { await cliquer('#barre .bouton-reglages'); await cliquer(`.reglages-onglet[data-section="${section}"]`); };
-  const editeurMs = 'window.devstationWeb.editeurs.get("mon-site")';
+  const editeurMs = 'window.baydeckWeb.editeurs.get("mon-site")';
 
   await essai('langue du fichier : détectée, changeable à la main (texte brut → JavaScript → automatique)', async () => {
     await ecrire('manuel.txt', 'const a = 1;\n');
@@ -1541,7 +1549,7 @@ try {
   // ------------------------------------------------------------------------------- éditeur : recherche et remplacement
   await essai('recherche : Ctrl+F ouvre le panneau, trouve (sans casse), marque les résultats, Entrée va au suivant', async () => {
     await evaluer(`(async () => {
-      const d = window.devstationWeb.disque;
+      const d = window.baydeckWeb.disque;
       await d.ecrire('/rech-test/a.txt', 'Chat chat CHAT\\nle chien\\nchat');
       await d.ecrire('/rech-test/src/b.js', 'const chat = 1;\\n');
       await d.ecrire('/rech-test/.cache/c.txt', 'chat caché');
@@ -1550,7 +1558,7 @@ try {
     })()`);
     await evaluer('location.hash = "#projet/rech-test"');
     await pause(300);
-    await evaluer('window.devstationWeb.editeurs.get("rech-test").ouvrir("/rech-test/a.txt")');
+    await evaluer('window.baydeckWeb.editeurs.get("rech-test").ouvrir("/rech-test/a.txt")');
     await pause(200);
     await touche('f', 'KeyF', 70, 2);
     await pause(100);
@@ -1599,12 +1607,12 @@ try {
   });
 
   await essai('recherche : les modifications non enregistrées sont cherchées ; le disque ne change pas', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("rech-test").ouvrir("/rech-test/a.txt")');
+    await evaluer('window.baydeckWeb.editeurs.get("rech-test").ouvrir("/rech-test/a.txt")');
     await placer(0);
     await taper('chat neuf ');
     await pause(600);
     assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /6 résultats dans 2 fichiers/);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/rech-test/a.txt")'), 'Chat chat CHAT\nle chien\nchat');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/rech-test/a.txt")'), 'Chat chat CHAT\nle chien\nchat');
     await champ('(document.execCommand("undo"), 0)');
     await pause(600);
     assert.match(await texteDe('.editeur:not([hidden]) .recherche-resume'), /5 résultats/);
@@ -1623,17 +1631,17 @@ try {
     await cliquer(dans('[data-action=remplacer-selection]'));
     await pause(400);
     assert.equal(await champ('t.value'), 'Chat souris souris\nle chien\nsouris');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/rech-test/a.txt")'), 'Chat chat CHAT\nle chien\nchat', 'rien n’est écrit sur le disque');
-    assert.equal(await evaluer('window.devstationWeb.editeurs.get("rech-test").modifies().length'), 1);
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/rech-test/a.txt")'), 'Chat chat CHAT\nle chien\nchat', 'rien n’est écrit sur le disque');
+    assert.equal(await evaluer('window.baydeckWeb.editeurs.get("rech-test").modifies().length'), 1);
     assert.match(await texteDe(dans('.recherche-resume')), /3 occurrences remplacées/);
     // b.js n'a pas bougé
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/rech-test/src/b.js")'), 'const chat = 1;\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/rech-test/src/b.js")'), 'const chat = 1;\n');
     // Une seule étape d'annulation pour les trois remplacements.
     await placer(0);
     await touche('z', 'KeyZ', 90, 2, undefined, ['undo']);
     await pause(300);
     assert.equal(await champ('t.value'), 'Chat chat CHAT\nle chien\nchat');
-    assert.equal(await evaluer('window.devstationWeb.editeurs.get("rech-test").modifies().length'), 0);
+    assert.equal(await evaluer('window.baydeckWeb.editeurs.get("rech-test").modifies().length'), 0);
   });
 
   await essai('« Tout remplacer » : affiche le nombre, demande confirmation (Annuler ne change rien)', async () => {
@@ -1661,7 +1669,7 @@ try {
     assert.equal(await evaluer(`document.querySelector('${dans('[data-action=remplacer-tout]')}').disabled`), false);
     await cliquer(dans('.recherche-fichier[data-chemin="/rech-test/src/b.js"] .recherche-lien'));
     await pause(300);
-    assert.equal(await evaluer('window.devstationWeb.editeurs.get("rech-test").actif()'), '/rech-test/src/b.js');
+    assert.equal(await evaluer('window.baydeckWeb.editeurs.get("rech-test").actif()'), '/rech-test/src/b.js');
     assert.equal(await evaluer(`document.querySelectorAll('${dans('.recherche-fichier[data-chemin="/rech-test/src/b.js"] input[type=checkbox]')}').length`), 1);
     assert.equal(await evaluer(`document.querySelectorAll('${dans('.recherche-fichier[data-chemin="/rech-test/a.txt"] input[type=checkbox]')}').length`), 0);
     assert.equal(await champ('t.value.slice(t.selectionStart, t.selectionEnd)'), 'chat');
@@ -1671,7 +1679,7 @@ try {
     await cliquer(dans('[data-action=remplacer-selection]'));
     await pause(300);
     assert.equal(await champ('t.value'), 'const chien = 1;\n');
-    assert.equal(await evaluer(`window.devstationWeb.editeurs.get("rech-test").modifies().join()`), '/rech-test/src/b.js');
+    assert.equal(await evaluer(`window.baydeckWeb.editeurs.get("rech-test").modifies().join()`), '/rech-test/src/b.js');
     // Un remplacement vide supprime.
     await champ('(document.execCommand("undo"), 0)');
   });
@@ -1697,11 +1705,11 @@ try {
   });
 
   await essai('recherche : nettoyage (enregistre, revient au projet d’exemple, supprime le projet de test)', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("rech-test").enregistrerTout()');
+    await evaluer('window.baydeckWeb.editeurs.get("rech-test").enregistrerTout()');
     await evaluer('location.hash = "#projet/mon-site"');
     await pause(300);
     assert.equal(await evaluer('location.hash'), '#projet/mon-site');
-    await evaluer('window.devstationWeb.disque.supprimer("/rech-test")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/rech-test")');
     await pause(100);
   });
 
@@ -1771,7 +1779,7 @@ try {
     await touche('ArrowLeft', 'ArrowLeft', 37);
     assert.equal(await ouverte(), false, 'le curseur a bougé');
     await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/sugg.js"))`);
-    await evaluer('window.devstationWeb.disque.ecrire("/mon-site/brut.txt", "texte\\n")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/mon-site/brut.txt", "texte\\n")');
     await evaluer(`${editeurMs}.ouvrir("/mon-site/brut.txt")`);
     await pause(150);
     await champ('(t.setSelectionRange(t.value.length, t.value.length), 0)');
@@ -1810,7 +1818,7 @@ try {
     assert.deepEqual((await liste()).slice(0, 1), ['flex']);
     await echap();
     await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/sugg.html"))`);
-    await evaluer('window.devstationWeb.disque.supprimer("/mon-site/sugg.html")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/mon-site/sugg.html")');
   });
 
   await essai('suggestions : réglage (activées par défaut, coupées par l’interrupteur, réglage gardé)', async () => {
@@ -1833,7 +1841,7 @@ try {
     assert.equal((await reglages()).editeur.suggestions, true);
     await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/sugg2.js"))`);
     await pause(150);
-    await evaluer('(async () => { const e = window.devstationWeb.editeurs.get("mon-site"); await e.enregistrerTout(); for (const f of e.ouverts()) { await e.fermer(f); } })()');
+    await evaluer('(async () => { const e = window.baydeckWeb.editeurs.get("mon-site"); await e.enregistrerTout(); for (const f of e.ouverts()) { await e.fermer(f); } })()');
   });
 
   // ------------------------------------------------------------------------------- éditeur : deux fichiers côte à côte
@@ -1931,7 +1939,7 @@ try {
     for (const f of await evaluer(`${editeurMs}.ouverts()`)) await evaluer(`${editeurMs}.fermer(${JSON.stringify(f)})`);
     await pause(150);
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-division").disabled'), true);
-    for (const f of ['cote1.js', 'cote2.css', 'cote3.txt']) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${f}")`);
+    for (const f of ['cote1.js', 'cote2.css', 'cote3.txt']) await evaluer(`window.baydeckWeb.disque.supprimer("/mon-site/${f}")`);
   });
 
   // ------------------------------------------------------------------------------- éditeur : extraits et balises complètes
@@ -1962,7 +1970,7 @@ try {
     assert.equal(await champ('t.value.endsWith("\\nfor\\n")'), true, 'une nouvelle ligne, pas d’extrait');
     await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/snip.js"))`);
     await pause(150);
-    for (const f of ['snip.html', 'snip.js']) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${f}")`);
+    for (const f of ['snip.html', 'snip.js']) await evaluer(`window.baydeckWeb.disque.supprimer("/mon-site/${f}")`);
   });
 
   await essai('nouveaux langages : Python se colore, est analysé et reçoit des suggestions', async () => {
@@ -1982,13 +1990,13 @@ try {
     await echap();
     await evaluer(`${editeurMs}.enregistrerTout().then(() => ${editeurMs}.fermer("/mon-site/essai.py"))`);
     await pause(150);
-    await evaluer('window.devstationWeb.disque.supprimer("/mon-site/essai.py")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/mon-site/essai.py")');
   });
 
   const nettoyerEssai2 = async (noms) => {
     await evaluer(`${editeurMs}.enregistrerTout().then(() => Promise.all(${JSON.stringify(noms)}.map((n) => ${editeurMs}.fermer("/mon-site/" + n))))`);
     await pause(100);
-    for (const n of noms) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${n}")`);
+    for (const n of noms) await evaluer(`window.baydeckWeb.disque.supprimer("/mon-site/${n}")`);
   };
   await essai('langages de la version native : Haskell, LaTeX, diff et .gitignore sont reconnus, colorés, analysés', async () => {
     await ecrire('essai.hs', '-- salut\nmodule Main where\nmain :: IO ()\nmain = putStrLn "Bonjour"\n');
@@ -2084,7 +2092,7 @@ try {
   const nettoyerEssai = async (...noms) => {
     await evaluer(`${editeurMs}.enregistrerTout().then(() => Promise.all(${JSON.stringify(noms)}.map((n) => ${editeurMs}.fermer("/mon-site/" + n))))`);
     await pause(100);
-    for (const n of noms) await evaluer(`window.devstationWeb.disque.supprimer("/mon-site/${n}")`);
+    for (const n of noms) await evaluer(`window.baydeckWeb.disque.supprimer("/mon-site/${n}")`);
   };
 
   await essai('éditeur : Entrée ouvre un bloc (Python, HTML), continue une liste Markdown ; « > » écrit la balise fermante', async () => {
@@ -2291,7 +2299,7 @@ try {
     assert.equal(await evaluer('document.querySelector(".editeur:not([hidden]) .editeur-bandeau").hidden'), true);
     assert.equal(await champ('t.value'), 'origine + mien');
     assert.equal(await evaluer(`${editeurMs}.modifies().includes("/mon-site/ailleurs.txt")`), true, 'toujours non enregistré');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-site/ailleurs.txt")'), 'version du terminal', 'le disque n’a pas été touché');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/mon-site/ailleurs.txt")'), 'version du terminal', 'le disque n’a pas été touché');
     // Recharger : la version du disque remplace la nôtre, et Ctrl+Z rend la nôtre
     await ecrire('ailleurs.txt', 'seconde version');
     await pause(250);
@@ -2314,11 +2322,11 @@ try {
     }
     throw new Error(`message ${regex} jamais reçu ; reçus : ${JSON.stringify(await messagesApercu())}`);
   };
-  const apercuMs = 'window.devstationWeb.apercu()';
+  const apercuMs = 'window.baydeckWeb.apercu()';
 
   await essai('aperçu : la page du projet s’affiche dans un cadre isolé ; console, erreur et isolation', async () => {
     await evaluer(`(async () => {
-      const d = window.devstationWeb.disque;
+      const d = window.baydeckWeb.disque;
       await d.ecrire('/apercu-test/index.html', '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>t</title><link rel="stylesheet" href="style.css"></head><body><h1 id="t">Bonjour</h1><a href="page2.html" id="l">p2</a><script src="app.js"></script></body></html>');
       await d.ecrire('/apercu-test/style.css', 'h1 { color: rgb(1, 2, 3); }');
       await d.ecrire('/apercu-test/app.js', 'console.log("version", 1 + 1); try { localStorage.getItem("x"); console.log("ls-possible"); } catch (e) { console.log("ls-" + e.name); } try { top.document.title; console.log("top-possible"); } catch (e) { console.log("top-isole"); } setTimeout(() => { throw new Error("boum"); }, 20);');
@@ -2339,7 +2347,7 @@ try {
   });
 
   await essai('aperçu : mis à jour à l’enregistrement seulement (mode manuel), pas avant', async () => {
-    const E = 'window.devstationWeb.editeurs.get("apercu-test")';
+    const E = 'window.baydeckWeb.editeurs.get("apercu-test")';
     await evaluer(`${E}.ouvrir("/apercu-test/app.js")`);
     await pause(200);
     await champ('(t.setSelectionRange(0, t.value.length), 0)');
@@ -2359,7 +2367,7 @@ try {
   });
 
   await essai('aperçu : un lien vers une autre page du projet la charge ; la liste des pages suit', async () => {
-    const d = 'window.devstationWeb.disque';
+    const d = 'window.baydeckWeb.disque';
     await evaluer(`(async () => {
       await ${d}.ecrire('/apercu-test/page2.html', '<!doctype html><html lang="fr"><head><title>p2</title></head><body><p>Deuxième</p><script>console.log("page2 chargée");</script></body></html>');
       await ${d}.ecrire('/apercu-test/app.js', 'setTimeout(() => document.getElementById("l").click(), 100);');
@@ -2376,7 +2384,7 @@ try {
   });
 
   await essai('aperçu : fichier manquant signalé, lien introuvable signalé, formulaire jamais envoyé', async () => {
-    const d = 'window.devstationWeb.disque';
+    const d = 'window.baydeckWeb.disque';
     await evaluer(`${d}.ecrire('/apercu-test/index.html', '<!doctype html><html lang="fr"><head><title>t</title><script src="absent.js"></script></head><body><a href="nulle.html" id="l">x</a><form id="f"><button>ok</button></form><script>document.getElementById("l").click(); document.getElementById("f").requestSubmit(); fetch("data.json").then((r) => r.json()).then((j) => console.log("json", j.a)); fetch("nul.json").then((r) => console.log("statut", r.status));</script></body></html>')`);
     await evaluer(`${d}.ecrire('/apercu-test/data.json', '{"a": 7}')`);
     await pause(900);
@@ -2388,13 +2396,13 @@ try {
   });
 
   await essai('aperçu : sans page HTML, un message l’explique ; sans projet aussi ; le bouton recharger', async () => {
-    await evaluer('window.devstationWeb.disque.supprimer("/apercu-test/index.html")');
-    await evaluer('window.devstationWeb.disque.supprimer("/apercu-test/page2.html")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/apercu-test/index.html")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/apercu-test/page2.html")');
     await pause(700);
     assert.equal(await evaluer('document.querySelector(".apercu-cadre").hidden'), true);
     assert.match(await texteDe('.apercu-vide'), /n’a pas de page HTML/);
     assert.equal(await evaluer('document.querySelector(".apercu-recharger").disabled'), true);
-    await evaluer('window.devstationWeb.disque.ecrire("/apercu-test/index.html", "<p>retour</p><script>console.log(\\"revenu\\")</script>")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/apercu-test/index.html", "<p>retour</p><script>console.log(\\"revenu\\")</script>")');
     await pause(700);
     assert.equal(await attendreMessage(/^revenu$/, 20), true, 'la page recréée revient dans l’aperçu');
     await cliquer('.apercu-recharger');
@@ -2410,7 +2418,7 @@ try {
       + '<script>console.log("boot"); new MutationObserver(function () { console.log("couleur " + getComputedStyle(document.body).color); }).observe(document.head, { childList: true, subtree: true, characterData: true });</script>'
       + '<script>setTimeout(function () { scrollTo(0, 400); }, 50);</script></body></html>';
     await evaluer(`(async () => {
-      const d = window.devstationWeb.disque;
+      const d = window.baydeckWeb.disque;
       await d.ecrire('/apercu-rapide/index.html', ${JSON.stringify(page1)});
       await d.ecrire('/apercu-rapide/style.css', 'body { color: rgb(1, 2, 3); }');
     })()`);
@@ -2422,7 +2430,7 @@ try {
     assert.equal(await compter(/^boot$/), 1);
     // Un changement de couleur : mis à jour dans la page, SANS recharger (« boot » n'est pas relu), et vite
     const t0 = Date.now();
-    await evaluer('window.devstationWeb.disque.ecrire("/apercu-rapide/style.css", "body { color: rgb(4, 5, 6); }")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/apercu-rapide/style.css", "body { color: rgb(4, 5, 6); }")');
     await attendreMessage(/^couleur rgb\(4, 5, 6\)$/, 40);
     const delai = Date.now() - t0;
     assert.ok(delai < 600, `mise à jour en ${delai} ms`);
@@ -2430,7 +2438,7 @@ try {
     // Un changement du HTML : la page est rechargée, à la même position de défilement
     const page2 = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body style="margin:0"><div style="height:3000px">haut</div><p>bas</p>'
       + '<script>console.log("boot2"); window.addEventListener("load", function () { console.log("defil " + Math.round(scrollY)); });</script></body></html>';
-    await evaluer(`window.devstationWeb.disque.ecrire("/apercu-rapide/index.html", ${JSON.stringify(page2)})`);
+    await evaluer(`window.baydeckWeb.disque.ecrire("/apercu-rapide/index.html", ${JSON.stringify(page2)})`);
     assert.equal(await attendreMessage(/^boot2$/, 40), true, 'le HTML a changé : la page est rechargée');
     assert.equal(await attendreMessage(/^defil 400$/, 40), true, 'la position de défilement est rétablie');
     // « Recharger » recharge toujours
@@ -2439,13 +2447,13 @@ try {
     assert.equal(await compter(/^boot2$/), 1, 'la console est vidée puis reçoit le message de la page rechargée');
     await evaluer('location.hash = ""');
     await pause(300);
-    await evaluer('window.devstationWeb.disque.supprimer("/apercu-rapide")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/apercu-rapide")');
   });
   const adresseApercu = (valeur) => evaluer(`(() => { const c = document.querySelector(".apercu-page"); c.value = ${JSON.stringify(valeur)}; c.dispatchEvent(new Event("change")); })()`);
 
   await essai('aperçu : précédent / suivant et adresse (chemin dans le projet) ; une adresse inconnue est signalée sans rien changer', async () => {
     await evaluer(`(async () => {
-      const d = window.devstationWeb.disque;
+      const d = window.baydeckWeb.disque;
       await d.ecrire('/apercu-menu/index.html', '<!doctype html><html><body><p>i</p><script>console.log("page index");</script></body></html>');
       await d.ecrire('/apercu-menu/a.html', '<!doctype html><html><body><p>a</p><script>console.log("page a");</script></body></html>');
       await d.ecrire('/apercu-menu/b.html', '<!doctype html><html><body><p>b</p><script>console.log("page b");</script></body></html>');
@@ -2488,7 +2496,7 @@ try {
   });
 
   await essai('aperçu : suit le fichier HTML actif de l’éditeur, une fois par fichier', async () => {
-    const E = 'window.devstationWeb.editeurs.get("apercu-menu")';
+    const E = 'window.baydeckWeb.editeurs.get("apercu-menu")';
     await evaluer(`${E}.ouvrir("/apercu-menu/b.html")`);
     await pause(600);
     assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/b.html', 'ouvrir b.html dans l’éditeur l’affiche dans l’aperçu');
@@ -2535,7 +2543,7 @@ try {
   });
 
   await essai('aperçu : ouvrir dans un nouvel onglet (coquille + même cadre isolé), suit les modifications et les liens, sa console est ignorée, fermé il est oublié', async () => {
-    const d = 'window.devstationWeb.disque';
+    const d = 'window.baydeckWeb.disque';
     const X = `${apercuMs}.externe()`;
     await evaluer(`${d}.ecrire('/apercu-menu/index.html', '<!doctype html><html><body><p>miroir-1</p><script>console.log("depuis index");</script></body></html>')`);
     await pause(700);
@@ -2555,14 +2563,14 @@ try {
     assert.equal(await evaluer(`${X}.cadre.srcdoc.includes('miroir-2')`), true, 'la page de l’onglet est rechargée à l’enregistrement');
     // Un lien suivi dans l'onglet change la page de l'aperçu ; la console de l'onglet n'est pas recopiée dans le panneau
     const depuisOnglet = (donnees) => evaluer(`${X}.fenetre.dispatchEvent(new MessageEvent('message', { data: ${JSON.stringify(donnees)}, source: ${X}.cadre.contentWindow }))`);
-    await depuisOnglet({ devstation: 'apercu', type: 'console', niveau: 'log', texte: 'bruit-du-miroir' });
-    await depuisOnglet({ devstation: 'apercu', type: 'naviguer', href: 'a.html' });
+    await depuisOnglet({ baydeck: 'apercu', type: 'console', niveau: 'log', texte: 'bruit-du-miroir' });
+    await depuisOnglet({ baydeck: 'apercu', type: 'naviguer', href: 'a.html' });
     await pause(700);
     assert.equal((await messagesApercu()).some((m) => m === 'bruit-du-miroir'), false, 'la console du miroir est ignorée');
     assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html', 'un lien suivi dans l’onglet change la page');
     assert.equal(await evaluer(`${X}.cadre.srcdoc.includes('page a')`), true, 'et l’onglet l’affiche');
     // Un message qui ne vient pas du cadre de l'onglet est refusé
-    await evaluer(`${X}.fenetre.dispatchEvent(new MessageEvent('message', { data: { devstation: 'apercu', type: 'naviguer', href: 'b.html' } }))`);
+    await evaluer(`${X}.fenetre.dispatchEvent(new MessageEvent('message', { data: { baydeck: 'apercu', type: 'naviguer', href: 'b.html' } }))`);
     await pause(300);
     assert.equal(await evaluer(`${apercuMs}.etat().page`), '/apercu-menu/a.html', 'seul le cadre de l’onglet est écouté');
     // Fermé, l'onglet est oublié (et le bouton peut en rouvrir un)
@@ -2574,10 +2582,10 @@ try {
   });
 
   await essai('aperçu : avec l’enregistrement automatique, il se met à jour tout seul après la frappe (sans Ctrl + S), aussi dans l’autre onglet', async () => {
-    const E = 'window.devstationWeb.editeurs.get("apercu-menu")';
+    const E = 'window.baydeckWeb.editeurs.get("apercu-menu")';
     await evaluer(`${E}.ouvrir("/apercu-menu/index.html")`);
     await pause(700);
-    await evaluer('window.devstationWeb.reglages.editeur.enregistrement = "auto"; ' + `${E}.appliquerEnregistrement()`);
+    await evaluer('window.baydeckWeb.reglages.editeur.enregistrement = "auto"; ' + `${E}.appliquerEnregistrement()`);
     await cliquer('.apercu-externe');
     await pause(900);
     assert.equal(await evaluer(`${apercuMs}.etat().externe`), true);
@@ -2589,13 +2597,13 @@ try {
     assert.equal(await evaluer(`${apercuMs}.externe().cadre.srcdoc.includes("auto-ok")`), true, 'l’onglet aussi');
     assert.deepEqual(await evaluer(`${E}.modifies()`), [], 'le fichier a été enregistré tout seul');
     await evaluer(`${apercuMs}.externe().fenetre.close()`);
-    await evaluer('window.devstationWeb.reglages.editeur.enregistrement = "manuel"; ' + `${E}.appliquerEnregistrement()`);
+    await evaluer('window.baydeckWeb.reglages.editeur.enregistrement = "manuel"; ' + `${E}.appliquerEnregistrement()`);
     await pause(300);
   });
 
   await essai('aperçu : « Recharger à l’enregistrement » décoché : seul le bouton recharge ; recoché : automatique', async () => {
     const clic = (texte) => evaluer(`[...document.querySelectorAll('.menu-element')].find((b) => b.textContent.includes(${JSON.stringify(texte)})).click()`);
-    const d = 'window.devstationWeb.disque';
+    const d = 'window.baydeckWeb.disque';
     await cliquer('.apercu-reglages');
     await clic('Recharger à l’enregistrement');
     assert.equal(await evaluer(`${apercuMs}.etat().rechargerAuto`), false);
@@ -2615,8 +2623,8 @@ try {
   });
 
   await essai('aperçu : nettoyage (supprime le projet de test)', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("apercu-test")?.enregistrerTout()');
-    await evaluer('window.devstationWeb.disque.supprimer("/apercu-test")');
+    await evaluer('window.baydeckWeb.editeurs.get("apercu-test")?.enregistrerTout()');
+    await evaluer('window.baydeckWeb.disque.supprimer("/apercu-test")');
     await pause(100);
   });
 
@@ -2634,10 +2642,10 @@ try {
     await entree();
     await pause(700);
   };
-  const termMs = 'window.devstationWeb.terminal()';
+  const termMs = 'window.baydeckWeb.terminal()';
 
   await essai('terminal : démarre dans le dossier du projet ; ls, pwd, echo, redirection, cat', async () => {
-    await evaluer(`(async () => { const d = window.devstationWeb.disque; await d.ecrire('/term-test/lisez.md', '# Bonjour\\n'); await d.ecrire('/term-test/src/a.js', 'let a = 1;\\n'); })()`);
+    await evaluer(`(async () => { const d = window.baydeckWeb.disque; await d.ecrire('/term-test/lisez.md', '# Bonjour\\n'); await d.ecrire('/term-test/src/a.js', 'let a = 1;\\n'); })()`);
     await evaluer('location.hash = "#projet/term-test"');
     await pause(500);
     assert.equal(await evaluer(`${termMs}.etat().racine`), '/term-test');
@@ -2648,7 +2656,7 @@ try {
     await termCmd('pwd');
     assert.match(await sortieTerm(), /\n\/term-test\n/);
     await termCmd('echo "salut le monde" > a.txt');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/term-test/a.txt")'), 'salut le monde\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/term-test/a.txt")'), 'salut le monde\n');
     assert.ok((await noeuds()).includes('/term-test/a.txt'), 'l’explorateur voit le nouveau fichier');
     await termCmd('cat a.txt');
     assert.match(await sortieTerm(), /\nsalut le monde\n/);
@@ -2710,7 +2718,7 @@ try {
   });
 
   await essai('terminal : open ouvre l’éditeur ; l’éditeur suit les changements faits depuis le terminal', async () => {
-    const E = 'window.devstationWeb.editeurs.get("term-test")';
+    const E = 'window.baydeckWeb.editeurs.get("term-test")';
     await termCmd('open src/a.js');
     assert.deepEqual(await evaluer(`${E}.ouverts()`), ['/term-test/src/a.js']);
     // Fichier non modifié dans l'éditeur : il est relu quand le terminal le change.
@@ -2732,7 +2740,7 @@ try {
     assert.equal(await champ('t.value'), '// let b = 2;\n');
     await touche('s', 'KeyS', 83, 2);
     await pause(300);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/term-test/src/a.js")'), true, 'enregistrer recrée le fichier');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/term-test/src/a.js")'), true, 'enregistrer recrée le fichier');
     assert.equal(await evaluer(`document.querySelector('.editeur:not([hidden]) .onglet[data-chemin="/term-test/src/a.js"]').classList.contains('supprime')`), false);
   });
 
@@ -2742,7 +2750,7 @@ try {
     await evaluer('location.hash = "#projet/term-test"');
     await pause(400);
     assert.match(await sortieTerm(), /rm src\/a\.js/, 'le terminal a gardé son historique à l’écran');
-    await evaluer('window.devstationWeb.disque.creerDossier("/autre-projet")');
+    await evaluer('window.baydeckWeb.disque.creerDossier("/autre-projet")');
     await evaluer('location.hash = "#projet/autre-projet"');
     await pause(900);
     assert.equal(await evaluer(`${termMs}.etat().racine`), '/autre-projet');
@@ -2758,7 +2766,7 @@ try {
 
   await essai('terminal : couleurs ANSI (jamais du HTML), liens http(s) cliquables, rien d’autre n’est lié', async () => {
     const E = '\u001b';
-    await evaluer(`window.devstationWeb.disque.ecrire('/term-test/couleurs.txt', ${JSON.stringify(`${E}[31mrouge${E}[0m normal ${E}[1;32mvert gras${E}[0m ${E}[38;5;196mvif${E}[0m ${E}[2J\nvoir https://exemple.org/page, et javascript:alert(1) <img src=x onerror=alert(2)>\n`)})`);
+    await evaluer(`window.baydeckWeb.disque.ecrire('/term-test/couleurs.txt', ${JSON.stringify(`${E}[31mrouge${E}[0m normal ${E}[1;32mvert gras${E}[0m ${E}[38;5;196mvif${E}[0m ${E}[2J\nvoir https://exemple.org/page, et javascript:alert(1) <img src=x onerror=alert(2)>\n`)})`);
     await evaluer('location.hash = "#projet/term-test"');
     await pause(400);
     await termCmd('cat couleurs.txt');
@@ -2925,7 +2933,7 @@ try {
       "  console.log(typeof window, typeof document, typeof localStorage, typeof parent);",
       '})();',
     ].join('\n');
-    await evaluer(`window.devstationWeb.disque.ecrire('/term-test/nodetest/a.js', ${JSON.stringify(script)})`);
+    await evaluer(`window.baydeckWeb.disque.ecrire('/term-test/nodetest/a.js', ${JSON.stringify(script)})`);
     await termCmd('cd ~/nodetest');
     await termCmd('node a.js');
     for (let i = 0; i < 40 && !/undefined undefined undefined/.test(await sortieTerm()); i++) await pause(250);
@@ -2935,7 +2943,7 @@ try {
     for (const attendu of ['fetch bloqué', 'xhr bloqué', 'ws bloqué', 'idb bloqué']) assert.ok(sortie.includes(attendu), `${attendu} (réseau et données de l’IDE inaccessibles)\n${sortie.slice(-600)}`);
     assert.ok(!/OUVERT/.test(sortie), 'rien ne doit être ouvert');
     assert.match(sortie, /undefined undefined undefined undefined\n/, 'ni window, ni document, ni localStorage, ni parent');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/term-test/nodetest/res.txt")'), 'écrit par node\n', 'le fichier écrit par le script est sur le disque du projet');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/term-test/nodetest/res.txt")'), 'écrit par node\n', 'le fichier écrit par le script est sur le disque du projet');
     assert.equal(await evaluer('document.querySelectorAll("iframe[sandbox=\\"allow-scripts\\"]").length'), 0, 'le cadre est retiré une fois le script fini');
     await termCmd('node a.js | head -1');
     for (let i = 0; i < 20 && !/\nbonjour \{ a: \[ 1, 2 \] \}\n/.test((await sortieTerm()).split('node a.js | head -1')[1] ?? ''); i++) await pause(250);
@@ -3014,9 +3022,9 @@ try {
   });
 
   await essai('terminal : nettoyage (supprime les projets de test)', async () => {
-    await evaluer('window.devstationWeb.editeurs.get("term-test")?.enregistrerTout()');
-    await evaluer('window.devstationWeb.disque.supprimer("/term-test")');
-    await evaluer('window.devstationWeb.disque.supprimer("/autre-projet")');
+    await evaluer('window.baydeckWeb.editeurs.get("term-test")?.enregistrerTout()');
+    await evaluer('window.baydeckWeb.disque.supprimer("/term-test")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/autre-projet")');
     await pause(100);
   });
 
@@ -3025,8 +3033,8 @@ try {
     // Si un test précédent a déjà chargé la bibliothèque, ce contrôle de chargement à la demande n'a plus de sens.
     if (await evaluer('typeof Buffer') === 'undefined') assert.equal(await evaluer('typeof Buffer'), 'undefined', 'avant : la page n’a pas de Buffer global (la bibliothèque n’est pas chargée)');
     const r = await evaluer(`(async () => {
-      const { git, fs } = await window.devstationWeb.gitBas();
-      const d = window.devstationWeb.disque;
+      const { git, fs } = await window.baydeckWeb.gitBas();
+      const d = window.baydeckWeb.disque;
       await d.creerDossier('/git-lib-test');
       await d.ecrire('/git-lib-test/a.txt', 'bonjour\\n');
       const dir = '/git-lib-test';
@@ -3047,11 +3055,11 @@ try {
     assert.deepEqual(r.apres, [['a.txt', 1, 2, 1]], 'fichier modifié, pas encore ajouté');
     assert.equal(r.branche, 'main');
     assert.equal(r.buffer, 'function', 'le polyfill de Buffer est chargé avec la bibliothèque');
-    assert.equal(await evaluer('window.devstationWeb.disque.type("/git-lib-test/.git/HEAD")'), 'fichier', 'un vrai dépôt : dossier .git avec HEAD');
+    assert.equal(await evaluer('window.baydeckWeb.disque.type("/git-lib-test/.git/HEAD")'), 'fichier', 'un vrai dépôt : dossier .git avec HEAD');
   });
 
   await essai('git : nettoyage du dépôt d’essai', async () => {
-    await evaluer('window.devstationWeb.disque.supprimer("/git-lib-test")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/git-lib-test")');
   });
 
   // ------------------------------------------------------------------------------- git : réseau (relais local, vrai `git http-backend`)
@@ -3078,15 +3086,15 @@ try {
 
   await essai('git réseau : « git clone » dans le terminal, avec le relais défini, copie le dépôt dans le projet', async () => {
     if (!relaisGit) return;
-    await evaluer('window.devstationWeb.disque.ecrire("/git-net-test/a.txt", "x\\n")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/git-net-test/a.txt", "x\\n")');
     await evaluer('location.hash = "#projet/git-net-test"');
     await pause(500);
-    await termCmd(`git config --global devstation.relay http://127.0.0.1:${relaisGit.port}/relais`);
+    await termCmd(`git config --global baydeck.relay http://127.0.0.1:${relaisGit.port}/relais`);
     await termCmd(`git clone http://127.0.0.1:${relaisGit.port}/depot.git`);
     for (let i = 0; i < 400 && !/Clonage terminé|Cloning done|terminé|done/i.test(await sortieTerm()); i++) await pause(200);
     await pause(500);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-net-test/depot/lisez.md")'), '# Projet distant\n');
-    assert.equal(await evaluer('window.devstationWeb.disque.type("/git-net-test/depot/.git/HEAD")'), 'fichier');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/git-net-test/depot/lisez.md")'), '# Projet distant\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.type("/git-net-test/depot/.git/HEAD")'), 'fichier');
     await termCmd('cd depot');
   });
 
@@ -3113,8 +3121,8 @@ try {
     if (relaisGit) await relaisGit.arreter();
     await evaluer('location.hash = "#projet/git-net-test"');
     await pause(500);
-    await termCmd('git config --global devstation.relay ""');
-    await evaluer('window.devstationWeb.disque.supprimer("/git-net-test")');
+    await termCmd('git config --global baydeck.relay ""');
+    await evaluer('window.baydeckWeb.disque.supprimer("/git-net-test")');
   });
 
   // ------------------------------------------------------------------------------- fenêtre Git (comme le natif, sans distant)
@@ -3127,12 +3135,12 @@ try {
   const ongletGit = async (id) => { await cliquer(`${GIT} .git-onglet[data-onglet="${id}"]`); await pause(250); };
 
   await essai('fenêtre Git : un bouton de la barre l’ouvre ; sans dépôt, la carte propose de le créer (avec un .gitignore de départ)', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/a.txt", "un\\n")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/git-panneau-test/a.txt", "un\\n")');
     await evaluer('location.hash = "#projet/git-panneau-test"');
     await pause(500);
     await cliquer('[data-bouton="git"]');
     await pause(700);
-    assert.equal(await evaluer('window.devstationWeb.fenetres.visible("git")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.fenetres.visible("git")'), true);
     assert.match(await texteGit('.git-titre-grand'), /pas encore un dépôt/);
     assert.equal(await evaluer(`document.querySelector('${GIT} .git-init input[type=checkbox]').checked`), true);
     await capture('git-sans-depot');
@@ -3147,7 +3155,7 @@ try {
   });
 
   await essai('fenêtre Git : sans identité Git demande qui tu es ; puis un commit des fichiers cochés, et l’historique', async () => {
-    await evaluer('window.devstationWeb.reglages.git.auteur = { name: "", email: "" }'); // le test réseau a pu en régler un
+    await evaluer('window.baydeckWeb.reglages.git.auteur = { name: "", email: "" }'); // le test réseau a pu en régler un
     await ongletGit('depot');
     await ongletGit('changements');
     assert.equal(await compterGit('.git-identite'), 1, 'le formulaire d’identité est proposé');
@@ -3175,7 +3183,7 @@ try {
 
   await essai('fenêtre Git : les différences ligne par ligne ; rétablir un fichier (avec confirmation) ; nouvelle branche', async () => {
     await ongletGit('changements');
-    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/a.txt", "un\\ndeux\\n")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/git-panneau-test/a.txt", "un\\ndeux\\n")');
     await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 2`);
     await cliquer(`${GIT} .git-fichier.git-modifie .git-chemin`);
     await attendreGit(`document.querySelectorAll('${GIT} .git-ligne.ajout').length === 1`);
@@ -3185,11 +3193,11 @@ try {
     await cliquer(`${GIT} .git-retablir`);
     assert.match(await texteGit('.git-confirmation'), /seront perdues/);
     await cliquer(`${GIT} .git-confirmation .bouton.secondaire`);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\ndeux\n', 'annuler ne change rien');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\ndeux\n', 'annuler ne change rien');
     await cliquer(`${GIT} .git-retablir`);
     await cliquer(`${GIT} .git-confirmation .bouton.principal`);
     await attendreGit(`document.querySelectorAll('${GIT} .git-fichier.git-modifie').length === 0`);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
     await cliquer(`${GIT} .git-nom-branche`); await taper('essai');
     await cliquer(`${GIT} .git-creer-branche`);
     await attendreGit(`document.querySelector('${GIT} .git-branches')?.value === 'essai'`);
@@ -3198,7 +3206,7 @@ try {
   });
 
   await essai('fenêtre Git : revenir à un ancien état et annuler un commit (confirmation, nouveaux commits, rien d’effacé)', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/git-panneau-test/b.txt", "b\\n")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/git-panneau-test/b.txt", "b\\n")');
     await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 2`);
     await cliquer(`${GIT} .git-message-saisie`); await taper('ajout de b');
     await cliquer(`${GIT} .git-valider`);
@@ -3212,7 +3220,7 @@ try {
     assert.match(await texteGit('.git-commit-actions .git-aide'), /seront défaits/);
     await cliquer(`${GIT} .git-confirmer`);
     await attendreGit(`document.querySelectorAll('${GIT} .git-commit-ligne').length === 3`);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-panneau-test/b.txt")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/git-panneau-test/b.txt")'), false);
     assert.match(await texteGit('.git-commit-ligne:nth-child(1) .git-commit-titre'), /^Revert "ajout de b"/);
     // revenir à « premier commit » (le plus ancien, 3e ligne) : rien à refaire, donc le message l’explique
     await cliquer(`${GIT} .git-commit-ligne:nth-child(3) .git-commit-bouton`);
@@ -3251,7 +3259,7 @@ try {
     await entree();
     for (let i = 0; i < 100 && (await evaluer('location.hash')) !== '#projet/demo-web'; i++) await pause(200);
     assert.equal(await evaluer('location.hash'), '#projet/demo-web');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/demo-web/a.txt")'), 'un\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/demo-web/a.txt")'), 'un\n');
     await attendreGit(`document.querySelector('${GIT} .git-distant')?.textContent.includes('origin : 0 à envoyer, 0 à récupérer')`);
     assert.match(await texteGit('.git-distant'), /origin : 0 à envoyer, 0 à récupérer/);
     assert.match(await texteGit('.git-onglet[data-onglet="historique"]'), /Historique/);
@@ -3289,18 +3297,18 @@ try {
     assert.ok(apres > 0, `le défilement est gardé (avant ${avant}, après ${apres})`);
     assert.equal(await evaluer(`(() => { const b = document.querySelector('${GIT} .git-confirmer-suppression').getBoundingClientRect(); const z = document.querySelector('${GIT} .git-onglet-contenu').getBoundingClientRect(); return b.top >= z.top && b.bottom <= z.bottom + 1; })()`), true, 'la confirmation est visible sans défiler');
     await cliquer(`${GIT} .git-suppression .bouton.secondaire`);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-panneau-test/.git")'), true, 'annuler ne supprime rien');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/git-panneau-test/.git")'), true, 'annuler ne supprime rien');
     await cliquer(`${GIT} .git-supprimer-depot`);
     await cliquer(`${GIT} .git-confirmer-suppression`);
     await attendreGit(`!!document.querySelector('${GIT} .git-init')`);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-panneau-test/.git")'), false);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/git-panneau-test/.git")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/git-panneau-test/a.txt")'), 'un\n');
   });
 
   // Un dépôt préparé avec la bibliothèque (sans passer par l'écran) pour tester qui a écrit quoi, les mises de côté et les conflits.
   const preparerDepot = (script) => evaluer(`(async () => {
-    const { git, fs } = await window.devstationWeb.gitBas();
-    const d = window.devstationWeb.disque;
+    const { git, fs } = await window.baydeckWeb.gitBas();
+    const d = window.baydeckWeb.disque;
     const dir = '/git-suite-test';
     const ada = { name: 'Ada', email: 'ada@example.org' }; const bob = { name: 'Bob', email: 'bob@example.org' };
     const commiter = async (msg, auteur, fichiers) => { for (const [c, t] of Object.entries(fichiers)) await d.ecrire(dir + '/' + c, t); await git.add({ fs, dir, filepath: '.' }); return git.commit({ fs, dir, message: msg, author: auteur }); };
@@ -3330,7 +3338,7 @@ try {
   });
 
   await essai('fenêtre Git : mettre de côté (nouveaux fichiers compris), dossier propre, puis reprendre', async () => {
-    await evaluer('window.devstationWeb.disque.ecrire("/git-suite-test/neuf.txt", "n\\n")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/git-suite-test/neuf.txt", "n\\n")');
     await attendreGit(`document.querySelectorAll('${GIT} .git-fichier').length === 2`);
     await ongletGit('depot');
     await cliquer(`${GIT} .git-nom-stash`); await taper('brouillon');
@@ -3338,19 +3346,19 @@ try {
     await attendreGit(`document.querySelectorAll('${GIT} .git-stash-ligne').length === 1`);
     assert.match(await texteGit('.git-bandeau'), /2 fichier\(s\) mis de côté/);
     assert.match(await texteGit('.git-stash-texte'), /brouillon · 2 fichier\(s\)/);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'un\nDEUX\ntrois\n');
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-suite-test/neuf.txt")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'un\nDEUX\ntrois\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/git-suite-test/neuf.txt")'), false);
     await cliquer(`${GIT} .git-supprimer-stash`);
     await cliquer(`${GIT} .git-stash-ligne .bouton.secondaire`); // Non
     assert.equal(await compterGit('.git-stash-ligne'), 1, 'répondre non ne supprime rien');
     await cliquer(`${GIT} .git-reprendre`);
     await attendreGit(`document.querySelectorAll('${GIT} .git-stash-ligne').length === 0`);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'zéro\nun\nDEUX\ntrois\n');
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-suite-test/neuf.txt")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'zéro\nun\nDEUX\ntrois\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/git-suite-test/neuf.txt")'), true);
   });
 
   await essai('fenêtre Git : fusion en conflit : marques, choisir une version, commit de fusion à deux parents', async () => {
-    await evaluer('window.devstationWeb.disque.supprimer("/git-suite-test/neuf.txt")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/git-suite-test/neuf.txt")');
     // HEAD : « principal » ; l'autre branche (MERGE_HEAD) : « autre » ; le fichier contient les marques de conflit
     await preparerDepot(`
       const { fs: _f } = { fs };
@@ -3364,7 +3372,7 @@ try {
       await d.ecrire(dir + '/.git/MERGE_HEAD', autre + '\\n');
       await d.ecrire(dir + '/.git/MERGE_MSG', "Merge origin/main into main\\n");
       await d.ecrire(dir + '/a.txt', 'un\\n<<<<<<< main\\nDEUX\\n=======\\nDEUX AUTRE\\n>>>>>>> origin/main\\ntrois\\n');`);
-    await evaluer('window.devstationWeb.fenetres.basculer("git"); window.devstationWeb.fenetres.basculer("git")');
+    await evaluer('window.baydeckWeb.fenetres.basculer("git"); window.baydeckWeb.fenetres.basculer("git")');
     await ongletGit('depot');
     await ongletGit('changements');
     await attendreGit(`!!document.querySelector('${GIT} .git-fusion')`);
@@ -3377,28 +3385,28 @@ try {
     await capture('git-conflit');
     await cliquer(`${GIT} .git-prendre-autre`);
     await attendreGit(`!document.querySelector('${GIT} .git-conflit')`);
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'un\nDEUX AUTRE\ntrois\n');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/git-suite-test/a.txt")'), 'un\nDEUX AUTRE\ntrois\n');
     assert.match(await texteGit('.git-fusion-texte'), /tous les conflits sont résolus/);
     assert.equal(await evaluer(`document.querySelector('${GIT} .git-valider').disabled`), false);
     await cliquer(`${GIT} .git-valider`);
     await attendreGit(`!document.querySelector('${GIT} .git-fusion')`);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/git-suite-test/.git/MERGE_HEAD")'), false);
-    const parents = await evaluer(`(async () => { const { git, fs } = await window.devstationWeb.gitBas(); const [c] = await git.log({ fs, dir: '/git-suite-test', depth: 1 }); return { n: c.commit.parent.length, msg: c.commit.message.trim() }; })()`);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/git-suite-test/.git/MERGE_HEAD")'), false);
+    const parents = await evaluer(`(async () => { const { git, fs } = await window.baydeckWeb.gitBas(); const [c] = await git.log({ fs, dir: '/git-suite-test', depth: 1 }); return { n: c.commit.parent.length, msg: c.commit.message.trim() }; })()`);
     assert.deepEqual(parents, { n: 2, msg: 'Merge origin/main into main' });
   });
 
   await essai('fenêtre Git : nettoyage', async () => {
     await evaluer('location.hash = ""');
     await pause(500);
-    await evaluer('window.devstationWeb.fenetres.basculer("git")');
-    await evaluer('window.devstationWeb.disque.supprimer("/git-panneau-test")');
-    await evaluer('window.devstationWeb.disque.supprimer("/demo-web")');
-    await evaluer('window.devstationWeb.disque.supprimer("/git-suite-test")');
-    await evaluer('window.devstationWeb.disque.supprimer("/.depots-exercice")');
+    await evaluer('window.baydeckWeb.fenetres.basculer("git")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/git-panneau-test")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/demo-web")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/git-suite-test")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/.depots-exercice")');
   });
 
   // ------------------------------------------------------------------------------- retour à l'accueil
-  await essai('cliquer sur le titre DevStation ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
+  await essai('cliquer sur le titre BayDeck ramène à l’accueil : carte du projet avec lettre, éléments et date', async () => {
     await cliquer('#titre');
     await pause(150);
     assert.equal(await evaluer('location.hash'), '');
@@ -3463,9 +3471,9 @@ try {
     assert.equal(await evaluer('document.getElementById("petite-champ").value'), 'mon-site');
     await taper('site-v2');
     await entree();
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/site-v2/index.html")'), true);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-site")'), false);
-    assert.equal(await evaluer('Object.keys(window.devstationWeb.reglages.projets).includes("site-v2") && !Object.keys(window.devstationWeb.reglages.projets).includes("mon-site")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/site-v2/index.html")'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/mon-site")'), false);
+    assert.equal(await evaluer('Object.keys(window.baydeckWeb.reglages.projets).includes("site-v2") && !Object.keys(window.baydeckWeb.reglages.projets).includes("mon-site")'), true);
     assert.equal(await texteDe('.projet[data-projet="site-v2"] .projet-lettre'), 'S');
   });
 
@@ -3509,9 +3517,9 @@ try {
     await cliquer('.menu [role=menuitem]:nth-child(3)');
     await cliquer('dialog.petite .bouton.danger');
     assert.equal(await evaluer('!!document.querySelector(".projet[data-projet=demo]")'), false);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/demo")'), false);
-    assert.equal(await evaluer('Object.keys(window.devstationWeb.reglages.projets).includes("demo")'), false);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/site-v2")'), true, 'les autres projets sont intacts');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/demo")'), false);
+    assert.equal(await evaluer('Object.keys(window.baydeckWeb.reglages.projets).includes("demo")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/site-v2")'), true, 'les autres projets sont intacts');
   });
 
   await essai('ouvrir un fichier de l’ordinateur : copié dans le projet « Fichiers », qui s’ouvre', async () => {
@@ -3522,7 +3530,7 @@ try {
     await cdp('DOM.setFileInputFiles', { files: [f], nodeId });
     await pause(400);
     assert.equal(await evaluer('location.hash'), '#projet/Fichiers');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/Fichiers/lisez-moi.txt")'), 'salut é');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/Fichiers/lisez-moi.txt")'), 'salut é');
     await cliquer('#titre');
   });
 
@@ -3541,11 +3549,11 @@ try {
     })()`);
     for (let i = 0; i < 50 && (await evaluer('location.hash')) !== '#projet/mon-dossier'; i++) await pause(200);
     assert.equal(await evaluer('location.hash'), '#projet/mon-dossier');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-dossier/sous/b.txt")'), 'B é');
-    assert.equal(await evaluer('window.devstationWeb.disque.lireTexte("/mon-dossier/a.txt")'), 'A');
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-dossier/node_modules")'), false);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-dossier/.git")'), false);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/mon-dossier/sous/node_modules")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/mon-dossier/sous/b.txt")'), 'B é');
+    assert.equal(await evaluer('window.baydeckWeb.disque.lireTexte("/mon-dossier/a.txt")'), 'A');
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/mon-dossier/node_modules")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/mon-dossier/.git")'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/mon-dossier/sous/node_modules")'), false);
     await cliquer('#titre');
   });
 
@@ -3572,7 +3580,7 @@ try {
     await attendrePret();
     assert.equal(await evaluer('document.documentElement.lang'), 'en');
     assert.equal(await texteDe('.accueil-titre'), 'My projects');
-    assert.equal(await evaluer('localStorage.getItem("devstation-web:langue")'), 'en');
+    assert.equal(await evaluer('localStorage.getItem("baydeck-web:langue")'), 'en');
     assert.match(await texteDe('.accueil-compte'), /^\d+ project\(s\)$/);
     assert.deepEqual(await evaluer('[...document.querySelectorAll(".accueil-actions [data-action]")].map((b) => b.textContent)'), ['New project', 'Clone a Git repository', 'Open a folder', 'Open a file', 'Import a .zip']);
     assert.match(await texteDe('.projet[data-projet="site-v2"] .projet-infos'), /\d+ items\s*Opened today/);
@@ -3595,14 +3603,14 @@ try {
     await capture('themes-english');
     await echap();
     // Les diagnostics sont aussi en anglais.
-    await evaluer('window.devstationWeb.disque.ecrire("/site-v2/anglais.json", "[1,]")');
-    await evaluer('window.devstationWeb.editeurs.get("site-v2").ouvrir("/site-v2/anglais.json")');
+    await evaluer('window.baydeckWeb.disque.ecrire("/site-v2/anglais.json", "[1,]")');
+    await evaluer('window.baydeckWeb.editeurs.get("site-v2").ouvrir("/site-v2/anglais.json")');
     await pause(600);
     assert.equal(await texteDe('.diagnostic .diagnostic-message'), 'Extra comma before the closing sign.');
     assert.match(await texteDe('.diagnostic .diagnostic-position'), /^Line 1, column 4  ·  Syntax$/);
     assert.match(await texteDe('.diagnostic .diagnostic-conseil'), /^Tip: Remove the last comma/);
     assert.match(await texteDe('.diagnostics-entete'), /1 error$/);
-    await evaluer('window.devstationWeb.editeurs.get("site-v2").fermer("/site-v2/anglais.json")');
+    await evaluer('window.baydeckWeb.editeurs.get("site-v2").fermer("/site-v2/anglais.json")');
     // Un nom déjà pris : message en anglais.
     await cliquer('[data-action="nouveau-fichier"]');
     await taper('index.html');
@@ -3628,7 +3636,7 @@ try {
   });
 
   await essai('langue : sans choix enregistré, on suit la langue du navigateur (anglais, puis français)', async () => {
-    await evaluer('localStorage.removeItem("devstation-web:langue")');
+    await evaluer('localStorage.removeItem("baydeck-web:langue")');
     await cdp('Emulation.setUserAgentOverride', { userAgent: await evaluer('navigator.userAgent'), acceptLanguage: 'en-US' });
     await recharger();
     assert.equal(await evaluer('document.documentElement.lang'), 'en');
@@ -3641,18 +3649,18 @@ try {
   await essai('les projets, réglages et dates survivent au rechargement (IndexedDB + localStorage)', async () => {
     await evaluer('location.hash = "#projet/site-v2"');
     await pause(150);
-    await evaluer('window.devstationWeb.fenetres.appliquerEtat({ ...window.devstationWeb.fenetres.etat(), editeur: { rect: [0.3, 0.2, 0.3, 0.3], visible: true } })');
+    await evaluer('window.baydeckWeb.fenetres.appliquerEtat({ ...window.baydeckWeb.fenetres.etat(), editeur: { rect: [0.3, 0.2, 0.3, 0.3], visible: true } })');
     await pause(300);
     await recharger();
     assert.equal(await evaluer('location.hash'), '#projet/site-v2', 'on retombe sur le même projet');
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'clair');
-    assert.deepEqual((await evaluer('window.devstationWeb.reglages.fenetres.editeur.rect')), [0.3, 0.2, 0.3, 0.3]);
-    assert.equal(await evaluer('window.devstationWeb.disque.existe("/site-v2/projet-import/img/a.txt")'), true);
-    assert.ok((await evaluer('window.devstationWeb.reglages.projets["site-v2"].ouvert')) > 0);
+    assert.deepEqual((await evaluer('window.baydeckWeb.reglages.fenetres.editeur.rect')), [0.3, 0.2, 0.3, 0.3]);
+    assert.equal(await evaluer('window.baydeckWeb.disque.existe("/site-v2/projet-import/img/a.txt")'), true);
+    assert.ok((await evaluer('window.baydeckWeb.reglages.projets["site-v2"].ouvert')) > 0);
   });
 
   await essai('explorateur : les dossiers dépliés d’un projet sont retrouvés après un rechargement (et oubliés s’ils disparaissent)', async () => {
-    await evaluer(`(async () => { const d = window.devstationWeb.disque; await d.ecrire('/exo-memoire/src/js/a.js', 'x'); await d.ecrire('/exo-memoire/docs/b.md', 'y'); await d.ecrire('/exo-memoire/lisez.txt', 'z'); })()`);
+    await evaluer(`(async () => { const d = window.baydeckWeb.disque; await d.ecrire('/exo-memoire/src/js/a.js', 'x'); await d.ecrire('/exo-memoire/docs/b.md', 'y'); await d.ecrire('/exo-memoire/lisez.txt', 'z'); })()`);
     await evaluer('location.hash = "#projet/exo-memoire"');
     await pause(500);
     assert.equal((await noeuds()).includes('/exo-memoire/src/js/a.js'), false, 'tout est replié au départ');
@@ -3666,19 +3674,19 @@ try {
     assert.ok((await noeuds()).includes('/exo-memoire/src/js/a.js'), 'src et src/js sont dépliés comme avant');
     assert.equal((await noeuds()).includes('/exo-memoire/docs/b.md'), false, 'docs était replié et le reste');
     // supprimer un dossier déplié l'oublie
-    await evaluer('window.devstationWeb.disque.supprimer("/exo-memoire/src")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/exo-memoire/src")');
     await pause(500);
     assert.deepEqual((await reglages()).projets['exo-memoire'].deplies ?? [], []);
     await evaluer('location.hash = ""');
     await pause(300);
-    await evaluer('window.devstationWeb.disque.supprimer("/exo-memoire")');
+    await evaluer('window.baydeckWeb.disque.supprimer("/exo-memoire")');
   });
 
   await essai('sans IndexedDB, la page continue en mémoire et le dit (accueil et explorateur)', async () => {
     const { identifier } = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(window, "indexedDB", { value: { open() { throw new Error("refusé"); } } });' });
     await evaluer('location.hash = ""');
     await recharger();
-    assert.equal(await evaluer('window.devstationWeb.disque.persistant'), false);
+    assert.equal(await evaluer('window.baydeckWeb.disque.persistant'), false);
     assert.equal(await evaluer('!document.querySelector("#accueil .accueil-avertissement").hidden'), true);
     assert.match(await texteDe('#accueil .accueil-avertissement'), /perdus à la fermeture/);
     await cliquer('.exemple[data-exemple="site"]');
@@ -3687,18 +3695,18 @@ try {
     await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier });
     await evaluer('location.hash = ""');
     await recharger();
-    assert.equal(await evaluer('window.devstationWeb.disque.persistant'), true);
+    assert.equal(await evaluer('window.baydeckWeb.disque.persistant'), true);
   });
 
   await essai('des réglages enregistrés abîmés ne cassent pas la page', async () => {
-    await evaluer('localStorage.setItem("devstation-web:reglages:v1", "{pas du json")');
+    await evaluer('localStorage.setItem("baydeck-web:reglages:v1", "{pas du json")');
     await recharger();
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'menthe');
-    await evaluer('localStorage.setItem("devstation-web:reglages:v1", JSON.stringify({ theme: 42, projets: { "__proto__": { ouvert: 5 }, "x": "pas un objet", "ok": { ouvert: 7 } }, fenetres: { editeur: { rect: [9, 9, 9, 9], visible: true } } }))');
+    await evaluer('localStorage.setItem("baydeck-web:reglages:v1", JSON.stringify({ theme: 42, projets: { "__proto__": { ouvert: 5 }, "x": "pas un objet", "ok": { ouvert: 7 } }, fenetres: { editeur: { rect: [9, 9, 9, 9], visible: true } } }))');
     await recharger();
-    assert.equal(await evaluer('Object.getPrototypeOf(window.devstationWeb.reglages.projets) === Object.prototype'), true, 'le prototype n’a pas été modifié');
-    assert.equal(await evaluer('window.devstationWeb.reglages.projets.ok.ouvert'), 7);
-    assert.equal(await evaluer('"x" in window.devstationWeb.reglages.projets'), false);
+    assert.equal(await evaluer('Object.getPrototypeOf(window.baydeckWeb.reglages.projets) === Object.prototype'), true, 'le prototype n’a pas été modifié');
+    assert.equal(await evaluer('window.baydeckWeb.reglages.projets.ok.ouvert'), 7);
+    assert.equal(await evaluer('"x" in window.baydeckWeb.reglages.projets'), false);
   });
 
   await essai('petit écran (390 × 700) : ni l’accueil ni l’espace de travail ne défilent horizontalement', async () => {

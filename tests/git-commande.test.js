@@ -64,8 +64,8 @@ test('git : erreurs expliquées (codes de sortie, messages), jamais d’exceptio
   assert.match((await t.run('git add nulle-part')).erreur, /aucun fichier ou dossier correspondant/);
   assert.match((await t.run('git branch x')).erreur, /aucun commit/);
   assert.match((await t.run('git remote add o https://exemple.org/x.git && git fetch o')).erreur, /serveur relais/);
-  assert.equal((await t.run('git config --global devstation.relay pas-une-adresse')).code, 1);
-  assert.equal((await t.run('git config --global devstation.relay https://relais.exemple.org')).code, 0);
+  assert.equal((await t.run('git config --global baydeck.relay pas-une-adresse')).code, 1);
+  assert.equal((await t.run('git config --global baydeck.relay https://relais.exemple.org')).code, 0);
   assert.equal(t.reglages.relais, 'https://relais.exemple.org');
   assert.equal((await t.run('git')).code, 0);
   for (const l of ['git add', 'git checkout', 'git merge', 'git rm', 'git restore', 'git clone', 'git tag -d x', 'git remote add', 'git log -n abc']) await assert.doesNotReject(() => t.run(l), l);

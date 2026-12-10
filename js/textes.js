@@ -5,7 +5,7 @@ import { fr } from './textes-fr.js';
 import { en } from './textes-en.js';
 
 export const LANGUES = { fr, en };
-export const CLE_LANGUE = 'devstation-web:langue';
+export const CLE_LANGUE = 'baydeck-web:langue';
 
 /** La langue à utiliser : le choix enregistré, sinon celle du navigateur (français si elle commence par « fr »). */
 export function choisirLangue(enregistree, langueNavigateur) {

@@ -47,7 +47,7 @@ test('page simple : feuille de style, script et image sont insérés dans la pag
   assert.match(r.html, /console\.log\("salut <\\\/script> fin"\)/, '</script> dans le code est protégé');
   assert.match(r.html, /<a href="autre\.html">/, 'les liens ne sont pas touchés (interceptés à l’exécution)');
   assert.ok(r.html.startsWith('<!doctype html>'), 'le doctype reste en premier');
-  assert.ok(r.html.indexOf('devstation') > r.html.indexOf('<head>'), 'le script d’exécution est dans le head');
+  assert.ok(r.html.indexOf('baydeck') > r.html.indexOf('<head>'), 'le script d’exécution est dans le head');
   assert.deepEqual(r.inseres.sort(), ['/p/app.js', '/p/base.css', '/p/logo.png', '/p/style.css']);
 });
 
@@ -133,13 +133,13 @@ test('exécution : le script relaie la console, intercepte les liens et simule f
   };
   new Function('parent', 'console', 'document', 'window', 'Response', `${runtime}`)(faux.parent, faux.console, faux.document, faux.window, faux.Response);
   faux.console.log('a', { b: 1 }, new Error('x').message);
-  assert.deepEqual(messages.at(-1), { devstation: 'apercu', type: 'console', niveau: 'log', texte: 'a {"b":1} x' });
+  assert.deepEqual(messages.at(-1), { baydeck: 'apercu', type: 'console', niveau: 'log', texte: 'a {"b":1} x' });
   ecouteurs['w:error']({ message: 'boum', lineno: 3, colno: 4 });
-  assert.deepEqual(messages.at(-1), { devstation: 'apercu', type: 'erreur', message: 'boum', ligne: 3, colonne: 4 });
+  assert.deepEqual(messages.at(-1), { baydeck: 'apercu', type: 'erreur', message: 'boum', ligne: 3, colonne: 4 });
   let empeche = false;
   ecouteurs.click({ target: { closest: () => ({ getAttribute: () => 'autre.html' }) }, defaultPrevented: false, button: 0, preventDefault: () => { empeche = true; } });
   assert.equal(empeche, true);
-  assert.deepEqual(messages.at(-1), { devstation: 'apercu', type: 'naviguer', href: 'autre.html' });
+  assert.deepEqual(messages.at(-1), { baydeck: 'apercu', type: 'naviguer', href: 'autre.html' });
   ecouteurs.click({ target: { closest: () => ({ getAttribute: () => '#ancre' }) }, defaultPrevented: false, button: 0, preventDefault: () => { throw new Error('une ancre ne doit pas être interceptée'); } });
   const r1 = await faux.window.fetch('d/x.json');
   assert.equal(r1.t, '[1]');

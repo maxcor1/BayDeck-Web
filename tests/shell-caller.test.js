@@ -1,6 +1,6 @@
 // caller et la pile d'appels (FUNCNAME, BASH_LINENO, BASH_SOURCE), comparés au VRAI bash 5.3.
 // tests/shell-caller-cas.json : { src, sortie, code } relevés avec `bash -c` (locale C.UTF-8). Deux cas qui montrent le nom du shell en haut de pile
-// (« bash » avec bash -c) ne sont pas dans le fichier : au terminal de DevStation, comme un bash interactif, c'est NULL.
+// (« bash » avec bash -c) ne sont pas dans le fichier : au terminal de BayDeck, comme un bash interactif, c'est NULL.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

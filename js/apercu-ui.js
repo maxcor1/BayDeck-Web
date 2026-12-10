@@ -279,9 +279,9 @@ export function creerApercu(racineEl, { disque }) {
       const manquants = `${r.manquants.map((m) => `${m.chemin}<${m.depuis}`).sort().join('|')}#${r.trop}`;
       // Seul le CSS a changé : les styles sont mis à jour dans la page, sans la recharger (ni la faire clignoter, ni perdre son état).
       if (!force && cadreCharge && !cadre.hidden && cle === derniereCle && squelette === dernierSquelette && manquants === dernierManquants && css.length > 0) {
-        cadre.contentWindow?.postMessage({ devstation: 'css', css }, '*');
+        cadre.contentWindow?.postMessage({ baydeck: 'css', css }, '*');
         const e = extOuverte();
-        if (e) { if (e.charge) e.cadre.contentWindow?.postMessage({ devstation: 'css', css }, '*'); else { e.cadre.srcdoc = avecDefilement(r.html, null); } }
+        if (e) { if (e.charge) e.cadre.contentWindow?.postMessage({ baydeck: 'css', css }, '*'); else { e.cadre.srcdoc = avecDefilement(r.html, null); } }
         return;
       }
       effacer();
@@ -318,7 +318,7 @@ export function creerApercu(racineEl, { disque }) {
     const externe = !interne && extOuverte() !== null && e.source === ext.cadre.contentWindow;
     if (!interne && !externe) return; // seulement les cadres de cet aperçu
     const m = e.data;
-    if (typeof m !== 'object' || m === null || m.devstation !== 'apercu' || typeof m.type !== 'string') return;
+    if (typeof m !== 'object' || m === null || m.baydeck !== 'apercu' || typeof m.type !== 'string') return;
     // Le cadre de l'autre onglet n'est qu'un miroir : seuls son chargement, ses liens et ses feuilles de style comptent
     // (sa console, ses erreurs et son défilement doublonneraient ceux du panneau).
     if (externe) { if (m.type === 'charge') ext.charge = true; if (m.type !== 'naviguer' && m.type !== 'recharger') return; }

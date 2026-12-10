@@ -22,6 +22,7 @@ import { creerCommandeGit } from './git-commande.js';
 import { creerSystemeDeFichiers } from './git-fs.js';
 import { ouvrirMenu } from './menu.js';
 import { ICONES } from './icones.js';
+import { creerNomMarque, chargerPoliceMarque } from './marque.js';
 import { T, LANGUES, langue, memoriserLangue } from './textes.js';
 import { Disque } from './disque.js';
 import { choisir, demanderNom } from './dialogues.js';
@@ -55,9 +56,10 @@ const barreFenetres = $('fenetres-barre');
 const boutonAimant = $('bouton-aimant');
 
 // --- Barres : titres ---------------------------------------------------------------------------
+chargerPoliceMarque();
 $('logo-accueil').innerHTML = ICONES.logo;
 const titreAccueil = $('titre-accueil');
-titreAccueil.append(document.createTextNode(T.app.nom));
+titreAccueil.append(creerNomMarque(T.app.nom));
 
 const titre = $('titre');
 titre.title = T.app.retourAccueil;
@@ -67,7 +69,7 @@ logoPetit.className = 'titre-logo';
 logoPetit.innerHTML = ICONES.logo;
 const nomTitre = document.createElement('span');
 nomTitre.className = 'titre-nom';
-nomTitre.textContent = T.app.nom;
+nomTitre.append(creerNomMarque(T.app.nom));
 const badge = document.createElement('span');
 badge.className = 'badge-ide';
 badge.textContent = T.app.badge;
@@ -223,7 +225,7 @@ for (const outils of document.querySelectorAll('[data-outils]')) {
   outils.append(bPalette, bLangue, bReglages);
 }
 
-// Raccourcis : Ctrl + virgule ouvre les réglages (comme DevStation) ; Ctrl + S enregistre le fichier actif
+// Raccourcis : Ctrl + virgule ouvre les réglages (comme BayDeck) ; Ctrl + S enregistre le fichier actif
 // où que soit le focus dans l'espace de travail (et empêche le navigateur d'enregistrer la page).
 document.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -544,9 +546,9 @@ async function demarrerDisque() {
 }
 
 // Pour les tests dans un vrai navigateur : `pret` se réalise quand le disque est chargé.
-window.devstationWeb = {
+window.baydeckWeb = {
   reglages, fenetres, disque: null, pret: null, editeurs, apercu: () => apercu, terminal: () => terminal,
   // Pour les tests : la bibliothèque Git et son système de fichiers sur le disque virtuel.
   gitBas: async () => ({ ...(await chargerGit()), fs: creerSystemeDeFichiers(disque) }),
 };
-window.devstationWeb.pret = demarrerDisque().then((d) => { window.devstationWeb.disque = d; return true; });
+window.baydeckWeb.pret = demarrerDisque().then((d) => { window.baydeckWeb.disque = d; return true; });

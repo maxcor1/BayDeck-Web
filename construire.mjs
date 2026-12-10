@@ -1,9 +1,9 @@
-// Fabrique `devstation-web.html` : la page, le style et tout le JavaScript dans UN SEUL fichier, qui
+// Fabrique `baydeck-web.html` : la page, le style et tout le JavaScript dans UN SEUL fichier, qui
 // s'ouvre d'un double-clic (les modules séparés sont bloqués par les navigateurs depuis file://).
 //
 // Méthode : chaque module devient une fonction qui retourne ses exports ; `import` devient un appel.
 // Aucune dépendance, aucun réseau. Usage :
-//   node construire.mjs              écrit devstation-web.html
+//   node construire.mjs              écrit baydeck-web.html
 //   node construire.mjs --verifier   échoue si le fichier écrit n'est plus à jour (utilisé par les tests)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,7 +63,7 @@ export function construire() {
     .replace(/<!--/g, '<\\!--');
   const css = lire('css/style.css');
   if (/<\/style/i.test(css)) throw new Error('le CSS contient </style');
-  const icone = `data:image/png;base64,${fs.readFileSync(path.join(racine, 'icones/devstation.png')).toString('base64')}`;
+  const icone = `data:image/png;base64,${fs.readFileSync(path.join(racine, 'icones/baydeck.png')).toString('base64')}`;
   let html = lire('index.html');
   const remplacer = (motif, par) => {
     if (!motif.test(html)) throw new Error(`motif introuvable dans index.html : ${motif}`);
@@ -85,17 +85,17 @@ export function construire() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const sortie = path.join(racine, 'devstation-web.html');
+  const sortie = path.join(racine, 'baydeck-web.html');
   const neuf = construire();
   if (process.argv.includes('--verifier')) {
     const actuel = fs.existsSync(sortie) ? fs.readFileSync(sortie, 'utf8') : '';
     if (actuel !== neuf) {
-      console.error('devstation-web.html n’est plus à jour : lance « node construire.mjs ».');
+      console.error('baydeck-web.html n’est plus à jour : lance « node construire.mjs ».');
       process.exit(1);
     }
-    console.log('devstation-web.html est à jour.');
+    console.log('baydeck-web.html est à jour.');
   } else {
     fs.writeFileSync(sortie, neuf);
-    console.log(`devstation-web.html écrit (${(Buffer.byteLength(neuf) / 1024).toFixed(0)} Ko).`);
+    console.log(`baydeck-web.html écrit (${(Buffer.byteLength(neuf) / 1024).toFixed(0)} Ko).`);
   }
 }

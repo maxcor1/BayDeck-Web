@@ -12,7 +12,7 @@ import { T, texteErreur } from './textes.js';
 const X = T.explorateur;
 /** Le « presse-papiers » de l'explorateur : commun à tous les projets (copier ici, coller dans un autre projet). */
 let presse = null; // { chemin, mode: 'copier' | 'couper' }
-const TYPE_INTERNE = 'application/x-devstation-chemin';
+const TYPE_INTERNE = 'application/x-baydeck-chemin';
 const DOSSIERS_IGNORES = new Set(['.git', 'node_modules']);
 const MAX_DEPOT = 5000;
 
@@ -450,7 +450,7 @@ export function creerExplorateur(racine, disque, options = {}) {
     if (noeuds.length === 0) { dire(X.rienAExporter, true); return; }
     const prefixe = depuis === '/' ? '' : depuis;
     const entrees = noeuds.map((n) => ({ ...n, chemin: n.chemin.slice(prefixe.length) }));
-    const nom = `${depuis === '/' ? 'devstation-web' : nomDe(depuis)}.zip`;
+    const nom = `${depuis === '/' ? 'baydeck-web' : nomDe(depuis)}.zip`;
     try {
       telecharger(await creerZip(entrees), nom);
       dire(X.exporte(entrees.length, nom));
