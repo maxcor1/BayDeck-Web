@@ -157,6 +157,7 @@ export const terminalFr = {
     avertissement: 'BayDeck : node exécute ce script dans un cadre isolé (sans réseau ; il ne voit que les fichiers du projet). Ce message ne s’affiche qu’une fois par terminal.',
     delai: (s) => `node : le script a dépassé ${s} s : il a été arrêté (ses modifications de fichiers sont perdues)`,
     impossible: (m) => `node : impossible d’exécuter le script dans ce navigateur${m ? ` (${m})` : ''}`,
+    horsProjet: 'en dehors du projet',
     ecritureRefusee: (c, m) => `node : ${c} : écriture refusée : ${m}`,
   },
   archives: {

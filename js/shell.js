@@ -779,7 +779,7 @@ export function creerShell(optionsShell) {
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
   Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils), creerCommandesGnuTexte(outils), creerCommandesDd(outils), creerCommandesEtat(outils), creerNumfmt(outils));
-  if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
+  if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, racine, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f', 'L', 'P', 'd', 'a', 'p', 's', 'l', 'v', 'n'], [], ctx);

@@ -6,9 +6,12 @@ import { ICONES } from './icones.js';
 import { T } from './textes.js';
 import { construirePage, extraireCss, avecDefilement, pagesDuProjet, resoudre, estPageHtml, APPAREILS, orienter, echelle } from './apercu.js';
 import { ouvrirMenu } from './menu.js';
+import { creerLimiteDeDebit } from './limite-debit.js';
 
 const A = T.apercu;
 const MAX_MESSAGES = 500;
+/** Messages ignorés (débit dépassé) au-delà desquels la page qui les envoie est arrêtée. */
+const SEUIL_ARRET = 3000;
 
 /** Les droits du cadre : jamais `allow-same-origin` (le code du projet ne doit ni lire le disque de l'IDE, ni ses réglages, ni `parent`). */
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups';
@@ -125,7 +128,14 @@ export function creerApercu(racineEl, { disque }) {
     while (liste.children.length > MAX_MESSAGES) liste.firstChild.remove();
     if (niveau === 'error') erreurs++;
     majCompteur();
-    console_.scrollTop = console_.scrollHeight;
+    defilerConsole();
+  }
+  // Le défilement force un calcul de mise en page : une fois par image, pas une fois par message.
+  let defilementPlanifie = false;
+  function defilerConsole() {
+    if (defilementPlanifie) return;
+    defilementPlanifie = true;
+    requestAnimationFrame(() => { defilementPlanifie = false; console_.scrollTop = console_.scrollHeight; });
   }
   function majCompteur() {
     const n = liste.children.length;
@@ -271,6 +281,10 @@ export function creerApercu(racineEl, { disque }) {
     boutonExterne.disabled = false;
     majAdresse(page);
     majBarre();
+    // Une page arrêtée pour avoir inondé l'IDE a perdu son cadre : on en remet un neuf.
+    if (!cadre.isConnected) ecran.append(cadre);
+    const eRebranche = extOuverte();
+    if (eRebranche && !eRebranche.cadre.isConnected) eRebranche.fenetre.document.body.append(eRebranche.cadre);
     try {
       const r = construirePage({ disque, racine, page, cache: cacheDonnees });
       const cle = `${racine}|${page}`;
@@ -313,12 +327,39 @@ export function creerApercu(racineEl, { disque }) {
   observateur.observe(corps); // la console réduit le corps
 
   // --- Messages du cadre ------------------------------------------------------------------------
+  // Une page du projet peut envoyer des messages en boucle : au-delà d'un débit raisonnable, ils sont ignorés (et comptés).
+  const limiteur = creerLimiteDeDebit();
+  let bilanPlanifie = false;
+  function signalerIgnores() {
+    if (bilanPlanifie) return;
+    bilanPlanifie = true;
+    setTimeout(() => {
+      bilanPlanifie = false;
+      const n = limiteur.ignores();
+      if (n === 0) return;
+      limiteur.remettreAZero();
+      ajouterMessage('warn', A.messagesIgnores(n));
+    }, 1000);
+  }
+  function arreterPage(cadreFautif) {
+    cadreFautif.remove(); // détruit la page et ses scripts ; l'actualisation ou « Recharger » remettra un cadre neuf
+    if (cadreFautif === cadre) { cadreCharge = false; derniereCle = ''; }
+    limiteur.remettreAZero();
+    ajouterMessage('error', A.pageArretee);
+    basculerConsole(true);
+  }
   function surMessage(e) {
     const interne = cadre.contentWindow !== null && e.source === cadre.contentWindow;
     const externe = !interne && extOuverte() !== null && e.source === ext.cadre.contentWindow;
     if (!interne && !externe) return; // seulement les cadres de cet aperçu
     const m = e.data;
     if (typeof m !== 'object' || m === null || m.baydeck !== 'apercu' || typeof m.type !== 'string') return;
+    if (!limiteur.admettre()) {
+      signalerIgnores();
+      // Une page qui continue d'inonder l'IDE est arrêtée : son cadre est retiré (ce qui coupe le flot à la source).
+      if (limiteur.ignores() >= SEUIL_ARRET) arreterPage(interne ? cadre : ext.cadre);
+      return;
+    }
     // Le cadre de l'autre onglet n'est qu'un miroir : seuls son chargement, ses liens et ses feuilles de style comptent
     // (sa console, ses erreurs et son défilement doublonneraient ceux du panneau).
     if (externe) { if (m.type === 'charge') ext.charge = true; if (m.type !== 'naviguer' && m.type !== 'recharger') return; }

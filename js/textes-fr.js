@@ -549,6 +549,8 @@ export const fr = {
     suivante: 'Page suivante',
     reglages: 'Réglages de l’aperçu',
     ouvrirOnglet: 'Ouvrir l’aperçu dans un nouvel onglet (il suit tes modifications tant que cet onglet de BayDeck reste ouvert)',
+    pageArretee: 'La page envoie des messages sans s’arrêter : elle a été arrêtée. « Recharger » la relance.',
+    messagesIgnores: (n) => `${n} message${n > 1 ? 's' : ''} de la page ${n > 1 ? 'ignorés' : 'ignoré'} : elle en envoie trop et trop vite.`,
     ongletBloque: 'Le navigateur a bloqué l’ouverture du nouvel onglet : autorise les fenêtres surgissantes pour ce site, puis réessaie.',
     titreOnglet: (page) => `Aperçu : ${page}`,
     tailleAdaptee: 'Taille adaptée au panneau',

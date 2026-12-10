@@ -10,10 +10,36 @@ export const DELAI_NODE_MS = 30000;
 
 /** `o` : les outils du shell (voir shell.js) + `executerNode(ent, options)` et `surInterruption(f)` fournis par le contexte de la commande. */
 export function creerCommandeNode(o) {
-  const { T, disque, chemin, type, existe, lireOctets, env, exportes, cwd, executerNode, delaiMs = DELAI_NODE_MS } = o;
+  const { T, disque, chemin, type, existe, lireOctets, env, exportes, cwd, racine = '/', executerNode, delaiMs = DELAI_NODE_MS } = o;
   let avertiDansCeShell = false;
 
   const decodeur = new TextDecoder();
+
+  /**
+   * Le dossier que le script a le droit de voir et de modifier : LE PROJET où se trouve le terminal (premier dossier du chemin courant),
+   * jamais le reste du disque (les autres projets). Un terminal placé à la racine « / » retombe sur le projet de départ du shell.
+   * (Audit du 10 décembre 2026 : un script du projet `t` lisait, écrivait et supprimait dans le projet `autre`.)
+   */
+  const portee = () => {
+    const m = /^\/[^/]+/.exec(cwd());
+    return m ? m[0] : racine;
+  };
+  const dansPortee = (c, base) => base === '/' || c === base || c.startsWith(`${base}/`);
+  /**
+   * L'écriture reste-t-elle dans le projet APRÈS avoir suivi les liens symboliques (un lien `projet/l → /autre/f` ferait écrire ailleurs) ?
+   * Une suppression ne suit pas le dernier nom (elle retire le lien lui-même) : on regarde le dossier qui le contient.
+   */
+  const ecritureAutorisee = (c, op, base) => {
+    if (!dansPortee(c, base)) return false;
+    try {
+      if (op === 'supprimer') {
+        const i = c.lastIndexOf('/');
+        return dansPortee(disque.cheminReel(i <= 0 ? '/' : c.slice(0, i)), base);
+      }
+      return dansPortee(disque.cheminReel(c), base);
+    } catch { return false; }
+  };
+
   const noyau = {
     async node(ctx) {
       const args = [...ctx.args];
@@ -54,7 +80,8 @@ export function creerCommandeNode(o) {
         eval_ = 'e';
       }
       // la copie du disque : les fichiers et les dossiers, avec leur contenu
-      const instantane = disque.tout().map((n) => ({ chemin: n.chemin, type: n.type, contenu: n.contenu, modifie: n.modifie }));
+      const base = portee();
+      const instantane = disque.tout(base).map((n) => ({ chemin: n.chemin, type: n.type, contenu: n.contenu, modifie: n.modifie }));
       const environnement = {};
       for (const [k, v] of env) if (exportes.has(k) && k !== '?') environnement[k] = v;
       if (!avertiDansCeShell) { avertiDansCeShell = true; ctx.io.err(`${T.node.avertissement}\n`); }
@@ -82,6 +109,7 @@ export function creerCommandeNode(o) {
           try {
             const c = normaliser(w.chemin);
             if (c === '/') continue;
+            if (!ecritureAutorisee(c, w.op, base)) { ctx.err(T.node.ecritureRefusee(w.chemin, T.node.horsProjet)); if (ctx.code === 0) ctx.code = 1; continue; }
             if (w.op === 'supprimer') { if (disque.existe(c)) await disque.supprimer(c); } else if (w.op === 'dossier') { if (!disque.existe(c)) await disque.creerDossier(c); } else if (w.op === 'fichier' && w.contenu instanceof Uint8Array) {
               if (disque.type(c) === 'dossier') await disque.supprimer(c);
               await disque.ecrire(c, w.contenu);

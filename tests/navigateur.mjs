@@ -2622,6 +2622,30 @@ try {
     await evaluer(`${d}.supprimer("/apercu-menu")`);
   });
 
+  await essai('aperçu : une page qui envoie des messages en boucle ne fige pas l’IDE (messages ignorés, puis page arrêtée)', async () => {
+    // Audit du 10 décembre 2026 : sans limite de débit, 1 s de messages gelait l’onglet 46 s (console) ou plus de 2 min (erreurs).
+    const page = '<!doctype html><body><script>const t0 = Date.now(); let n = 0; while (Date.now() - t0 < 800) { parent.postMessage({ baydeck: "apercu", type: n % 2 ? "erreur" : "console", message: "e" + n, texte: "x" + n, niveau: "log" }, "*"); n++; }<\/script>';
+    await evaluer(`window.baydeckWeb.disque.ecrire('/apercu-flot/index.html', ${JSON.stringify(page)})`);
+    await evaluer('location.hash = "#projet/apercu-flot"');
+    await pause(2500);
+    const debut = Date.now();
+    assert.equal(await evaluer('1 + 1'), 2);
+    // Avant correction : 46 s (console) ou plus de 2 min (erreurs). Il reste le coût de réception des messages par le navigateur (de 1 à 5 s ici).
+    assert.ok(Date.now() - debut < 12000, `l’IDE a mis ${Date.now() - debut} ms à répondre`);
+    assert.equal(await attendreMessage(/elle a été arrêtée/, 40), true, 'la page qui insiste est arrêtée');
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre") === null'), true, 'son cadre est retiré (ce qui coupe le flot à la source)');
+    assert.ok((await messagesApercu()).length <= 501, 'la console reste bornée');
+    // « Recharger » remet un cadre neuf (avec la même page : elle sera arrêtée de nouveau, ce qui ne change rien ici)
+    await evaluer('window.baydeckWeb.disque.ecrire("/apercu-flot/index.html", "<!doctype html><body><p id=ok>calme</p>")');
+    await cliquer('.apercu-recharger');
+    await pause(600);
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre") !== null'), true, 'un cadre neuf est remis');
+    assert.equal(await evaluer('document.querySelector(".apercu-cadre").srcdoc.includes("calme")'), true, 'avec la page à jour');
+    await evaluer('location.hash = ""');
+    await pause(300);
+    await evaluer('window.baydeckWeb.disque.supprimer("/apercu-flot")');
+  });
+
   await essai('aperçu : nettoyage (supprime le projet de test)', async () => {
     await evaluer('window.baydeckWeb.editeurs.get("apercu-test")?.enregistrerTout()');
     await evaluer('window.baydeckWeb.disque.supprimer("/apercu-test")');

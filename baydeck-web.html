@@ -4588,6 +4588,7 @@ const terminalFr = {
     avertissement: 'BayDeck : node exécute ce script dans un cadre isolé (sans réseau ; il ne voit que les fichiers du projet). Ce message ne s’affiche qu’une fois par terminal.',
     delai: (s) => `node : le script a dépassé ${s} s : il a été arrêté (ses modifications de fichiers sont perdues)`,
     impossible: (m) => `node : impossible d’exécuter le script dans ce navigateur${m ? ` (${m})` : ''}`,
+    horsProjet: 'en dehors du projet',
     ecritureRefusee: (c, m) => `node : ${c} : écriture refusée : ${m}`,
   },
   archives: {
@@ -5478,6 +5479,8 @@ const fr = {
     suivante: 'Page suivante',
     reglages: 'Réglages de l’aperçu',
     ouvrirOnglet: 'Ouvrir l’aperçu dans un nouvel onglet (il suit tes modifications tant que cet onglet de BayDeck reste ouvert)',
+    pageArretee: 'La page envoie des messages sans s’arrêter : elle a été arrêtée. « Recharger » la relance.',
+    messagesIgnores: (n) => `${n} message${n > 1 ? 's' : ''} de la page ${n > 1 ? 'ignorés' : 'ignoré'} : elle en envoie trop et trop vite.`,
     ongletBloque: 'Le navigateur a bloqué l’ouverture du nouvel onglet : autorise les fenêtres surgissantes pour ce site, puis réessaie.',
     titreOnglet: (page) => `Aperçu : ${page}`,
     tailleAdaptee: 'Taille adaptée au panneau',
@@ -6250,6 +6253,7 @@ const terminalEn = {
     avertissement: 'BayDeck: node runs this script in an isolated frame (no network; it only sees the project files). This message is shown once per terminal.',
     delai: (s) => `node: the script ran longer than ${s} s and was stopped (its file changes are lost)`,
     impossible: (m) => `node: cannot run the script in this browser${m ? ` (${m})` : ''}`,
+    horsProjet: 'outside the project',
     ecritureRefusee: (c, m) => `node: ${c}: write refused: ${m}`,
   },
   archives: {
@@ -7138,6 +7142,8 @@ const en = {
     suivante: 'Next page',
     reglages: 'Preview settings',
     ouvrirOnglet: 'Open the preview in a new tab (it follows your changes as long as this BayDeck tab stays open)',
+    pageArretee: 'The page keeps sending messages: it was stopped. “Reload” starts it again.',
+    messagesIgnores: (n) => `${n} message${n > 1 ? 's' : ''} from the page ignored: it sends too many, too fast.`,
     ongletBloque: 'The browser blocked the new tab: allow pop-ups for this site, then try again.',
     titreOnglet: (page) => `Preview: ${page}`,
     tailleAdaptee: 'Size fitted to the panel',
@@ -18665,6 +18671,35 @@ function echelle(largeur, hauteur, dispoLargeur, dispoHauteur) {
 }
 return { LIMITE_FICHIER, LIMITE_TOTAL, mimeDe, estPageHtml, versBase64, resoudre, extraireCss, construirePage, avecDefilement, pagesDuProjet, APPAREILS, orienter, echelle };
 };
+__defs['js/limite-debit.js'] = () => {
+// Limite de débit (« seau à jetons ») : laisse passer une rafale au plus de `capacite` événements, puis `parSeconde` par seconde.
+// Sert à protéger l'IDE des messages envoyés en boucle par une page d'aperçu piégée (sans limite, chaque message coûte un
+// dessin et l'onglet se fige pendant des dizaines de secondes). Sans page : `maintenant` peut être remplacée dans les tests.
+
+/**
+ * @param {{capacite?: number, parSeconde?: number, maintenant?: () => number}} options
+ * @returns {{ admettre(): boolean, ignores(): number, remettreAZero(): void }}
+ *   `admettre()` dit si l'événement passe ; `ignores()` compte les refusés depuis le dernier `remettreAZero()`.
+ */
+function creerLimiteDeDebit({ capacite = 600, parSeconde = 300, maintenant = () => Date.now() } = {}) {
+  let jetons = capacite;
+  let dernier = maintenant();
+  let refuses = 0;
+  return {
+    admettre() {
+      const t = maintenant();
+      if (t > dernier) { jetons = Math.min(capacite, jetons + ((t - dernier) / 1000) * parSeconde); dernier = t; }
+      else if (t < dernier) dernier = t; // horloge reculée : on repart de là
+      if (jetons >= 1) { jetons -= 1; return true; }
+      refuses++;
+      return false;
+    },
+    ignores: () => refuses,
+    remettreAZero() { refuses = 0; },
+  };
+}
+return { creerLimiteDeDebit };
+};
 __defs['js/apercu-ui.js'] = () => {
 // La fenêtre « Aperçu » : montre la page HTML d'un projet dans un cadre ISOLÉ (sandbox sans « allow-same-origin » : le code
 // du projet ne peut ni lire le disque de l'IDE ni ses réglages), la met à jour quand un fichier du projet est
@@ -18674,9 +18709,12 @@ const { ICONES } = __m('js/icones.js');
 const { T } = __m('js/textes.js');
 const { construirePage, extraireCss, avecDefilement, pagesDuProjet, resoudre, estPageHtml, APPAREILS, orienter, echelle } = __m('js/apercu.js');
 const { ouvrirMenu } = __m('js/menu.js');
+const { creerLimiteDeDebit } = __m('js/limite-debit.js');
 
 const A = T.apercu;
 const MAX_MESSAGES = 500;
+/** Messages ignorés (débit dépassé) au-delà desquels la page qui les envoie est arrêtée. */
+const SEUIL_ARRET = 3000;
 
 /** Les droits du cadre : jamais `allow-same-origin` (le code du projet ne doit ni lire le disque de l'IDE, ni ses réglages, ni `parent`). */
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups';
@@ -18793,7 +18831,14 @@ function creerApercu(racineEl, { disque }) {
     while (liste.children.length > MAX_MESSAGES) liste.firstChild.remove();
     if (niveau === 'error') erreurs++;
     majCompteur();
-    console_.scrollTop = console_.scrollHeight;
+    defilerConsole();
+  }
+  // Le défilement force un calcul de mise en page : une fois par image, pas une fois par message.
+  let defilementPlanifie = false;
+  function defilerConsole() {
+    if (defilementPlanifie) return;
+    defilementPlanifie = true;
+    requestAnimationFrame(() => { defilementPlanifie = false; console_.scrollTop = console_.scrollHeight; });
   }
   function majCompteur() {
     const n = liste.children.length;
@@ -18939,6 +18984,10 @@ function creerApercu(racineEl, { disque }) {
     boutonExterne.disabled = false;
     majAdresse(page);
     majBarre();
+    // Une page arrêtée pour avoir inondé l'IDE a perdu son cadre : on en remet un neuf.
+    if (!cadre.isConnected) ecran.append(cadre);
+    const eRebranche = extOuverte();
+    if (eRebranche && !eRebranche.cadre.isConnected) eRebranche.fenetre.document.body.append(eRebranche.cadre);
     try {
       const r = construirePage({ disque, racine, page, cache: cacheDonnees });
       const cle = `${racine}|${page}`;
@@ -18981,12 +19030,39 @@ function creerApercu(racineEl, { disque }) {
   observateur.observe(corps); // la console réduit le corps
 
   // --- Messages du cadre ------------------------------------------------------------------------
+  // Une page du projet peut envoyer des messages en boucle : au-delà d'un débit raisonnable, ils sont ignorés (et comptés).
+  const limiteur = creerLimiteDeDebit();
+  let bilanPlanifie = false;
+  function signalerIgnores() {
+    if (bilanPlanifie) return;
+    bilanPlanifie = true;
+    setTimeout(() => {
+      bilanPlanifie = false;
+      const n = limiteur.ignores();
+      if (n === 0) return;
+      limiteur.remettreAZero();
+      ajouterMessage('warn', A.messagesIgnores(n));
+    }, 1000);
+  }
+  function arreterPage(cadreFautif) {
+    cadreFautif.remove(); // détruit la page et ses scripts ; l'actualisation ou « Recharger » remettra un cadre neuf
+    if (cadreFautif === cadre) { cadreCharge = false; derniereCle = ''; }
+    limiteur.remettreAZero();
+    ajouterMessage('error', A.pageArretee);
+    basculerConsole(true);
+  }
   function surMessage(e) {
     const interne = cadre.contentWindow !== null && e.source === cadre.contentWindow;
     const externe = !interne && extOuverte() !== null && e.source === ext.cadre.contentWindow;
     if (!interne && !externe) return; // seulement les cadres de cet aperçu
     const m = e.data;
     if (typeof m !== 'object' || m === null || m.baydeck !== 'apercu' || typeof m.type !== 'string') return;
+    if (!limiteur.admettre()) {
+      signalerIgnores();
+      // Une page qui continue d'inonder l'IDE est arrêtée : son cadre est retiré (ce qui coupe le flot à la source).
+      if (limiteur.ignores() >= SEUIL_ARRET) arreterPage(interne ? cadre : ext.cadre);
+      return;
+    }
     // Le cadre de l'autre onglet n'est qu'un miroir : seuls son chargement, ses liens et ses feuilles de style comptent
     // (sa console, ses erreurs et son défilement doublonneraient ceux du panneau).
     if (externe) { if (m.type === 'charge') ext.charge = true; if (m.type !== 'naviguer' && m.type !== 'recharger') return; }
@@ -30514,10 +30590,36 @@ const DELAI_NODE_MS = 30000;
 
 /** `o` : les outils du shell (voir shell.js) + `executerNode(ent, options)` et `surInterruption(f)` fournis par le contexte de la commande. */
 function creerCommandeNode(o) {
-  const { T, disque, chemin, type, existe, lireOctets, env, exportes, cwd, executerNode, delaiMs = DELAI_NODE_MS } = o;
+  const { T, disque, chemin, type, existe, lireOctets, env, exportes, cwd, racine = '/', executerNode, delaiMs = DELAI_NODE_MS } = o;
   let avertiDansCeShell = false;
 
   const decodeur = new TextDecoder();
+
+  /**
+   * Le dossier que le script a le droit de voir et de modifier : LE PROJET où se trouve le terminal (premier dossier du chemin courant),
+   * jamais le reste du disque (les autres projets). Un terminal placé à la racine « / » retombe sur le projet de départ du shell.
+   * (Audit du 10 décembre 2026 : un script du projet `t` lisait, écrivait et supprimait dans le projet `autre`.)
+   */
+  const portee = () => {
+    const m = /^\/[^/]+/.exec(cwd());
+    return m ? m[0] : racine;
+  };
+  const dansPortee = (c, base) => base === '/' || c === base || c.startsWith(`${base}/`);
+  /**
+   * L'écriture reste-t-elle dans le projet APRÈS avoir suivi les liens symboliques (un lien `projet/l → /autre/f` ferait écrire ailleurs) ?
+   * Une suppression ne suit pas le dernier nom (elle retire le lien lui-même) : on regarde le dossier qui le contient.
+   */
+  const ecritureAutorisee = (c, op, base) => {
+    if (!dansPortee(c, base)) return false;
+    try {
+      if (op === 'supprimer') {
+        const i = c.lastIndexOf('/');
+        return dansPortee(disque.cheminReel(i <= 0 ? '/' : c.slice(0, i)), base);
+      }
+      return dansPortee(disque.cheminReel(c), base);
+    } catch { return false; }
+  };
+
   const noyau = {
     async node(ctx) {
       const args = [...ctx.args];
@@ -30558,7 +30660,8 @@ function creerCommandeNode(o) {
         eval_ = 'e';
       }
       // la copie du disque : les fichiers et les dossiers, avec leur contenu
-      const instantane = disque.tout().map((n) => ({ chemin: n.chemin, type: n.type, contenu: n.contenu, modifie: n.modifie }));
+      const base = portee();
+      const instantane = disque.tout(base).map((n) => ({ chemin: n.chemin, type: n.type, contenu: n.contenu, modifie: n.modifie }));
       const environnement = {};
       for (const [k, v] of env) if (exportes.has(k) && k !== '?') environnement[k] = v;
       if (!avertiDansCeShell) { avertiDansCeShell = true; ctx.io.err(`${T.node.avertissement}\n`); }
@@ -30586,6 +30689,7 @@ function creerCommandeNode(o) {
           try {
             const c = normaliser(w.chemin);
             if (c === '/') continue;
+            if (!ecritureAutorisee(c, w.op, base)) { ctx.err(T.node.ecritureRefusee(w.chemin, T.node.horsProjet)); if (ctx.code === 0) ctx.code = 1; continue; }
             if (w.op === 'supprimer') { if (disque.existe(c)) await disque.supprimer(c); } else if (w.op === 'dossier') { if (!disque.existe(c)) await disque.creerDossier(c); } else if (w.op === 'fichier' && w.contenu instanceof Uint8Array) {
               if (disque.type(c) === 'dossier') await disque.supprimer(c);
               await disque.ecrire(c, w.contenu);
@@ -33244,7 +33348,7 @@ function creerShell(optionsShell) {
     lancerLigne: (texte, io) => interprete.executerLigne(texte, io),
   };
   Object.assign(commandes, creerCommandesTexte(outils), creerCommandesFichiers(outils), creerCommandesArchives(outils), creerFind(outils), creerAwk(outils), creerCommandesLiens({ ...outils, masque: () => umaskShell }), creerCommandesGnu(outils), creerCommandesGnuTexte(outils), creerCommandesDd(outils), creerCommandesEtat(outils), creerNumfmt(outils));
-  if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
+  if (executerNode) Object.assign(commandes, creerCommandeNode({ ...outils, exportes, racine, cwd: () => cwd, texteErreurDisque, executerNode, delaiMs: delaiNodeMs }));
 
   async function copier(nomCmd, ctx, deplacer) {
     const o = options(nomCmd, ctx.args, ['r', 'R', 'f', 'L', 'P', 'd', 'a', 'p', 's', 'l', 'v', 'n'], [], ctx);

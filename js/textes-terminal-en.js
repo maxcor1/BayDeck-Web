@@ -157,6 +157,7 @@ export const terminalEn = {
     avertissement: 'BayDeck: node runs this script in an isolated frame (no network; it only sees the project files). This message is shown once per terminal.',
     delai: (s) => `node: the script ran longer than ${s} s and was stopped (its file changes are lost)`,
     impossible: (m) => `node: cannot run the script in this browser${m ? ` (${m})` : ''}`,
+    horsProjet: 'outside the project',
     ecritureRefusee: (c, m) => `node: ${c}: write refused: ${m}`,
   },
   archives: {

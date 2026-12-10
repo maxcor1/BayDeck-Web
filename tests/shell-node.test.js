@@ -130,6 +130,45 @@ test('node : les écritures reçues du Worker sont revérifiées (chemins hors d
   assert.equal(r.code, 1); assert.match(r.erreur, /écriture refusée/);
 });
 
+test('node : le script ne voit que son projet (audit du 10 décembre 2026 : il lisait les autres projets)', async () => {
+  const { d, sh } = await monter({ 'a.txt': 'A' });
+  await d.ecrire('/q/secret.txt', 'SECRET');
+  const r = await sh.executer(`node -e "console.log(require('fs').readdirSync('/').join(), require('fs').existsSync('/q/secret.txt'))"`);
+  assert.equal(sans(r.sortie), 'p false\n');
+  // un terminal placé dans un autre projet voit CE projet-là, et plus le premier
+  await sh.executer('cd /q');
+  const r2 = await sh.executer(`node -e "console.log(require('fs').readdirSync('/').join(), require('fs').readFileSync('/q/secret.txt', 'utf8'))"`);
+  assert.equal(sans(r2.sortie), 'q SECRET\n');
+  const r3 = await sh.executer(`node -e "console.log(require('fs').existsSync('/p/a.txt'))"`);
+  assert.equal(sans(r3.sortie), 'false\n');
+});
+
+test('node : les écritures hors du projet sont refusées, liens symboliques compris', async () => {
+  const faux = () => ({ promesse: Promise.resolve({ code: 0, ecritures: [
+    { op: 'fichier', chemin: '/q/pirate.txt', contenu: new Uint8Array([1]) },
+    { op: 'supprimer', chemin: '/q/secret.txt' },
+    { op: 'dossier', chemin: '/q/nouveau' },
+    { op: 'fichier', chemin: '/p/lien-fichier', contenu: new Uint8Array([88]) }, // un lien vers /q/secret.txt
+    { op: 'fichier', chemin: '/p/lien-dossier/neuf.txt', contenu: new Uint8Array([89]) }, // un lien vers le dossier /q
+    { op: 'fichier', chemin: '/p/propre.txt', contenu: new Uint8Array([111]) },
+    { op: 'supprimer', chemin: '/p/lien-supprimable' }, // supprimer un lien ne touche pas sa cible
+  ] }), arreter() {} });
+  const { d, sh } = await monter({}, { shell: { executerNode: faux } });
+  await d.ecrire('/q/secret.txt', 'SECRET');
+  await d.creerLien('/q/secret.txt', '/p/lien-fichier');
+  await d.creerLien('/q', '/p/lien-dossier');
+  await d.creerLien('/q/secret.txt', '/p/lien-supprimable');
+  const r = await sh.executer('node -e 1');
+  assert.equal(d.lireTexte('/q/secret.txt'), 'SECRET', 'le secret est intact');
+  assert.equal(d.existe('/q/pirate.txt'), false);
+  assert.equal(d.existe('/q/nouveau'), false);
+  assert.equal(d.existe('/q/neuf.txt'), false, 'pas d’écriture à travers un lien de dossier');
+  assert.equal(d.existe('/p/lien-supprimable'), false, 'le lien lui-même peut être supprimé');
+  assert.equal(d.lireTexte('/p/propre.txt'), 'o', 'une écriture dans le projet passe');
+  assert.equal(r.code, 1);
+  assert.equal((r.erreur.match(/écriture refusée : en dehors du projet/g) ?? []).length, 5);
+});
+
 test('node : un cadre qui ne démarre pas donne un message clair', async () => {
   const { sh } = await monter({}, { shell: { executerNode: () => ({ promesse: Promise.resolve({ erreur: 'Worker bloqué' }), arreter() {} }) } });
   const r = await sh.executer('node -e 1'); assert.equal(r.code, 1); assert.match(r.erreur, /impossible d’exécuter.*Worker bloqué/);

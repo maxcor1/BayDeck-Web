@@ -547,6 +547,8 @@ export const en = {
     suivante: 'Next page',
     reglages: 'Preview settings',
     ouvrirOnglet: 'Open the preview in a new tab (it follows your changes as long as this BayDeck tab stays open)',
+    pageArretee: 'The page keeps sending messages: it was stopped. “Reload” starts it again.',
+    messagesIgnores: (n) => `${n} message${n > 1 ? 's' : ''} from the page ignored: it sends too many, too fast.`,
     ongletBloque: 'The browser blocked the new tab: allow pop-ups for this site, then try again.',
     titreOnglet: (page) => `Preview: ${page}`,
     tailleAdaptee: 'Size fitted to the panel',
