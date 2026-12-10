@@ -394,6 +394,7 @@ div.diagnostic:hover { background: transparent; }
 .projets-grille { display: grid; grid-template-columns: repeat(auto-fill, 240px); gap: 22px 22px; }
 .projets-grille[hidden], .accueil-exemples[hidden], .accueil-rien[hidden], .accueil-ligne[hidden], .accueil-message[hidden] { display: none; }
 .projet { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; background: var(--panneau); border: 1px solid var(--bordure); }
+.projet { cursor: pointer; }
 .projet:hover { background: var(--releve); }
 .projet-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .projet-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; text-align: left; font-size: 15px; background: none; border: 0; cursor: pointer; }
@@ -412,6 +413,7 @@ div.diagnostic:hover { background: transparent; }
 .accueil-exemples { margin-top: 30px; }
 .accueil-exemples h3 { margin: 0 0 4px; font-size: 18px; font-weight: 400; }
 .accueil-exemples .aide { margin: 0 0 14px; color: var(--discret); }
+.accueil-exemples-liste { display: flex; flex-wrap: wrap; gap: 12px; }
 .exemple { display: flex; flex-direction: column; gap: 3px; width: 280px; padding: 14px; text-align: left; background: var(--panneau); border: 1px solid var(--bordure); cursor: pointer; }
 .exemple:hover { background: var(--survol); border-color: var(--accent); }
 .exemple small { color: var(--discret); }

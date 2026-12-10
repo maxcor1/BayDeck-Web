@@ -38,6 +38,8 @@ test('aucun texte vide ; l’anglais n’est pas une copie du français (sauf no
     'app.nom', 'app.badge', 'fenetres.terminal', 'fenetres.diagnostics', 'disposition.liste.web.nom',
     'langue.code', 'fenetres.git', 'dialogues.valider', 'editeur.encodage', 'editeur.ligneColonne', 'diagnostics.titre', 'editeur.langues.html', 'editeur.langues.css', 'editeur.langues.json', 'editeur.langues.md', 'editeur.langues.js', 'recherche.casseCourt', 'apercu.appareils.mobile', 'suggestions.genres.global', 'suggestions.genres.type', 'suggestions.genres.section', 'apercu.console', 'apercu.niveaux.log', 'apercu.niveaux.info', 'terminal.titre', 'terminal.interrompu', 'terminal.aide.commandes.sleep', 'terminal.aide.commandes.date', 'terminal.aide.commandes.stat', 'terminal.aide.commandes.du', 'terminal.aide.commandes.tree', 'terminal.aide.commandes.printf', 'terminal.aide.commandes.type', // termes techniques ou identiques
   ]);
+  // Les noms de langages des exemples de départ sont des noms propres.
+  for (const id of ['javascript', 'typescript', 'python', 'c', 'cpp', 'java', 'csharp', 'go', 'rust', 'php']) identiquesAutorises.add(`accueil.exemplesListe.${id}.titre`);
   for (const c of cles(fr)) {
     const a = lire(fr, c);
     const b = lire(en, c);

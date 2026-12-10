@@ -164,6 +164,8 @@ try {
     assert.equal(await evaluer('document.querySelector("[data-action=cloner]").disabled'), false, 'le bouton Cloner est actif');
     assert.equal(await evaluer('document.querySelectorAll(".projet").length'), 0);
     assert.equal(await evaluer('!!document.querySelector(".exemple[data-exemple=site]")'), true);
+    assert.deepEqual(await evaluer('[...document.querySelectorAll(".exemple")].map((b) => b.dataset.exemple)'), ['site', 'javascript', 'typescript', 'python', 'c', 'cpp', 'java', 'csharp', 'go', 'rust', 'php', 'shell']);
+    assert.ok((await evaluer('[...document.querySelectorAll(".exemple")].every((b) => b.querySelector("strong").textContent && b.querySelector("small").textContent)')), 'chaque exemple a un titre et une description');
     await capture('accueil-vide');
   });
 
@@ -3399,6 +3401,32 @@ try {
     assert.equal(await texteDe('.accueil-compte'), '1 projet(s)');
     assert.equal(await evaluer('document.querySelector(".exemple")'), null, 'plus d’exemples quand il y a un projet');
     await capture('accueil-projets');
+  });
+
+  await essai('accueil : toute la carte du projet est cliquable (infos, marge), sauf le bouton « … » qui ouvre son menu sans ouvrir le projet', async () => {
+    // 1. les informations (ni le nom, ni la vignette)
+    await cliquer('.projet[data-projet="mon-site"] .projet-infos');
+    await pause(200);
+    assert.equal(await evaluer('location.hash'), '#projet/mon-site', 'clic sur les infos');
+    await cliquer('#titre');
+    await pause(200);
+    // 2. la marge de la carte (le bord, hors de tout bouton)
+    const p = await evaluer('(() => { const r = document.querySelector(\'.projet[data-projet="mon-site"]\').getBoundingClientRect(); return { x: r.left + 4, y: r.top + r.height - 4 }; })()');
+    assert.equal(await evaluer(`document.elementFromPoint(${p.x}, ${p.y}).classList.contains('projet')`), true, 'le point visé est bien la carte elle-même');
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 });
+    await pause(200);
+    assert.equal(await evaluer('location.hash'), '#projet/mon-site', 'clic sur la marge de la carte');
+    await cliquer('#titre');
+    await pause(200);
+    // 3. le bouton « … » ouvre le menu mais n'ouvre pas le projet
+    await cliquer('.projet[data-projet="mon-site"] .projet-menu');
+    await pause(150);
+    assert.equal(await evaluer('location.hash'), '', 'le menu du projet n’ouvre pas le projet');
+    assert.equal(await evaluer('!!document.querySelector(".menu")'), true, 'le menu est ouvert');
+    await evaluer('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+    await pause(100);
   });
 
   await essai('recherche de projet : filtre, compte « 0 sur 1 », message, puis retour', async () => {

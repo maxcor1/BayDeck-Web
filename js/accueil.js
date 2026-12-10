@@ -8,7 +8,7 @@ import { demanderNom, confirmer } from './dialogues.js';
 import { ouvrirMenu } from './menu.js';
 import { telecharger } from './explorateur.js';
 import { ICONES } from './icones.js';
-import { creerExemple } from './exemple.js';
+import { creerExemple, EXEMPLES } from './exemple.js';
 import { T, texteErreur } from './textes.js';
 import { listerProjets, filtrerProjets, texteOuverture, teintes, initiale, nomLibre, entreesDepuisFichiers } from './projets.js';
 
@@ -233,7 +233,6 @@ export function creerAccueil(racine, api) {
     nom.type = 'button';
     nom.title = projet.nom;
     nom.setAttribute('aria-label', A.ouvrirProjet(projet.nom));
-    nom.addEventListener('click', () => api.ouvrirProjet(projet.nom));
     const menu = el('button', 'bouton-icone projet-menu');
     menu.type = 'button';
     menu.innerHTML = ICONES.plus3;
@@ -254,13 +253,14 @@ export function creerAccueil(racine, api) {
     vignette.style.setProperty('--h1', String(h1));
     vignette.style.setProperty('--h2', String(h2));
     vignette.append(el('span', 'projet-lettre', initiale(projet.nom)));
-    vignette.addEventListener('click', () => api.ouvrirProjet(projet.nom));
     const infos = el('p', 'projet-infos');
     infos.append(
       el('span', '', A.elements(projet.elements)),
       el('span', '', texteOuverture(projet.ouvert, api.maintenant(), A.ouvert)),
     );
     c.append(tete, vignette, infos);
+    // Toute la carte ouvre le projet (le nom, la vignette, les infos, le vide autour) ; seul le bouton « … » a son propre rôle.
+    c.addEventListener('click', (ev) => { if (!ev.target.closest('.projet-menu')) api.ouvrirProjet(projet.nom); });
     return c;
   }
 
@@ -279,14 +279,18 @@ export function creerAccueil(racine, api) {
     exemples.replaceChildren();
     if (tous.length === 0) {
       exemples.append(el('h3', '', A.exemplesTitre), el('p', 'aide', A.exemplesAide));
-      const e = el('button', 'exemple');
-      e.type = 'button';
-      e.dataset.exemple = 'site';
-      e.append(el('strong', '', A.exempleSite), el('small', '', A.exempleSiteAide));
-      e.addEventListener('click', async () => {
-        try { api.ouvrirProjet(await creerExemple(disque, 'site', (d, base) => nomLibre(d, base))); } catch (err) { direErreur(err); }
-      });
-      exemples.append(e);
+      const liste = el('div', 'accueil-exemples-liste');
+      for (const id of Object.keys(EXEMPLES)) {
+        const e = el('button', 'exemple');
+        e.type = 'button';
+        e.dataset.exemple = id;
+        e.append(el('strong', '', A.exemplesListe[id].titre), el('small', '', A.exemplesListe[id].aide));
+        e.addEventListener('click', async () => {
+          try { api.ouvrirProjet(await creerExemple(disque, id, (d, base) => nomLibre(d, base))); } catch (err) { direErreur(err); }
+        });
+        liste.append(e);
+      }
+      exemples.append(liste);
     }
   }
 
