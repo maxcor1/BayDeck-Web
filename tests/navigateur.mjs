@@ -298,11 +298,20 @@ try {
     assert.equal(await evaluer('document.documentElement.dataset.theme'), 'minuit', `au centre de la carte : ${dessus}`);
     assert.equal(await evaluer('getComputedStyle(document.body).backgroundColor'), 'rgb(11, 16, 32)');
     await capture('themes-minuit');
+    // Le logo (une image) suit l'accent du thème : teinte tournée, halo de la couleur d'accent, aucune tuile sur un thème sombre.
+    assert.equal(await evaluer('document.querySelector("#barre .titre-logo img.logo-marque").naturalWidth'), 192, 'le logo est chargé');
+    assert.equal(await evaluer('getComputedStyle(document.documentElement).getPropertyValue("--logo-teinte").trim()'), '-3deg');
+    assert.equal(await evaluer('getComputedStyle(document.documentElement).getPropertyValue("--logo-halo").trim()'), 'rgb(95, 155, 255)');
+    assert.match(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo img")).filter'), /hue-rotate\(-3deg\).*drop-shadow/);
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo")).backgroundColor'), 'rgba(0, 0, 0, 0)');
     await pause(300);
     assert.equal((await reglages()).theme, 'minuit');
     await cliquer('.carte[data-theme="clair"]');
     assert.equal(await evaluer('getComputedStyle(document.body).backgroundColor'), 'rgb(244, 247, 250)');
     await capture('themes-clair');
+    // Thème clair : le logo est posé sur une petite tuile sombre (le néon ne se voit que sur du sombre).
+    assert.equal(await evaluer('getComputedStyle(document.querySelector("#barre .titre-logo")).backgroundColor'), 'rgb(11, 16, 32)');
+    assert.equal(await evaluer('getComputedStyle(document.documentElement).getPropertyValue("--logo-teinte").trim()'), '-58deg');
   });
 
   await essai('réglages : une disposition prête à l’emploi se rapplique (Concentration masque l’aperçu)', async () => {

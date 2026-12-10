@@ -1,3 +1,5 @@
+import { LOGO_PNG } from './logo-donnees.js';
+
 // Icônes dessinées en SVG (aucun caractère décoratif : ils s'affichent mal selon les polices).
 const svg = (corps, taille = 16) =>
   `<svg viewBox="0 0 16 16" width="${taille}" height="${taille}" fill="none" stroke="currentColor" ` +
@@ -33,7 +35,8 @@ export const ICONES = {
   plus: svg('<path d="M8 3v10M3 8h10"/>', 14),
   globe: svg('<circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c-2 2-2.75 4-2.75 6.25S6 12.25 8 14.25c2-2 2.75-4 2.75-6.25S10 3.75 8 1.75Z"/>', 18),
   plus3: svg('<circle cx="3.5" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/>', 18),
-  logo: `<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true" focusable="false"><path d="M6 14 38 4 30 34Z" fill="#6bdcb7"/><path d="M30 34 38 4 58 24Z" fill="#85b1ff"/><path d="M6 14 30 34 22 58Z" fill="#46a98a"/></svg>`,
+  // Le logo : une image (voir icones/logo.png), teintée par le thème (variables --logo-* posées par appliquerTheme).
+  logo: `<img class="logo-marque" src="${LOGO_PNG}" width="192" height="143" alt="" aria-hidden="true" draggable="false">`,
   // un aimant en fer à cheval : le U (atténué) et ses deux pôles (les bouts, pleins) séparés du corps par un petit vide
   aimant: svg('<path d="M4.25 6.25v2.25a3.75 3.75 0 0 0 7.5 0V6.25" stroke-width="3.2" stroke-linecap="butt" opacity=".5"/><path d="M4.25 1.5v3.25M11.75 1.5v3.25" stroke-width="3.2" stroke-linecap="butt"/>', 20),
 };

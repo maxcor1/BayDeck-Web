@@ -63,13 +63,13 @@ export function construire() {
     .replace(/<!--/g, '<\\!--');
   const css = lire('css/style.css');
   if (/<\/style/i.test(css)) throw new Error('le CSS contient </style');
-  const icone = `data:image/svg+xml,${encodeURIComponent(lire('icones/devstation.svg').trim())}`;
+  const icone = `data:image/png;base64,${fs.readFileSync(path.join(racine, 'icones/devstation.png')).toString('base64')}`;
   let html = lire('index.html');
   const remplacer = (motif, par) => {
     if (!motif.test(html)) throw new Error(`motif introuvable dans index.html : ${motif}`);
     html = html.replace(motif, () => par);
   };
-  remplacer(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icone}" type="image/svg+xml">`);
+  remplacer(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icone}" type="image/png">`);
   remplacer(/<link rel="stylesheet" href="css\/style\.css">/, `<style>\n${css}</style>`);
   // L'avertissement « il faut servir la page » n'a plus lieu d'être : ce fichier marche depuis file://.
   remplacer(/\s*<script>\s*\/\/ Ouverte en double-cliquant[\s\S]*?<\/script>/, '');

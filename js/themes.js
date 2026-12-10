@@ -77,6 +77,27 @@ export function contraste(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 
+/** Teinte (0 à 360°) d'une couleur [r, g, b]. */
+export function teinte([r, g, b]) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max === min) return 0;
+  const d = max - min;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+/** Teinte moyenne du logo (image violet, bleu, cyan) : sert de point de départ pour le teindre aux couleurs du thème. */
+export const TEINTE_DU_LOGO = 221;
+
+/** De combien de degrés tourner les couleurs du logo pour qu'elles suivent l'accent du thème (de -180 à 180). */
+export function rotationLogo(accent) {
+  return ((Math.round(teinte(accent) - TEINTE_DU_LOGO) + 540) % 360) - 180;
+}
+
+/** Le fond de la petite tuile derrière le logo sur les thèmes clairs : le néon ne se voit que sur du sombre. */
+export const FOND_TUILE_LOGO = 'rgb(11, 16, 32)';
+
 const NOMS_VARIABLES = {
   fond: '--fond', panneau: '--panneau', surface: '--surface', releve: '--releve', survol: '--survol',
   bordure: '--bordure', texte: '--texte', discret: '--discret', accent: '--accent',
@@ -89,6 +110,12 @@ export function appliquerTheme(racine, theme) {
   for (const [cle, variable] of Object.entries(NOMS_VARIABLES)) {
     racine.style.setProperty(variable, css(theme.couleurs[cle]));
   }
+  // Le logo (une image) est teinté par un filtre CSS qui suit l'accent du thème, avec un halo néon de la même couleur ;
+  // sur un thème clair, il est posé sur une petite tuile sombre.
+  racine.style.setProperty('--logo-teinte', `${rotationLogo(theme.couleurs.accent)}deg`);
+  racine.style.setProperty('--logo-halo', css(theme.couleurs.accent));
+  racine.style.setProperty('--logo-fond', theme.sombre ? 'transparent' : FOND_TUILE_LOGO);
+  racine.style.setProperty('--logo-marge', theme.sombre ? '0px' : '3px 4px');
   racine.dataset.theme = theme.id;
   racine.style.colorScheme = theme.sombre ? 'dark' : 'light';
 }

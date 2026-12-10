@@ -29,11 +29,13 @@ button { font: inherit; color: inherit; }
 .barre[hidden], main[hidden] { display: none; }
 #barre-accueil { height: 64px; background: var(--fond); border-bottom: 0; position: relative; justify-content: flex-end; }
 .barre-accueil-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-#logo-accueil svg { width: 34px; height: 34px; display: block; }
+#logo-accueil, .titre-logo { display: inline-flex; align-items: center; background: var(--logo-fond, transparent); padding: var(--logo-marge, 0); border-radius: 9px; }
+.logo-marque { display: block; width: auto; filter: hue-rotate(var(--logo-teinte, 0deg)) drop-shadow(0 0 4px var(--logo-halo, transparent)); }
+#logo-accueil .logo-marque { height: 40px; }
 #titre-accueil { margin: 0; font-size: 32px; font-weight: 400; }
 .titre { display: inline-flex; align-items: center; gap: 8px; padding: 2px 6px; background: transparent; border: 1px solid transparent; font-size: 18px; white-space: nowrap; cursor: pointer; }
 .titre:hover { background: var(--survol); }
-.titre-logo svg { width: 22px; height: 22px; display: block; }
+.titre-logo .logo-marque { height: 26px; }
 .badge-ide { padding: 1px 7px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--accent); background: var(--accent-sombre); border: 1px solid var(--accent); }
 #fenetres-barre { display: flex; gap: 4px; flex: 1; justify-content: center; flex-wrap: wrap; min-width: 0; }
 .outils-droite { display: flex; gap: 4px; align-items: center; }
