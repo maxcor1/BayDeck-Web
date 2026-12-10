@@ -101,6 +101,7 @@ export const terminalEn = {
       trop: 'too many background jobs at once',
     },
     lectureSeule: (n) => `${n}: readonly variable`,
+    substitutionTropLongue: 'pattern substitution too long: text or pattern too large (stopped so the page does not freeze)',
     nonLie: (n) => `${n}: unbound variable`,
     parametreVide: (n, m) => `${n}: ${m || 'parameter null or not set'}`,
     recursion: 'recursion or nesting too deep',

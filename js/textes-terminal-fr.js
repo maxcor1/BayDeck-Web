@@ -101,6 +101,7 @@ export const terminalFr = {
       trop: 'trop de tâches de fond en même temps',
     },
     lectureSeule: (n) => `${n} : variable en lecture seule`,
+    substitutionTropLongue: 'substitution de motif trop longue : texte ou motif trop grand (arrêtée pour ne pas bloquer la page)',
     nonLie: (n) => `${n} : variable non définie`,
     parametreVide: (n, m) => `${n} : ${m || 'paramètre vide ou non défini'}`,
     recursion: 'récursion ou imbrication trop profonde',

@@ -153,3 +153,14 @@ test('performance : lignes pathologiques de 50 000 caractères analysées en moi
     assert.ok(performance.now() - debut < 500, `${langue} : ${(performance.now() - debut).toFixed(0)} ms`);
   }
 });
+
+test('diagnostics Ruby : une très longue ligne de « if » ne coûte pas un temps quadratique (audit du 10 décembre 2026)', async () => {
+  const { analyser } = await import('../js/diagnostics.js');
+  const t0 = performance.now();
+  analyser('if ('.repeat(75000), 'rb');
+  assert.ok(performance.now() - t0 < 3000, `${Math.round(performance.now() - t0)} ms`);
+  // le comportement normal est conservé : « if » en début de ligne ouvre un bloc, un modificateur non
+  const ok = analyser('x = 1 if y\nif z\n  puts 1\nend\n', 'rb');
+  assert.deepEqual(ok.map((p) => p.code ?? p.id ?? p.regle), []);
+  assert.equal(analyser('if z\n  puts 1\n', 'rb').length, 1, 'un « end » manquant est signalé');
+});

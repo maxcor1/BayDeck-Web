@@ -4532,6 +4532,7 @@ const terminalFr = {
       trop: 'trop de tâches de fond en même temps',
     },
     lectureSeule: (n) => `${n} : variable en lecture seule`,
+    substitutionTropLongue: 'substitution de motif trop longue : texte ou motif trop grand (arrêtée pour ne pas bloquer la page)',
     nonLie: (n) => `${n} : variable non définie`,
     parametreVide: (n, m) => `${n} : ${m || 'paramètre vide ou non défini'}`,
     recursion: 'récursion ou imbrication trop profonde',
@@ -6201,6 +6202,7 @@ const terminalEn = {
       trop: 'too many background jobs at once',
     },
     lectureSeule: (n) => `${n}: readonly variable`,
+    substitutionTropLongue: 'pattern substitution too long: text or pattern too large (stopped so the page does not freeze)',
     nonLie: (n) => `${n}: unbound variable`,
     parametreVide: (n, m) => `${n}: ${m || 'parameter null or not set'}`,
     recursion: 'recursion or nesting too deep',
@@ -8191,6 +8193,9 @@ class Disque {
   nombre() {
     return this.noeuds.size;
   }
+
+  /** Y a-t-il la place pour ajouter ces octets et ces éléments ? Lève l'erreur « disque plein / trop de fichiers » sinon, sans rien changer (copies en plusieurs fois, « tout ou rien »). */
+  verifierPlace(ajoutOctets, ajoutNoeuds) { this.#verifierLimites(ajoutOctets, ajoutNoeuds); }
 
   #verifierLimites(ajoutOctets, ajoutNoeuds) {
     if (this.noeuds.size + ajoutNoeuds > LIMITES.nombre) throw new ErreurDisque('taille', 'trop de fichiers', { motif: 'nombre' });
@@ -12158,6 +12163,25 @@ function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [], opts =
 // ------------------------------------------------------------------------------------- Markdown
 function colorerMd(t, d0 = 0, f0 = t.length, sortie = []) {
   let i = d0;
+  // Un élément « en ligne » (code, lien, gras, commentaire) qui s'étend sur plus de FENETRE caractères n'est pas coloré : sans cette borne,
+  // chaque marque non fermée relisait toute la ligne et un fichier de 300 Ko de « **a » mettait plus de 2 minutes (audit du 10 décembre 2026).
+  const FENETRE = 600;
+  /** Première occurrence de `marque` dans [depuis, min(borne, origine + FENETRE)) ; -1 sinon. */
+  const cherche = (marque, depuis, origine, borne) => {
+    const lim = Math.min(borne, origine + FENETRE + marque.length);
+    if (depuis >= lim) return -1;
+    const k = t.substring(depuis, lim).indexOf(marque);
+    return k < 0 ? -1 : depuis + k;
+  };
+  /** Première marque de gras / italique fermante (non précédée d'une espace) dans la même fenêtre. */
+  const fermeEmphase = (marque, depuis, origine, borne) => {
+    const lim = Math.min(borne, origine + FENETRE + marque.length);
+    const c = marque[0];
+    for (let k = depuis; k + marque.length <= lim; k++) {
+      if (t[k] === c && (marque.length === 1 || t[k + 1] === c) && t[k - 1] !== ' ' && t[k - 1] !== '\n') return k;
+    }
+    return -1;
+  };
 
   /** Éléments « en ligne » d'une ligne [a, b). */
   function enLigne(a, b) {
@@ -12168,21 +12192,21 @@ function colorerMd(t, d0 = 0, f0 = t.length, sortie = []) {
       if (c === '`') {
         let n = 1; while (t[j + n] === '`') n++;
         const marque = '`'.repeat(n);
-        const fin = t.indexOf(marque, j + n);
+        const fin = cherche(marque, j + n, j, b);
         if (fin >= 0 && fin + n <= b) { ajouter(sortie, j, fin + n, 'code'); j = fin + n; continue; }
         j += n; continue;
       }
       if (c === '<') {
-        if (t.startsWith('<\!--', j)) { const fin = t.indexOf('-->', j); if (fin >= 0 && fin + 3 <= b) { ajouter(sortie, j, fin + 3, 'commentaire'); j = fin + 3; continue; } }
+        if (t.startsWith('<\!--', j)) { const fin = cherche('-->', j, j, b); if (fin >= 0 && fin + 3 <= b) { ajouter(sortie, j, fin + 3, 'commentaire'); j = fin + 3; continue; } }
         const m = /^<(https?:\/\/|mailto:)[^\s<>]*>/.exec(t.slice(j, Math.min(b, j + 300)));
         if (m) { ajouter(sortie, j, j + m[0].length, 'lien'); j += m[0].length; continue; }
         j++; continue;
       }
       if (c === '[' || (c === '!' && t[j + 1] === '[')) {
         const debutCrochet = c === '!' ? j + 1 : j;
-        const fermeture = t.indexOf(']', debutCrochet + 1);
+        const fermeture = cherche(']', debutCrochet + 1, j, b);
         if (fermeture >= 0 && fermeture < b && t[fermeture + 1] === '(') {
-          const parenthese = t.indexOf(')', fermeture + 2);
+          const parenthese = cherche(')', fermeture + 2, j, b);
           if (parenthese >= 0 && parenthese < b) {
             ajouter(sortie, j, fermeture + 1, 'lien');
             ajouter(sortie, fermeture + 2, parenthese, 'chaine');
@@ -12197,8 +12221,7 @@ function colorerMd(t, d0 = 0, f0 = t.length, sortie = []) {
         const apres = t[j + marque.length];
         const avant = j > a ? t[j - 1] : ' ';
         if (apres !== undefined && apres !== ' ' && apres !== '\n' && !(c === '_' && /[\p{L}\p{N}]/u.test(avant))) {
-          let fin = t.indexOf(marque, j + marque.length);
-          while (fin >= 0 && fin < b && (t[fin - 1] === ' ' || t[fin - 1] === '\n')) fin = t.indexOf(marque, fin + 1);
+          const fin = fermeEmphase(marque, j + marque.length, j, b);
           if (fin >= 0 && fin + marque.length <= b && fin > j + marque.length) {
             ajouter(sortie, j, fin + marque.length, double ? 'gras' : 'italique');
             j = fin + marque.length; continue;
@@ -12997,9 +13020,11 @@ function analyserRuby(m, problemes) {
       }
       if (['if', 'unless', 'while', 'until'].includes(mot)) {
         // modificateur (« x if y ») : ne ferme pas de bloc ; bloc seulement en début de ligne ou après « = »
-        const avant = texte.slice(0, r.index).trim();
-        if (!(avant === '' || /[=(,]$/.test(avant) || /^(return|puts|print)$/.test(avant))) return;
-        if (r.index !== debutLigne && !/[=]\s*$/.test(texte.slice(0, r.index))) return;
+        // (on ne regarde que les derniers caractères avant le mot : relire toute la ligne à chaque mot coûtait un temps quadratique sur une longue ligne)
+        const finAvant = texte.slice(Math.max(0, r.index - 40), r.index);
+        const motEnTete = r.index <= debutLigne + 7 && /^(return|puts|print)$/.test(texte.slice(0, r.index).trim());
+        if (!(r.index === debutLigne || /[=(,]$/.test(finAvant.trim()) || motEnTete)) return;
+        if (r.index !== debutLigne && !/[=]\s*$/.test(finAvant)) return;
       }
       pile.push({ mot, d: pos, ligne: l.d });
     });
@@ -18564,7 +18589,8 @@ function construirePage({ disque, racine, page, cache = null }) {
     if (b.type !== 'ouvre') continue;
     const original = source.slice(b.d, b.f);
     const attr = (nom) => b.attrs.find((a) => a.nom === nom);
-    const fermante = (nom) => balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === nom);
+    // La balise fermante qui suit (sans copier le tableau à chaque balise : audit, point B)
+    const fermante = (nom) => { for (let j = k + 1; j < balises.length; j++) if (balises[j].type === 'ferme' && balises[j].nom === nom) return balises[j]; return undefined; };
 
     if (b.nom === 'link') {
       const rel = (attr('rel')?.valeur ?? '').toLowerCase();
@@ -18646,8 +18672,12 @@ function construirePage({ disque, racine, page, cache = null }) {
   }
 
   // Application des remplacements, de la fin vers le début
-  let html = source;
-  for (const e of edits.sort((x, y) => y.d - x.d)) html = html.slice(0, e.d) + e.texte + html.slice(e.f);
+  // (en une seule passe : recopier le texte entier à chaque remplacement coûtait un temps quadratique)
+  const morceaux = [];
+  let fin = source.length;
+  for (const e of edits.sort((x, y) => y.d - x.d)) { morceaux.push(source.slice(e.f, fin), e.texte); fin = e.d; }
+  morceaux.push(source.slice(0, fin));
+  let html = morceaux.reverse().join('');
 
   // Insertion du script d'exécution : juste après <head>, ou <html>, ou le doctype (jamais avant : ce serait le mode « quirks »)
   const runtime = scriptDExecution(page.slice(racine.length + 1), fichiers);
@@ -18660,7 +18690,10 @@ function construirePage({ disque, racine, page, cache = null }) {
   for (const e of edits) if (e.f <= position) decalage += e.texte.length - (e.f - e.d);
   html = html.slice(0, position + decalage) + runtime + html.slice(position + decalage);
 
-  return { html, manquants, inseres: [...inseres], trop };
+  // Un même fichier manquant cité mille fois n'est signalé qu'une fois par page qui le cite (audit, point E)
+  const vus = new Set();
+  const manquantsUniques = manquants.filter((m) => { const cle = `${m.chemin}\u0000${m.depuis}`; if (vus.has(cle)) return false; vus.add(cle); return true; });
+  return { html, manquants: manquantsUniques, inseres: [...inseres], trop };
 }
 
 /**
@@ -22344,7 +22377,7 @@ function creerCommandesGnu(o) {
       if (s === null) return echec('output file suffixes exhausted');
       const nom = `${prefixe}${s}${g.ajout ?? ''}`;
       if (g.verbeux) ctx.out(`creating file ${citerToujours(nom)}\n`);
-      try { await disque.ecrire(chemin(nom), m); } catch (e) { return echec(`${citer(nom)}: ${texteDisque(e)}`); }
+      try { await disque.ecrire(chemin(nom), m, { creerParents: false }); } catch (e) { return echec(`${citer(nom)}: ${texteDisque(e)}`); }
       i++;
     }
   }
@@ -26513,6 +26546,39 @@ function evaluerCondition(items, h) {
 }
 return { ErreurTest, evaluerTest, evaluerCondition };
 };
+__defs['js/motif-lineaire.js'] = () => {
+// Un motif de joker (« * », « ? », classes, caractères) testé SANS expression régulière contenant « .* ».
+// Avec une expression régulière, « a*a*a*a*a*a*b » sur un nom long demande un temps qui croît comme la puissance du nombre d'étoiles
+// (plus de 60 s sur 200 noms de 240 caractères : audit du 10 décembre 2026, point I). Ici : une seule reprise en arrière par étoile,
+// donc au pire (longueur du texte) × (longueur du motif).
+//
+// `elements` : { c: 'x' } un caractère, { q: true } « ? », { cl: RegExp } une classe, { etoile: true, horsBarre?: true } « * ».
+// `horsBarre` : l'étoile (et « ? ») ne franchit jamais un « / » (noms de fichiers) ; sinon tout est permis (comme fnmatch sans FNM_PATHNAME).
+
+/** @returns {{ test(texte: string): boolean }} */
+function motifLineaire(elements, { nocase = false, horsBarre = false } = {}) {
+  // Plusieurs étoiles de suite valent une seule étoile
+  const el = [];
+  for (const e of elements) { if (e.etoile && el.at(-1)?.etoile) continue; el.push(e); }
+  const meme = nocase ? (a, b) => a === b || a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
+  const un = (e, ch) => (e.q ? !(horsBarre && ch === '/') : e.cl ? e.cl.test(ch) : meme(e.c, ch));
+  return {
+    test(t) {
+      const n = t.length; const m = el.length;
+      let i = 0; let k = 0; let etoileK = -1; let reprise = 0;
+      while (i < n) {
+        if (k < m && el[k].etoile) { etoileK = k++; reprise = i; }
+        else if (k < m && un(el[k], t[i])) { i++; k++; }
+        else if (etoileK >= 0 && !(horsBarre && t[reprise] === '/')) { k = etoileK + 1; i = ++reprise; }
+        else return false;
+      }
+      while (k < m && el[k].etoile) k++;
+      return k === m;
+    },
+  };
+}
+return { motifLineaire };
+};
 __defs['js/shell-deparse.js'] = () => {
 // Le texte d'une fonction comme bash l'écrit (« declare -f f », « type f », « set ») : on reconstruit la forme normalisée de bash (print_cmd.c) à partir de
 // l'arbre : retraits de 4 espaces, « ; » entre les commandes, « elif » devenu « else if », « for … ; do » sur deux lignes… Les mots gardent leur écriture d'origine.
@@ -27466,6 +27532,7 @@ const { evaluerTest, evaluerCondition, ErreurTest } = __m('js/shell-test.js');
 const { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, citerAnsiC, aControle, ErreurTexte } = __m('js/shell-texte.js');
 const { decoderBrut } = __m('js/texte.js');
 const { ErreurDisque } = __m('js/disque.js');
+const { motifLineaire } = __m('js/motif-lineaire.js');
 const { deparserFonction } = __m('js/shell-deparse.js');
 const { analyserOptionsTimeout } = __m('js/shell-timeout.js');
 const { AIDE_GNU } = __m('js/textes-gnu-aide.js');
@@ -27529,25 +27596,31 @@ function globVersRegex(motif, ext = false, nocase = false) {
   const cle = nocase ? `i${motif}` : motif;
   let re = memoGlob.get(cle);
   if (re) return re;
-  let r = '';
+  // Le motif devient une liste d'éléments : { c } caractère, { q: true } « ? », { cl } classe, { etoile: true } « * ».
+  // Le test n'utilise PAS d'expression régulière avec « .* » : « a*a*a*a*b » y demandait un temps qui croît comme la puissance du nombre
+  // d'étoiles et gelait le terminal sur quelques noms longs (audit du 10 décembre 2026, point I). Ici : une seule reprise possible par étoile.
+  const el = [];
   for (let i = 0; i < motif.length; i++) {
     const c = motif[i];
-    if (c === '\\' && i + 1 < motif.length) r += echapperRegex(motif[++i]);
-    else if (c === '*') r += '.*';
-    else if (c === '?') r += '.';
+    if (c === '\\' && i + 1 < motif.length) el.push({ c: motif[++i] });
+    else if (c === '*') { if (!el.at(-1)?.etoile) el.push({ etoile: true }); }
+    else if (c === '?') el.push({ q: true });
     else if (c === '[') {
       let j = i + 1;
       if (motif[j] === '!' || motif[j] === '^') j++;
       if (motif[j] === ']') j++;
       while (j < motif.length && motif[j] !== ']') { if (motif[j] === '[' && motif[j + 1] === ':') { const f = motif.indexOf(':]', j + 2); if (f > 0) { j = f + 2; continue; } } j++; }
-      if (j >= motif.length) { r += '\\['; continue; }
+      if (j >= motif.length) { el.push({ c: '[' }); continue; }
       let classe = motif.slice(i + 1, j); let nie = false;
       if (classe[0] === '!' || classe[0] === '^') { nie = true; classe = classe.slice(1); }
       classe = classe.replace(/\[:(\w+):\]/g, (t, nom) => CLASSES_GLOB[nom] ?? '').replace(/\\/g, '\\\\').replace(/\]/g, (k, pos) => (pos === 0 ? '\\]' : k));
-      r += `[${nie ? '^' : ''}${classe}]`; i = j;
-    } else r += echapperRegex(c);
+      let reClasse;
+      try { reClasse = new RegExp(`[${nie ? '^' : ''}${classe}]`, nocase ? 'si' : 's'); } catch { reClasse = null; }
+      el.push(reClasse ? { cl: reClasse } : { c: '[' });
+      i = j;
+    } else el.push({ c });
   }
-  re = new RegExp(`^${r}$`, nocase ? 'si' : 's');
+  re = motifLineaire(el, { nocase });
   if (memoGlob.size > 1000) memoGlob.clear();
   memoGlob.set(cle, re);
   return re;
@@ -27995,11 +28068,14 @@ function creerInterprete(h) {
     if (m === '') return v;
     const re = motif(m, true);
     const n = v.length; let sortie = ''; let i = 0; let fait = false;
+    // Chaque position essaie jusqu'à n morceaux : sur un texte de plusieurs milliers de caractères, cela se compte en milliards d'opérations
+    // (audit du 10 décembre 2026) ; au-delà du budget la substitution est arrêtée avec un message plutôt que de geler la page.
+    let travail = 0;
     while (i <= n) {
       if (fait && !tout) break;
       if (ancre === '#' && i > 0) break;
       let trouve = -1;
-      for (let k = n; k > i; k--) { if ((ancre !== '%' || k === n) && re.test(v.slice(i, k))) { trouve = k; break; } }
+      for (let k = n; k > i; k--) { if ((ancre !== '%' || k === n) && (travail += k - i) > 300_000_000) throw new ErreurExec(T.script.substitutionTropLongue); if ((ancre !== '%' || k === n) && re.test(v.slice(i, k))) { trouve = k; break; } }
       if (trouve > i) { sortie += remplacementPour(rempl, v.slice(i, trouve)); i = trouve; fait = true; if (ancre) break; } else { if (i < n) sortie += v[i]; i++; }
     }
     return fait ? sortie + (i < n ? v.slice(i) : '') : v;
@@ -29235,6 +29311,10 @@ function creerInterprete(h) {
     }
     return null;
   }
+  // Les commandes qui peuvent modifier des centaines de fichiers d'un coup : une seule notification et un seul enregistrement à la fin
+  // (avant : une par fichier, soit 3 000 redessins de l'explorateur pour un `cp -r` ; audit, point P). Pas les commandes qui peuvent durer
+  // sans fin (sleep, tail -f, read…) : un groupe ouvert retiendrait les notifications.
+  const COMMANDES_EN_GROUPE = new Set(['cp', 'mv', 'rm', 'rmdir', 'mkdir', 'touch', 'chmod', 'chown', 'chgrp', 'ln', 'install', 'tar', 'zip', 'unzip', 'gzip', 'gunzip', 'split', 'csplit', 'find', 'truncate', 'dd', 'rsync']);
   async function appelerCommande(f, nom, args, io) {
     const demande = demandeAideGnu(nom, args); // « --help » / « --version » : le texte du vrai outil, comme avant toute autre chose
     if (demande !== null) { if (demande !== '') io.out(demande); return 0; }
@@ -29255,7 +29335,7 @@ function creerInterprete(h) {
       if (ctx.flux.erreur) io.err(ctx.flux.erreur);
       if (ctx.flux.sortie) io.out(ctx.flux.sortie);
     };
-    try { await f(ctx); } catch (e) {
+    try { await (COMMANDES_EN_GROUPE.has(nom) && typeof h.disque?.groupe === 'function' ? h.disque.groupe(() => f(ctx)) : f(ctx)); } catch (e) {
       if (e instanceof Signal || e instanceof ErreurExec) { livrer(); throw e; }
       ctx.err(T.erreurs.autre(nom, String(e?.message ?? e))); ctx.code = 1;
     }
@@ -30455,7 +30535,7 @@ function creerCommandesArchives(o) {
       const compresse = op.z || (op.auto && /\.(gz|tgz)$/.test(op.fichier));
       try {
         if (compresse) octets = await gzip(octets);
-        await disque.ecrire(archive, octets);
+        await disque.ecrire(archive, octets, { creerParents: false }); // comme tar : « nope/a.tar : No such file or directory », pas de dossier créé en douce
         if (op.verbeux) for (const e of entrees) ctx.out(`${e.chemin}${e.type === 'dossier' ? '/' : ''}\n`);
       } catch (e) { decrire(ctx, 'tar', e, op.fichier); }
       fin();
@@ -30575,7 +30655,7 @@ function creerCommandesArchives(o) {
       }
       for (const d of demandes) if (!existants.some((e) => globVersRegex(sansBarreFinale(d)).test(sansBarreFinale(e.chemin)))) ctx.err(T.erreurs.autre('zip', A.zip.nonTrouve(d)));
       if (retirees.size === 0) { erreur(ctx, 'zip', A.zip.rienAFaire(nomArchive)); ctx.code = 12; return; }
-      try { await disque.ecrire(archive, await creerZip(restantes, { compression })); } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
+      try { await disque.ecrire(archive, await creerZip(restantes, { compression }), { creerParents: false }); } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
       return;
     }
 
@@ -30611,7 +30691,7 @@ function creerCommandesArchives(o) {
         const pct = i && i.taille > 0 && i.methode === 8 ? Math.round(((i.taille - i.compressee) / i.taille) * 100) : 0;
         dire(`  ${maj.has(nom) ? 'updating' : 'adding'}: ${nom}${e.type === 'dossier' ? '/' : ''} (${i?.methode === 8 ? 'deflated' : 'stored'} ${pct}%)`);
       }
-      await disque.ecrire(archive, octets);
+      await disque.ecrire(archive, octets, { creerParents: false });
     } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
   }
 
@@ -30844,6 +30924,7 @@ __defs['js/shell-find.js'] = () => {
 // Les commandes lancées par -exec passent par le shell lui-même (`o.lancer`) : fonctions, alias et commandes simulées fonctionnent.
 
 const { decoderAnsiC } = __m('js/shell-analyse.js');
+const { motifLineaire } = __m('js/motif-lineaire.js');
 const { analyserMode, appliquerMode, droitsTexte } = __m('js/shell-chmod.js');
 const { formaterDate } = __m('js/shell-texte.js');
 
@@ -30855,22 +30936,24 @@ class ErreurFind extends Error {}
 
 /** Un motif de `find` (« * », « ? », « [a-z] », « \ ») : « * » traverse aussi les « / » (comme fnmatch sans FNM_PATHNAME). */
 function motifFindVersRegex(motif, insensible = false) {
-  let r = '^';
+  const el = [];
+  let valide = true;
   for (let i = 0; i < motif.length; i++) {
     const c = motif[i];
-    if (c === '*') r += '.*';
-    else if (c === '?') r += '.';
-    else if (c === '\\' && i + 1 < motif.length) { r += motif[i + 1].replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'); i++; }
+    if (c === '*') el.push({ etoile: true });
+    else if (c === '?') el.push({ q: true });
+    else if (c === '\\' && i + 1 < motif.length) { el.push({ c: motif[i + 1] }); i++; }
     else if (c === '[') {
       const f = motif.indexOf(']', i + 2);
       if (f > 0) {
         let classe = motif.slice(i + 1, f);
         if (classe[0] === '!' || classe[0] === '^') classe = `^${classe.slice(1)}`;
-        r += `[${classe.replace(/\\/g, '\\\\').replace(/\[/g, '\\[')}]`; i = f;
-      } else r += '\\[';
-    } else r += c.replace(/[.+^${}()|\\/]/g, '\\$&');
+        try { el.push({ cl: new RegExp(`[${classe.replace(/\\/g, '\\\\').replace(/\[/g, '\\[')}]`, insensible ? 'si' : 's') }); } catch { valide = false; }
+        i = f;
+      } else el.push({ c: '[' });
+    } else el.push({ c });
   }
-  try { return new RegExp(`${r}$`, insensible ? 'si' : 's'); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, insensible ? 'si' : 's'); }
+  return motifLineaire(valide ? el : [...motif].map((c) => ({ c })), { nocase: insensible });
 }
 
 const citer = (s) => `'${s}'`;
@@ -32732,6 +32815,7 @@ const { motifEtendu, aGroupeEtendu } = __m('js/shell-motif.js');
 const { creerInterprete, LIMITE_SORTIE: LIMITE } = __m('js/shell-interprete.js');
 const { estIncomplet, decoderAnsiC } = __m('js/shell-analyse.js');
 const { CHEMIN_DEPART } = __m('js/shell-recherche.js');
+const { motifLineaire } = __m('js/motif-lineaire.js');
 const { developper: developperHistorique, ErreurHistorique, creerCommandesHistorique } = __m('js/shell-historique.js');
 
 const LIMITE_SORTIE = LIMITE;
@@ -32754,17 +32838,23 @@ function resoudreChemin(cwd, arg) {
  */
 function jokerVersRegex(motif, nocase = false, masque = null) {
   const cs = [...motif];
-  let r = '^';
+  const el = [];
+  let valide = true;
   for (let i = 0; i < cs.length; i++) {
     const c = cs[i]; const joker = masque === null || masque[i] === true;
-    if (c === '*' && joker) r += '[^/]*';
-    else if (c === '?' && joker) r += '[^/]';
+    if (c === '*' && joker) el.push({ etoile: true });
+    else if (c === '?' && joker) el.push({ q: true });
     else if (c === '[' && joker) {
       const f = cs.indexOf(']', i + 2);
-      if (f > 0) { let classe = cs.slice(i + 1, f).join(''); if (classe[0] === '!') classe = `^${classe.slice(1)}`; r += `[${classe.replace(/\\/g, '\\\\')}]`; i = f; } else r += '\\[';
-    } else r += c.replace(/[.+*?[\]^${}()|\\/]/g, '\\$&');
+      if (f > 0) {
+        let classe = cs.slice(i + 1, f).join(''); if (classe[0] === '!') classe = `^${classe.slice(1)}`;
+        try { el.push({ cl: new RegExp(`[${classe.replace(/\\/g, '\\\\')}]`, nocase ? 'i' : '') }); } catch { valide = false; }
+        i = f;
+      } else el.push({ c: '[' });
+    } else el.push({ c });
   }
-  try { return new RegExp(`${r}$`, nocase ? 'i' : ''); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, nocase ? 'i' : ''); } // classe invalide (« [z-a] ») : le motif est pris tel quel
+  // classe invalide (« [z-a] ») : le motif est pris à la lettre
+  return motifLineaire(valide ? el : cs.map((c) => ({ c })), { nocase, horsBarre: true });
 }
 
 // ---------------------------------------------------------------------------------------------------- shell
@@ -33511,8 +33601,17 @@ function creerShell(optionsShell) {
         const genre = typeLien(cs); const genreCible = typeLien(cible);
         if (existeLien(cible) && !((genreCible === 'fichier' || genreCible === 'lien') && (genre === 'fichier' || genre === 'lien'))) throw new ErreurDisque('existe', cible, { chemin: cible }); // on ne remplace qu'un fichier (ou un lien) par un fichier (ou un lien)
         if (deplacer) {
-          if (existeLien(cible)) { if (genreCible === 'dossier') throw new ErreurDisque('existe', cible, { chemin: cible }); await disque.supprimer(cible); }
-          await disque.renommer(cs, cible);
+          if (existeLien(cible)) {
+            if (genreCible === 'dossier') throw new ErreurDisque('existe', cible, { chemin: cible });
+            // Remplacer sans jamais perdre l'ancien fichier : on le met de côté, on déplace, puis seulement on le supprime
+            // (avant : « supprimer puis renommer » ; si le renommage échouait, le fichier remplacé était perdu — audit, point O)
+            let reserve = `${cible}.~remplace~`; for (let k = 2; existeLien(reserve); k++) reserve = `${cible}.~remplace${k}~`;
+            await disque.groupe(async () => {
+              await disque.renommer(cible, reserve);
+              try { await disque.renommer(cs, cible); } catch (e) { await disque.renommer(reserve, cible); throw e; }
+              await disque.supprimer(reserve);
+            });
+          } else await disque.renommer(cs, cible);
           if (cwd === cs || cwd.startsWith(`${cs}/`)) { cwd = cible + cwd.slice(cs.length); env.set('PWD', cwd); }
           dire(src, dest);
         } else if (o.opts.has('s')) {
@@ -33528,9 +33627,12 @@ function creerShell(optionsShell) {
           if (!recursif) { ctx.err(T.erreurs.estDossier(nomCmd, src)); ctx.code = 1; continue; }
           const reel = disque.cheminReel(cs);
           if (cible.startsWith(`${reel}/`) || cible === reel) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
+          // Tout ou rien : la place est vérifiée AVANT de copier (sinon un disque plein laissait une copie à moitié faite)
+          const contenu = [...sousFichiers(reel)];
+          disque.verifierPlace(contenu.reduce((n, e) => n + (e.contenu?.length ?? 0), 0), contenu.length + 1);
           await disque.creerDossier(cible, droitsCopie(disque.mode(reel)) === undefined ? undefined : { mode: droitsCopie(disque.mode(reel)) }).catch((e) => { if (e.code !== 'existe') throw e; });
           dire(src, dest);
-          for (const e of sousFichiers(reel)) {
+          for (const e of contenu) {
             const rel = e.chemin.slice(reel.length);
             if (e.type === 'dossier') await disque.creerDossier(cible + rel, e.mode === undefined ? undefined : { mode: e.mode }).catch((x) => { if (x.code !== 'existe') throw x; });
             else if (e.lien && !o.opts.has('L')) await disque.creerLien(decode.decode(e.contenu), cible + rel);

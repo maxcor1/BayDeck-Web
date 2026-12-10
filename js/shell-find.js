@@ -4,6 +4,7 @@
 // Les commandes lancées par -exec passent par le shell lui-même (`o.lancer`) : fonctions, alias et commandes simulées fonctionnent.
 
 import { decoderAnsiC } from './shell-analyse.js';
+import { motifLineaire } from './motif-lineaire.js';
 import { analyserMode, appliquerMode, droitsTexte } from './shell-chmod.js';
 import { formaterDate } from './shell-texte.js';
 
@@ -15,22 +16,24 @@ class ErreurFind extends Error {}
 
 /** Un motif de `find` (« * », « ? », « [a-z] », « \ ») : « * » traverse aussi les « / » (comme fnmatch sans FNM_PATHNAME). */
 export function motifFindVersRegex(motif, insensible = false) {
-  let r = '^';
+  const el = [];
+  let valide = true;
   for (let i = 0; i < motif.length; i++) {
     const c = motif[i];
-    if (c === '*') r += '.*';
-    else if (c === '?') r += '.';
-    else if (c === '\\' && i + 1 < motif.length) { r += motif[i + 1].replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'); i++; }
+    if (c === '*') el.push({ etoile: true });
+    else if (c === '?') el.push({ q: true });
+    else if (c === '\\' && i + 1 < motif.length) { el.push({ c: motif[i + 1] }); i++; }
     else if (c === '[') {
       const f = motif.indexOf(']', i + 2);
       if (f > 0) {
         let classe = motif.slice(i + 1, f);
         if (classe[0] === '!' || classe[0] === '^') classe = `^${classe.slice(1)}`;
-        r += `[${classe.replace(/\\/g, '\\\\').replace(/\[/g, '\\[')}]`; i = f;
-      } else r += '\\[';
-    } else r += c.replace(/[.+^${}()|\\/]/g, '\\$&');
+        try { el.push({ cl: new RegExp(`[${classe.replace(/\\/g, '\\\\').replace(/\[/g, '\\[')}]`, insensible ? 'si' : 's') }); } catch { valide = false; }
+        i = f;
+      } else el.push({ c: '[' });
+    } else el.push({ c });
   }
-  try { return new RegExp(`${r}$`, insensible ? 'si' : 's'); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, insensible ? 'si' : 's'); }
+  return motifLineaire(valide ? el : [...motif].map((c) => ({ c })), { nocase: insensible });
 }
 
 const citer = (s) => `'${s}'`;

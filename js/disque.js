@@ -404,6 +404,9 @@ export class Disque {
     return this.noeuds.size;
   }
 
+  /** Y a-t-il la place pour ajouter ces octets et ces éléments ? Lève l'erreur « disque plein / trop de fichiers » sinon, sans rien changer (copies en plusieurs fois, « tout ou rien »). */
+  verifierPlace(ajoutOctets, ajoutNoeuds) { this.#verifierLimites(ajoutOctets, ajoutNoeuds); }
+
   #verifierLimites(ajoutOctets, ajoutNoeuds) {
     if (this.noeuds.size + ajoutNoeuds > LIMITES.nombre) throw new ErreurDisque('taille', 'trop de fichiers', { motif: 'nombre' });
     if (this.octets + ajoutOctets > LIMITES.octetsTotal) throw new ErreurDisque('taille', 'le disque virtuel est plein', { motif: 'disque-plein' });

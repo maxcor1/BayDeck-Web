@@ -213,7 +213,7 @@ export function creerCommandesGnu(o) {
       if (s === null) return echec('output file suffixes exhausted');
       const nom = `${prefixe}${s}${g.ajout ?? ''}`;
       if (g.verbeux) ctx.out(`creating file ${citerToujours(nom)}\n`);
-      try { await disque.ecrire(chemin(nom), m); } catch (e) { return echec(`${citer(nom)}: ${texteDisque(e)}`); }
+      try { await disque.ecrire(chemin(nom), m, { creerParents: false }); } catch (e) { return echec(`${citer(nom)}: ${texteDisque(e)}`); }
       i++;
     }
   }

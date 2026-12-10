@@ -195,9 +195,11 @@ export function analyserRuby(m, problemes) {
       }
       if (['if', 'unless', 'while', 'until'].includes(mot)) {
         // modificateur (« x if y ») : ne ferme pas de bloc ; bloc seulement en début de ligne ou après « = »
-        const avant = texte.slice(0, r.index).trim();
-        if (!(avant === '' || /[=(,]$/.test(avant) || /^(return|puts|print)$/.test(avant))) return;
-        if (r.index !== debutLigne && !/[=]\s*$/.test(texte.slice(0, r.index))) return;
+        // (on ne regarde que les derniers caractères avant le mot : relire toute la ligne à chaque mot coûtait un temps quadratique sur une longue ligne)
+        const finAvant = texte.slice(Math.max(0, r.index - 40), r.index);
+        const motEnTete = r.index <= debutLigne + 7 && /^(return|puts|print)$/.test(texte.slice(0, r.index).trim());
+        if (!(r.index === debutLigne || /[=(,]$/.test(finAvant.trim()) || motEnTete)) return;
+        if (r.index !== debutLigne && !/[=]\s*$/.test(finAvant)) return;
       }
       pile.push({ mot, d: pos, ligne: l.d });
     });

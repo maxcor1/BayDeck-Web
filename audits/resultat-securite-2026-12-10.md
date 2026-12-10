@@ -88,3 +88,26 @@ les scénarios de l'audit ont été rejoués sur le code corrigé.
 (aucune requête sortante, ne voit que son projet : `readdirSync('/')` donne le seul projet ; `/autre/secret.txt` intact, rien créé dans `/autre`).
 À noter : la page d'aperçu peut toujours contacter Internet (une requête `fetch` vers un serveur local est arrivée) : c'est voulu, un aperçu doit pouvoir charger des images ou des
 bibliothèques externes ; elle reste sans accès à l'IDE.
+
+## Le reste des anciens points (« fait le reste », même jour)
+
+Chaque point a d'abord été **mesuré** ; seuls les vrais défauts ont été corrigés.
+
+| Point | Mesure avant | Décision |
+|---|---|---|
+| B (pages d'aperçu avec des milliers de balises) | 12 000 balises de ressources : 6,5 s | **Corrigé** : recherche de la balise fermante et application des remplacements en une passe (`js/apercu.js`) ; 0,4 s |
+| C (coloration) | `**a ` répété sur 300 Ko : **160 s** (Markdown) ; HTML jusqu'à 0,6 s, autres langages < 0,3 s | **Corrigé** pour Markdown : un élément en ligne plus long que 600 caractères n'est plus coloré (1,1 s au pire) ; plafond de 300 000 caractères conservé |
+| (nouveau) diagnostics Ruby | 9,4 s sur une ligne de `if (` répétés | **Corrigé** (on ne relit que les 40 caractères qui précèdent) ; 0,14 s. Les 50 autres analyseurs restent sous 1,4 s à 300 Ko |
+| E (même fichier manquant cité 4 000 fois) | 4 000 messages dans la console | **Corrigé** : un message par fichier et par page |
+| I (jokers) | `a*a*a*a*a*a*a*a*b` sur 200 noms de 240 caractères : **plus de 60 s** ; `${v//*a*a*b/x}` sur 3 000 caractères : 50 s | **Corrigé** : `js/motif-lineaire.js` (test sans expression régulière, une reprise par étoile) pour les jokers de noms, `case`, `[[ == ]]`, `find -name` ; 23 ms. La substitution `${v//…}` a en plus un budget de travail (arrêt avec message, 3,6 s au pire) |
+| J (`sleep` et Ctrl+C) | non mesuré | **Vérifié** par une vérification du navigateur (`sleep 600`, Ctrl+C, le terminal répond) |
+| M (dossiers parents créés en douce) | `tar -cf nope/a.tar`, `zip nope/a.zip`, `split f nope/x` créaient `nope/` | **Corrigé** : ils échouent comme les vrais outils. `mkdir -p` et `install -D` créent toujours les parents (c'est leur rôle) ; `touch`, `cp`, `mv`, `>`, `tee`, `ln`, `dd` échouaient déjà |
+| N (`cp -r` à moitié fait) | disque presque plein : 12 fichiers sur 20 copiés | **Corrigé** : la place est vérifiée avant de copier (tout ou rien) |
+| O (`mv` sur un fichier existant) | « supprimer puis renommer » : l'ancien fichier était perdu si le renommage échouait | **Corrigé** : l'ancien fichier est mis de côté, puis supprimé seulement après le déplacement réussi (et remis en place en cas d'échec) |
+| P (3 000 notifications pour `cp -r`) | `cp -r` 3 031, `chmod -R` 3 031, `find -delete` 3 000 | **Corrigé** : les commandes qui modifient beaucoup de fichiers s'exécutent dans un groupe (1 notification, 1 enregistrement) ; pas `sleep`, `read`… qui peuvent durer |
+| R (sortie totale d'une commande) | 200 × `seq 1 100000` : coupé à 1 000 000 de caractères, code 1, 98 ms | **Rien à faire** : déjà borné |
+| V | non identifiable (pas dans l'ancien rapport) | **Non traité** |
+| X (`java\tscript:` dans un `href`) | les `javascript:` restent dans la page d'aperçu | **Sans danger** : la page d'aperçu exécute déjà les scripts du projet, dans un cadre sans accès à l'IDE ; aucune élévation possible |
+| K (le terminal agit sur tout le disque, ex. `rm -rf /*`) | — | **Choix de conception laissé au propriétaire** ; non modifié |
+
+**Toujours non vérifiés** : fenêtres surgissantes de l'aperçu (`allow-popups`), mémoire du Worker `node` (`new Array(1e9)`), quota d'IndexedDB, Git sur le réseau.

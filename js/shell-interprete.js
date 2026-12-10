@@ -12,6 +12,7 @@ import { evaluerTest, evaluerCondition, ErreurTest } from './shell-test.js';
 import { regexPosix, formaterPrintf, formaterDate, echappements, citerSimple, citerAnsiC, aControle, ErreurTexte } from './shell-texte.js';
 import { decoderBrut } from './texte.js';
 import { ErreurDisque } from './disque.js';
+import { motifLineaire } from './motif-lineaire.js';
 import { deparserFonction } from './shell-deparse.js';
 import { analyserOptionsTimeout } from './shell-timeout.js';
 import { AIDE_GNU } from './textes-gnu-aide.js';
@@ -75,25 +76,31 @@ export function globVersRegex(motif, ext = false, nocase = false) {
   const cle = nocase ? `i${motif}` : motif;
   let re = memoGlob.get(cle);
   if (re) return re;
-  let r = '';
+  // Le motif devient une liste d'éléments : { c } caractère, { q: true } « ? », { cl } classe, { etoile: true } « * ».
+  // Le test n'utilise PAS d'expression régulière avec « .* » : « a*a*a*a*b » y demandait un temps qui croît comme la puissance du nombre
+  // d'étoiles et gelait le terminal sur quelques noms longs (audit du 10 décembre 2026, point I). Ici : une seule reprise possible par étoile.
+  const el = [];
   for (let i = 0; i < motif.length; i++) {
     const c = motif[i];
-    if (c === '\\' && i + 1 < motif.length) r += echapperRegex(motif[++i]);
-    else if (c === '*') r += '.*';
-    else if (c === '?') r += '.';
+    if (c === '\\' && i + 1 < motif.length) el.push({ c: motif[++i] });
+    else if (c === '*') { if (!el.at(-1)?.etoile) el.push({ etoile: true }); }
+    else if (c === '?') el.push({ q: true });
     else if (c === '[') {
       let j = i + 1;
       if (motif[j] === '!' || motif[j] === '^') j++;
       if (motif[j] === ']') j++;
       while (j < motif.length && motif[j] !== ']') { if (motif[j] === '[' && motif[j + 1] === ':') { const f = motif.indexOf(':]', j + 2); if (f > 0) { j = f + 2; continue; } } j++; }
-      if (j >= motif.length) { r += '\\['; continue; }
+      if (j >= motif.length) { el.push({ c: '[' }); continue; }
       let classe = motif.slice(i + 1, j); let nie = false;
       if (classe[0] === '!' || classe[0] === '^') { nie = true; classe = classe.slice(1); }
       classe = classe.replace(/\[:(\w+):\]/g, (t, nom) => CLASSES_GLOB[nom] ?? '').replace(/\\/g, '\\\\').replace(/\]/g, (k, pos) => (pos === 0 ? '\\]' : k));
-      r += `[${nie ? '^' : ''}${classe}]`; i = j;
-    } else r += echapperRegex(c);
+      let reClasse;
+      try { reClasse = new RegExp(`[${nie ? '^' : ''}${classe}]`, nocase ? 'si' : 's'); } catch { reClasse = null; }
+      el.push(reClasse ? { cl: reClasse } : { c: '[' });
+      i = j;
+    } else el.push({ c });
   }
-  re = new RegExp(`^${r}$`, nocase ? 'si' : 's');
+  re = motifLineaire(el, { nocase });
   if (memoGlob.size > 1000) memoGlob.clear();
   memoGlob.set(cle, re);
   return re;
@@ -541,11 +548,14 @@ export function creerInterprete(h) {
     if (m === '') return v;
     const re = motif(m, true);
     const n = v.length; let sortie = ''; let i = 0; let fait = false;
+    // Chaque position essaie jusqu'à n morceaux : sur un texte de plusieurs milliers de caractères, cela se compte en milliards d'opérations
+    // (audit du 10 décembre 2026) ; au-delà du budget la substitution est arrêtée avec un message plutôt que de geler la page.
+    let travail = 0;
     while (i <= n) {
       if (fait && !tout) break;
       if (ancre === '#' && i > 0) break;
       let trouve = -1;
-      for (let k = n; k > i; k--) { if ((ancre !== '%' || k === n) && re.test(v.slice(i, k))) { trouve = k; break; } }
+      for (let k = n; k > i; k--) { if ((ancre !== '%' || k === n) && (travail += k - i) > 300_000_000) throw new ErreurExec(T.script.substitutionTropLongue); if ((ancre !== '%' || k === n) && re.test(v.slice(i, k))) { trouve = k; break; } }
       if (trouve > i) { sortie += remplacementPour(rempl, v.slice(i, trouve)); i = trouve; fait = true; if (ancre) break; } else { if (i < n) sortie += v[i]; i++; }
     }
     return fait ? sortie + (i < n ? v.slice(i) : '') : v;
@@ -1781,6 +1791,10 @@ export function creerInterprete(h) {
     }
     return null;
   }
+  // Les commandes qui peuvent modifier des centaines de fichiers d'un coup : une seule notification et un seul enregistrement à la fin
+  // (avant : une par fichier, soit 3 000 redessins de l'explorateur pour un `cp -r` ; audit, point P). Pas les commandes qui peuvent durer
+  // sans fin (sleep, tail -f, read…) : un groupe ouvert retiendrait les notifications.
+  const COMMANDES_EN_GROUPE = new Set(['cp', 'mv', 'rm', 'rmdir', 'mkdir', 'touch', 'chmod', 'chown', 'chgrp', 'ln', 'install', 'tar', 'zip', 'unzip', 'gzip', 'gunzip', 'split', 'csplit', 'find', 'truncate', 'dd', 'rsync']);
   async function appelerCommande(f, nom, args, io) {
     const demande = demandeAideGnu(nom, args); // « --help » / « --version » : le texte du vrai outil, comme avant toute autre chose
     if (demande !== null) { if (demande !== '') io.out(demande); return 0; }
@@ -1801,7 +1815,7 @@ export function creerInterprete(h) {
       if (ctx.flux.erreur) io.err(ctx.flux.erreur);
       if (ctx.flux.sortie) io.out(ctx.flux.sortie);
     };
-    try { await f(ctx); } catch (e) {
+    try { await (COMMANDES_EN_GROUPE.has(nom) && typeof h.disque?.groupe === 'function' ? h.disque.groupe(() => f(ctx)) : f(ctx)); } catch (e) {
       if (e instanceof Signal || e instanceof ErreurExec) { livrer(); throw e; }
       ctx.err(T.erreurs.autre(nom, String(e?.message ?? e))); ctx.code = 1;
     }

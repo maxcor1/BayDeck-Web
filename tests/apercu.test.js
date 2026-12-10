@@ -234,3 +234,23 @@ test('échelle : réduit pour entrer dans le panneau, n’agrandit jamais, reste
   assert.equal(echelle(375, 667, 0, 500), 1, 'panneau sans largeur : pas de division par zéro');
   assert.equal(echelle(375, 667, NaN, 500), 1);
 });
+
+test('construirePage : des milliers de balises ne coûtent pas un temps quadratique (audit du 10 décembre 2026, point B)', async () => {
+  const N = 3000;
+  const d = await projet({
+    '/p/index.html': `<!doctype html><html><head>${'<style>a{color:red}</style>'.repeat(N)}</head><body>${'<link rel="stylesheet" href="s.css"><script src="a.js"></script><img src="i.png">'.repeat(N)}${'<script>1</script>'.repeat(N)}</body></html>`,
+    '/p/s.css': 'a{}', '/p/a.js': '1', '/p/i.png': PNG,
+  });
+  const t0 = performance.now();
+  const r = construirePage({ disque: d, racine: '/p', page: '/p/index.html' });
+  assert.ok(performance.now() - t0 < 4000, `${Math.round(performance.now() - t0)} ms`);
+  assert.equal((r.html.match(/<style data-ds-css>/g) ?? []).length, N, 'toutes les feuilles de style sont insérées');
+  assert.equal((r.html.match(/data:image\/png;base64,/g) ?? []).length, N, 'toutes les images sont insérées');
+  assert.equal(r.html.includes('src="a.js"'), false, 'les scripts externes sont insérés dans la page');
+});
+
+test('construirePage : le même fichier manquant cité des milliers de fois n’est signalé qu’une fois', async () => {
+  const d = await projet({ '/p/index.html': `<body>${'<img src="absent.png">'.repeat(2000)}${'<script src="absent.js"></script>'.repeat(500)}`, '/p/autre.html': '<img src="absent.png">' });
+  const r = construirePage({ disque: d, racine: '/p', page: '/p/index.html' });
+  assert.deepEqual(r.manquants.map((m) => m.chemin).sort(), ['/p/absent.js', '/p/absent.png']);
+});

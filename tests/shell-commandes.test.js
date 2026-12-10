@@ -317,3 +317,63 @@ test('toutes les nouvelles commandes ont une aide dans les deux langues', async 
   }
   assert.match(await sortie(m, 'help'), /sed \[-nE\]/);
 });
+
+// ----- Audit du 10 décembre 2026 : points M, N, O, P ------------------------------------------------------------------------------
+import { Disque as DisqueAudit, LIMITES as LIMITES_AUDIT } from '../js/disque.js';
+import { creerShell as creerShellAudit } from '../js/shell.js';
+import { terminalFr as terminalFrAudit } from '../js/textes-terminal-fr.js';
+
+async function mondeAudit(fichiers = {}) {
+  const d = new DisqueAudit(); await d.creerDossier('/p');
+  for (const [c, t] of Object.entries(fichiers)) await d.ecrire(`/p/${c}`, t);
+  return { d, sh: creerShellAudit({ disque: d, textes: terminalFrAudit, racine: '/p', couleurs: false }) };
+}
+
+test('shell : tar, zip et split ne créent plus en douce les dossiers manquants (point M)', async () => {
+  const { d, sh } = await mondeAudit({ 'f.txt': 'F' });
+  for (const c of ['tar -cf nope/a.tar f.txt', 'zip nope/a.zip f.txt', 'split f.txt nope/x']) {
+    const r = await sh.executer(c);
+    assert.notEqual(r.code, 0, c);
+    assert.match(r.erreur, /Aucun fichier ou dossier|No such file/, c);
+  }
+  assert.equal(d.existe('/p/nope'), false);
+  assert.equal((await sh.executer('mkdir -p nope/x')).code, 0, 'mkdir -p crée toujours les parents');
+  assert.equal((await sh.executer('install -D f.txt nope2/y')).code, 0, 'install -D aussi');
+});
+
+test('shell : cp -r est « tout ou rien » quand le disque est plein (point N)', async () => {
+  const { d, sh } = await mondeAudit();
+  for (let i = 0; i < 20; i++) await d.ecrire(`/p/src/f${i}.txt`, 'x'.repeat(1000));
+  const avant = LIMITES_AUDIT.octetsTotal;
+  try {
+    LIMITES_AUDIT.octetsTotal = d.octets + 12_000;
+    const r = await sh.executer('cp -r src dst');
+    assert.equal(r.code, 1);
+    assert.equal(d.existe('/p/dst'), false, 'rien n’est copié, pas même le dossier');
+  } finally { LIMITES_AUDIT.octetsTotal = avant; }
+});
+
+test('shell : mv qui remplace un fichier ne perd jamais l’ancien si le déplacement échoue (point O)', async () => {
+  const { d, sh } = await mondeAudit({ 'f.txt': 'F', 'g.txt': 'G' });
+  assert.equal((await sh.executer('mv f.txt g.txt')).code, 0);
+  assert.equal(d.lireTexte('/p/g.txt'), 'F');
+  assert.deepEqual(d.lister('/p').map((e) => e.nom), ['g.txt'], 'aucun fichier de réserve ne reste');
+  const { d: d2, sh: sh2 } = await mondeAudit({ 'f.txt': 'F', 'g.txt': 'G' });
+  const vrai = d2.renommer.bind(d2);
+  d2.renommer = async (a, b) => { if (a === '/p/f.txt') throw new Error('échec simulé'); return vrai(a, b); };
+  const r = await sh2.executer('mv f.txt g.txt');
+  assert.notEqual(r.code, 0);
+  assert.equal(d2.lireTexte('/p/g.txt'), 'G', 'l’ancien fichier est intact');
+  assert.equal(d2.lireTexte('/p/f.txt'), 'F');
+  assert.deepEqual(d2.lister('/p').map((e) => e.nom).sort(), ['f.txt', 'g.txt']);
+});
+
+test('shell : les commandes qui touchent beaucoup de fichiers ne donnent qu’une notification (point P)', async () => {
+  const fichiers = {}; for (let i = 0; i < 400; i++) fichiers[`src/d${i % 10}/f${i}.txt`] = 'x';
+  const { d, sh } = await mondeAudit(fichiers);
+  let n = 0; d.surChangement(() => { n++; });
+  for (const c of ['cp -r src dst', 'chmod -R 700 src', 'find src -name "*.txt" -delete', 'rm -rf dst']) {
+    n = 0; assert.equal((await sh.executer(c)).code, 0, c);
+    assert.equal(n, 1, `${c} : ${n} notifications`);
+  }
+});

@@ -235,7 +235,8 @@ export function construirePage({ disque, racine, page, cache = null }) {
     if (b.type !== 'ouvre') continue;
     const original = source.slice(b.d, b.f);
     const attr = (nom) => b.attrs.find((a) => a.nom === nom);
-    const fermante = (nom) => balises.slice(k + 1).find((x) => x.type === 'ferme' && x.nom === nom);
+    // La balise fermante qui suit (sans copier le tableau à chaque balise : audit, point B)
+    const fermante = (nom) => { for (let j = k + 1; j < balises.length; j++) if (balises[j].type === 'ferme' && balises[j].nom === nom) return balises[j]; return undefined; };
 
     if (b.nom === 'link') {
       const rel = (attr('rel')?.valeur ?? '').toLowerCase();
@@ -317,8 +318,12 @@ export function construirePage({ disque, racine, page, cache = null }) {
   }
 
   // Application des remplacements, de la fin vers le début
-  let html = source;
-  for (const e of edits.sort((x, y) => y.d - x.d)) html = html.slice(0, e.d) + e.texte + html.slice(e.f);
+  // (en une seule passe : recopier le texte entier à chaque remplacement coûtait un temps quadratique)
+  const morceaux = [];
+  let fin = source.length;
+  for (const e of edits.sort((x, y) => y.d - x.d)) { morceaux.push(source.slice(e.f, fin), e.texte); fin = e.d; }
+  morceaux.push(source.slice(0, fin));
+  let html = morceaux.reverse().join('');
 
   // Insertion du script d'exécution : juste après <head>, ou <html>, ou le doctype (jamais avant : ce serait le mode « quirks »)
   const runtime = scriptDExecution(page.slice(racine.length + 1), fichiers);
@@ -331,7 +336,10 @@ export function construirePage({ disque, racine, page, cache = null }) {
   for (const e of edits) if (e.f <= position) decalage += e.texte.length - (e.f - e.d);
   html = html.slice(0, position + decalage) + runtime + html.slice(position + decalage);
 
-  return { html, manquants, inseres: [...inseres], trop };
+  // Un même fichier manquant cité mille fois n'est signalé qu'une fois par page qui le cite (audit, point E)
+  const vus = new Set();
+  const manquantsUniques = manquants.filter((m) => { const cle = `${m.chemin}\u0000${m.depuis}`; if (vus.has(cle)) return false; vus.add(cle); return true; });
+  return { html, manquants: manquantsUniques, inseres: [...inseres], trop };
 }
 
 /**

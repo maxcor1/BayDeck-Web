@@ -245,7 +245,7 @@ export function creerCommandesArchives(o) {
       const compresse = op.z || (op.auto && /\.(gz|tgz)$/.test(op.fichier));
       try {
         if (compresse) octets = await gzip(octets);
-        await disque.ecrire(archive, octets);
+        await disque.ecrire(archive, octets, { creerParents: false }); // comme tar : « nope/a.tar : No such file or directory », pas de dossier créé en douce
         if (op.verbeux) for (const e of entrees) ctx.out(`${e.chemin}${e.type === 'dossier' ? '/' : ''}\n`);
       } catch (e) { decrire(ctx, 'tar', e, op.fichier); }
       fin();
@@ -365,7 +365,7 @@ export function creerCommandesArchives(o) {
       }
       for (const d of demandes) if (!existants.some((e) => globVersRegex(sansBarreFinale(d)).test(sansBarreFinale(e.chemin)))) ctx.err(T.erreurs.autre('zip', A.zip.nonTrouve(d)));
       if (retirees.size === 0) { erreur(ctx, 'zip', A.zip.rienAFaire(nomArchive)); ctx.code = 12; return; }
-      try { await disque.ecrire(archive, await creerZip(restantes, { compression })); } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
+      try { await disque.ecrire(archive, await creerZip(restantes, { compression }), { creerParents: false }); } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
       return;
     }
 
@@ -401,7 +401,7 @@ export function creerCommandesArchives(o) {
         const pct = i && i.taille > 0 && i.methode === 8 ? Math.round(((i.taille - i.compressee) / i.taille) * 100) : 0;
         dire(`  ${maj.has(nom) ? 'updating' : 'adding'}: ${nom}${e.type === 'dossier' ? '/' : ''} (${i?.methode === 8 ? 'deflated' : 'stored'} ${pct}%)`);
       }
-      await disque.ecrire(archive, octets);
+      await disque.ecrire(archive, octets, { creerParents: false });
     } catch (e) { decrire(ctx, 'zip', e, nomArchive); ctx.code = 15; }
   }
 

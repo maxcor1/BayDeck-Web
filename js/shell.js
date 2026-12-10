@@ -29,6 +29,7 @@ import { motifEtendu, aGroupeEtendu } from './shell-motif.js';
 import { creerInterprete, LIMITE_SORTIE as LIMITE } from './shell-interprete.js';
 import { estIncomplet, decoderAnsiC } from './shell-analyse.js';
 import { CHEMIN_DEPART } from './shell-recherche.js';
+import { motifLineaire } from './motif-lineaire.js';
 import { developper as developperHistorique, ErreurHistorique, creerCommandesHistorique } from './shell-historique.js';
 
 export const LIMITE_SORTIE = LIMITE;
@@ -51,17 +52,23 @@ export function resoudreChemin(cwd, arg) {
  */
 export function jokerVersRegex(motif, nocase = false, masque = null) {
   const cs = [...motif];
-  let r = '^';
+  const el = [];
+  let valide = true;
   for (let i = 0; i < cs.length; i++) {
     const c = cs[i]; const joker = masque === null || masque[i] === true;
-    if (c === '*' && joker) r += '[^/]*';
-    else if (c === '?' && joker) r += '[^/]';
+    if (c === '*' && joker) el.push({ etoile: true });
+    else if (c === '?' && joker) el.push({ q: true });
     else if (c === '[' && joker) {
       const f = cs.indexOf(']', i + 2);
-      if (f > 0) { let classe = cs.slice(i + 1, f).join(''); if (classe[0] === '!') classe = `^${classe.slice(1)}`; r += `[${classe.replace(/\\/g, '\\\\')}]`; i = f; } else r += '\\[';
-    } else r += c.replace(/[.+*?[\]^${}()|\\/]/g, '\\$&');
+      if (f > 0) {
+        let classe = cs.slice(i + 1, f).join(''); if (classe[0] === '!') classe = `^${classe.slice(1)}`;
+        try { el.push({ cl: new RegExp(`[${classe.replace(/\\/g, '\\\\')}]`, nocase ? 'i' : '') }); } catch { valide = false; }
+        i = f;
+      } else el.push({ c: '[' });
+    } else el.push({ c });
   }
-  try { return new RegExp(`${r}$`, nocase ? 'i' : ''); } catch { return new RegExp(`^${motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, nocase ? 'i' : ''); } // classe invalide (« [z-a] ») : le motif est pris tel quel
+  // classe invalide (« [z-a] ») : le motif est pris à la lettre
+  return motifLineaire(valide ? el : cs.map((c) => ({ c })), { nocase, horsBarre: true });
 }
 
 // ---------------------------------------------------------------------------------------------------- shell
@@ -808,8 +815,17 @@ export function creerShell(optionsShell) {
         const genre = typeLien(cs); const genreCible = typeLien(cible);
         if (existeLien(cible) && !((genreCible === 'fichier' || genreCible === 'lien') && (genre === 'fichier' || genre === 'lien'))) throw new ErreurDisque('existe', cible, { chemin: cible }); // on ne remplace qu'un fichier (ou un lien) par un fichier (ou un lien)
         if (deplacer) {
-          if (existeLien(cible)) { if (genreCible === 'dossier') throw new ErreurDisque('existe', cible, { chemin: cible }); await disque.supprimer(cible); }
-          await disque.renommer(cs, cible);
+          if (existeLien(cible)) {
+            if (genreCible === 'dossier') throw new ErreurDisque('existe', cible, { chemin: cible });
+            // Remplacer sans jamais perdre l'ancien fichier : on le met de côté, on déplace, puis seulement on le supprime
+            // (avant : « supprimer puis renommer » ; si le renommage échouait, le fichier remplacé était perdu — audit, point O)
+            let reserve = `${cible}.~remplace~`; for (let k = 2; existeLien(reserve); k++) reserve = `${cible}.~remplace${k}~`;
+            await disque.groupe(async () => {
+              await disque.renommer(cible, reserve);
+              try { await disque.renommer(cs, cible); } catch (e) { await disque.renommer(reserve, cible); throw e; }
+              await disque.supprimer(reserve);
+            });
+          } else await disque.renommer(cs, cible);
           if (cwd === cs || cwd.startsWith(`${cs}/`)) { cwd = cible + cwd.slice(cs.length); env.set('PWD', cwd); }
           dire(src, dest);
         } else if (o.opts.has('s')) {
@@ -825,9 +841,12 @@ export function creerShell(optionsShell) {
           if (!recursif) { ctx.err(T.erreurs.estDossier(nomCmd, src)); ctx.code = 1; continue; }
           const reel = disque.cheminReel(cs);
           if (cible.startsWith(`${reel}/`) || cible === reel) throw new ErreurDisque('interdit', 'un dossier ne peut pas entrer dans lui-même');
+          // Tout ou rien : la place est vérifiée AVANT de copier (sinon un disque plein laissait une copie à moitié faite)
+          const contenu = [...sousFichiers(reel)];
+          disque.verifierPlace(contenu.reduce((n, e) => n + (e.contenu?.length ?? 0), 0), contenu.length + 1);
           await disque.creerDossier(cible, droitsCopie(disque.mode(reel)) === undefined ? undefined : { mode: droitsCopie(disque.mode(reel)) }).catch((e) => { if (e.code !== 'existe') throw e; });
           dire(src, dest);
-          for (const e of sousFichiers(reel)) {
+          for (const e of contenu) {
             const rel = e.chemin.slice(reel.length);
             if (e.type === 'dossier') await disque.creerDossier(cible + rel, e.mode === undefined ? undefined : { mode: e.mode }).catch((x) => { if (x.code !== 'existe') throw x; });
             else if (e.lien && !o.opts.has('L')) await disque.creerLien(decode.decode(e.contenu), cible + rel);

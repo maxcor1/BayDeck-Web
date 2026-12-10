@@ -2861,6 +2861,15 @@ try {
     assert.match(await sortieTerm(), /\^C\n/);
     await termCmd('echo encore là');
     assert.match(await sortieTerm(), /\nencore là\n/);
+    // « sleep » long : Ctrl + C l'arrête aussi (audit du 10 décembre 2026, point J)
+    await termCmd('sleep 600');
+    await pause(300);
+    assert.equal(await evaluer(`document.querySelector('${CHAMP}').readOnly`), true, 'sleep tourne : le champ est bloqué');
+    await touche('c', 'KeyC', 67, 2);
+    await pause(500);
+    assert.equal(await evaluer(`document.querySelector('${CHAMP}').readOnly`), false, 'Ctrl + C a arrêté sleep');
+    await termCmd('echo apres sleep');
+    assert.match(await sortieTerm(), /\napres sleep\n/);
     // Un script écrit sur le disque, lancé comme un programme
     await termCmd(`printf '#!/bin/sh\\nfor f in "$@"; do echo "fichier: $f"; done\\n' > lister.sh`);
     await termCmd('sh lister.sh a b');

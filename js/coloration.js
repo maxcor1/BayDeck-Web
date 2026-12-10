@@ -519,6 +519,25 @@ export function colorerHtml(t, d0 = 0, f0 = t.length, sortie = [], balises = [],
 // ------------------------------------------------------------------------------------- Markdown
 export function colorerMd(t, d0 = 0, f0 = t.length, sortie = []) {
   let i = d0;
+  // Un élément « en ligne » (code, lien, gras, commentaire) qui s'étend sur plus de FENETRE caractères n'est pas coloré : sans cette borne,
+  // chaque marque non fermée relisait toute la ligne et un fichier de 300 Ko de « **a » mettait plus de 2 minutes (audit du 10 décembre 2026).
+  const FENETRE = 600;
+  /** Première occurrence de `marque` dans [depuis, min(borne, origine + FENETRE)) ; -1 sinon. */
+  const cherche = (marque, depuis, origine, borne) => {
+    const lim = Math.min(borne, origine + FENETRE + marque.length);
+    if (depuis >= lim) return -1;
+    const k = t.substring(depuis, lim).indexOf(marque);
+    return k < 0 ? -1 : depuis + k;
+  };
+  /** Première marque de gras / italique fermante (non précédée d'une espace) dans la même fenêtre. */
+  const fermeEmphase = (marque, depuis, origine, borne) => {
+    const lim = Math.min(borne, origine + FENETRE + marque.length);
+    const c = marque[0];
+    for (let k = depuis; k + marque.length <= lim; k++) {
+      if (t[k] === c && (marque.length === 1 || t[k + 1] === c) && t[k - 1] !== ' ' && t[k - 1] !== '\n') return k;
+    }
+    return -1;
+  };
 
   /** Éléments « en ligne » d'une ligne [a, b). */
   function enLigne(a, b) {
@@ -529,21 +548,21 @@ export function colorerMd(t, d0 = 0, f0 = t.length, sortie = []) {
       if (c === '`') {
         let n = 1; while (t[j + n] === '`') n++;
         const marque = '`'.repeat(n);
-        const fin = t.indexOf(marque, j + n);
+        const fin = cherche(marque, j + n, j, b);
         if (fin >= 0 && fin + n <= b) { ajouter(sortie, j, fin + n, 'code'); j = fin + n; continue; }
         j += n; continue;
       }
       if (c === '<') {
-        if (t.startsWith('<!--', j)) { const fin = t.indexOf('-->', j); if (fin >= 0 && fin + 3 <= b) { ajouter(sortie, j, fin + 3, 'commentaire'); j = fin + 3; continue; } }
+        if (t.startsWith('<!--', j)) { const fin = cherche('-->', j, j, b); if (fin >= 0 && fin + 3 <= b) { ajouter(sortie, j, fin + 3, 'commentaire'); j = fin + 3; continue; } }
         const m = /^<(https?:\/\/|mailto:)[^\s<>]*>/.exec(t.slice(j, Math.min(b, j + 300)));
         if (m) { ajouter(sortie, j, j + m[0].length, 'lien'); j += m[0].length; continue; }
         j++; continue;
       }
       if (c === '[' || (c === '!' && t[j + 1] === '[')) {
         const debutCrochet = c === '!' ? j + 1 : j;
-        const fermeture = t.indexOf(']', debutCrochet + 1);
+        const fermeture = cherche(']', debutCrochet + 1, j, b);
         if (fermeture >= 0 && fermeture < b && t[fermeture + 1] === '(') {
-          const parenthese = t.indexOf(')', fermeture + 2);
+          const parenthese = cherche(')', fermeture + 2, j, b);
           if (parenthese >= 0 && parenthese < b) {
             ajouter(sortie, j, fermeture + 1, 'lien');
             ajouter(sortie, fermeture + 2, parenthese, 'chaine');
@@ -558,8 +577,7 @@ export function colorerMd(t, d0 = 0, f0 = t.length, sortie = []) {
         const apres = t[j + marque.length];
         const avant = j > a ? t[j - 1] : ' ';
         if (apres !== undefined && apres !== ' ' && apres !== '\n' && !(c === '_' && /[\p{L}\p{N}]/u.test(avant))) {
-          let fin = t.indexOf(marque, j + marque.length);
-          while (fin >= 0 && fin < b && (t[fin - 1] === ' ' || t[fin - 1] === '\n')) fin = t.indexOf(marque, fin + 1);
+          const fin = fermeEmphase(marque, j + marque.length, j, b);
           if (fin >= 0 && fin + marque.length <= b && fin > j + marque.length) {
             ajouter(sortie, j, fin + marque.length, double ? 'gras' : 'italique');
             j = fin + marque.length; continue;

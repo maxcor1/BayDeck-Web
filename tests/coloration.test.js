@@ -220,3 +220,14 @@ test('performance : un fichier réaliste de 250 Ko se colore en moins de 400 ms 
   assert.ok(performance.now() - debut < 400, `HTML : ${(performance.now() - debut).toFixed(0)} ms`);
   assert.ok(LIMITE_COLORATION >= 250000);
 });
+
+test('coloration : des marques Markdown non fermées sur une longue ligne ne coûtent pas un temps quadratique (audit du 10 décembre 2026)', () => {
+  for (const motif of ['**a ', '*a ', '_a ', '[', '[a](', '<!-- ', '`a ']) {
+    const t0 = performance.now();
+    colorer(motif.repeat(Math.floor(300000 / motif.length)), 'md');
+    assert.ok(performance.now() - t0 < 4000, `${JSON.stringify(motif)} : ${Math.round(performance.now() - t0)} ms`);
+  }
+  // le comportement normal ne change pas
+  const jetons = colorer('un **gras** et *italique* et `code` et [lien](http://x.y)', 'md').tokens.map((j) => j.type ?? j.t ?? j.classe);
+  assert.ok(jetons.length >= 4);
+});
