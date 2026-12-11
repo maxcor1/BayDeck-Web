@@ -45,9 +45,14 @@ const CAS = {
   'lecteur Windows': (d) => arbre(d, [['100644', 'C:\\evil.txt', blob(d, 'PWNED')]]),
   '.git dans l’arbre': (d) => arbre(d, [['40000', '.git', arbre(d, [['100644', 'config', blob(d, '[core]\n\thooksPath = /tmp/x\n')]])]]),
   '.GIT (autre casse)': (d) => arbre(d, [['40000', '.GIT', arbre(d, [['100644', 'config', blob(d, 'x')]])]]),
-  'lien symbolique vers /etc/passwd': (d) => arbre(d, [['120000', 'passwd', blob(d, '/etc/passwd')], ['100644', 'ok.txt', blob(d, 'ok')]]),
+  'objet de 60 Mo qui se décompresse (bombe)': (d) => arbre(d, [['100644', 'gros.bin', objet(d, 'blob', Buffer.alloc(60 * 1048576))], ['100644', 'ok.txt', blob(d, 'ok')]]),
   'nom avec inversion du sens d’écriture': (d) => arbre(d, [['100644', '\u202eexe.txt', blob(d, 'x')]]),
 };
+
+const DEPOT_LIENS = (d) => arbre(d, [
+  ['120000', 'dedans', blob(d, 'ok.txt')], ['120000', 'dossier-lien', blob(d, 'src')], ['40000', 'src', arbre(d, [['120000', 'remonte', blob(d, '../ok.txt')], ['100644', 'f.txt', blob(d, 'f')]])],
+  ['120000', 'passwd', blob(d, '/etc/passwd')], ['120000', 'haut', blob(d, '../../..')], ['120000', 'sort', blob(d, 'src/../../x')], ['100644', 'ok.txt', blob(d, 'ok')],
+]);
 
 test('git : cloner un dépôt piégé n’écrit rien hors du dossier cloné et ne laisse rien derrière lui', { skip: !hasGit }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-hostile-'));
@@ -61,11 +66,67 @@ test('git : cloner un dépôt piégé n’écrit rien hors du dossier cloné et 
     await d.creerDossier('/autre'); await d.ecrire('/autre/secret.txt', 'SECRET');
     const g = creerGit({ disque: d, charger: async () => ({ git: GIT, http: { request: HTTP.request } }), auteur: () => ({ name: 'T', email: 't@x' }), relais: () => `http://127.0.0.1:${serveur.port}/relais` });
     const avant = d.tout('/').map((n) => n.chemin).sort();
+    const erreurs = {};
     for (const [i, nom] of noms.entries()) {
       const muet = console.error; console.error = () => {}; // la bibliothèque écrit les tâches refusées sur la console
-      try { await assert.rejects(g.cloner(`http://127.0.0.1:${serveur.port}/d${i}.git`, '/clone'), undefined, `${nom} : le clone doit être refusé`); } finally { console.error = muet; }
+      try { await assert.rejects(g.cloner(`http://127.0.0.1:${serveur.port}/d${i}.git`, '/clone'), (e) => { erreurs[nom] = e; return true; }, `${nom} : le clone doit être refusé`); } finally { console.error = muet; }
       assert.deepEqual(d.tout('/').map((n) => n.chemin).sort(), avant, `${nom} : rien ne doit rester sur le disque`);
       assert.equal(new TextDecoder().decode(d.lire('/autre/secret.txt')), 'SECRET');
     }
+    // Des messages que l'on peut lire : jamais le texte anglais « There are multiple errors… » de la bibliothèque
+    for (const [nom, e] of Object.entries(erreurs)) { assert.equal(e.name, 'ErreurGit', `${nom} : ${e.message}`); assert.doesNotMatch(String(e.message), /multiple errors/i); }
+    assert.equal(erreurs['.git dans l’arbre'].code, 'cheminDangereux');
+    assert.equal(erreurs['objet de 60 Mo qui se décompresse (bombe)'].code, 'tropGros');
+    assert.equal(erreurs['nom avec inversion du sens d’écriture'].code, 'depotRefuse');
   } finally { await serveur?.arreter(); fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('git : les liens symboliques d’un dépôt restent dans le projet ; ceux qui en sortent deviennent de simples fichiers (comme core.symlinks=false)', { skip: !hasGit }, async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baydeck-web-liens-'));
+  const depots = path.join(tmp, 'depots'); fs.mkdirSync(depots);
+  let serveur;
+  try {
+    depotPiege(depots, 'liens', DEPOT_LIENS);
+    serveur = await demarrerServeurGit({ dossierDepots: depots, env: { PATH: process.env.PATH, HOME: tmp, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' } });
+    const d = new Disque(null); await d.charger();
+    await d.creerDossier('/autre'); await d.ecrire('/autre/secret.txt', 'SECRET');
+    const g = creerGit({ disque: d, charger: async () => ({ git: GIT, http: { request: HTTP.request } }), auteur: () => ({ name: 'T', email: 't@x' }), relais: () => `http://127.0.0.1:${serveur.port}/relais` });
+    await g.cloner(`http://127.0.0.1:${serveur.port}/liens.git`, '/clone');
+    assert.equal(d.cible('/clone/dedans'), 'ok.txt', 'un lien vers un fichier du projet est un vrai lien');
+    assert.equal(new TextDecoder().decode(d.lire('/clone/dedans')), 'ok');
+    assert.equal(d.cible('/clone/dossier-lien'), 'src');
+    assert.equal(d.cible('/clone/src/remonte'), '../ok.txt', 'remonter d’un niveau reste dans le projet');
+    for (const [nom, texte] of [['passwd', '/etc/passwd'], ['haut', '../../..'], ['sort', 'src/../../x']]) {
+      assert.equal(d.cible(`/clone/${nom}`), null, `${nom} : pas un lien`);
+      assert.equal(new TextDecoder().decode(d.lire(`/clone/${nom}`)), texte, `${nom} : le texte de la cible dans un fichier ordinaire`);
+    }
+    assert.equal(new TextDecoder().decode(d.lire('/autre/secret.txt')), 'SECRET');
+    assert.equal((await g.statut('/clone')).propre, true, 'le dépôt cloné est propre');
+    // supprimer un lien (même vers un dossier) ne touche pas à sa cible
+    await d.supprimer('/clone/dossier-lien');
+    assert.equal(d.existe('/clone/src/f.txt'), true);
+  } finally { await serveur?.arreter(); fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('git : un serveur qui ne répond jamais est abandonné après le délai, et Ctrl + C (annulerReseau) interrompt aussitôt', async () => {
+  const http = await import('node:http');
+  const sockets = new Set();
+  const suspendu = http.createServer((req) => { req.on('error', () => {}); }); // ne répond jamais
+  suspendu.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
+  await new Promise((ok) => suspendu.listen(0, '127.0.0.1', ok));
+  try {
+    const port = suspendu.address().port;
+    const creer = (delaiReseau) => creerGit({ disque, charger: async () => ({ git: GIT, http: { request: HTTP.request } }), auteur: () => null, relais: () => `http://127.0.0.1:${port}/relais`, delaiReseau });
+    const disque = new Disque(null); await disque.charger();
+    const t0 = Date.now();
+    await assert.rejects(creer(400).cloner(`http://127.0.0.1:${port}/x.git`, '/c'), (e) => { assert.equal(e.code, 'delai'); assert.equal(e.details.secondes, 0); return true; });
+    assert.ok(Date.now() - t0 < 5000, 'abandonné vite');
+    assert.equal(disque.existe('/c'), false, 'rien ne reste');
+    const g = creer(60_000);
+    const attente = assert.rejects(g.cloner(`http://127.0.0.1:${port}/x.git`, '/c2'), (e) => { assert.equal(e.code, 'annule'); return true; });
+    await new Promise((ok) => setTimeout(ok, 300));
+    g.annulerReseau();
+    await attente;
+    assert.equal(disque.existe('/c2'), false);
+  } finally { for (const s of sockets) s.destroy(); await new Promise((ok) => suspendu.close(ok)); }
 });

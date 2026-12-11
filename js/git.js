@@ -9,6 +9,10 @@
 import { creerSystemeDeFichiers } from './git-fs.js';
 import { diffUnifie, lignesDe, operations } from './diff.js';
 import { decoder } from './texte.js';
+import { ErreurPaquet, extrairePaquet, verifierPaquet } from './git-paquet.js';
+
+/** Au-delà, la réponse d'un serveur est refusée sans être lue plus loin (le disque virtuel entier tient dans 50 Mo). */
+const TAILLE_MAX_REPONSE = 128 * 1048576;
 
 /** Erreur de Git : `code` identifie le cas ; la couche de commandes écrit le message dans la langue choisie. */
 export class ErreurGit extends Error {
@@ -57,7 +61,7 @@ function nomExercice(url) {
  *   demanderJeton?(url) : Promise<string | null>   (la page pose la question ; le jeton n'est jamais enregistré)
  * }
  */
-export function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null }) {
+export function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null, delaiReseau = 60_000 }) {
   const fs = creerSystemeDeFichiers(disque);
   const jetons = new Map(); // hôte → jeton, pour la session seulement
 
@@ -78,7 +82,49 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
 
   async function outils() {
     const { git, http } = await charger();
-    return { git, http };
+    return { git, http: clientSurveille(http) };
+  }
+
+  // Un serveur qui ne répond plus ne doit pas laisser « en cours » pour toujours : sans aucun octet reçu pendant `delaiReseau`, la requête
+  // est interrompue (erreur « délai »). `annulerReseau()` interrompt aussitôt toutes les requêtes en cours (Ctrl + C dans le terminal).
+  const requetesEnCours = new Set();
+  function annulerReseau() { for (const c of requetesEnCours) c.abort(); }
+  function clientSurveille(http) {
+    if (!http) return http;
+    return {
+      async request(options) {
+        const controleur = new AbortController();
+        requetesEnCours.add(controleur);
+        let minuterie; let delaiAtteint = false;
+        const armer = () => { clearTimeout(minuterie); minuterie = setTimeout(() => { delaiAtteint = true; controleur.abort(); }, delaiReseau); };
+        const fin = () => { clearTimeout(minuterie); requetesEnCours.delete(controleur); };
+        const traduire = (e) => (delaiAtteint ? Object.assign(new Error('délai dépassé'), { code: 'GitDelai', secondes: Math.round(delaiReseau / 1000) }) : e);
+        armer();
+        let reponse;
+        try { reponse = await http.request({ ...options, signal: controleur.signal }); } catch (e) { fin(); throw traduire(e); }
+        armer();
+        if (!reponse.body) { fin(); return reponse; }
+        if (options.method === 'POST' && /git-upload-pack$/.test(String(options.url).split('?')[0])) {
+          // La réponse d'un clone / fetch / pull : le paquet est vérifié AVANT d'être confié à la bibliothèque (bombes de décompression)
+          try {
+            const morceaux = []; let taille = 0;
+            for await (const m of reponse.body) { armer(); taille += m.length; if (taille > TAILLE_MAX_REPONSE) throw new ErreurPaquet('tropGros', `réponse de plus de ${Math.round(TAILLE_MAX_REPONSE / 1048576)} Mo`); morceaux.push(m); }
+            const tout = new Uint8Array(taille); let o = 0; for (const m of morceaux) { tout.set(m, o); o += m.length; }
+            const paquet = extrairePaquet(tout);
+            if (paquet !== null) await verifierPaquet(paquet);
+            fin();
+            return { ...reponse, body: (async function* rendre() { yield tout; }()) };
+          } catch (e) { fin(); throw traduire(e); }
+        }
+        const corps = reponse.body;
+        return {
+          ...reponse,
+          body: (async function* surveiller() {
+            try { for await (const morceau of corps) { armer(); yield morceau; } } catch (e) { throw traduire(e); } finally { fin(); }
+          }()),
+        };
+      },
+    };
   }
 
   async function brancheCourante(git, dir) {
@@ -868,8 +914,21 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
 
   /** Les erreurs réseau de la bibliothèque, ramenées à quelques cas que l'on sait expliquer. */
   function traduireReseau(e, url) {
-    const code = e?.code;
+    let code = e?.code;
     if (e instanceof ErreurGit) return e;
+    // Plusieurs fichiers refusés à la fois : on explique le premier (le texte anglais de la bibliothèque n'aide pas)
+    if (code === 'MultipleGitError' && Array.isArray(e.errors) && e.errors.length > 0) {
+      const premier = e.errors.find((x) => x?.code === 'GitTropGros' || x?.code === 'UnsafeFilepathError') ?? e.errors[0];
+      if (premier?.code === 'UnsafeFilepathError') return new ErreurGit('cheminDangereux', { chemin: premier.data?.filepath ?? '' });
+      const t = traduireReseau(premier, url);
+      if (t instanceof ErreurGit) return t;
+      return new ErreurGit('depotRefuse', { detail: `${String(premier?.message ?? premier).slice(0, 160)}${e.errors.length > 1 ? ` (+ ${e.errors.length - 1})` : ''}` });
+    }
+    if (code === 'GitTropGros') return new ErreurGit('tropGros', { detail: e.message });
+    if (code === 'GitPaquetInvalide') return new ErreurGit('depotRefuse', { detail: e.message });
+    if (code === 'GitDelai') return new ErreurGit('delai', { url, secondes: e.secondes });
+    if (code === 'UnsafeFilepathError') return new ErreurGit('cheminDangereux', { chemin: e.data?.filepath ?? '' });
+    if (e?.name === 'AbortError') return new ErreurGit('annule');
     if (code === 'HttpError') return new ErreurGit('http', { statut: e.data?.statusCode, url });
     if (code === 'UserCanceledError') return new ErreurGit('annule');
     if (code === 'NotFoundError') return new ErreurGit('depotIntrouvable', { url });
@@ -932,7 +991,7 @@ export function creerGit({ disque, charger, auteur = () => null, definirAuteur =
   }
 
   return {
-    racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
+    annulerReseau, racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
     reinitialiserTout, supprimerFichier, fusionner, etatFusion, resoudreConflit, verifierCorrige, annulerFusion, misesDeCote, mettreDeCote, reprendreMiseDeCote, supprimerMiseDeCote, blame, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
     distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser, exercices, creerExercice, ecart,
     /** Oublie les jetons gardés en mémoire. */

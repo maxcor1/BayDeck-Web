@@ -4917,6 +4917,10 @@ const terminalFr = {
       cheminsManquants: 'git : indique les fichiers à restaurer',
       configGlobale: (k) => `git : en global, seuls user.name, user.email et baydeck.relay sont gérés (pas ${k})`,
       depotIntrouvable: (u) => `git : dépôt introuvable : ${u}`,
+      tropGros: 'git : dépôt refusé : il contient des données bien trop grosses pour le disque virtuel (bombe de décompression ?) ; rien n’a été gardé',
+      delai: (u, s) => `git : le serveur ne répond plus depuis ${s} secondes : opération abandonnée (${u})`,
+      cheminDangereux: (c) => `git : dépôt refusé : il contient un chemin dangereux (« ${c} ») ; rien n’a été gardé`,
+      depotRefuse: (d) => `git : dépôt refusé : ${d}`,
       pushRefuse: (r) => `git : envoi refusé${r ? ` (${r})` : ''} : récupère d’abord les changements distants (git pull)`,
     },
   },
@@ -6587,6 +6591,10 @@ const terminalEn = {
       cheminsManquants: 'git: say which files to restore',
       configGlobale: (k) => `git: globally, only user.name, user.email and baydeck.relay are handled (not ${k})`,
       depotIntrouvable: (u) => `git: repository not found: ${u}`,
+      tropGros: 'git: repository refused: it holds data far too large for the virtual disk (decompression bomb?); nothing was kept',
+      delai: (u, s) => `git: the server has not answered for ${s} seconds: operation abandoned (${u})`,
+      cheminDangereux: (c) => `git: repository refused: it contains a dangerous path ("${c}"); nothing was kept`,
+      depotRefuse: (d) => `git: repository refused: ${d}`,
       pushRefuse: (r) => `git: push rejected${r ? ` (${r})` : ''}: fetch the remote changes first (git pull)`,
     },
   },
@@ -36453,6 +36461,7 @@ const { normaliser } = __m('js/disque.js');
 
 const MODE_FICHIER = 0o100644;
 const MODE_DOSSIER = 0o040000;
+const MODE_LIEN = 0o120000;
 
 /** Une erreur comme celles de Node : la bibliothèque lit `code` (ENOENT, EEXIST…). */
 function erreur(code, chemin, message) {
@@ -36478,6 +36487,19 @@ function creerSystemeDeFichiers(disque) {
     try { return normaliser(chemin); } catch (e) { throw erreur('ENOENT', chemin, 'chemin invalide'); }
   };
   const type = (c) => (c === '/' ? 'dossier' : disque.type(c));
+  /** Le dernier nom de ce chemin est-il un lien symbolique (même cassé) ? */
+  const estLien = (c) => { try { return c !== '/' && disque.cible(c) !== null; } catch { return false; } };
+  /** La cible (relative) d'un lien placé à `c` reste-t-elle dans le dossier de premier niveau (le projet) qui contient `c` ? */
+  function resteDansLeProjet(c, cible) {
+    if (typeof cible !== 'string' || cible === '' || cible.startsWith('/') || cible.includes('\\') || cible.includes('\0')) return false;
+    const projet = c.split('/')[1];
+    const morceaux = c.split('/').slice(1, -1); // les dossiers qui contiennent le lien
+    for (const m of cible.split('/')) {
+      if (m === '' || m === '.') continue;
+      if (m === '..') { morceaux.pop(); if (morceaux.length === 0 || morceaux[0] !== projet) return false; } else morceaux.push(m);
+    }
+    return morceaux.length > 0 && morceaux[0] === projet;
+  }
 
   function stat(chemin) {
     const c = norm(chemin);
@@ -36518,6 +36540,7 @@ function creerSystemeDeFichiers(disque) {
     },
     async unlink(chemin) {
       const c = norm(chemin);
+      if (estLien(c)) { await disque.supprimer(c); return; }
       const t = type(c);
       if (t === null) throw erreur('ENOENT', chemin, 'no such file or directory');
       if (t === 'dossier') throw erreur('EISDIR', chemin, 'illegal operation on a directory');
@@ -36547,9 +36570,38 @@ function creerSystemeDeFichiers(disque) {
       await disque.supprimer(c);
     },
     async stat(chemin) { return stat(chemin); },
-    async lstat(chemin) { return stat(chemin); },
-    async readlink(chemin) { throw erreur('EINVAL', chemin, 'not a symbolic link'); },
-    async symlink(cible, chemin) { throw erreur('ENOSYS', chemin, 'symbolic links are not supported'); },
+    async lstat(chemin) {
+      const c = norm(chemin);
+      const cible = c === '/' ? null : estLien(c) ? disque.cible(c) : null;
+      if (cible === null) return stat(chemin);
+      const info = disque.infoLien(c);
+      const mtime = info.modifie || 0;
+      return {
+        type: 'symlink', mode: MODE_LIEN, size: cible.length, ino: numeroDe(c), mtimeMs: mtime, ctimeMs: mtime, atimeMs: mtime, uid: 1, gid: 1, dev: 1,
+        isFile: () => false, isDirectory: () => false, isSymbolicLink: () => true,
+      };
+    },
+    async readlink(chemin) {
+      const c = norm(chemin);
+      if (type(c) === null && !estLien(c)) throw erreur('ENOENT', chemin, 'no such file or directory');
+      const cible = estLien(c) ? disque.cible(c) : null;
+      if (cible === null) throw erreur('EINVAL', chemin, 'not a symbolic link');
+      return cible;
+    },
+    /**
+     * Un lien symbolique du dépôt (mode 120000). Il n'est créé que s'il reste DANS le projet (cible relative, sans remonter plus haut que le
+     * dossier du projet) : un dépôt piégé ne peut pas faire pointer un fichier vers un autre projet ou vers un chemin quelconque du disque.
+     * Sinon, comme Git avec `core.symlinks=false` (Windows), un fichier ordinaire qui contient le texte de la cible est écrit à la place.
+     */
+    async symlink(cible, chemin) {
+      const c = norm(chemin);
+      if (type(c) !== null || estLien(c)) throw erreur('EEXIST', chemin, 'file already exists');
+      const p = c.slice(0, c.lastIndexOf('/')) || '/';
+      if (type(p) === null) throw erreur('ENOENT', chemin, 'no such file or directory');
+      if (type(p) === 'fichier') throw erreur('ENOTDIR', chemin, 'not a directory');
+      if (resteDansLeProjet(c, cible)) await disque.creerLien(cible, c);
+      else await disque.ecrire(c, String(cible));
+    },
     async chmod() { /* les modes ne sont pas gardés */ },
   };
   return { promises };
@@ -36673,6 +36725,199 @@ function diffUnifie(ancien, nouveau, { nomA = 'a', nomB = 'b', contexte = 3, exi
 }
 return { lignesDe, operations, diffUnifie };
 };
+__defs['js/git-paquet.js'] = () => {
+// Vérification d'un paquet Git (« pack ») reçu d'un serveur AVANT de le confier à la bibliothèque Git.
+//
+// Problème (audit du 11 décembre 2026) : un dépôt piégé peut contenir un objet de quelques centaines de Mo qui tient dans quelques Ko
+// une fois compressé (bombe de décompression). La bibliothèque le décompresse en entier en mémoire (400 Mo : 1,7 Go de mémoire) avant
+// que les limites du disque virtuel puissent le refuser. Ici on parcourt le paquet SANS rien stocker : on lit la taille annoncée de
+// chaque objet, on décompte les octets que la compression produirait vraiment (en s'arrêtant dès que la taille annoncée est dépassée),
+// et on refuse tout paquet dont un objet, un delta (taille du résultat), ou le total dépasse ce que le disque virtuel pourrait garder.
+const { LIMITES } = __m('js/disque.js');
+
+class ErreurPaquet extends Error {
+  /** @param code 'tropGros' (au-delà des limites) ou 'invalide' (paquet incohérent) */
+  constructor(code, message) { super(message); this.name = 'ErreurPaquet'; this.code = code === 'tropGros' ? 'GitTropGros' : 'GitPaquetInvalide'; }
+}
+
+const BASE_LONGUEUR = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const BITS_LONGUEUR = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const BASE_DISTANCE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+const BITS_DISTANCE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+const ORDRE_LONGUEURS = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+const invalide = (quoi) => new ErreurPaquet('invalide', `paquet invalide : ${quoi}`);
+
+/** Un code de Huffman canonique (méthode de « puff », l'implémentation de référence de zlib). */
+function construire(longueurs, n) {
+  const nombre = new Uint16Array(16);
+  for (let i = 0; i < n; i++) nombre[longueurs[i]]++;
+  const decalage = new Uint16Array(16);
+  for (let l = 1; l < 15; l++) decalage[l + 1] = decalage[l] + nombre[l];
+  const symbole = new Uint16Array(n);
+  for (let i = 0; i < n; i++) if (longueurs[i] !== 0) symbole[decalage[longueurs[i]]++] = i;
+  return { nombre, symbole };
+}
+let fixeLit = null; let fixeDist = null;
+function tablesFixes() {
+  if (fixeLit === null) {
+    const l = new Uint8Array(288); l.fill(8, 0, 144); l.fill(9, 144, 256); l.fill(7, 256, 280); l.fill(8, 280, 288);
+    fixeLit = construire(l, 288);
+    fixeDist = construire(new Uint8Array(30).fill(5), 30);
+  }
+  return [fixeLit, fixeDist];
+}
+
+/**
+ * Décompte les octets d'un flux zlib (RFC 1950) commençant à `debut`, sans les garder (sauf les `prefixe` premiers).
+ * S'arrête avec une erreur dès que la sortie dépasse `plafond`.
+ * @returns { sortie: nombre d'octets décompressés, fin: position après le flux, debut: les premiers octets }
+ */
+function compterZlib(octets, debut, { plafond, prefixe = 0 }) {
+  let pos = debut + 2; let tampon = 0; let nbBits = 0; let sortie = 0;
+  const entete = octets[debut] * 256 + octets[debut + 1];
+  if (debut + 2 > octets.length || (octets[debut] & 15) !== 8 || entete % 31 !== 0 || (octets[debut + 1] & 32) !== 0) throw invalide('en-tête zlib');
+  const tete = new Uint8Array(prefixe);
+  const bits = (n) => {
+    while (nbBits < n) { if (pos >= octets.length) throw invalide('données coupées'); tampon |= octets[pos++] << nbBits; nbBits += 8; }
+    const v = tampon & ((1 << n) - 1); tampon >>>= n; nbBits -= n; return v;
+  };
+  const decoder = (h) => {
+    let code = 0; let premier = 0; let index = 0;
+    for (let l = 1; l <= 15; l++) {
+      code |= bits(1);
+      const n = h.nombre[l];
+      if (code - n < premier) return h.symbole[index + (code - premier)];
+      index += n; premier += n; premier <<= 1; code <<= 1;
+    }
+    throw invalide('code de Huffman');
+  };
+  const ajouter = (n) => { sortie += n; if (sortie > plafond) throw new ErreurPaquet('tropGros', `un objet décompressé dépasse ${Math.round(plafond / 1048576)} Mo`); };
+  let dernier;
+  do {
+    dernier = bits(1);
+    const type = bits(2);
+    if (type === 0) {
+      tampon = 0; nbBits = 0;
+      if (pos + 4 > octets.length) throw invalide('bloc non compressé coupé');
+      const len = octets[pos] | (octets[pos + 1] << 8);
+      if ((len ^ 0xffff) !== (octets[pos + 2] | (octets[pos + 3] << 8))) throw invalide('bloc non compressé');
+      pos += 4;
+      if (pos + len > octets.length) throw invalide('bloc non compressé coupé');
+      for (let k = 0; k < len && sortie + k < prefixe; k++) tete[sortie + k] = octets[pos + k];
+      pos += len; ajouter(len);
+    } else if (type === 1 || type === 2) {
+      let lit; let dist;
+      if (type === 1) [lit, dist] = tablesFixes();
+      else {
+        const nlit = bits(5) + 257; const ndist = bits(5) + 1; const ncode = bits(4) + 4;
+        if (nlit > 286 || ndist > 30) throw invalide('tables de Huffman');
+        const lc = new Uint8Array(19);
+        for (let i = 0; i < ncode; i++) lc[ORDRE_LONGUEURS[i]] = bits(3);
+        const hc = construire(lc, 19);
+        const l = new Uint8Array(nlit + ndist);
+        for (let i = 0; i < nlit + ndist;) {
+          const s = decoder(hc);
+          if (s < 16) l[i++] = s;
+          else {
+            let prec = 0; let rep;
+            if (s === 16) { if (i === 0) throw invalide('répétition sans précédent'); prec = l[i - 1]; rep = 3 + bits(2); } else if (s === 17) rep = 3 + bits(3); else rep = 11 + bits(7);
+            if (i + rep > nlit + ndist) throw invalide('longueurs trop nombreuses');
+            while (rep--) l[i++] = prec;
+          }
+        }
+        lit = construire(l.subarray(0, nlit), nlit); dist = construire(l.subarray(nlit), ndist);
+      }
+      for (;;) {
+        const s = decoder(lit);
+        if (s < 256) { if (sortie < prefixe) tete[sortie] = s; ajouter(1); } else if (s === 256) break;
+        else {
+          const i = s - 257;
+          if (i >= 29) throw invalide('symbole de longueur');
+          const longueur = BASE_LONGUEUR[i] + bits(BITS_LONGUEUR[i]);
+          const d = decoder(dist);
+          if (d >= 30) throw invalide('symbole de distance');
+          const distance = BASE_DISTANCE[d] + bits(BITS_DISTANCE[d]);
+          if (distance > sortie) throw invalide('distance trop grande');
+          for (let k = 0; k < longueur && sortie + k < prefixe; k++) tete[sortie + k] = tete[sortie + k - distance];
+          ajouter(longueur);
+        }
+      }
+    } else throw invalide('type de bloc');
+  } while (dernier === 0);
+  if (pos + 4 > octets.length) throw invalide('somme de contrôle coupée');
+  return { sortie, fin: pos + 4, debut: tete };
+}
+
+/** Un entier codé sur 7 bits par octet (poids faible d'abord) lu dans `tete` à partir de `i` : [valeur, position suivante]. */
+function varint(tete, i) {
+  let v = 0; let decalage = 0;
+  for (;;) {
+    if (i >= tete.length) throw invalide('en-tête de delta coupé');
+    const c = tete[i++]; v += (c & 0x7f) * 2 ** decalage; decalage += 7;
+    if ((c & 0x80) === 0) return [v, i];
+    if (decalage > 49) throw invalide('entier trop grand');
+  }
+}
+
+/**
+ * Parcourt un paquet Git entier et refuse (ErreurPaquet) ce que le disque virtuel ne pourrait de toute façon pas garder.
+ * `plafondObjet` : taille maximale d'un objet (ou du résultat d'un delta) ; `plafondTotal` : somme de toutes les tailles.
+ * @returns { objets, total }
+ */
+async function verifierPaquet(octets, { plafondObjet = LIMITES.octetsFichier + 1048576, plafondTotal = 5 * LIMITES.octetsTotal, nombreMax = 4 * LIMITES.nombre } = {}) {
+  if (octets.length < 32 || octets[0] !== 0x50 || octets[1] !== 0x41 || octets[2] !== 0x43 || octets[3] !== 0x4b) throw invalide('pas un paquet');
+  const vue = new DataView(octets.buffer, octets.byteOffset, octets.byteLength);
+  const version = vue.getUint32(4);
+  const nombre = vue.getUint32(8);
+  if (version !== 2 && version !== 3) throw invalide(`version ${version}`);
+  if (nombre > nombreMax) throw new ErreurPaquet('tropGros', `trop d'objets (${nombre})`);
+  let pos = 12; let total = 0; let dernierePause = Date.now();
+  for (let n = 0; n < nombre; n++) {
+    if (pos >= octets.length - 20) throw invalide('paquet coupé');
+    let c = octets[pos++];
+    const genre = (c >> 4) & 7;
+    let taille = c & 15; let decalage = 4;
+    while (c & 0x80) { if (pos >= octets.length) throw invalide('paquet coupé'); c = octets[pos++]; taille += (c & 0x7f) * 2 ** decalage; decalage += 7; if (decalage > 60) throw invalide('taille d’objet'); }
+    if (genre === 0 || genre === 5) throw invalide(`type d'objet ${genre}`);
+    if (genre === 6) { do { if (pos >= octets.length) throw invalide('paquet coupé'); c = octets[pos++]; } while (c & 0x80); } else if (genre === 7) pos += 20;
+    if (taille > plafondObjet) throw new ErreurPaquet('tropGros', `un objet annonce ${Math.round(taille / 1048576)} Mo`);
+    const delta = genre === 6 || genre === 7;
+    const r = compterZlib(octets, pos, { plafond: taille, prefixe: delta ? 24 : 0 });
+    if (r.sortie !== taille) throw invalide('taille annoncée différente de la taille réelle');
+    pos = r.fin;
+    total += taille;
+    if (delta) { // la taille du résultat est dans l'en-tête du delta : un petit delta peut annoncer des Go
+      const [, i] = varint(r.debut, 0);
+      const [cible] = varint(r.debut, i);
+      if (cible > plafondObjet) throw new ErreurPaquet('tropGros', `un delta reconstruit un objet de ${Math.round(cible / 1048576)} Mo`);
+      total += cible;
+    }
+    if (total > plafondTotal) throw new ErreurPaquet('tropGros', `le paquet contient plus de ${Math.round(plafondTotal / 1048576)} Mo de données`);
+    if (Date.now() - dernierePause > 40) { await new Promise((fini) => setTimeout(fini, 0)); dernierePause = Date.now(); } // la page reste réactive
+  }
+  return { objets: nombre, total };
+}
+
+/** Le paquet contenu dans la réponse d'un `git-upload-pack` (lignes « pkt-line » avec canal 1 = données), ou null s'il n'y en a pas. */
+function extrairePaquet(reponse) {
+  const morceaux = []; let p = 0; const n = reponse.length;
+  while (p + 4 <= n) {
+    const entete = String.fromCharCode(reponse[p], reponse[p + 1], reponse[p + 2], reponse[p + 3]);
+    if (!/^[0-9a-f]{4}$/.test(entete)) break;
+    const longueur = parseInt(entete, 16);
+    if (longueur === 0) { p += 4; continue; }
+    if (longueur < 4 || p + longueur > n) throw invalide('ligne de protocole coupée');
+    if (reponse[p + 4] === 1) morceaux.push(reponse.subarray(p + 5, p + longueur));
+    p += longueur;
+  }
+  if (morceaux.length === 0) return reponse[p] === 0x50 && reponse[p + 1] === 0x41 ? reponse.subarray(p) : null; // sans « side-band » : le paquet suit
+  const paquet = new Uint8Array(morceaux.reduce((s, m) => s + m.length, 0));
+  let o = 0; for (const m of morceaux) { paquet.set(m, o); o += m.length; }
+  return paquet;
+}
+return { ErreurPaquet, compterZlib, verifierPaquet, extrairePaquet };
+};
 __defs['js/git.js'] = () => {
 // Git dans le navigateur : les opérations (init, statut, ajout, commit, journal, différences, branches, fusion, étiquettes,
 // configuration, dépôts distants) au-dessus de la bibliothèque isomorphic-git et du disque virtuel. Les dépôts sont de VRAIS
@@ -36685,6 +36930,10 @@ __defs['js/git.js'] = () => {
 const { creerSystemeDeFichiers } = __m('js/git-fs.js');
 const { diffUnifie, lignesDe, operations } = __m('js/diff.js');
 const { decoder } = __m('js/texte.js');
+const { ErreurPaquet, extrairePaquet, verifierPaquet } = __m('js/git-paquet.js');
+
+/** Au-delà, la réponse d'un serveur est refusée sans être lue plus loin (le disque virtuel entier tient dans 50 Mo). */
+const TAILLE_MAX_REPONSE = 128 * 1048576;
 
 /** Erreur de Git : `code` identifie le cas ; la couche de commandes écrit le message dans la langue choisie. */
 class ErreurGit extends Error {
@@ -36733,7 +36982,7 @@ function nomExercice(url) {
  *   demanderJeton?(url) : Promise<string | null>   (la page pose la question ; le jeton n'est jamais enregistré)
  * }
  */
-function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null }) {
+function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null, delaiReseau = 60_000 }) {
   const fs = creerSystemeDeFichiers(disque);
   const jetons = new Map(); // hôte → jeton, pour la session seulement
 
@@ -36754,7 +37003,49 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
 
   async function outils() {
     const { git, http } = await charger();
-    return { git, http };
+    return { git, http: clientSurveille(http) };
+  }
+
+  // Un serveur qui ne répond plus ne doit pas laisser « en cours » pour toujours : sans aucun octet reçu pendant `delaiReseau`, la requête
+  // est interrompue (erreur « délai »). `annulerReseau()` interrompt aussitôt toutes les requêtes en cours (Ctrl + C dans le terminal).
+  const requetesEnCours = new Set();
+  function annulerReseau() { for (const c of requetesEnCours) c.abort(); }
+  function clientSurveille(http) {
+    if (!http) return http;
+    return {
+      async request(options) {
+        const controleur = new AbortController();
+        requetesEnCours.add(controleur);
+        let minuterie; let delaiAtteint = false;
+        const armer = () => { clearTimeout(minuterie); minuterie = setTimeout(() => { delaiAtteint = true; controleur.abort(); }, delaiReseau); };
+        const fin = () => { clearTimeout(minuterie); requetesEnCours.delete(controleur); };
+        const traduire = (e) => (delaiAtteint ? Object.assign(new Error('délai dépassé'), { code: 'GitDelai', secondes: Math.round(delaiReseau / 1000) }) : e);
+        armer();
+        let reponse;
+        try { reponse = await http.request({ ...options, signal: controleur.signal }); } catch (e) { fin(); throw traduire(e); }
+        armer();
+        if (!reponse.body) { fin(); return reponse; }
+        if (options.method === 'POST' && /git-upload-pack$/.test(String(options.url).split('?')[0])) {
+          // La réponse d'un clone / fetch / pull : le paquet est vérifié AVANT d'être confié à la bibliothèque (bombes de décompression)
+          try {
+            const morceaux = []; let taille = 0;
+            for await (const m of reponse.body) { armer(); taille += m.length; if (taille > TAILLE_MAX_REPONSE) throw new ErreurPaquet('tropGros', `réponse de plus de ${Math.round(TAILLE_MAX_REPONSE / 1048576)} Mo`); morceaux.push(m); }
+            const tout = new Uint8Array(taille); let o = 0; for (const m of morceaux) { tout.set(m, o); o += m.length; }
+            const paquet = extrairePaquet(tout);
+            if (paquet !== null) await verifierPaquet(paquet);
+            fin();
+            return { ...reponse, body: (async function* rendre() { yield tout; }()) };
+          } catch (e) { fin(); throw traduire(e); }
+        }
+        const corps = reponse.body;
+        return {
+          ...reponse,
+          body: (async function* surveiller() {
+            try { for await (const morceau of corps) { armer(); yield morceau; } } catch (e) { throw traduire(e); } finally { fin(); }
+          }()),
+        };
+      },
+    };
   }
 
   async function brancheCourante(git, dir) {
@@ -37544,8 +37835,21 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
 
   /** Les erreurs réseau de la bibliothèque, ramenées à quelques cas que l'on sait expliquer. */
   function traduireReseau(e, url) {
-    const code = e?.code;
+    let code = e?.code;
     if (e instanceof ErreurGit) return e;
+    // Plusieurs fichiers refusés à la fois : on explique le premier (le texte anglais de la bibliothèque n'aide pas)
+    if (code === 'MultipleGitError' && Array.isArray(e.errors) && e.errors.length > 0) {
+      const premier = e.errors.find((x) => x?.code === 'GitTropGros' || x?.code === 'UnsafeFilepathError') ?? e.errors[0];
+      if (premier?.code === 'UnsafeFilepathError') return new ErreurGit('cheminDangereux', { chemin: premier.data?.filepath ?? '' });
+      const t = traduireReseau(premier, url);
+      if (t instanceof ErreurGit) return t;
+      return new ErreurGit('depotRefuse', { detail: `${String(premier?.message ?? premier).slice(0, 160)}${e.errors.length > 1 ? ` (+ ${e.errors.length - 1})` : ''}` });
+    }
+    if (code === 'GitTropGros') return new ErreurGit('tropGros', { detail: e.message });
+    if (code === 'GitPaquetInvalide') return new ErreurGit('depotRefuse', { detail: e.message });
+    if (code === 'GitDelai') return new ErreurGit('delai', { url, secondes: e.secondes });
+    if (code === 'UnsafeFilepathError') return new ErreurGit('cheminDangereux', { chemin: e.data?.filepath ?? '' });
+    if (e?.name === 'AbortError') return new ErreurGit('annule');
     if (code === 'HttpError') return new ErreurGit('http', { statut: e.data?.statusCode, url });
     if (code === 'UserCanceledError') return new ErreurGit('annule');
     if (code === 'NotFoundError') return new ErreurGit('depotIntrouvable', { url });
@@ -37608,7 +37912,7 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
   }
 
   return {
-    racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
+    annulerReseau, racine, init, statut, ajouter, desindexer, commit, journal, diff, branches, creerBranche, basculer, supprimerBranche, restaurer,
     reinitialiserTout, supprimerFichier, fusionner, etatFusion, resoudreConflit, verifierCorrige, annulerFusion, misesDeCote, mettreDeCote, reprendreMiseDeCote, supprimerMiseDeCote, blame, revenirAEtat, annulerCommit, ajouterGitignore, aGitignore, supprimerDepot, etiquettes, creerEtiquette, supprimerEtiquette, lireConfig, ecrireConfig, toutesLesConfig,
     distants, ajouterDistant, supprimerDistant, cloner, recuperer, tirer, pousser, exercices, creerExercice, ecart,
     /** Oublie les jetons gardés en mémoire. */
@@ -37647,6 +37951,9 @@ function creerCommandeGit({ git, textes }) {
       case 'exerciceNomInvalide': case 'exerciceExiste': case 'aucuneBrancheDistante': return f(d.nom);
       case 'marquesRestantes': case 'fichierBinaire': return f(d.chemin);
       case 'reseau': case 'depotIntrouvable': return f(d.url);
+      case 'delai': return f(d.url, d.secondes);
+      case 'cheminDangereux': return f(d.chemin);
+      case 'depotRefuse': return f(d.detail);
       case 'http': return f(d.statut);
       case 'pushRefuse': return f(d.raison);
       case 'configGlobale': return f(d.cle);
@@ -37654,7 +37961,13 @@ function creerCommandeGit({ git, textes }) {
     }
   }
 
+  /** Ctrl + C pendant un clone, un fetch, un pull ou un push : la requête en cours est interrompue. */
   async function executer(args, ctx) {
+    const desinscrire = ctx.surInterruption?.(() => git.annulerReseau?.());
+    try { return await executerSousCommande(args, ctx); } finally { desinscrire?.(); }
+  }
+
+  async function executerSousCommande(args, ctx) {
     const [sous, ...reste] = args;
     const { out, err } = ctx;
     if (sous === undefined || sous === 'help' || sous === '--help') { out(`${G.usage}\n`); return 0; }

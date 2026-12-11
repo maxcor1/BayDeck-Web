@@ -6,6 +6,7 @@ import { normaliser } from './disque.js';
 
 const MODE_FICHIER = 0o100644;
 const MODE_DOSSIER = 0o040000;
+const MODE_LIEN = 0o120000;
 
 /** Une erreur comme celles de Node : la bibliothèque lit `code` (ENOENT, EEXIST…). */
 function erreur(code, chemin, message) {
@@ -31,6 +32,19 @@ export function creerSystemeDeFichiers(disque) {
     try { return normaliser(chemin); } catch (e) { throw erreur('ENOENT', chemin, 'chemin invalide'); }
   };
   const type = (c) => (c === '/' ? 'dossier' : disque.type(c));
+  /** Le dernier nom de ce chemin est-il un lien symbolique (même cassé) ? */
+  const estLien = (c) => { try { return c !== '/' && disque.cible(c) !== null; } catch { return false; } };
+  /** La cible (relative) d'un lien placé à `c` reste-t-elle dans le dossier de premier niveau (le projet) qui contient `c` ? */
+  function resteDansLeProjet(c, cible) {
+    if (typeof cible !== 'string' || cible === '' || cible.startsWith('/') || cible.includes('\\') || cible.includes('\0')) return false;
+    const projet = c.split('/')[1];
+    const morceaux = c.split('/').slice(1, -1); // les dossiers qui contiennent le lien
+    for (const m of cible.split('/')) {
+      if (m === '' || m === '.') continue;
+      if (m === '..') { morceaux.pop(); if (morceaux.length === 0 || morceaux[0] !== projet) return false; } else morceaux.push(m);
+    }
+    return morceaux.length > 0 && morceaux[0] === projet;
+  }
 
   function stat(chemin) {
     const c = norm(chemin);
@@ -71,6 +85,7 @@ export function creerSystemeDeFichiers(disque) {
     },
     async unlink(chemin) {
       const c = norm(chemin);
+      if (estLien(c)) { await disque.supprimer(c); return; }
       const t = type(c);
       if (t === null) throw erreur('ENOENT', chemin, 'no such file or directory');
       if (t === 'dossier') throw erreur('EISDIR', chemin, 'illegal operation on a directory');
@@ -100,9 +115,38 @@ export function creerSystemeDeFichiers(disque) {
       await disque.supprimer(c);
     },
     async stat(chemin) { return stat(chemin); },
-    async lstat(chemin) { return stat(chemin); },
-    async readlink(chemin) { throw erreur('EINVAL', chemin, 'not a symbolic link'); },
-    async symlink(cible, chemin) { throw erreur('ENOSYS', chemin, 'symbolic links are not supported'); },
+    async lstat(chemin) {
+      const c = norm(chemin);
+      const cible = c === '/' ? null : estLien(c) ? disque.cible(c) : null;
+      if (cible === null) return stat(chemin);
+      const info = disque.infoLien(c);
+      const mtime = info.modifie || 0;
+      return {
+        type: 'symlink', mode: MODE_LIEN, size: cible.length, ino: numeroDe(c), mtimeMs: mtime, ctimeMs: mtime, atimeMs: mtime, uid: 1, gid: 1, dev: 1,
+        isFile: () => false, isDirectory: () => false, isSymbolicLink: () => true,
+      };
+    },
+    async readlink(chemin) {
+      const c = norm(chemin);
+      if (type(c) === null && !estLien(c)) throw erreur('ENOENT', chemin, 'no such file or directory');
+      const cible = estLien(c) ? disque.cible(c) : null;
+      if (cible === null) throw erreur('EINVAL', chemin, 'not a symbolic link');
+      return cible;
+    },
+    /**
+     * Un lien symbolique du dépôt (mode 120000). Il n'est créé que s'il reste DANS le projet (cible relative, sans remonter plus haut que le
+     * dossier du projet) : un dépôt piégé ne peut pas faire pointer un fichier vers un autre projet ou vers un chemin quelconque du disque.
+     * Sinon, comme Git avec `core.symlinks=false` (Windows), un fichier ordinaire qui contient le texte de la cible est écrit à la place.
+     */
+    async symlink(cible, chemin) {
+      const c = norm(chemin);
+      if (type(c) !== null || estLien(c)) throw erreur('EEXIST', chemin, 'file already exists');
+      const p = c.slice(0, c.lastIndexOf('/')) || '/';
+      if (type(p) === null) throw erreur('ENOENT', chemin, 'no such file or directory');
+      if (type(p) === 'fichier') throw erreur('ENOTDIR', chemin, 'not a directory');
+      if (resteDansLeProjet(c, cible)) await disque.creerLien(cible, c);
+      else await disque.ecrire(c, String(cible));
+    },
     async chmod() { /* les modes ne sont pas gardés */ },
   };
   return { promises };

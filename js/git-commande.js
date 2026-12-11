@@ -27,6 +27,9 @@ export function creerCommandeGit({ git, textes }) {
       case 'exerciceNomInvalide': case 'exerciceExiste': case 'aucuneBrancheDistante': return f(d.nom);
       case 'marquesRestantes': case 'fichierBinaire': return f(d.chemin);
       case 'reseau': case 'depotIntrouvable': return f(d.url);
+      case 'delai': return f(d.url, d.secondes);
+      case 'cheminDangereux': return f(d.chemin);
+      case 'depotRefuse': return f(d.detail);
       case 'http': return f(d.statut);
       case 'pushRefuse': return f(d.raison);
       case 'configGlobale': return f(d.cle);
@@ -34,7 +37,13 @@ export function creerCommandeGit({ git, textes }) {
     }
   }
 
+  /** Ctrl + C pendant un clone, un fetch, un pull ou un push : la requête en cours est interrompue. */
   async function executer(args, ctx) {
+    const desinscrire = ctx.surInterruption?.(() => git.annulerReseau?.());
+    try { return await executerSousCommande(args, ctx); } finally { desinscrire?.(); }
+  }
+
+  async function executerSousCommande(args, ctx) {
     const [sous, ...reste] = args;
     const { out, err } = ctx;
     if (sous === undefined || sous === 'help' || sous === '--help') { out(`${G.usage}\n`); return 0; }
