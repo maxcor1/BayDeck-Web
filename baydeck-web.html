@@ -36934,6 +36934,8 @@ const { ErreurPaquet, extrairePaquet, verifierPaquet } = __m('js/git-paquet.js')
 
 /** Au-delà, la réponse d'un serveur est refusée sans être lue plus loin (le disque virtuel entier tient dans 50 Mo). */
 const TAILLE_MAX_REPONSE = 128 * 1048576;
+/** Même chose pour une réponse qui n'est pas un paquet (liste des branches, résultat d'un envoi). */
+const TAILLE_MAX_AUTRE_REPONSE = 32 * 1048576;
 
 /** Erreur de Git : `code` identifie le cas ; la couche de commandes écrit le message dans la langue choisie. */
 class ErreurGit extends Error {
@@ -36982,7 +36984,7 @@ function nomExercice(url) {
  *   demanderJeton?(url) : Promise<string | null>   (la page pose la question ; le jeton n'est jamais enregistré)
  * }
  */
-function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null, delaiReseau = 60_000 }) {
+function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => {}, relais = () => '', definirRelais = () => {}, demanderJeton = null, delaiReseau = 60_000, plafondAutreReponse = TAILLE_MAX_AUTRE_REPONSE }) {
   const fs = creerSystemeDeFichiers(disque);
   const jetons = new Map(); // hôte → jeton, pour la session seulement
 
@@ -37003,12 +37005,15 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
 
   async function outils() {
     const { git, http } = await charger();
+    erreurTaille = null;
     return { git, http: clientSurveille(http) };
   }
 
   // Un serveur qui ne répond plus ne doit pas laisser « en cours » pour toujours : sans aucun octet reçu pendant `delaiReseau`, la requête
   // est interrompue (erreur « délai »). `annulerReseau()` interrompt aussitôt toutes les requêtes en cours (Ctrl + C dans le terminal).
   const requetesEnCours = new Set();
+  /** La bibliothèque avale parfois l'erreur qu'on lui lève au milieu d'une réponse (elle en invente une autre) : on garde la vraie cause ici. */
+  let erreurTaille = null;
   function annulerReseau() { for (const c of requetesEnCours) c.abort(); }
   function clientSurveille(http) {
     if (!http) return http;
@@ -37041,7 +37046,15 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
         return {
           ...reponse,
           body: (async function* surveiller() {
-            try { for await (const morceau of corps) { armer(); yield morceau; } } catch (e) { throw traduire(e); } finally { fin(); }
+            // Les autres réponses (liste des branches, résultat d'un push) sont petites : un flot sans fin ne doit pas remplir la mémoire
+            let recu = 0;
+            try {
+              for await (const morceau of corps) {
+                armer(); recu += morceau.length;
+                if (recu > plafondAutreReponse) { controleur.abort(); throw (erreurTaille = new ErreurPaquet('tropGros', `réponse de plus de ${Math.round(plafondAutreReponse / 1048576) || '1'} Mo`)); }
+                yield morceau;
+              }
+            } catch (e) { throw e instanceof ErreurPaquet ? e : traduire(e); } finally { fin(); }
           }()),
         };
       },
@@ -37835,6 +37848,7 @@ function creerGit({ disque, charger, auteur = () => null, definirAuteur = () => 
 
   /** Les erreurs réseau de la bibliothèque, ramenées à quelques cas que l'on sait expliquer. */
   function traduireReseau(e, url) {
+    if (erreurTaille !== null) { e = erreurTaille; erreurTaille = null; }
     let code = e?.code;
     if (e instanceof ErreurGit) return e;
     // Plusieurs fichiers refusés à la fois : on explique le premier (le texte anglais de la bibliothèque n'aide pas)

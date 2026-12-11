@@ -130,3 +130,21 @@ test('git : un serveur qui ne répond jamais est abandonné après le délai, et
     assert.equal(disque.existe('/c2'), false);
   } finally { for (const s of sockets) s.destroy(); await new Promise((ok) => suspendu.close(ok)); }
 });
+
+test('git : un serveur qui répond sans fin est coupé (clone), avec une erreur claire et sans rien garder', async () => {
+  const http = await import('node:http');
+  const sockets = new Set();
+  const serveur = http.createServer((req, res) => {
+    res.writeHead(200, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*', 'content-type': 'application/x-git-upload-pack-advertisement' });
+    const bloc = Buffer.alloc(1 << 16, 0x30); const boucle = () => { while (!res.destroyed && res.write(bloc)); if (!res.destroyed) res.once('drain', boucle); }; boucle();
+  });
+  serveur.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
+  await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
+  try {
+    const port = serveur.address().port;
+    const disque = new Disque(null); await disque.charger();
+    const g = creerGit({ disque, charger: async () => ({ git: GIT, http: { request: HTTP.request } }), auteur: () => null, relais: () => `http://127.0.0.1:${port}/relais`, plafondAutreReponse: 1048576 });
+    await assert.rejects(g.cloner(`http://127.0.0.1:${port}/x.git`, '/c'), (e) => { assert.equal(e.code, 'tropGros'); return true; });
+    assert.equal(disque.existe('/c'), false);
+  } finally { for (const s of sockets) s.destroy(); await new Promise((ok) => serveur.close(ok)); }
+});
