@@ -110,4 +110,9 @@ Chaque point a d'abord été **mesuré** ; seuls les vrais défauts ont été co
 | X (`java\tscript:` dans un `href`) | les `javascript:` restent dans la page d'aperçu | **Sans danger** : la page d'aperçu exécute déjà les scripts du projet, dans un cadre sans accès à l'IDE ; aucune élévation possible |
 | K (le terminal agit sur tout le disque, ex. `rm -rf /*`) | — | **Choix de conception laissé au propriétaire** ; non modifié |
 
-**Toujours non vérifiés** : fenêtres surgissantes de l'aperçu (`allow-popups`), mémoire du Worker `node` (`new Array(1e9)`), quota d'IndexedDB, Git sur le réseau.
+**Vérifié le lendemain (11 décembre 2026, dans Chromium)** :
+- Mémoire et temps du Worker `node` : `new Array(1e9).fill(1)`, `'x'.repeat(2**29)`, `new ArrayBuffer(4 Go)`, une fuite sans fin (`push` de tableaux de 1e6), `while (true) {}` et 5 millions de `console.log` : **la page de l'IDE reste réactive (2 à 19 ms)** dans chaque cas, Ctrl + C arrête la commande et le terminal répond ensuite. Le Worker est dans un processus de cadre isolé, son épuisement ne touche pas l'IDE.
+- Fenêtres surgissantes (`allow-popups`) : 50 appels à `window.open` sans geste de l'utilisateur n'ouvrent **aucune** fenêtre (Chromium les refuse) ; avec un geste, la fenêtre reste dans le bac à sable (pas de `allow-popups-to-escape-sandbox`).
+- Quota IndexedDB : le disque virtuel est plafonné à 50 Mo (`LIMITES.octetsTotal`), très en dessous du quota du navigateur ; l'import d'un zip refuse le total décompressé trop gros et s'arrête dès qu'un fichier dépasse sa taille annoncée (bombe de décompression).
+
+**Toujours non vérifié** : Git sur le réseau (clone, push, avec dépôts hostiles).
