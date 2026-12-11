@@ -39,7 +39,16 @@ export async function ouvrirBase(nom = BASE, usine = globalThis.indexedDB) {
     appliquer({ ecrire, supprimer }) {
       return transaction('readwrite', (m) => {
         for (const c of supprimer) m.delete(c);
-        for (const e of ecrire) m.put({ chemin: e.chemin, type: e.type, contenu: e.contenu, modifie: e.modifie });
+        // Tous les champs qui comptent : sans `mode`, `lien` et `ino`, un rechargement de la page perdait les droits (chmod +x),
+        // transformait les liens symboliques en fichiers ordinaires et défaisait les liens durs. Les anciens enregistrements, sans
+        // ces champs, se relisent comme avant.
+        for (const e of ecrire) {
+          const n = { chemin: e.chemin, type: e.type, contenu: e.contenu, modifie: e.modifie };
+          if (e.mode !== undefined) n.mode = e.mode;
+          if (e.lien === true) n.lien = true;
+          if (e.ino !== undefined) n.ino = e.ino;
+          m.put(n);
+        }
       });
     },
     async vider() {

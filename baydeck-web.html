@@ -4960,6 +4960,7 @@ const fr = {
     titre: 'Mes projets',
     sousTitre: 'Reprends un projet récent, ou commence quelque chose de nouveau.',
     sousTitreVide: 'Crée ton premier projet, importe un dossier ou un .zip.',
+    sauvegardeConseil: 'Tes projets sont gardés dans ce navigateur, qui peut les effacer s’il manque de place ou si tu effaces les données du site. Pour en garder une copie : menu « … » d’un projet, puis « Exporter en .zip ».',
     cloner: 'Cloner un dépôt Git',
     clonerAide: 'Copie un dépôt dans un nouveau projet : un dépôt d’exercice créé dans la fenêtre Git (exercice://nom), ou un vrai dépôt via un relais (git config --global baydeck.relay dans le terminal).',
     clonerTitre: 'Cloner un dépôt Git',
@@ -6633,6 +6634,7 @@ const en = {
     titre: 'My projects',
     sousTitre: 'Pick up a recent project, or start something new.',
     sousTitreVide: 'Create your first project, or import a folder or a .zip.',
+    sauvegardeConseil: 'Your projects are kept in this browser, which may erase them when it runs short of space or if you clear the site data. To keep a copy: the “…” menu of a project, then “Export as .zip”.',
     cloner: 'Clone a Git repository',
     clonerAide: 'Copies a repository into a new project: a practice repository made in the Git window (exercice://name), or a real repository through a relay (git config --global baydeck.relay in the terminal).',
     clonerTitre: 'Clone a Git repository',
@@ -7794,6 +7796,33 @@ function creerReglages(api) {
   };
 }
 return { creerReglages };
+};
+__defs['js/stockage.js'] = () => {
+// Le stockage du navigateur (IndexedDB) peut être vidé par le navigateur lui-même quand la place manque, ou par l'utilisateur
+// (« effacer les données du site »). Un site peut demander le stockage « persistant » : le navigateur ne le vide alors plus de lui-même.
+// Chromium l'accorde selon l'usage du site, Firefox demande à l'utilisateur ; Safari refuse souvent. Quand il n'est pas accordé, l'accueil
+// rappelle d'exporter ses projets en .zip.
+
+const stockage = { persistant: null }; // null : inconnu (ou navigateur sans cette fonction) ; true / false sinon
+const ecoutes = new Set();
+const surChangementStockage = (f) => { ecoutes.add(f); return () => ecoutes.delete(f); };
+const maj = (v) => { if (stockage.persistant !== v) { stockage.persistant = v; for (const f of ecoutes) f(v); } };
+
+/** Lit l'état sans rien demander. */
+async function lirePersistance(nav = globalThis.navigator) {
+  try { if (!nav?.storage?.persisted) { maj(null); return null; } const v = await nav.storage.persisted(); maj(v); return v; } catch { maj(null); return null; }
+}
+
+/** Demande le stockage persistant (à faire après un geste de l'utilisateur : Firefox affiche alors une question). */
+async function demanderPersistance(nav = globalThis.navigator) {
+  try {
+    if (!nav?.storage?.persist) { maj(null); return null; }
+    if (await nav.storage.persisted()) { maj(true); return true; }
+    const v = await nav.storage.persist();
+    maj(v === true); return v === true;
+  } catch { maj(null); return null; }
+}
+return { stockage, surChangementStockage, lirePersistance, demanderPersistance };
 };
 __defs['js/disque.js'] = () => {
 // Le disque virtuel : des fichiers et des dossiers gardés en mémoire et, si possible, enregistrés
@@ -9881,6 +9910,7 @@ const { telecharger } = __m('js/explorateur.js');
 const { ICONES } = __m('js/icones.js');
 const { creerExemple, EXEMPLES } = __m('js/exemple.js');
 const { T, texteErreur } = __m('js/textes.js');
+const { stockage, surChangementStockage } = __m('js/stockage.js');
 const { listerProjets, filtrerProjets, texteOuverture, teintes, initiale, nomLibre, entreesDepuisFichiers } = __m('js/projets.js');
 
 const A = T.accueil;
@@ -9918,6 +9948,8 @@ function creerAccueil(racine, api) {
   const avertissement = el('p', 'accueil-message erreur accueil-avertissement', T.explorateur.pasEnregistre);
   avertissement.setAttribute('role', 'alert');
   avertissement.hidden = true;
+  const conseil = el('p', 'accueil-message accueil-conseil-sauvegarde', A.sauvegardeConseil);
+  conseil.hidden = true;
   const actions = el('div', 'accueil-actions');
   const message = el('p', 'accueil-message');
   message.setAttribute('role', 'status');
@@ -9936,7 +9968,7 @@ function creerAccueil(racine, api) {
   const rien = el('p', 'accueil-rien', A.aucunResultat);
   rien.hidden = true;
   const pied = el('p', 'accueil-raccourcis', A.raccourcis('Ctrl+,'));
-  contenu.append(titre, sousTitre, avertissement, actions, message, ligne, grille, rien, exemples, pied);
+  contenu.append(titre, sousTitre, avertissement, conseil, actions, message, ligne, grille, rien, exemples, pied);
 
   // --- Entrées de fichiers (cachées) ------------------------------------------------------------
   const champDossier = el('input');
@@ -10140,6 +10172,7 @@ function creerAccueil(racine, api) {
     const visibles = filtrerProjets(tous, recherche);
     sousTitre.textContent = tous.length > 0 ? A.sousTitre : A.sousTitreVide;
     avertissement.hidden = disque.persistant;
+    conseil.hidden = !(disque.persistant && tous.length > 0 && stockage.persistant !== true); // le rappel ne gêne pas tant qu'on n'a rien à perdre
     ligne.hidden = tous.length === 0;
     compte.textContent = visibles.length === tous.length ? A.compte(tous.length) : A.compteSur(visibles.length, tous.length);
     grille.replaceChildren(...visibles.map(carte));
@@ -10164,6 +10197,7 @@ function creerAccueil(racine, api) {
       exemples.append(liste);
     }
   }
+  surChangementStockage(() => dessiner()); // le navigateur accorde (ou non) le stockage persistant après le premier geste
 
   const arreter = disque.surChangement(dessiner);
   dessiner();
@@ -38390,7 +38424,16 @@ async function ouvrirBase(nom = BASE, usine = globalThis.indexedDB) {
     appliquer({ ecrire, supprimer }) {
       return transaction('readwrite', (m) => {
         for (const c of supprimer) m.delete(c);
-        for (const e of ecrire) m.put({ chemin: e.chemin, type: e.type, contenu: e.contenu, modifie: e.modifie });
+        // Tous les champs qui comptent : sans `mode`, `lien` et `ino`, un rechargement de la page perdait les droits (chmod +x),
+        // transformait les liens symboliques en fichiers ordinaires et défaisait les liens durs. Les anciens enregistrements, sans
+        // ces champs, se relisent comme avant.
+        for (const e of ecrire) {
+          const n = { chemin: e.chemin, type: e.type, contenu: e.contenu, modifie: e.modifie };
+          if (e.mode !== undefined) n.mode = e.mode;
+          if (e.lien === true) n.lien = true;
+          if (e.ino !== undefined) n.ino = e.ino;
+          m.put(n);
+        }
       });
     },
     async vider() {
@@ -38411,6 +38454,7 @@ const { appliquerTheme, trouverTheme, THEMES } = __m('js/themes.js');
 const { FENETRES, DISPOSITIONS, etatDeDisposition } = __m('js/layouts.js');
 const { creerFenetres } = __m('js/fenetres.js');
 const { creerReglages } = __m('js/reglages.js');
+const { lirePersistance, demanderPersistance } = __m('js/stockage.js');
 const { creerAccueil } = __m('js/accueil.js');
 const { creerExplorateur } = __m('js/explorateur.js');
 const { creerEditeur } = __m('js/editeur.js');
@@ -38953,6 +38997,9 @@ window.baydeckWeb = {
   // Pour les tests : la bibliothèque Git et son système de fichiers sur le disque virtuel.
   gitBas: async () => ({ ...(await chargerGit()), fs: creerSystemeDeFichiers(disque) }),
 };
+// Stockage persistant : lu au démarrage ; demandé au premier geste de l'utilisateur (Firefox pose alors une question, jamais au chargement)
+lirePersistance();
+for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { demanderPersistance(); }, { once: true });
 window.baydeckWeb.pret = demarrerDisque().then((d) => { window.baydeckWeb.disque = d; return true; });
 return {  };
 };

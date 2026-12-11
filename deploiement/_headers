@@ -1,0 +1,7 @@
+# Netlify et Cloudflare Pages : ce fichier se place à la racine du site publié. Généré depuis en-tetes.mjs (un test les compare).
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin

@@ -9,6 +9,7 @@ import { appliquerTheme, trouverTheme, THEMES } from './themes.js';
 import { FENETRES, DISPOSITIONS, etatDeDisposition } from './layouts.js';
 import { creerFenetres } from './fenetres.js';
 import { creerReglages } from './reglages.js';
+import { lirePersistance, demanderPersistance } from './stockage.js';
 import { creerAccueil } from './accueil.js';
 import { creerExplorateur } from './explorateur.js';
 import { creerEditeur } from './editeur.js';
@@ -551,4 +552,7 @@ window.baydeckWeb = {
   // Pour les tests : la bibliothèque Git et son système de fichiers sur le disque virtuel.
   gitBas: async () => ({ ...(await chargerGit()), fs: creerSystemeDeFichiers(disque) }),
 };
+// Stockage persistant : lu au démarrage ; demandé au premier geste de l'utilisateur (Firefox pose alors une question, jamais au chargement)
+lirePersistance();
+for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { demanderPersistance(); }, { once: true });
 window.baydeckWeb.pret = demarrerDisque().then((d) => { window.baydeckWeb.disque = d; return true; });

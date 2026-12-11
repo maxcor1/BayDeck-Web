@@ -10,6 +10,7 @@ import { telecharger } from './explorateur.js';
 import { ICONES } from './icones.js';
 import { creerExemple, EXEMPLES } from './exemple.js';
 import { T, texteErreur } from './textes.js';
+import { stockage, surChangementStockage } from './stockage.js';
 import { listerProjets, filtrerProjets, texteOuverture, teintes, initiale, nomLibre, entreesDepuisFichiers } from './projets.js';
 
 const A = T.accueil;
@@ -47,6 +48,8 @@ export function creerAccueil(racine, api) {
   const avertissement = el('p', 'accueil-message erreur accueil-avertissement', T.explorateur.pasEnregistre);
   avertissement.setAttribute('role', 'alert');
   avertissement.hidden = true;
+  const conseil = el('p', 'accueil-message accueil-conseil-sauvegarde', A.sauvegardeConseil);
+  conseil.hidden = true;
   const actions = el('div', 'accueil-actions');
   const message = el('p', 'accueil-message');
   message.setAttribute('role', 'status');
@@ -65,7 +68,7 @@ export function creerAccueil(racine, api) {
   const rien = el('p', 'accueil-rien', A.aucunResultat);
   rien.hidden = true;
   const pied = el('p', 'accueil-raccourcis', A.raccourcis('Ctrl+,'));
-  contenu.append(titre, sousTitre, avertissement, actions, message, ligne, grille, rien, exemples, pied);
+  contenu.append(titre, sousTitre, avertissement, conseil, actions, message, ligne, grille, rien, exemples, pied);
 
   // --- Entrées de fichiers (cachées) ------------------------------------------------------------
   const champDossier = el('input');
@@ -269,6 +272,7 @@ export function creerAccueil(racine, api) {
     const visibles = filtrerProjets(tous, recherche);
     sousTitre.textContent = tous.length > 0 ? A.sousTitre : A.sousTitreVide;
     avertissement.hidden = disque.persistant;
+    conseil.hidden = !(disque.persistant && tous.length > 0 && stockage.persistant !== true); // le rappel ne gêne pas tant qu'on n'a rien à perdre
     ligne.hidden = tous.length === 0;
     compte.textContent = visibles.length === tous.length ? A.compte(tous.length) : A.compteSur(visibles.length, tous.length);
     grille.replaceChildren(...visibles.map(carte));
@@ -293,6 +297,7 @@ export function creerAccueil(racine, api) {
       exemples.append(liste);
     }
   }
+  surChangementStockage(() => dessiner()); // le navigateur accorde (ou non) le stockage persistant après le premier geste
 
   const arreter = disque.surChangement(dessiner);
   dessiner();

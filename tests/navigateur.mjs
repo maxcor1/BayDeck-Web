@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { demarrerServeurGit } from './serveur-git.mjs';
+import { EN_TETES } from '../deploiement/en-tetes.mjs';
 import { fileURLToPath } from 'node:url';
 import { creerZip, lireZip } from '../js/zip.js';
 import assert from 'node:assert/strict';
@@ -20,7 +21,8 @@ const serveur = http.createServer((req, res) => {
     res.writeHead(404).end();
     return;
   }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(chemin)] ?? 'application/octet-stream' });
+  // EN_TETES=1 : le serveur envoie les en-têtes de sécurité de deploiement/ (on vérifie qu'ils ne cassent rien)
+  res.writeHead(200, { 'content-type': TYPES[path.extname(chemin)] ?? 'application/octet-stream', ...(process.env.EN_TETES ? EN_TETES : {}) });
   fs.createReadStream(chemin).pipe(res);
 });
 await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
@@ -3463,6 +3465,10 @@ try {
   });
 
   await essai('accueil : toute la carte du projet est cliquable (infos, marge), sauf le bouton « … » qui ouvre son menu sans ouvrir le projet', async () => {
+    // Le rappel « exporte tes projets » : visible tant que le navigateur ne garantit pas la conservation du stockage
+    const persiste = await evaluer('navigator.storage.persisted()');
+    assert.equal(await evaluer('document.querySelector(".accueil-conseil-sauvegarde").hidden'), persiste === true, `rappel d'export (stockage persistant : ${persiste})`);
+    assert.match(await texteDe('.accueil-conseil-sauvegarde'), /Exporter en \.zip/);
     // 1. les informations (ni le nom, ni la vignette)
     await cliquer('.projet[data-projet="mon-site"] .projet-infos');
     await pause(200);
@@ -3762,8 +3768,19 @@ try {
     await capture('petit-ecran');
   });
 
+  if (process.env.EN_TETES) {
+    await essai('en-têtes de sécurité : envoyés par le serveur, et la page ne peut pas être intégrée dans un cadre', async () => {
+      const r = await evaluer(`(async () => { const rep = await fetch(location.href); return Object.fromEntries([...rep.headers.entries()]); })()`);
+      for (const [nom, valeur] of Object.entries(EN_TETES)) assert.equal(r[nom.toLowerCase()], valeur, nom);
+      // La page, mise dans un cadre (même par elle-même), est refusée par frame-ancestors
+      const integree = await evaluer(`new Promise((ok) => { const f = document.createElement('iframe'); f.src = location.href; f.onload = () => { let doc = null; try { doc = f.contentDocument; } catch {} const vu = doc !== null && doc.querySelector('#accueil') !== null; f.remove(); ok(vu); }; f.onerror = () => { f.remove(); ok(false); }; document.body.append(f); })`);
+      assert.equal(integree, false, 'la page ne doit pas se charger dans un cadre');
+    });
+  }
+
   await essai('aucune erreur dans la console de la page', async () => {
-    assert.deepEqual(erreursPage, []);
+    // Le blocage voulu de la page mise dans un cadre (essai des en-têtes) est journalisé par le navigateur : ce n'est pas une erreur de la page
+    assert.deepEqual(erreursPage.filter((e) => !(process.env.EN_TETES && /violates the following Content Security Policy directive: "frame-ancestors 'none'"/.test(e))), []);
   });
 } finally {
   ws.close();

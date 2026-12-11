@@ -22,6 +22,7 @@ export const fr = {
     titre: 'Mes projets',
     sousTitre: 'Reprends un projet récent, ou commence quelque chose de nouveau.',
     sousTitreVide: 'Crée ton premier projet, importe un dossier ou un .zip.',
+    sauvegardeConseil: 'Tes projets sont gardés dans ce navigateur, qui peut les effacer s’il manque de place ou si tu effaces les données du site. Pour en garder une copie : menu « … » d’un projet, puis « Exporter en .zip ».',
     cloner: 'Cloner un dépôt Git',
     clonerAide: 'Copie un dépôt dans un nouveau projet : un dépôt d’exercice créé dans la fenêtre Git (exercice://nom), ou un vrai dépôt via un relais (git config --global baydeck.relay dans le terminal).',
     clonerTitre: 'Cloner un dépôt Git',

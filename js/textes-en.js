@@ -21,6 +21,7 @@ export const en = {
     titre: 'My projects',
     sousTitre: 'Pick up a recent project, or start something new.',
     sousTitreVide: 'Create your first project, or import a folder or a .zip.',
+    sauvegardeConseil: 'Your projects are kept in this browser, which may erase them when it runs short of space or if you clear the site data. To keep a copy: the “…” menu of a project, then “Export as .zip”.',
     cloner: 'Clone a Git repository',
     clonerAide: 'Copies a repository into a new project: a practice repository made in the Git window (exercice://name), or a real repository through a relay (git config --global baydeck.relay in the terminal).',
     clonerTitre: 'Clone a Git repository',
