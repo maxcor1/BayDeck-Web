@@ -115,4 +115,20 @@ Chaque point a d'abord été **mesuré** ; seuls les vrais défauts ont été co
 - Fenêtres surgissantes (`allow-popups`) : 50 appels à `window.open` sans geste de l'utilisateur n'ouvrent **aucune** fenêtre (Chromium les refuse) ; avec un geste, la fenêtre reste dans le bac à sable (pas de `allow-popups-to-escape-sandbox`).
 - Quota IndexedDB : le disque virtuel est plafonné à 50 Mo (`LIMITES.octetsTotal`), très en dessous du quota du navigateur ; l'import d'un zip refuse le total décompressé trop gros et s'arrête dès qu'un fichier dépasse sa taille annoncée (bombe de décompression).
 
-**Toujours non vérifié** : Git sur le réseau (clone, push, avec dépôts hostiles).
+**Décision du propriétaire sur K (11 décembre 2026)** : le terminal reste tel quel (il agit sur tout le disque virtuel). Rien à changer.
+
+**Git sur le réseau, dépôts et serveurs hostiles (11 décembre 2026)** : 23 dépôts piégés fabriqués à la main (objets Git bruts) et servis par le vrai `git http-backend`, clonés avec la vraie couche Git de l'IDE ; un second disque (`/autre/secret.txt`) sert de témoin.
+- **Noms qui sortent du dossier** (`..`, `.`, `a\..\b`, `..\evil`, `C:\evil`), **`.git` / `.Git` / `.GIT` / `git~1` dans l'arbre** (écrasement de la configuration ou ajout d'un hook), **nul dans un nom** : tous **refusés par la bibliothèque** (« unsafe character sequences »). Rien n'est écrit hors de `/clone`, le témoin est intact, et **le clone refusé ne laisse rien** (le dossier est supprimé).
+- **Noms avec inversion du sens d'écriture, avec retour à la ligne, de 5 000 caractères, 200 niveaux de dossiers, 60 000 fichiers** : refusés par les limites du disque virtuel, clone annulé proprement (60 000 fichiers : 21 s de travail avant le refus).
+- **Liens symboliques** : le disque n'en gère pas dans un dépôt cloné, le clone est refusé (voir « limites » ci-dessous).
+- **Noms comme `__proto__`, `constructor`, `toString`** : acceptés et sans effet (aucune pollution d'objet ; le disque les traite comme des noms ordinaires). Un `.gitmodules` pointant vers un autre serveur et un sous-module (160000) sont clonés sans rien déclencher (aucun sous-module n'est récupéré).
+- **Serveur qui redirige** (302 vers un autre hôte) après avoir demandé un jeton : **le jeton n'est pas renvoyé** à l'autre hôte (requête reçue sans `Authorization`).
+- **Réponse sans fin** (octets à l'infini) : la mémoire se stabilise (environ 150 Mo après 20 s).
+Test automatique ajouté : `tests/git-hostile.test.js` (9 dépôts piégés, vérifie qu'aucun clone ne laisse de trace ni n'écrit hors du dossier).
+
+**Limites constatées (non corrigées, à décider)** :
+1. **Bombe de décompression dans un dépôt** : un seul objet de 400 Mo (pack de 0,5 Mo) fait monter la mémoire du processus à **1,7 Go** pendant 8 s avant d'être refusé par la limite de taille. Les limites du disque jouent trop tard, la bibliothèque décompresse d'abord tout l'objet en mémoire. Un objet de plusieurs Go peut faire planter l'onglet (rien n'est perdu sur le disque virtuel, seul le texte non enregistré d'un éditeur ouvert). Il faut que l'utilisateur ait réglé un relais **et** clone un dépôt hostile. Correction possible : lire l'en-tête de chaque objet du pack avant de laisser la bibliothèque le décompresser (travail non négligeable).
+2. **Aucun délai ni bouton d'annulation pour un clone** : un serveur qui ne répond jamais laisse « clonage en cours » indéfiniment (un rechargement de la page suffit à en sortir ; la mémoire reste stable). Correction possible : un délai sans progrès dans le client réseau.
+3. **Message d'erreur peu clair** : quand plusieurs fichiers sont refusés, l'IDE affiche le texte anglais de la bibliothèque (« There are multiple errors that were thrown by the method… ») au lieu d'une explication. Un dépôt qui contient un lien symbolique ne peut pas être cloné du tout.
+
+**Toujours non vérifié** : `push` vers un serveur hostile (seul le clone et la redirection d'un jeton ont été essayés).
